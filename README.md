@@ -1,17 +1,24 @@
-# Azura_ELN
+# Azura ELN
 
 Electronic Lab Notebook (ELN) and Advanced Planning and Scheduling (APS) software
 
+Azura ELN integrates experiment management and task scheduling into one collaboration platform. Its functionalities are:
+* Electronic Lab Notebook (ELN)
+* Advanced Planning and Scheduling (APS)
+* Facilities management
+* Data export and reporting
+* Support for internationalization
+* Access security and data encryption
+
 Source code coming soon...
-README under construction...
 
 # How to deploy Azura ELN 
 Azura ELN uses a combination of Angular, Django and Postgres and can be deployed in any environment that is supported by these technologies. In this README we will use a Linux Ubuntu server environment, UWSGI for deploying the backend and Apache for deploying the frontend.
 
 ## Server requirements
+* Postgres, UWSGI, Apache and Python installed
 * A working setup for outgoing email
-* Postgres, UWSGI, Apache, Python install
-* Firewall and automatic updates enabled(recommended)
+* Firewall and automatic updates enabled (recommended)
 
 ## Building the frontend, portal and backend
 The frontend and portal can be built using the following command
@@ -54,7 +61,7 @@ Create a UWGI daemon using the uwsgi.ini example to run the main Django applicat
 
 ## Apache setup example
 
-Place the frontend and portal builds in the appropriate folder for Apache, making sure that your-domain/portal/ leads to the portal build. To prevent direct access to the frontend before user authentication has taken place, it is recommended to use a reverse proxy. It is also recommended to install mod_authnz_jwt, to verify JWT cookies before handing requests over to Django. If the server is accessible outside the local network, then make sure that SSL is working.
+Place the frontend and portal builds in the appropriate folder for Apache, making sure that your-domain/portal/ leads to the portal build. To prevent direct access to the frontend before user authentication has taken place, it is recommended to redirect the user if no authentication token is present. Django creates such tokens after user authentication, the values of which are set in its settings file. It is also recommended to install mod_authnz_jwt, to verify the authentication tokens before handing requests over to UWSGI. If the server is accessible outside the local network, then make sure that SSL is working.
 
 (c) 2021-present Azura App (www.azura-eln.com)
 
