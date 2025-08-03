@@ -1,0 +1,197 @@
+<div class="window-max-width has-background-dark has-text-light">
+<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+      
+<div class="p-2 pb-0">
+      
+        <div class="level m-1 p-1">
+      
+          <div class="level-left">
+            <div class="level-item">
+              <p class="menu-label is-size-5 m-0">
+                @if(view_mode) {{{extrafields.header}}}
+                @else {{{extrafields.header2}}}
+              </p>
+            </div>
+            @if(!read_success) {
+              <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+            }            
+          </div>
+      
+          <div class="level-right">
+            @if(save_success) {
+              <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+            }
+  
+            @if(save_fail) {
+              <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+            }
+
+            <div class="buttons level-item">
+              <button routerLink="/user-guide/facilities/." fragment="qualifications" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+                <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+              </button>
+
+              @if(enable_refresh) {
+                <button class="button is-link" (click)="refresh()" tooltip="{{buttonfields.refresh}}" placement="bottom" [disabled]="disabled">
+                    <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+                </button>                
+              }
+              @else {
+                <button class="button is-link is-loading">
+                    <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+                </button>
+              }
+
+              @if(!view_mode) {
+                <button class="button is-link" (click)="view_mode=true">
+                  <span class="icon"><fa-icon icon="arrow-left" size="lg"></fa-icon></span>
+                </button>
+              }
+
+            </div>
+          </div>
+        </div>    
+      
+        @if(view_mode) {
+        <div class="pl-4 pr-4 pb-4">
+      
+          <div class="table-container">
+            <table class="table is-hoverable is-fullwidth">
+              <thead>
+                <tr>
+                  <th class="nowrap">
+                    <span class="button is-dark m-0 p-1" tooltip="{{tooltips.categories}}" placement="top">
+                      <span class="icon">
+                          <fa-icon icon="folder"></fa-icon>
+                      </span>
+                      <span>{{navfields.categories}}</span>
+                    </span>                    
+                  </th>
+                  <th class="nowrap">
+                    <span class="button is-dark m-0 p-1" tooltip="{{tooltips.tools}}" placement="top">
+                      <span class="icon">
+                          <fa-icon icon="gear"></fa-icon>
+                      </span>
+                      <span>{{extrafields.qual_tools}}</span>
+                    </span>                     
+                  </th>
+                  <th class="nowrap">
+                    <span class="button is-dark m-0 p-1" tooltip="{{tooltips.operators}}" placement="top">
+                      <span class="icon">
+                          <fa-icon icon="helmet-safety"></fa-icon>
+                      </span>
+                      <span>{{extrafields.qual_ops}}</span>
+                    </span>                     
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="is-clickable">
+                @for(row of grid_rows; track $index; let i = $index) {
+                  <tr (click)="selectCategory(i)">
+                      <td class="nowrap">
+                          @if(row.level) { <span class="icon small ml-{{row.level}}"><fa-icon icon="folder" size="xs"></fa-icon></span> }
+                          {{row.name}}
+                      </td>
+                      <td class="nowrap">
+                          @for(tool of row.tools; track $index) { <div>&#8226; {{tool}}</div> }
+                      </td>
+                      <td class="nowrap">
+                          @for(operator of row.operators; track $index) { <div>&#8226; {{operator}}</div> }
+                      </td>                                           
+                  </tr>            
+                }
+                @empty {
+                <tr>
+                  <td colspan="100"><i>{{extrafields.nocat}}</i></td>
+                </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+      
+        </div>
+      }
+      </div>
+
+      @if(!view_mode) {
+      <div class="p-2 pb-0">        
+            
+        <div class="table-container pl-4 pr-4">
+          <table class="table is-fullwidth">
+            <thead>
+              <tr>
+                <th class="is-narrow"><span tooltip="{{tooltips.itemtype}}" placement="top">{{extrafields.itemtype}}</span></th>
+                <th><span tooltip="{{tooltips.itemname}}" placement="top">{{extrafields.itemname}}</span></th>
+                <th></th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for(qual of qualifications_selection; track $index; let i = $index) {
+              <tr>
+                <td class="is-narrow">{{types[qual.object_type]}}</td>
+                <td>{{printName(qual.object_type,qual.object_id)}}</td>
+                <td></td>
+                <td class="is-vcentered">
+                  <div class="buttons is-right">
+                    <button class="button is-link" (click)="deleteQualification(i)" tooltip="{{buttonfields.delete}}" placement="left"
+                            [disabled]="disabled">
+                      <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>                 
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              }
+              @empty {
+                  @if(category_selected) {
+                  <tr>
+                      <td colspan="100"><i>{{extrafields.noqual}}</i></td>
+                  </tr>
+                  }
+              }
+
+              @if(!category_selected) {
+              <tr>
+                <td colspan="100"><i>{{extrafields.noselect}}</i></td>
+              </tr>
+              }
+              @else {
+              <tr>
+                <td class="is-narrow">
+                  <div class="select is-link">
+                    <select value="" (change)="itemTypeSelection($event)" [disabled]="disabled">
+                      <option value="" hidden>{{extrafields.select}}</option>
+                      @for(type of types; track $index; let i = $index) {
+                      <option value="{{i}}">{{type}}</option>
+                      }
+                    </select>
+                  </div>
+                </td>
+                <td>
+                  <div class="select is-link">
+                    <select [disabled]="!item_selection.length || disabled" value="" (change)="itemSelection($event)">
+                      <option value="" hidden>{{extrafields.select}}</option>
+                      @for(item of item_selection; track $index; let i = $index) {
+                      <option value="{{i}}">{{item.name}}</option>
+                      }
+                    </select>
+                  </div>
+                </td>
+                <td></td>
+                <td class="is-vcentered">
+                  <div class="buttons is-right">
+                    <button [disabled]="add_disable || disabled" class="button is-link" (click)="addQualification()" tooltip="{{extrafields.add}}" placement="left">
+                      <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>                  
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      
+</div>
+}
+      
+</div>

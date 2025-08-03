@@ -1,0 +1,19 @@
+td.nowrap, th.nowrap { /* make sure text does not wrap and cause misalignments */
+    white-space: nowrap;
+  }
+  
+  th.min-width {
+    min-width: 16em;
+  }
+  
+  /* No input spinners in Chrome, Safari, Edge, Opera */
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  
+  /* No input spinners in Firefox */
+  input[type=number] {
+    -moz-appearance: textfield;
+  }

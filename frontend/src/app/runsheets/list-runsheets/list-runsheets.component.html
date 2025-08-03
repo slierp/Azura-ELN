@@ -1,0 +1,170 @@
+<div class="window-max-width has-background-dark has-text-light">
+<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+        
+@if(searchForm) {
+<div [formGroup]="searchForm" class="level pt-4 pl-4 pr-4">
+    <div class="level-left">
+    </div>
+    <div class="level-right">
+        @if(!read_success) {
+            <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+        }
+        <div class="level-item">
+            <div class="buttons">
+
+                <div class="dropdown is-right is-hoverable" [ngClass]="dropdown_show ? 'is-active' : ''">
+                <div class="dropdown-trigger">
+                    <button class="button is-link" (click)="dropdown_show=!dropdown_show" tooltip="{{extrafields.show}}" placement="top">
+                    <span class="icon">
+                        <fa-icon icon="hashtag"></fa-icon>
+                    </span>
+                    <span>{{page_size}}</span>
+                    </button>
+                </div>
+                <div class="dropdown-menu ">
+                    <div class="dropdown-content">
+                        @for(item of page_sizes; track $index) {
+                            <div class="dropdown-item">
+                                <label class="radio"><input type="radio" name="page_size" [value]="item" formControlName="page_size" (change)="save_filter_settings()"> {{item}}</label>
+                            </div>
+                        }
+                    </div>
+                </div>
+                </div>
+            
+                <div class="dropdown is-right is-hoverable" [ngClass]="dropdown_filter ? 'is-active' : ''">
+                <div class="dropdown-trigger">
+                    <button class="button is-link" (click)="dropdown_filter=!dropdown_filter" tooltip="{{extrafields.filter}}" placement="top">
+                    <span class="icon">
+                        <fa-icon icon="filter"></fa-icon>
+                    </span>
+                    </button>
+                </div>
+                <div class="dropdown-menu">
+                    <div class="dropdown-content">
+                    <div class="dropdown-item">
+                        <label class="checkbox">
+                        <input type="checkbox" formControlName="filter_user" (change)="save_filter_settings()">&nbsp;{{extrafields.byothers}}
+                        </label>
+                    </div>
+                    <div class="dropdown-item">
+                        <label class="checkbox">
+                        <input type="checkbox" formControlName="filter_state" (change)="save_filter_settings()">&nbsp;{{extrafields.compl_disc}}
+                        </label>
+                    </div>
+                    <div class="dropdown-item">
+                        <label class="checkbox">
+                        <input type="checkbox" formControlName="filter_age" (change)="save_filter_settings()">&nbsp;{{extrafields.oneyear}}
+                        </label>
+                    </div>
+                    </div>
+                </div>
+                </div>
+            </div>
+        </div>
+        <div class="level-item">
+
+            <div class="field has-addons">
+                <p class="control is-expanded">
+                <input autofocus-ext class="input is-link" type="text" placeholder="{{placeholders.search}}" formControlName="search"
+                        (keydown.enter)="getHeaders()">
+                </p>
+    
+                @if(!search_delay) {
+                <p class="control">
+                <button class="button is-link" type="submit" (click)="getHeaders()">
+                    <span><fa-icon icon="magnifying-glass"></fa-icon></span>
+                </button>
+                </p>
+                }
+                @else {
+                <p class="control">
+                <button class="button is-link is-loading">
+                    <span><fa-icon icon="magnifying-glass"></fa-icon></span>
+                </button>
+                </p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+@if(api_response) {
+
+<div class="table-container panel-block m-0 pl-4 pr-4 pb-4">
+    <table class="table is-hoverable is-fullwidth">
+    <thead>
+        <tr>
+        <th class="is-narrow">{{headerfields.code}}</th>
+        <th class="is-narrow">{{headerfields.owner}}</th>
+        <th class="is-narrow">{{headerfields.state}}</th>
+        <th class="is-narrow">{{headerfields.last}}</th>
+        <th class="rs_title">{{headerfields.title}}</th>
+        </tr>
+    </thead>
+    <tbody class="is-clickable">
+
+        @for(header of headers; track $index; let i = $index) {
+            <tr (click)="gotoHeader(header.code)">
+            <td class="is-narrow">{{ header.prefix + header.code }}</td>
+            <td class="is-narrow">{{ header.name }}</td>
+            <td class="is-narrow">{{ printState(header.state) }}</td>
+            <td class="is-narrow">{{ convertAndFormatFromUTCDateTime(header.last_update) }}</td>
+            <td class="rs_title">{{ header.title }}</td>
+            </tr>
+        }
+        @empty {
+            <tr>
+                <td colspan="100"><i>No runsheets</i></td>
+            </tr>
+        }
+    </tbody>
+    </table>
+</div>
+
+@if(num_pages > 1) {
+<nav class="pagination is-centered m-0 pt-2 pl-4 pr-4 pb-4" role="navigation">
+    <a class="pagination-previous" (click)="prev_page()"><span><fa-icon icon="angle-left"></fa-icon></span></a>
+    <a class="pagination-next" (click)="next_page()"><span><fa-icon icon="angle-right"></fa-icon></span></a>
+    <ul class="pagination-list">
+
+    @if(num_pages > page_nav_break && current_page_number > page_nav_break) {
+        <li><a class="pagination-link" (click)="go_to_page(1)">{{1}}</a></li>
+    }
+
+    @if(num_pages > page_nav_break && current_page_number > page_nav_break) {
+        <li><span class="pagination-ellipsis">&hellip;</span></li>
+    }
+
+    @for(num of page_nav_numbers; track $index) {
+    <li>
+        <a class="pagination-link" [ngClass]="current_page_number == num+1 ? 'is-current' : ''"
+            (click)="go_to_page(num+1)">{{num+1}}</a>
+    </li>
+    }
+
+    @if(num_pages > page_nav_break && current_page_number < num_pages - 2) {
+        <li><span class="pagination-ellipsis">&hellip;</span></li>
+    }
+
+    @if(num_pages > page_nav_break) {
+        <li><a class="pagination-link" [ngClass]="current_page_number == num_pages ? 'is-current' : ''" (click)="go_to_page(num_pages)">{{num_pages}}</a></li>
+    }
+    </ul>
+</nav>
+}
+
+}
+
+@if(!api_response) {
+    <div class="m-0 p-2 pl-4 pr-4 pb-4">
+        <div class="columns is-gapless is-flex is-vcentered">
+            <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
+            <div class="column"><button class="button is-dark large is-loading is-fullwidth title is-1">{{apiresponses.loading}}</button></div>
+            <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
+        </div>
+    </div> 
+}
+
+</div>

@@ -1,0 +1,40 @@
+.border-bottom {
+    border-bottom: 1px solid #555555;
+}
+
+.border-top {
+    border-top: 1px solid gray;
+}
+
+div.on-top-outer {
+    display: block;
+    z-index: 1000;
+    position: absolute;
+    left: 100%;
+    min-width: 20em;
+}
+
+div.on-top-inner {
+    position: relative;
+    left: -100%;
+}
+
+div.pre-wrap {
+    white-space: pre-wrap;
+}
+
+.file-input {
+    display: none;
+}
+
+a {
+    color: #f3f4f6;
+}
+
+a:hover {
+    color: #4258ff;
+}
+
+hr {
+    height: 1px;
+}

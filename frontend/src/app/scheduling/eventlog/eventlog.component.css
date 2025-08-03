@@ -1,0 +1,15 @@
+td.exp-max-width {
+    max-width: 16rem;
+    white-space: normal;
+    word-wrap: break-word;
+}
+
+span.msg-max-width {
+    max-width: 50rem;
+    white-space: normal;
+    word-wrap: break-word;
+}
+
+td {
+    border-color: #555555;
+}

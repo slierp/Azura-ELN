@@ -1,0 +1,163 @@
+<div class="window-max-width has-background-dark has-text-light">
+<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+    
+@if(searchForm) {
+<div [formGroup]="searchForm" class="pl-4 pr-4 pt-4">
+    
+    <div class="level is-mobile">
+        <div class="level-left">
+            <div class="level-item">
+                <div class="select is-link m-0 p-0">
+                <select formControlName="page_size" value="" (change)="getEvents()">
+                    @for(item of page_sizes; track item) {<option>{{item}}</option>}
+                </select>
+                </div>
+            </div>
+            @if(!read_success) {
+                <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+            }        
+        </div>
+        <div class="level-right">
+        <div class="level-item">
+            <div class="buttons">
+            
+                @if(!processing_events) {
+                    <button class="button is-link" tooltip="{{tooltips.delete}}" placement="left" [disabled]="disabled" (click)="clearEvents()">
+                        <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                    </button>
+                    <button class="button is-link" tooltip="{{tooltips.logbook}}" placement="bottom" (click)="getEvents()"
+                            [disabled]="disabled">
+                        <span class="icon"><fa-icon icon="download"></fa-icon></span>
+                    </button>                    
+                }
+                @else {
+                    <button class="button is-link is-loading">
+                        <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                    </button>
+                    <button class="button is-link is-loading">
+                        <span class="icon"><fa-icon icon="download"></fa-icon></span>
+                    </button>
+                }
+            </div>
+        </div>
+        </div>
+    </div>
+    
+</div>
+}
+    
+@if(api_response) {
+    <div class="table-container panel-block m-0 pl-4 pr-4 pb-4">
+        <table class="table is-fullwidth">
+        <thead>
+            <tr>
+            <th class="is-narrow"><span tooltip="{{tooltips.date}}" placement="top">{{extrafields.date}}</span></th>
+            <th class="is-narrow"><span tooltip="{{tooltips.duration}}" placement="top">{{extrafields.duration}}</span></th>
+            <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @for(event of events; track event; let i = $index) {
+                <tr>
+                <td class="is-narrow">{{ convertAndFormatFromUTCDateTime(event.last_event) }}</td>
+                <td class="is-narrow" [innerHTML]="printTimeNeeded(event.run_time)"></td>
+                @if(!event.message) {
+                <td>
+                    @if(event.runsheets.length) {
+                    <div>
+                    <span class="mr-1 mb-1">
+                        {{extrafields.exps}}:
+                    </span>
+                    
+                    @for(runsheet of event.runsheets; track runsheet) {
+                        <span class="mr-1 mb-1">
+                            {{runsheet}}
+                        </span>
+                    }
+                    </div>
+                    }
+
+                    <div>
+                    <span class="mr-1 mb-1">
+                        {{extrafields.businesshours}}: {{formatTime(event.start_time)}}-{{formatTime(event.end_time)}};
+                        {{extrafields.block}}: {{printBool(event.business_block)}}
+                    </span>
+                    <span class="mr-1 mb-1">
+                        {{extrafields.week}}: {{printWeekdays(event.week_days)}}
+                    </span>
+                    <span class="mr-1 mb-1">
+                        {{extrafields.duration}}: {{event.schedule_duration}} days
+                    </span>
+
+                    @if(event.schedule_start_now) {
+                        <span class="mr-1 mb-1">
+                            {{extrafields.start}}: {{extrafields.now}}
+                        </span>
+                    }
+                    @else {
+                        <span class="mr-1 mb-1">
+                            {{extrafields.start}}: {{convertAndFormatFromUTCDateTime(event.schedule_start)}}
+                        </span>
+                    }
+                    <span class="mr-1 mb-1">
+                        {{extrafields.strict}}: {{printBool(event.strict_prioritization)}}
+                    </span>
+                    </div>
+                </td>
+                }
+                @else {
+                <td class="msg-max-widt">            
+                    <span class="mr-1 mb-1">
+                    {{printMessage(event.message)}}
+                    </span>
+                </td>
+                }
+                </tr>
+            }
+            @empty {
+                <tr>
+                    <td colspan="100"><i>{{extrafields.noevents}}</i></td>
+                </tr>
+            }
+        </tbody>
+        </table>
+    </div>
+    
+    @if(num_pages > 1) {
+        <nav class="pagination is-centered m-0 pt-2 pl-4 pr-4 pb-4" role="navigation">
+            <a class="pagination-previous" (click)="prev_page()"><span><fa-icon icon="angle-left"></fa-icon></span></a>
+            <a class="pagination-next" (click)="next_page()"><span><fa-icon icon="angle-right"></fa-icon></span></a>
+            <ul class="pagination-list">
+
+            @if(num_pages > page_nav_break && current_page_number > page_nav_break) {
+                <li><a class="pagination-link" (click)="go_to_page(1)">{{1}}</a></li>
+                <li><span class="pagination-ellipsis">&hellip;</span></li>
+            }
+
+            @for(num of page_nav_numbers; track num) {
+                <li>
+                    <a class="pagination-link" [ngClass]="current_page_number == num+1 ? 'is-current' : ''"
+                        (click)="go_to_page(num+1)">{{num+1}}</a>
+                </li>
+            }
+
+
+            @if(num_pages > page_nav_break && current_page_number < num_pages - 2) {<li><span class="pagination-ellipsis">&hellip;</span></li>}
+            @if(num_pages > page_nav_break) {<li><a class="pagination-link" [ngClass]="current_page_number == num_pages ? 'is-current' : ''" (click)="go_to_page(num_pages)">{{num_pages}}</a></li>}
+            </ul>
+        </nav>
+    }
+    
+}
+@else {
+<div class="m-0 p-2 pl-4 pr-4 pb-4">
+    
+    <div class="columns is-gapless is-flex is-vcentered">
+        <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
+        <div class="column"><button class="button is-light large is-loading is-fullwidth title is-1">{{apiresponses.loading}}</button></div>
+        <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
+    </div>
+    
+</div>      
+}
+</div>

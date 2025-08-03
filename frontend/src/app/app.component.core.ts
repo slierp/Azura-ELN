@@ -1,0 +1,277 @@
+import { Component, Inject, OnDestroy, OnInit } from '@angular/core';
+import { RouterOutlet, RouterLink } from '@angular/router';
+import { environment } from './app.environment';
+import { DOCUMENT } from '@angular/common';
+import { AppService } from './app.service';
+import { tooltips, navfields, extrafields, languages, buttonfields, routefields } from './app.enums';
+import { NgClass } from '@angular/common';
+import { TooltipDirective } from './ui/tooltip.directive';
+import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
+import { fas } from '@fortawesome/free-solid-svg-icons';
+import { Subscription } from 'rxjs';
+import { SharedService } from './shared/shared.service';
+import { schedule_shortcuts, runsheet_shortcuts, facilities_shortcuts, profiles_shortcuts, global_shortcuts } from './app.shortcuts';
+import { sections } from './app.sections';
+
+const TIMEOUT_DURATION = 5000;
+const TOPBAR_CLOSE_DELAY = 100;
+const EXPIRATION_UPDATE_INTERVAL = 60 * 1000;
+const CHECK_MESSAGES_INTERVAL = 60 * 1000;
+
+function isIterable(obj: any): obj is Iterable<any> {
+  return obj != null && typeof obj[Symbol.iterator] === 'function';
+}
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [RouterOutlet, RouterLink, NgClass, TooltipDirective, FontAwesomeModule],
+  templateUrl: './app.component.html',
+  styleUrl: './app.component.css'
+})
+export class AppComponentCore implements OnInit, OnDestroy {
+  version = environment.VERSION;
+  cookie_string = environment.COOKIE + '=';
+  locale: string = 'en-GB';
+  timezone: string = 'Europe/Amsterdam';
+  fileserver_path: string = '';
+  session_expired: boolean = false;
+  tooltips = tooltips;
+  navfields = navfields;
+  extrafields = extrafields;
+  languages = languages;
+  buttonfields = buttonfields;
+  routefields = routefields;
+  schedule_shortcuts = Object.values(schedule_shortcuts);
+  runsheet_shortcuts = Object.values(runsheet_shortcuts);
+  facilities_shortcuts = Object.values(facilities_shortcuts);
+  profiles_shortcuts = Object.values(profiles_shortcuts);
+  global_shortcuts = Object.values(global_shortcuts);
+  sections = sections;
+  topBarActive: boolean = false;
+  toggle_runsheets: boolean = false;
+  toggle_scheduling: boolean = false;
+  toggle_resources: boolean = false;
+  toggle_profiles: boolean = false;
+  toggle_languages: boolean = false;
+  toggle_global: boolean = false;
+  toggle_backups: boolean = false;
+  logout_started: boolean = false;
+  expiration: Date = new Date();
+  expiration_str: string = '08:00';
+  expiration_running: boolean = false;
+
+  new_message: boolean = false;
+  messages_cookie_checked: boolean = false;
+  messages_subscription: Subscription | null = null;
+  refresh_loop_started: boolean = false;
+
+  constructor(
+    private appService: AppService,
+    @Inject(DOCUMENT) private _doc: Document,
+    public library: FaIconLibrary,
+    private sharedService: SharedService,
+  ) {
+    // Initialize FontAwesome icon library
+    library.addIconPacks(fas);
+    this.checkMessagesCookie();
+  }
+
+  ngOnInit() {
+    // Initialize expiration and account privileges on component initialization
+    this.readExpirationDate();
+    this.readAccountPrivileges();
+    this.appService.getGlobals();
+    this.checkMessagesLoop();
+  }
+
+  ngOnDestroy(): void {
+    // Unsubscribe from messages subscription to prevent memory leaks
+    if (this.messages_subscription) {
+      this.messages_subscription.unsubscribe();
+    }
+  }
+
+  checkMessagesCookie() {
+    // Check if messages cookie has already been checked
+    if (this.messages_cookie_checked) return;
+    this.messages_cookie_checked = true;
+
+    // Set a timeout to handle the message cookie check asynchronously
+    setTimeout(() => {
+      const newMessageCookie = this._doc.cookie.split(';').some(item => item.trim().startsWith('new_message=true'));
+      if (newMessageCookie) {
+        this.new_message = true;
+      }
+    }, TIMEOUT_DURATION);
+  }
+
+  checkMessages() {
+    // Reset new message flag
+    this.new_message = false;
+
+    // Unsubscribe from the previous messages subscription to avoid memory leaks
+    this.messages_subscription?.unsubscribe();
+    
+    // Subscribe to messages and update the new message flag based on response
+    this.messages_subscription = this.sharedService.getMessages().subscribe({
+      next: (res) => {
+        if (res && isIterable(res)) {
+          for (const message of res) {
+            if (message.new_message) {
+              this.new_message = true;
+              break;
+            }
+          }
+        }
+      },
+      error: () => { /* Handle error */ }, // Placeholder for error handling
+    });
+
+    // Set up a loop to check messages periodically
+    this.checkMessagesLoop();
+  }
+
+  checkMessagesLoop() {
+    // Set a timeout to call check_messages at regular intervals
+    setTimeout(() => { this.checkMessages(); }, CHECK_MESSAGES_INTERVAL);
+  }
+
+  readExpirationDate() {
+    let expirationFromLocalStorage: string | null = null;
+
+    try {
+      if (this._doc.defaultView) {
+        expirationFromLocalStorage = this._doc.defaultView.localStorage.getItem('expiration');
+      }
+    } catch (error) { 
+      console.error('Error reading from localStorage:', error);
+    }
+
+    // If expiration is found in local storage and not already running, set it and start calculation
+    if (typeof expirationFromLocalStorage === 'string' && !this.expiration_running) {
+      this.expiration = new Date(expirationFromLocalStorage);
+      this.calcExpiration();
+    } else if (this._doc.cookie.split(';').some(item => item.trim().startsWith('expiration='))) {
+      const cookie_expiration = this._doc.cookie
+        .split(';')
+        .map(c => c.trim())
+        .filter(cookie => cookie.substring(0, 11) === `expiration=`)[0]
+        ?.slice(12, -1);
+
+      if (cookie_expiration) {
+        try {
+          this.expiration = new Date(`${cookie_expiration}Z`);
+          const now = new Date();
+
+          // If expiration from cookie is in the past, handle session expiration
+          if (this.expiration <= now) {
+            this.expireSession();
+            return;
+          }
+
+          // Set expiration in local storage if available
+          if (this._doc.defaultView) {
+            try {
+              this._doc.defaultView.localStorage.setItem('expiration', this.expiration.toString());
+            } catch (error) { 
+              console.error('Error writing to localStorage:', error);
+            }
+          }
+
+          // Start calculating expiration if not already running
+          if (!this.expiration_running) {
+            this.calcExpiration();
+          }
+        } catch (error) {
+          console.error('Error processing expiration date from cookie:', error);
+        }
+      }
+    } else {
+      // Set default expiration string and handle session expiration
+      this.expiration_str = extrafields.expired_s;
+      this.expireSession();
+    }
+  }
+
+  readAccountPrivileges() {
+    let accountType: string | null = null;
+
+    try {
+      if (this._doc.defaultView) {
+        accountType = this._doc.defaultView.localStorage.getItem('type');
+      }
+    } catch (error) { 
+      console.error('Error reading from localStorage:', error);
+    }
+
+    // If account type is found in local storage, return early
+    if (typeof accountType === 'string') return;
+
+    // Check cookies for account type and set it in local storage
+    if (this._doc.cookie.split(';').some(item => item.trim().startsWith(environment.COOKIE + '='))) {
+      const cookieType = this._doc.cookie
+        .split(';')
+        .map(c => c.trim())
+        .filter(cookie => cookie.substring(0, environment.COOKIE.length) === environment.COOKIE)[0]
+        ?.slice(environment.COOKIE.length + 1);
+
+      if (cookieType && this._doc.defaultView) {
+        try {
+          this._doc.defaultView.localStorage.setItem('type', cookieType);
+        } catch (error) { 
+          console.error('Error writing to localStorage:', error);
+        }
+      }
+    }
+  }
+
+  expireSession() {
+    // Set session expired flag and start a timeout to log out the user
+    this.session_expired = true;
+    setTimeout(() => { this.appService.logoutWrapper(); }, TIMEOUT_DURATION);
+  }
+
+  logout(): void {
+    // Start logout process with a delay
+    this.logout_started = true;
+    setTimeout(() => { this.logout_started = false; }, TIMEOUT_DURATION);
+    this.appService.logoutWrapper();
+  }
+
+  toggleTopBar() {
+    // Toggle the top bar active state
+    this.topBarActive = !this.topBarActive;
+  }
+
+  closeTopBar() {
+    // Close the top bar after a delay
+    setTimeout(() => { this.topBarActive = false; }, TOPBAR_CLOSE_DELAY);
+  }
+
+  calcExpiration() {
+    // Start expiration calculation and set running flag
+    this.expiration_running = true;
+
+    const diff = this.expiration.getTime() - new Date().getTime();
+
+    if (diff < 0) {
+      // If expiration time has passed, handle session expiration
+      this.expiration_str = extrafields.expired_s;
+      this.expireSession();
+      return;
+    }
+
+    const hours = Math.floor(diff / (60 * 60 * 1000));
+    const minutes = Math.floor((diff - (hours * (60 * 60 * 1000))) / (60 * 1000));
+
+    // Format expiration string with leading zeros if necessary
+    const hours_prefix = hours > 9 ? '' : '0';
+    const minutes_prefix = minutes > 9 ? '' : '0';
+
+    this.expiration_str = `${hours_prefix}${hours}:${minutes_prefix}${minutes}`;
+
+    // Set a timeout to continue calculating expiration
+    setTimeout(() => { this.calcExpiration(); }, EXPIRATION_UPDATE_INTERVAL);
+  }
+}

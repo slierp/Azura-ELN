@@ -1,0 +1,1235 @@
+<div class="window-max-width has-background-dark has-text-light">
+
+<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+      
+<div class="tabs is-medium is-hidden-mobile is-centered m-0 p-0">
+    <ul>
+        <li [ngClass]="chapter == 0 ? 'is-active' : ''">
+        <a (click)="toggleChapter('general')">
+            <span class="icon is-small"><fa-icon icon="circle-info"></fa-icon></span>
+            <span>{{navfields.general_s}}</span>
+        </a>
+        </li>
+        <li [ngClass]="chapter == 1 ? 'is-active' : ''">
+        <a (click)="toggleChapter('experiments')">
+            <span class="icon is-small"><fa-icon icon="list"></fa-icon></span>
+            <span>{{navfields.experiments}}</span>
+        </a>
+        </li>
+        <li [ngClass]="chapter == 2 ? 'is-active' : ''">
+        <a (click)="toggleChapter('schedules')">
+            <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
+            <span>{{navfields.schedules}}</span>
+        </a>
+        </li>
+        <li [ngClass]="chapter == 3 ? 'is-active' : ''">
+        <a (click)="toggleChapter('facilities')">
+            <span class="icon is-small"><fa-icon icon="gear"></fa-icon></span>
+            <span>{{navfields.resources}}</span>
+        </a>
+        </li>
+        <li [ngClass]="chapter == 4 ? 'is-active' : ''">
+        <a (click)="toggleChapter('export')">
+            <span class="icon is-small"><fa-icon icon="database"></fa-icon></span>
+            <span>{{navfields.export}}</span>
+        </a>
+        </li>
+    </ul>
+</div>
+      
+<aside class="menu is-medium is-hidden-tablet p-4">
+    <ul class="menu-list">
+        <li>
+        <a (click)="toggleChapter('general')" class="icon-text" [ngClass]="chapter == 0 ? 'is-active' : ''">
+            <span class="icon is-small"><fa-icon icon="circle-info"></fa-icon></span>
+            <span>&nbsp;{{navfields.general_s}}</span>
+        </a>
+        </li>
+        <li>
+        <a (click)="toggleChapter('experiments')" class="icon-text" [ngClass]="chapter == 1 ? 'is-active' : ''">
+            <span class="icon is-small"><fa-icon icon="list"></fa-icon></span>
+            <span>&nbsp;{{navfields.experiments}}</span>
+        </a>
+        </li>
+        <li>
+        <a (click)="toggleChapter('schedules')" class="icon-text" [ngClass]="chapter == 2 ? 'is-active' : ''">
+            <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
+            <span>&nbsp;{{navfields.schedules}}</span>
+        </a>
+        </li>
+        <li>
+        <a (click)="toggleChapter('facilities')" class="icon-text" [ngClass]="chapter == 3 ? 'is-active' : ''">
+            <span class="icon is-small"><fa-icon icon="gear"></fa-icon></span>
+            <span>&nbsp;{{navfields.resources}}</span>
+        </a>
+        </li>
+        <li>
+        <a (click)="toggleChapter('export')" class="icon-text" [ngClass]="chapter == 4 ? 'is-active' : ''">
+            <span class="icon is-small"><fa-icon icon="database"></fa-icon></span>
+            <span>&nbsp;{{navfields.export}}</span>
+        </a>
+        </li>
+    </ul>
+</aside>
+
+@if(chapter == 0) {
+    <div class="p-4">
+        <div class="content">
+          <h3>{{navfields.general}}</h3>
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.intro}}
+            </div>
+            <div class="message-body">
+              <p i18n>
+                Welcome to Azura. Here we give some general pointers on how to use the features of the application.
+              </p>
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    Throughout the application you will find direct links to this user guide under the information button.
+      
+                    Many icons, buttons and text fields will also show extra information if you hover the mouse pointer over them.
+                  </span>
+                  <span class="column is-narrow icon">
+                    <button class="button is-link"><span class="icon"><fa-icon icon="circle-info"></fa-icon></span></button>
+                  </span>
+                </span>
+              </p>
+              <p i18n>
+                By default, the application is pre-loaded with a few example experiments and facilities, which represent the type of work that can be done in a solar cell pilot line.
+      
+                These examples can be freely altered or removed.
+              </p>
+              <p i18n>
+                For some of the features of the app, it is important to understand that the software can run in either the frontend or the backend.
+      
+                The website that is running on a computer of a user is what we call the frontend,
+                while the software that is running on the server is called the backend.
+      
+                The frontend provides the user interface while the backend does most of the heavy lifting with
+                regards to things like user authentication and automated schedule creation.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="user_profiles">
+            <div class="message-header">
+              {{extrafields.profiles}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    During the registration process a new user will have entered a user tag.
+      
+                    Each user tag is unique in a case-insensitive manner, so it uniquely identifies all users.
+      
+                    If desired, it is possible to submit a full name and a photo on the profile settings page.
+                  </span>
+                  <span class="column is-narrow"><button class="button is-link" routerLink="/profile-settings/.">
+                    <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span></button></span>
+                  </span>
+              </p>
+      
+              <p i18n>
+                The application supports three types of user types: regular user, controller and administrator.
+      
+                When there is a requirement for higher access rights it is indicated in the page header title.
+      
+                When processing a request from a user, the backend server checks both the authentication and the user type and will disallow any inadequate requests.
+      
+                In addition, the frontend also automatically disables functions in case the user does not have the required access rights.
+              </p>
+      
+              <p i18n>
+                Login credentials remain valid for a fixed period of time after logging in, after which the user will be transferred to the login page.
+      
+                To prevent any unwelcome surprises, the menu bar has a timer to show how much time is left for the login credentials.
+      
+                The credentials remain valid even after restarting the browser program, provided that the browser history is not erased.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="messaging">
+            <div class="message-header">
+              {{extrafields.messages}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    Users can send and receive messages on the main landing page.
+      
+                    The frontend automatically checks for new messages every few minutes, provided that the site is actively being used.
+      
+                    A regular user can send one message at a time using the user tag of the intended recipient.
+      
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    Administrators can send a message to individual users or to all users at the same time from the profile administration page.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/profile-administration/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.workload}}
+            </div>
+            <div class="message-body">
+              <p i18n>
+                Saving data can be done using the appropriate buttons.
+      
+                These actions trigger a message coming from the backend that describes the success or failure of the operation.
+      
+                On many pages there is also a refresh button to reload the data from the backend, if desired.
+      
+                Most save and refresh buttons within the application have a time-out feature, which limits the frequency with which the action can be executed.
+      
+                It helps to avoid any unnecessary workload on the backend server, which in turns helps to retain the quick responsiveness of the application.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="internationalization">
+            <div class="message-header">
+              {{extrafields.intern}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    Administrators can select a timezone on the global settings page, which is used by the frontend for all users.
+      
+                    The frontend timezone for users is set during login, so any change will only affect users when the login again.
+      
+                    In the backend the timezone is always UTC standard time, so changing the timezone in the frontend can be done at any time, without affecting the stored data.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/global-settings/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+              <p i18n>
+                Administrators can also choose a date and time format (12 hour clock and 24 hour clock).
+      
+                The format of date input fields are not affected by this setting and will depend on browser settings of the user.
+              </p>
+              <p i18n>
+                Automated schedule creation is done using the frontend timezone, but schedule items are stored in the database in UTC time.
+      
+                Changing the timezone will therefore not affect an existing schedule.
+              </p>
+              <p i18n>
+                The application has support for several languages, which can be chosen by selecting the appropriate browser path. For English the correct path is '/en'.
+      
+                For support of other languages it is recommended to use the translation service which is built into most browsers.
+              </p>
+            </div>
+          </article>    
+        </div>
+    </div>    
+}
+
+@if(chapter == 1) {
+
+    <div class="p-4">
+        <div class="content">
+          <h3>{{navfields.experiments}}</h3>
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.intro}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    One of the main purposes of Azura is to allow users to create, edit and execute experiment sheets.
+      
+                    An experiment can be created on the new experiment sheet page.
+      
+                    To do so, the user needs to select a prefix, which helps to differentiate between different types of sheets.
+      
+                    For example, a 'T' prefix could be used to refer to templates, that users can copy and adapt for their experiments.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/experiments/new-sheet/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    Administrators can decide to restrict access to particular types of experiment sheets for any individual user,
+                    by selecting prefix values that the user should have access to.
+      
+                    Any change in these settings only take effect after the user logs in again.
+      
+                    Users can see their restrictions on their profile settings page.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/profile-settings/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.overview}}
+            </div>
+            <div class="message-body">
+              <p i18n>
+                On all experiment pages there is a menu at the top with several functionalities, such as a printing function.
+      
+                The edit mode button toggles between normal mode and edit mode.
+      
+                Edit mode can be used for drafting experiment sheets, while normal mode can be used to view and execute experiment steps.
+      
+                On smaller screens, edit mode is not accessible.
+              </p>
+              <p i18n>
+                An experiment sheet is separated into the following sections. Each section has a separate function to save data.
+              </p>
+              <dl>
+                <dt>{{extrafields.header_s}}</dt>
+                <dd i18n>A collection of settings such as the title and budget code</dd>
+                <dt>{{extrafields.groups_s}}</dt>
+                <dd i18n>A list of experiment groups and material types</dd>
+                <dt>{{extrafields.steps_s}}</dt>
+                <dd i18n>A list of experiment steps that are to be executed</dd>
+              </dl>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.header}}
+            </div>
+            <div class="message-body">
+              <p>
+                Each header has several fields, some of which can be edited when in edit mode.
+      
+                Fields that exist for informational purposes are:
+              </p>
+              <dl>
+                <dt>{{headerfields.title}}</dt>
+                <dd i18n>A text field that can be used for search purposes</dd>
+                <dt>{{headerfields.budget}}</dt>
+                <dd i18n>A text field that can be used for budgeting purposes</dd>
+                <dt>{{headerfields.others}}</dt>
+                <dd i18n>A text field that can specify any experiment collaborators</dd>
+                <dt>{{headerfields.completion}}</dt>
+                <dd i18n>A date field that could be used for performance metrics; to see whether experiments are executed in a timely manner</dd>
+                <dt>{{headerfields.description}}</dt>
+                <dd i18n>A text field to describe the purpose of the experiment</dd>
+                <dt>{{headerfields.files}}</dt>
+                <dd i18n>Links to files on a file server</dd>
+              </dl>
+      
+              <i>{{headerfields.state}}</i><br />
+              <p i18n>
+                The experiment state needs to be in draft mode to enable editing of the experiment groups and experiment steps.
+      
+                Changing the state to active mode enables the experiment execution function and makes the experiment available to the schedule creation function.
+      
+                The time and date of the activation is stored, so that experiments can be scheduled in the order of their activation date.
+      
+                Changing any other field within the header does not affect the activation date.
+      
+                Setting the state to completed or discontinued disables edit mode and disables the experiment execution function.
+      
+                The experiment will no longer be available to the schedule creation function.
+              </p>
+      
+              <i>{{headerfields.priority}}</i><br />
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    A user can request a low or a high priority for an experiment by changing the priority field.
+      
+                    A high priority means that it will appear in a higher position on the create schedule page.
+      
+                    However, the actual order in which the experiments are put into the schedule is at the discretion of whoever makes the schedule.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/schedules/create-schedule/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+      
+              <i>{{headerfields.earliest}}</i><br />
+              <p i18n>
+                To delay the start of an experiment, a user can set the earliest start date.
+      
+                The field is checked during each schedule update, so it can be used to delay the first step of an experiment,
+                but it can also be used for other steps during the course of an experiment.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.groups}}
+            </div>
+            <div class="message-body">
+              <p i18n>
+                In this section, experiment groups can be added and defined.
+      
+                Each group has a label to identify the group and it also automatically gets a group number.
+      
+                The group number is used to enable group selection methods such as 'all odd numbered groups'.
+      
+                The maximum number of groups is 53.
+              </p>
+              <p i18n>
+                When deleting a group, users first get a warning that deleting a group resets the group selection of any unfinished steps to 'None selected'.
+      
+                This reset is required because deletion of a group can otherwise affect existing group selections for those experiment steps.
+      
+                It is also possible to hide a group by setting the amount of material to zero.
+      
+                Hidden groups keep their group number and therefore still affect the group numbering.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.steps}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    An experiment step is always made using a recipe and each recipe is tied to a particular category.
+      
+                    An overview of all available categories and recipes can be found on the facilities overview page.
+      
+                    Facilities can be defined by a user with controller access rights.
+      
+                    When a user adds a experiment step, the predefined recipe is copied.
+      
+                    A change to a recipe therefore does not affect any experiment step that has already been created.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/facilities/facilities-overview/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+      
+              <i>{{extrafields.draft}}</i><br />
+              <p i18n>
+                In draft mode, steps can be added using the menu.
+      
+                As a first step, the user needs to select a category from the menu.
+      
+                If the selected category has subcategories then the list of subcategories will appear in the same selection menu.
+      
+                Any recipes associated with the selected category will appear in the recipe selection menu.
+      
+                After selecting a recipe, an experiment step can be added.
+      
+                There is a reset button to go back to the root category.
+      
+                The maximum number of steps in one experiment is 128.
+              </p>
+              <p i18n>
+                Depending on how the recipe was defined, several options can appear for a newly added step:
+              </p>
+      
+              <table class="table">
+                <tr>
+                  <td><fa-icon icon="gear"></fa-icon></td>
+                  <td i18n>Equipment function</td>
+                  <td i18n>Enable the function to get equipment in the schedule to perform the experiment step</td>
+                </tr>
+                <tr>
+                  <td><fa-icon icon="helmet-safety"></fa-icon></td>
+                  <td i18n>Operator function</td>
+                  <td i18n>Enable the function to get operators in the schedule to perform the experiment step</td>
+                </tr>
+                <tr>
+                  <td><fa-icon icon="list-ol"></fa-icon></td>
+                  <td i18n>Dependency function</td>
+                  <td i18n>Enable the function on steps to allow them to start simultaneously</td>
+                </tr>
+                <tr>
+                  <td><fa-icon icon="link"></fa-icon></td>
+                  <td i18n>Chain function</td>
+                  <td i18n>Enable the function to indicate that a step can only start if the next step can follow immediately after</td>
+                </tr>
+                <tr>
+                  <td><fa-icon icon="clock"></fa-icon></td>
+                  <td i18n>Duration change function</td>
+                  <td i18n>Change the value to increase or decrease the duration of the experiment step</td>
+                </tr>
+                <tr>
+                  <td><fa-icon icon="tags"></fa-icon></td>
+                  <td i18n>Group selection function</td>
+                  <td i18n>Select a method for selecting groups</td>
+                </tr>
+                <tr>
+                  <td><fa-icon icon="pen"></fa-icon></td>
+                  <td i18n>Customization function</td>
+                  <td i18n>Additional parameters that can be set by the user</td>
+                </tr>
+              </table>
+      
+              <i i18n>Step dependency</i><br />
+              <p i18n>
+                Enabling the dependency function on steps means that the user wants to allow those steps to start at the same time,
+                instead of one after the other.
+      
+                To illustrate the function, let us take four steps where steps 2 and 3 having the dependency function enabled.
+      
+                In that situation step 2 and 3 will wait for step 1 and they are then both ready to start.
+      
+                That means that they can both be put into the schedule at the same time, provided that the required facilities are available.
+      
+                In this example, step 4 will wait for both step 2 and 3 to finish.
+              </p>
+      
+              <i i18n>Step chaining</i><br />
+              <p i18n>
+                Enabling the chain function means that a step should only start if the next step can follow immediately after.
+      
+                If there are no facilities available for the next step then the step should not start.
+      
+                In this way, also multiple step can be chained together.
+      
+                The chain function can only be active when the schedule creation settings use a strict priority policy.
+              </p>
+      
+              <p i18n>
+                The dependency and chaining functionalities cannot both be active. Enabling one will disable the other.
+              </p>
+      
+              <i i18n>Step duration</i><br />
+              <p i18n>
+                In normal mode, each step will show the amount of material that was selected and the calculated experiment step duration.
+      
+                The duration will depend on the recipe settings, the amount of material and the duration change function.
+      
+                A step duration of 00:00 is regarded as lasting infinitely long (&#8734;), which means that the step will not be put into the schedule.
+      
+                Steps that have a duration but do not require any facilities will be planned in as a wait step.
+              </p>
+      
+              <i i18n>Active mode</i><br />
+              <p i18n>
+                When the experiment is placed into an active state then the experiment sheet can be executed using the start and stop buttons.
+      
+                Any user can start and stop a step.
+      
+                When starting or stopping a step, the time and date and the user tag of the user who performed the action are saved in the database.
+      
+                Azura is designed in such a way that a stopped step can no longer be modified in any way.
+      
+                To that end, also the experiment groups that were used for the experiment step are saved when a step is stopped.
+      
+                Any subsequent changes to the groups will therefore not affect any step which has already been executed.
+              </p>
+      
+              <i i18n>Notes</i><br />
+              <p i18n>
+                Notes can be added by any user, as long as the step has not been stopped.
+      
+                They can for example be used to mention a deviation that occurred during the execution of the experiment step.
+      
+                Notes can be deleted by clicking on the user tag.
+      
+                The author of the note and the owner of the experiment sheet are allowed to do such a deletion.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.delete}}
+            </div>
+            <div class="message-body">
+              <p i18n>
+                An experiment sheet is always owned by one user.
+      
+                The owner is the only user that is allowed to edit an experiment sheet.
+      
+                A user can re-assign ownership to another user, provided that the other user has the correct access rights.
+      
+                Users with controller access rights can re-assign ownership even if they are not the current owner.
+      
+                The controller will also need to have access rights to the prefix used.
+              </p>
+              <p i18n>
+                Experiment sheets can be deleted using the menu.
+      
+                It can be done by the owner of the experiment sheet or by a user with controller access rights.
+      
+                Upon deleteion, all information related to the experiment, including groups and schedule information,
+                will be removed from the database.
+      
+                Deletion is disallowed when the experiment has any experiment steps which have been executed.
+              </p>
+            </div>
+          </article>
+        </div>
+    </div>    
+
+}
+
+@if(chapter == 2) {
+    <div class="p-4">
+        <div class="content">
+          <h3>{{navfields.schedules}}</h3>
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.intro}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    Azura has both a manual and an automated schedule function to organize the use of facilities.
+      
+                    The automated function can gather all the active experiment sheets and make a schedule for all unprocessed steps within these experiments.
+      
+                    The current schedule can be accessed on the live schedule page.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/schedules/schedule/view/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="schedule_view">
+            <div class="message-header">
+              {{extrafields.nav}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    There are three modes which are meant for viewing the schedule, adding schedule items and editing the schedule.
+      
+                    Each mode has a navigation menu to select the time period that is in view.
+      
+                    When using a computer mouse, there is a short-cut to increase or decrease the time period in view.
+      
+                    For this short-cut, move the mouse pointer to an area within the schedule, keep the left mouse button pressed down
+                    and then scroll the mouse wheel up or down.
+      
+                    The mouse pointer will change to an arrow symbol to indicate that the function is active.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link">
+                      <span class="icon"><fa-icon icon="arrows-left-right"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    There is a button in the menu with a square symbol that switches to a full-screen mode.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link">
+                      <span class="icon"><fa-icon icon="expand"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.view}} <span class="icon is-small"><fa-icon icon="calendar"></fa-icon></span>
+            </div>
+            <div class="message-body">
+              <p i18n>
+                In view mode, users can see the current schedule and click on a facility item to get a list of schedule items.
+      
+                Clicking on schedule items brings the user to the associated experiment sheet.
+      
+                When in view mode, the page automatically refreshes every few minutes to get the latest schedule information.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="schedule_add">
+            <div class="message-header">
+              {{extrafields.add}} <span class="icon is-small"><fa-icon icon="calendar-plus"></fa-icon></span>
+            </div>
+            <div class="message-body">
+              <p i18n>
+                A schedule item can be made manually when in add mode.
+      
+                Users can click on the schedule to select a free time slot.
+      
+                It is required to select an experiment sheet and an experiment step that is associated with the schedule item.
+      
+                Schedule items that were booked manually in this way are marked with a user icon
+                (<fa-icon icon="user" class="is-size-7"></fa-icon>).
+              </p>
+              <p i18n>
+                Users with controller access rights have an additional option to decide between making a user booking or not.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="schedule_edit">
+            <div class="message-header">
+              {{extrafields.edit}} <span class="icon is-small"><fa-icon icon="calendar-minus"></fa-icon></span>
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    In edit mode it is possible to edit and delete items.
+      
+                    Editing an item can be done by clicking on the item, which opens an editing dialog.
+      
+                    Items with an arrow symbol can also be dragged to change the date and time of the item.
+      
+                    Items that can be deleted also have a button for deletion.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link">
+                      <span class="icon"><fa-icon icon="arrows-left-right"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+              <p i18n>
+                Regular users can edit or delete items that they created manually.
+      
+                Users with controller access rights can edit or delete any schedule item.
+      
+                With these access rights it is also possible to open a menu for deleting multiple schedule items.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="automatic_scheduling">
+            <div class="message-header">
+              {{extrafields.auto}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    The automated schedule function resides on the create schedule page.
+      
+                    THere it is possible to select experiments, choose schedule settings and start the schedule creation process.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/schedules/create-schedule/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+              <p i18n>
+                Automated schedule creation is done in the timezone that was set in the global settings, but schedule items are stored in the database in UTC time.
+      
+                Changing the timezone global setting will therefore not affect an existing schedule.
+              </p>
+      
+              <i i18n>Experiment list</i><br />
+              <p i18n>
+                On the left is a list of active and incomplete experiments that are available.
+      
+                The presented list is sorted, first by the priority and then by activation date.
+      
+                The experiments can be copied in the given order to the priority list and sorted into a preferred order.
+              </p>
+      
+              <i i18n>Priority list</i><br />
+              <p i18n>
+                The priority list represents the experiments that are selected for the automated schedule function and the desired order.
+      
+                The priority list is stored and re-used for future updates.
+      
+                Experiments that are no longer active or have become complete are automatically removed.
+              </p>
+      
+              <i i18n>Replace existing schedules</i><br />
+              <p i18n>
+                If the replace existing option is enabled the automated schedule function will check whether experiments in the priority list are in the schedule.
+      
+                If so, then it will remove any pre-existing items and make a new schedule for the incompleted experiment steps.
+      
+                When the option is disabled then only those experiments that are not yet present in the schedule will be added to the schedule.
+              </p>
+      
+              <i i18n>Strict priority policy</i><br />
+              <p i18n>
+                Enabling a strict priority policy indicates that that the first experiment in the priority list
+                should be completely entered into the schedule before continuing with the next experiment in the list.
+      
+                If the policy is disabled then any available work item will be put into the schedule, starting with the
+                first experiment in the priority list.
+      
+                Disabling the policy can give a higher utilization of the available facilities.
+      
+                The function needs to be enabled to enable the experiment step chaining function.
+              </p>
+      
+              <i i18n>Daily business hours</i><br />
+              <p i18n>
+                Setting the daily business hours allows users to see the schedule for those hours only.
+      
+                Secondly, it is possible to block all facilities outside of these business hours when creating a schedule.
+      
+                For a 24-hour operation the business hour start and stop time can be set to '00:00'.
+              </p>
+              <p i18n>
+                The schedule period and week days to schedule for can be selected.
+      
+                A schedule period of 1 day means that the schedule will be made until the end of the day.
+              </p>
+              <p i18n>
+                By default, the schedule creation function will immediately, but another time and date can also be selected.
+              </p>
+      
+              <i i18n>Start and stop</i><br />
+              <p i18n>
+                The schedul creation function runs as an independent process on the backend server.
+      
+                For that reason, there is a function to send a stop signal.
+      
+                Creating a schedule for a few experiments normally takes only a few seconds.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="automatic_update">
+            <div class="message-header">
+              {{extrafields.updates}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    On the automated updates page it is possible to execute a single schedule
+                    update and to enable a function that executes an update on a daily basis.
+      
+                    The update function checks the schedule for experiments that are behind of the schedule and
+                    re-schedules those experiments.
+      
+                    It does not include user bookings in this procedure.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/schedules/automated-updates/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+              <p i18n>
+                A time of day and week days can be selected to run the recurring update function.
+      
+                Items older than a selected amount of days will be deleted by the recurring update function, including
+                user bookings.
+              </p>
+              <p i18n>
+                It is possible to a different date and time to start the update.
+      
+                Selecting another time means that the update will compare the current state of the experiments with the schedule at the
+                selected date and time.
+              </p>
+              <p i18n>
+                An update will re-schedule experiments in accordance with the stored priority list.
+      
+                Any experiments which are not present in the priority list will be added after the priority list experiments.
+      
+                These experiments are sorted in order of the priority set by the experiment sheet owner.
+              </p>
+              <p i18n>
+                Changes in the settings for a recurring update are not implemented immediately.
+      
+                The settings are automatically checked a few times a day and then implemented.
+              </p>
+              <p i18n>
+                As a very rare occurrence, it is possible that the backend server was down temporarily at a time when the automatic update was
+                supposed to happen.
+      
+                In that case, the scheduler will do the update that was planned for that day when the server starts up again.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.logbook}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    On the event logbook page all users can check the history of schedule updates.
+      
+                    Events are created when any experiments are added to the schedule or are re-scheduled through an automatic update.
+      
+                    Manual actions and automatic updates that did not result in any changes are not recorded.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/schedules/event-log/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+            </div>
+          </article>
+      
+        </div>
+    </div>    
+}
+
+@if(chapter == 3) {
+    <div class="p-4">
+        <div class="content">
+          <h3>{{navfields.resources}}</h3>
+          <article class="message">
+            <div class="message-header">
+              {{extrafields.intro}}
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    Facilities are organized into categories and subcategories.
+      
+                    A wet chemical category could for example have subcategories for etching steps and and for cleaning steps.
+      
+                    Each category can have a set of recipes, which in this example could be a set of etching and cleaning steps.
+      
+                    Furthermore, it is possible to define equipment and operators and make them qualified to execute any recipe within
+                    a set of selected categories.
+      
+                    A full view of the category tree, along with the associated recipes, equipment and operators is available on the facilities overview page.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/facilities/facilities-overview/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="categories">
+            <div class="message-header" i18n>
+              Categories
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    Categories can be added and defined on the categories and recipes page.
+      
+                    The page shows a tree-like view, starting with the top categories.
+      
+                    With the subcategories button the page enters a tree branch and shows the defined subcategories within it.
+      
+                    Clicking the reset button returns the view to the root of the tree.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/facilities/categories-recipes/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+              <p i18n>
+                For any category it is possible to enable or disable functions that are applied in recipes, such as the possibility to add equipment.
+      
+                Disabling a function within a category means that a user who adds an experiment step using a recipe within that category
+                will not see the function and be unable to activate it.
+      
+                Subcategories are not affected when a function is disabled.
+              </p>
+              <p i18n>
+                Deleting a category automatically deletes any associated subcategories, recipes and qualifications.
+      
+                Schedule items that were based on such qualifications are not automatically removed.
+      
+                Categories can also be de-activated.
+      
+                A de-activated category or any of its subcategories will no longer be available for making a new experiment step.
+      
+                Automated schedule creation will also stop using any of the associated facilities.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="recipes">
+            <div class="message-header" i18n>
+              Recipes
+            </div>
+            <div class="message-body">
+              <p i18n>
+                Recipes can also be added and defined on the categories and recipes page.
+      
+                Recipes serve as a template for experiment steps.
+      
+                One of the main functions of a recipe is to enable the calculation of a step duration, which is used to make a schedule.
+      
+                To that end, a recipe encompasses a few settings, such as a fixed time duration.
+      
+                These settings cannot be altered when making an experiment sheet.
+      
+                Recipes can be deleted or de-activated.
+              </p>
+              <p i18n>
+                <i>Custom settings</i><br />
+                It is possible to define a number of custom settings and give them a default value.
+      
+                A user who has added a experiment step will be able to change these values in the experiment sheet.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header" i18n>
+              Wait and pause recipes
+            </div>
+            <div class="message-body">
+              <p i18n>
+                It is recommended to make a separate category for wait and pause recipes.
+      
+                For this category most of the category functions such as equipment selection need to be disabled.
+      
+                A wait recipe should have a fixed time duration in the recipe.
+      
+                A pause recipe should have a fixed duration of 00:00.
+      
+                An experiment that is ready for a pause step will not be put into the schedule until the the pause step has been executed.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="samples">
+            <div class="message-header" i18n>
+              Materials
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    On the materials page it is possible to define material types that are to be used in experiments.
+      
+                    Experiment sheet owners can select one of these types when defining experiment groups.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" routerLink="/facilities/materials/.">
+                      <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="tools_operators">
+            <div class="message-header" i18n>
+              Equipment and operators
+            </div>
+            <div class="message-body">
+              <p i18n>
+                Equipment and operators can be defined on their respective pages.
+      
+                It is possible to limit the daily availability, by setting a daily start and stop
+                time and by selecting days of the week on which the facility is available.
+              </p>
+              <p i18n>
+                There is currently a maximum amount of up to 53 pieces of equipment and 53 operators.
+      
+                Equipment items and operators can be deleted and they can be de-activated.
+      
+                Performing a deletion will also result in the removal any associated qualifications and schedule items.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message" id="qualifications">
+            <div class="message-header" i18n>
+              Qualifications
+            </div>
+            <div class="message-body">
+              <p i18n>
+                A qualification indicates whether a particular piece of equipment is capable of performing an experiment step that is associated
+                with a particular category.
+      
+                Quaifications can be defined on the qualifications page.
+      
+                The page gives a tree-like view, similar to the categories page.
+      
+                If a particular item is qualified for a particular category then that also means that the item is qualified for any subcategories.
+              </p>
+            </div>
+          </article>
+      
+          <article class="message">
+            <div class="message-header" i18n>
+              Irregular availability and maintenance
+            </div>
+            <div class="message-body">
+              <p i18n>
+                When an item is unavailable unexpectedly, then it needs to blocked to be able to continue creating schedules in a good way.
+      
+                To do this, we recommend to manually create schedule items.
+      
+                Subsequently, the scheduler can be used to create a new schedule, which will takes the changes into account.
+      
+                To be able to track such events we recommend to dedicate one prefix to it.
+      
+                The manually created schedule items can then refer to experiment sheets with that prefix.
+      
+                The experiment sheets themselves can contain a 'wait or a 'pause' step, which can be started and stopped like any other experiment sheet.
+      
+                In this way, all such events are stored in the database for tracking purposes.
+              </p>
+            </div>
+          </article>
+        </div>
+    </div>    
+}
+
+@if(chapter == 4) {
+    <div class="p-4">
+        <div class="content">
+          <h3 i18n>Data export and reporting</h3>
+          <article class="message">
+            <div class="message-header" i18n>
+              Experiment sheets
+            </div>
+            <div class="message-body">
+              <p i18n>
+                Experiment sheets can be exported using the menu at the top of an experiment sheet page. The exported file has a CSV format.
+      
+                Experiment sheets were designed to be printable, which can be done using the same menu. It is recommended to use a landscape page orientation
+                when printing an experiment sheet.
+              </p>
+            </div>
+          </article>
+
+          <article class="message">
+            <div class="message-header" i18n>
+              Schedules
+            </div>
+            <div class="message-body">
+              <p>
+                <span class="columns">
+                  <span class="column" i18n>
+                    It is possible to make a connection batween the Azura schedule and other calendar software, such as Google Calendar and Microsoft Outlook.
+                    The calendar software needs to support the iCalendar format.
+                    Any schedule changes made in other software do not affect the schedule in Azura.
+    
+                    To enable the connection, an administrator needs to set a password on the global settings page. Subsequently, users can connect their calendar
+                    software to the schedule with the URL given below.
+                  </span>
+                  <span class="column is-narrow">
+                    <button class="button is-link" tooltip="{{buttonfields.copy}}" placement="bottom" (click)="copyURL()">
+                      <span class="icon is-small"><fa-icon icon="copy"></fa-icon></span>
+                    </button>
+                  </span>
+                </span>
+              </p>
+              <code>{{getFeedURL()}}</code> 
+
+            </div>
+          </article>          
+      
+          <article class="message" id="reporting">
+            <div class="message-header" i18n>
+              Reporting
+            </div>
+            <div class="message-body">
+              <p i18n>
+                On the data reporting page it is possible to generate a utilization report that contains all executed experiment steps for a selected period.
+      
+                The detailed information that need to be included in the report can be selected as well.
+              </p>
+              <p i18n>
+                The generated report will include all executed experiment steps without any alteration.
+      
+                This is because Azura was designed to make any alteration or deletion of executed experiment steps impossible.
+            </div>
+          </article>
+      
+          <article class="message" id="backups">
+            <div class="message-header" i18n>
+              Backups
+            </div>
+            <div class="message-body">
+              <p i18n>
+                The Azura cloud service includes automatic daily backups of the whole server.
+      
+                Such backups can be used in case of server-wide errors, which are extremely rare.
+      
+                In addition to these automatic backups, customers can also make backups by themselves.
+              </p>
+              <p i18n>
+                Azura has functions for making internal backups, which are stored on the Azura server itself.
+      
+                An internal backup can be used to restore an earlier state of being.
+      
+                Restoring a backup can affect other things, such as existing schedule items, because
+                the information in the backup is linked to these objects within the database.
+      
+                Adequate warnings will be given when trying to start a backup restore operation.
+              </p>
+              <p i18n>
+                Azura also has functions for making external backups, which can be downloaded and uploaded to the Azura server.
+      
+                An external backup can be used to restore an earlier state of being or to transport data
+                from one Azura server to another.
+      
+                External backups are made on the server by copying an internal backup and encrypting it.
+      
+                Subsequently, the encrypted file can be downloaded, uploaded and used to restore the backup.
+              </p>
+            </div>
+          </article>
+      
+        </div>
+    </div>       
+}   
+    
+</div>

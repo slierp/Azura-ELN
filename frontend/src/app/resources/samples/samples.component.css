@@ -1,0 +1,15 @@
+td.border-bottom {
+    border-bottom: 1px solid gray;
+}
+
+td.border-right {
+    border-right: 1px solid gray;
+}
+
+td.border-left {
+    border-left: 1px solid gray;
+}
+
+td.no-border {
+    border-bottom: 0px solid gray;
+}

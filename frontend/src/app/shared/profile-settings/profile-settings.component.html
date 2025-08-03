@@ -1,0 +1,172 @@
+<div class="window-max-width has-background-dark has-text-light">
+    <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>      
+    
+    @if(api_response) {
+        <section class="p-2">
+      
+            <div class="level m-1 p-1">
+              <div class="level-left">
+                <div class="level-item">
+                  <p class="menu-label is-size-5 m-0">{{extrafields.information}}</p>
+                </div>
+                @if(!read_success) {
+                  <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+                }                
+              </div>
+        
+              <div class="level-right">             
+                <div class="buttons level-item">
+                  <button routerLink="/user-guide/general/." fragment="user_profiles" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+                    <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+        
+            <div class="pl-4 pr-4 pb-2 table-container">
+        
+              <table class="table is-fullwidth">
+                <thead>
+                  <tr>
+                    <th class="is-narrow"><span tooltip="{{tooltips.tag}}" placement="top"><fa-icon icon="user-tag" size="lg"></fa-icon></span></th>
+                    <th class="is-narrow"><span tooltip="{{tooltips.last}}" placement="top"><fa-icon icon="user-clock" size="lg"></fa-icon></span></th>
+                    <th class="is-narrow"><span tooltip="{{tooltips.restrict}}" placement="top"><fa-icon icon="user-lock" size="lg"></fa-icon></span></th>
+                    <th class="is-narrow"><span tooltip="{{tooltips.staff}}" placement="top"><fa-icon icon="user-gear" size="lg"></fa-icon></span></th>
+                    <th class="is-narrow"><span tooltip="{{tooltips.admin}}" placement="top"><fa-icon icon="user-gear" flip="horizontal" size="lg"></fa-icon></span></th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>{{profile.name}}</td>
+                    <td class="nowrap">{{convertDateTime(profile.last_login)}}</td>
+                    <td class="has-text-centered">
+                        @if(profile.restrict_access) { {{printRunsheetAccess()}} }
+                        @else {<fa-icon icon="xmark"></fa-icon>}
+                    </td>
+                    <td class="has-text-centered">
+                        @if(profile.is_staff) {<fa-icon icon="check"></fa-icon>}
+                        @else {<fa-icon icon="xmark"></fa-icon>}                        
+                    </td>
+                    <td class="has-text-centered">
+                        @if(profile.is_superuser) {<fa-icon icon="check"></fa-icon>}
+                        @else {<fa-icon icon="xmark"></fa-icon>}                          
+                    </td>
+                    <td></td>
+                  </tr>
+                </tbody>
+              </table>
+        
+            </div>
+        
+        </section>
+        
+        <hr class="m-0 p-0 has-background-grey-lighter noprint" />
+        
+        <section class="p-2">
+        
+            <div class="level m-1 p-1">
+              <div class="level-left">
+                <div class="level-item">
+                  <p class="menu-label is-size-5 m-0">{{extrafields.settings}}</p>
+                </div>
+              </div>
+        
+              <div class="level-right">
+                @if(save_success) {
+                  <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+                }
+      
+                @if(save_fail) {
+                  <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+                }   
+                
+                @if(profile.is_superuser) {
+                  <div class="buttons level-item">
+                    <button (click)="resendTokenSubmit()" class="button is-link" tooltip="{{tooltips.token}}" placement="left">
+                      <span class="icon is-small"><fa-icon icon="wand-magic-sparkles"></fa-icon></span>
+                    </button>                     
+                  </div>                           
+                }                
+              </div>
+            </div>
+        
+            <div class="pl-4 pr-4 pb-2">
+        
+              @if(firstNameForm) {
+                <form [formGroup]="firstNameForm" (submit)="updateFirstName()" action="" class="pb-2">
+                  <label class="label">{{extrafields.first}}</label>
+                  <div class="field has-addons">
+          
+                    <div class="control">
+                      <input formControlName="first_name" class="input is-link" type="text" placeholder="{{profile.first_name}}" maxlength="25">
+                    </div>
+                    <div class="control">
+                      @if(!saving) {
+                          <button class="button is-link" tooltip="{{buttonfields.save}}" placement="right">
+                              <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                          </button>                        
+                      }
+                      @else {
+                          <a class="button is-link is-loading">
+                              <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                          </a>                        
+                      }        
+                    </div>
+                  </div>
+                </form>
+              }
+        
+              @if(lastNameForm) {
+                <form [formGroup]="lastNameForm" (submit)="updateLastName()" action="" class="pb-2">
+                  <label class="label">{{extrafields.last}}</label>
+                  <div class="field has-addons">
+          
+                    <div class="control">
+                      <input formControlName="last_name" class="input is-link" type="text" placeholder="{{profile.last_name}}" maxlength="25">
+                    </div>
+                    <div class="control">
+                      @if(!saving) {
+                          <button class="button is-link" tooltip="{{buttonfields.save}}" placement="right">
+                              <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                          </button>                        
+                      }
+                      @else {
+                          <a class="button is-link is-loading">
+                              <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                          </a>
+                      }        
+                    </div>
+                  </div>
+                </form>
+              }
+        
+              <div class="pb-2">
+                <label class="label">{{extrafields.picture}} (128x128 px)</label>
+        
+                <input class="file-input is-hidden" type="file" (change)="onFileSelected($event)" #fileUpload>
+        
+                <div class="buttons">
+                    @if(!saving) {
+                        <button class="button is-link" (click)="fileUpload.click()" tooltip="{{buttonfields.upload}}" placement="bottom">
+                            <span class="icon is-small"><fa-icon icon="arrow-up-from-bracket"></fa-icon></span>
+                        </button> 
+                        <button class="button is-link" (click)="deleteProfilePicture()" tooltip="{{buttonfields.delete}}" placement="bottom">
+                            <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                        </button>                                               
+                    }
+                    @else {
+                        <a class="button is-link is-loading">
+                            <span class="icon is-small"><fa-icon icon="arrow-up-from-bracket"></fa-icon></span>
+                        </a>
+            
+                        <a class="button is-link is-loading">
+                            <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                        </a>
+                    }
+                </div>
+              </div>
+            </div>
+        </section>
+    }          
+</div>

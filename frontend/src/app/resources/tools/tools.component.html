@@ -1,0 +1,294 @@
+<div class="window-max-width has-background-dark has-text-light">
+
+<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+      
+<section class="p-2">
+    
+    <div class="level m-1 p-1">
+        <div class="level-left">
+        <div class="level-item">
+            <p class="menu-label is-size-5 m-0">
+            {{extrafields.title}}
+            </p>
+        </div>
+        @if(!read_success) {
+            <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+          }        
+        </div>
+    
+        <div class="level-right">
+            @if(save_success) {
+                <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+              }
+    
+              @if(save_fail) {
+                <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+              }            
+            <div class="buttons level-item">
+            <button routerLink="/user-guide/facilities/." fragment="tools_operators" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+            <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+            </button>
+
+            @if(enable_refresh) {
+            <button class="button is-link" (click)="refresh()" tooltip="{{buttonfields.refresh}}" placement="bottom" [disabled]="disabled">
+                <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+            </button>                
+            }
+            @else {
+            <button class="button is-link is-loading">
+                <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+            </button>
+            }
+
+            @if(!saving) {
+            <button class="button is-link" (click)="editToolFormsSubmit()" tooltip="{{buttonfields.save}}" placement="bottom" [disabled]="disabled"> 
+                <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+            </button>                
+            }
+            @else {
+            <button class="button is-link is-loading">
+                <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+            </button>
+            }
+
+        </div>
+        </div>
+    </div>
+    
+    <div style="display: grid"> {{ '' // dirty hack to get table scrolling to work }}
+    @if(!customization) {
+
+        <div class="pl-4 pr-4 table-container">
+            <table class="table">
+            <thead>
+                <tr>
+                <th class="min-width is-vcentered"><span tooltip="{{tooltips.name}}" placement="bottom">{{extrafields.name}}</span></th>
+                <th class="is-vcentered">{{extrafields.area}}</th>
+                <th class="is-vcentered">{{extrafields.spec}}</th>
+                <th></th>
+                <th class="is-vcentered has-text-centered"><span tooltip="{{tooltips.active}}" placement="bottom"><fa-icon icon="power-off"></fa-icon></span></th>
+                <th class="is-vcentered has-text-centered"><span tooltip="{{tooltips.avail}}" placement="bottom"><fa-icon icon="business-time"></fa-icon></span></th> 
+                <th></th>
+                <th>
+                    <div class="buttons is-right">
+                        @if(hide_inactive) {<button class="button is-dark" (click)="toggleHideInactive()" tooltip="{{tooltips.show}}" placement="top"><fa-icon icon="eye-slash" size="lg"></fa-icon></button>}
+                        @else {<button class="button is-dark" (click)="toggleHideInactive()" tooltip="{{tooltips.hide}}" placement="top"><fa-icon icon="eye" size="lg"></fa-icon></button>}                    
+                    </div>
+                </th>
+                </tr>
+            </thead>
+            <tbody>
+                @for(editToolForm of editToolForms; track $index; let i = $index) {
+                    <tr [formGroup]="editToolForm" [ngClass]="hide_inactive && !active(i) ? 'is-hidden' : ''">
+                        <td class="is-vcentered">{{name(i)}}</td>
+                        <td class="is-vcentered">{{area(i)}}</td>   
+                        <td class="is-vcentered">{{specification(i)}}</td>   
+                        <td></td>
+                        <td class="is-vcentered has-text-centered">
+                            @if(active(i)) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
+                            @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}                                        
+                        </td>                        
+                        <td class="is-vcentered has-text-centered">
+                            @if(availability_set(i)) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
+                            @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}                                                                       
+                        </td>
+                        <td></td>
+                        <td class="is-vcentered is-narrow">
+                            <div class="buttons is-right">
+                            <button class="button is-link" (click)="CustomAvailability(i)" tooltip="{{extrafields.edit}}" placement="left">
+                                <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
+                            </button>
+                            </div>
+                        </td>
+                        </tr>                    
+                }
+
+                @empty {
+                    <tr>
+                        <td colspan="100"><i>{{extrafields.none}}</i></td>
+                    </tr>                    
+                }
+
+                <tr>
+                @if(addToolForm){
+                    <td [formGroup]="addToolForm" class="min-width">
+            
+                        <div class="field has-addons">
+            
+                        <div class="control">        
+                            <input formControlName="name" class="input is-link" type="text" placeholder="{{placeholders.name}}" size="16" maxlength="16">
+                        </div>
+                        <div class="control">
+                            <button class="button is-link" (click)="addToolFormSubmit()" tooltip="{{extrafields.add}}" placement="bottom"
+                                    [disabled]="disabled">
+                            <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+                            </button>
+                        </div>
+                        </div>
+                    </td>
+                }
+                <td colspan="100">
+                </td>
+                </tr>
+            </tbody>
+            </table>
+        </div>        
+    }
+    </div>
+    
+    @if(customization) {
+        <div class="level m-1 p-1">
+            <div class="level-left">
+            <div class="level-item subtitle">
+                {{extrafields.dailyfor}} "{{name(customization_object)}}"
+            </div>
+            </div>
+            <div class="level-right">
+            <div class="buttons level-item">
+                <button class="button is-link" (click)="stopCustomization()" tooltip="{{buttonfields.back}}" placement="bottom">
+                <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>       
+                </button>
+            </div>
+            </div>
+        </div>        
+    }
+
+    @if(customization) {
+        <div [formGroup]="editToolForms[customization_object]">
+
+        <div class="pl-4 pr-4">
+        <div class="field is-horizontal pt-4">
+                <div class="field-label is-normal" tooltip="{{tooltips.active}}" placement="right">
+                    <label class="label">{{extrafields.active}}</label>
+                </div>
+                <div class="field-body">
+                <div class="field">
+                    <div class="control">
+                        <input formControlName="active" type="checkbox" id="active" name="active" class="switch is-rounded is-link" checked="active" (click)="toggle_active(customization_object)">
+                        <label class="label" for="active"></label>                                  
+                    </div>                  
+                </div>
+            </div>
+        </div>             
+        <div class="field is-horizontal pt-4">
+            <div class="field-label is-normal" tooltip="{{tooltips.name}}" placement="right">
+                <label class="label">{{extrafields.name}}</label>
+            </div>
+            <div class="field-body">
+            <div class="field">
+                <div class="control">
+                <input formControlName="name" class="input is-link" type="text" size="64" maxlength="16" placeholder="{{placeholders.name}}">                                    
+                </div>                  
+            </div>
+            </div>
+        </div> 
+        <div class="field is-horizontal pt-4">
+            <div class="field-label is-normal">
+                <label class="label">{{extrafields.area}}</label>
+            </div>
+            <div class="field-body">
+            <div class="field">
+                <div class="control">
+                <input formControlName="area" class="input is-link" type="text" size="64" maxlength="16" placeholder="{{placeholders.area}}">                                    
+                </div>                  
+            </div>
+            </div>
+        </div>   
+        <div class="field is-horizontal pt-4">
+            <div class="field-label is-normal">
+                <label class="label">{{extrafields.spec}}</label>
+            </div>
+            <div class="field-body">
+            <div class="field">
+                <div class="control">
+                <input formControlName="specification" class="input is-link" type="text" size="64" maxlength="64" placeholder="{{placeholders.spec}}">                                    
+                </div>                  
+            </div>
+            </div>
+        </div>   
+        <div class="field is-horizontal pt-4">
+            <div class="field-label is-normal" tooltip="{{tooltips.avail}}" placement="right">
+                <label class="label">{{extrafields.avail}}</label>
+            </div>
+            <div class="field-body">
+            <div class="field">
+                <div class="control">
+                    <input formControlName="availability_set" type="checkbox" id="availability_set" name="availability_set" class="switch is-rounded is-link" checked="availability_set" (click)="toggle_availability_set(customization_object)">
+                    <label class="label" for="availability_set"></label>                                  
+                </div>                  
+            </div>
+        </div>
+        </div>
+        <div class="field is-horizontal pt-4">
+            <div class="field-label is-normal" tooltip="{{tooltips.start}}" placement="right">
+                <label class="label">{{extrafields.start}}</label>
+            </div>
+            <div class="field-body">
+            <div class="field">
+                <div class="control">
+                    <input formControlName="start_time" class="input is-link" type="time" (change)="limitTimeInput()"
+                    min="00:00" max="23:59" required>                            
+                </div>                  
+            </div>
+        </div>
+        </div> 
+        <div class="field is-horizontal pt-4">
+            <div class="field-label is-normal" tooltip="{{tooltips.stop}}" placement="right">
+                <label class="label">{{extrafields.stop}}</label>
+            </div>
+            <div class="field-body">
+            <div class="field">
+                <div class="control">
+                    <input formControlName="end_time" class="input is-link" type="time" (change)="limitTimeInput()"
+                    min="00:00" max="23:59" required>                               
+                </div>                  
+            </div>
+        </div>
+        </div> 
+        <div class="field is-horizontal pt-4">
+            <div class="field-label is-normal" tooltip="{{tooltips.days}}" placement="right">
+                <label class="label">{{extrafields.days}}</label>
+            </div>
+            <div class="field-body">
+            <div class="field">
+                @for(day of day_names; track $index; let j = $index) {
+                    <button tooltip="{{day_names_full[j]}}" placement="bottom" class="button is-small m-1"
+                    [ngClass]="week_days_checkboxes[customization_object][j] ? 'is-link' : ''"
+                    (click)="week_days_checkboxes[customization_object][j] = !week_days_checkboxes[customization_object][j]">
+                    {{day}}
+                    </button>                
+                }             
+            </div>
+        </div>
+        </div>                         
+        <div class="field is-horizontal pt-4">
+            <div class="field-label is-normal">
+                <label class="label">{{extrafields.delete}}</label>
+            </div>
+            <div class="field-body">
+            <div class="field">
+                @if(checkDelete(customization_object)) {
+                    <p class="control">
+                        <button class="button is-link" (click)="askConfirmDelete(customization_object)" tooltip="{{buttonfields.delete}}" placement="bottom" [disabled]="disabled">
+                            <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                        </button>
+                    </p>                        
+                }
+
+                @if(confirm_delete.id == customization_object && confirm_delete.confirm) {
+                    <p class="control">
+                        <button class="button is-danger" (click)="deleteToolFormSubmit(customization_object)"
+                                tooltip="{{buttonfields.confirm}}" placement="bottom" [disabled]="disabled">
+                            <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                        </button>
+                    </p>                        
+                }                  
+            </div>
+        </div>
+        </div>                                             
+        </div> 
+    </div>        
+    }
+    
+</section>      
+</div>

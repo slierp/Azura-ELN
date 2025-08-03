@@ -1,0 +1,130 @@
+<div class="window-max-width has-background-dark has-text-light">
+
+  <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+      
+      <div class="p-2">    
+      
+        <div class="level m-1 p-1">
+          <div class="level-left">
+            <div class="level-item">
+              <p class="menu-label is-size-5 m-0">
+                {{extrafields.report}}
+              </p>
+            </div>
+          </div>
+      
+          <div class="level-right">
+
+            @if(save_success) {
+              <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+            }
+  
+            @if(save_fail) {
+              <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+            }
+
+            <div class="buttons level-item">
+              <button routerLink="/user-guide/export/." fragment="reporting" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+                <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+              </button>
+              @if(!saving) {
+                <button class="button is-link" (click)="submit()" [disabled]="disabled"
+                    tooltip="{{tooltips.generate}}" placement="bottom">
+                    <span class="icon is-small"><fa-icon icon="save"></fa-icon></span>
+                </button>                
+              }
+              @else {
+                <button class="button is-link is-loading">
+                    <span class="icon is-small"><fa-icon icon="save"></fa-icon></span>
+                </button>
+              }
+
+            </div>
+          </div>
+        </div>
+
+        @if(form) {
+        <div [formGroup]="form" class="pl-4 pr-4">
+        <div class="field is-horizontal">
+          <div class="field-label is-normal">
+            <label class="subtitle">{{extrafields.filter}}</label>
+          </div>
+         <div class="field-body">
+         </div>
+        </div>  
+
+        <div class="field is-horizontal">
+          <div class="field-label is-normal" tooltip="{{tooltips.reportperiod}}" placement="right">
+            <label class="label">{{extrafields.selectperiod}}</label>
+          </div>
+         <div class="field-body">
+          <div class="field has-addons">              
+            <div class="select control is-link">
+              <select formControlName="month" required>
+                  @for(item of month_select; track $index;let j = $index) {
+                      <option [ngValue]="j">{{item}}</option>                            
+                  }
+              </select>
+            </div>
+            <div class="select control is-link">
+              <select formControlName="year" required>
+                @for(item of year_select; track $index;let j = $index) {
+                  <option [ngValue]="j">{{item}}</option>                            
+              }    
+              </select>
+            </div>
+          </div>
+         </div>
+        </div>  
+        
+        <div class="field is-horizontal">
+          <div class="field-label is-normal">
+            <label class="subtitle">{{extrafields.output}}</label>
+          </div>
+         <div class="field-body">
+         </div>
+        </div>        
+
+        <div class="field is-horizontal">
+          <div class="field-label is-normal">
+            <label class="label">{{extrafields.fields}}</label>
+          </div>
+         <div class="field-body">
+          <div class="field has-addons">              
+            <div class="control">
+              <label class="radio">
+                <input type="radio" name="include_all" [value]="false" formControlName="include_all" (change)="toggle_items()">
+                {{extrafields.any}}
+              </label>
+              </div>
+              <div class="control pl-4">                    
+              <label class="radio">
+                <input type="radio" name="include_all" [value]="true" formControlName="include_all" (change)="toggle_items()">
+                {{extrafields.all}}
+              </label>
+            </div>   
+          </div>
+         </div>
+        </div>
+
+        <div class="field is-horizontal">
+          <div class="field-label is-normal">
+          </div>
+         <div class="field-body">
+          <div class="field">              
+            <div class="control"><label class="checkbox"><input type="checkbox" formControlName="category">&nbsp;{{extrafields.category}}</label></div>
+            <div class="control"><label class="checkbox"><input type="checkbox" formControlName="recipe">&nbsp;{{extrafields.recipe}}</label></div>
+            <div class="control"><label class="checkbox"><input type="checkbox" formControlName="code">&nbsp;{{extrafields.code}}</label></div>
+            <div class="control"><label class="checkbox"><input type="checkbox" formControlName="author">&nbsp;{{extrafields.author}}</label></div>                       
+            <div class="control"><label class="checkbox"><input type="checkbox" formControlName="title">&nbsp;{{extrafields.title}}</label></div>     
+            <div class="control"><label class="checkbox"><input type="checkbox" formControlName="amount">&nbsp;{{extrafields.amount}}</label></div>     
+            <div class="control"><label class="checkbox"><input type="checkbox" formControlName="duration">&nbsp;{{extrafields.duration}}</label></div>                                                                 
+            <div class="control"><label class="checkbox"><input type="checkbox" formControlName="tool">&nbsp;{{extrafields.tool}}</label></div>     
+            <div class="control"><label class="checkbox"><input type="checkbox" formControlName="operator">&nbsp;{{extrafields.operator}}</label></div>   
+          </div>
+         </div>
+        </div>   
+      </div>     
+      }
+      </div>        
+</div>

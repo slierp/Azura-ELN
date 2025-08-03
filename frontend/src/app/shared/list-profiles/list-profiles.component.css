@@ -1,0 +1,5 @@
+.card {
+    /* Overrides the global value */
+    --bulma-card-color: hsl(0,0%,21%);
+    --bulma-card-background-color: LightGrey;
+  }

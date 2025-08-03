@@ -1,0 +1,275 @@
+from django.utils.http import urlsafe_base64_encode
+from rest_framework import serializers
+from rest_framework.exceptions import APIException
+from .models import User, Globals, Message, BackupInternal, BackupExternal, BackupEventLog
+from django.db.models.functions import Lower
+
+from django.core.mail import EmailMessage
+from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+from .utils import token_generator, email_token_generator
+
+from django.conf import settings
+
+class UserSerializer(serializers.ModelSerializer[User]):
+    # Do not add these; prevents registration
+    date_joined = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
+    last_login = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
+
+    class Meta:
+        model = User
+        fields = ['id', 'name', 'email', 'password', 'last_login', 'is_superuser',
+            'is_staff', 'is_active', 'date_joined',
+            'first_name', 'last_name', 'username', 'email_verified', 'restrict_access',
+            'runsheet_access','otp_base32']
+        extra_kwargs = {
+            'password': {'write_only': True}, # password will not be returned
+            "last_login": {"required": False, "allow_null": True}, # optional fields
+            "is_superuser": {"required": False, "allow_null": True},
+            "is_staff": {"required": False, "allow_null": True},
+            "is_active": {"required": False, "allow_null": True},
+            "email_verified": {"required": False, "allow_null": True},
+            "date_joined": {"required": False, "allow_null": True},
+            "first_name": {"required": False, "allow_null": True},
+            "last_name": {"required": False, "allow_null": True},
+            "username": {"required": False, "allow_null": True},
+            "restrict_access": {"required": False, "allow_null": True},
+            "runsheet_access": {"required": False, "allow_null": True},
+            'otp_base32': {'write_only': True}, # one time password will not be returned
+        }
+        
+    def validate_email(self,value):
+
+        query = User.objects.filter(email__iexact=value).first()
+
+        if not query is None:
+            if not str(query.id) == self.initial_data['id']: # str() conversion due to UUID format
+                raise serializers.ValidationError("Email field must be unique in a case-insensitive way")
+
+        return value
+
+    def validate_name(self,value):
+        query = User.objects.filter(name__iexact=value).first()
+
+        if not query is None:
+            if not str(query.id) == self.initial_data['id']: # str() conversion due to UUID format
+                raise serializers.ValidationError("Name field must be unique in a case-insensitive way")
+
+        return value
+
+    # hash passwords when creating users
+    # also send activation email
+    def create(self, validated_data):
+
+        # test sending email first
+        file = open("shared/html/activation.html", "rt")
+        email_body = file.read()
+        email_subject='Activate account'
+
+        email = EmailMessage(
+            email_subject,
+            email_body,
+            'nobody@azura-eln.com',
+            ['nobody@azura-eln.com'],
+        )
+
+        email.content_subtype = "html" 
+
+        try:
+            email.send()
+        except:
+            raise APIException('Email dispatch failed!')
+
+        # test sending email first
+        file = open("shared/html/verification.html", "rt")
+        email_body = file.read()
+        email_subject='Registration and email address verification'
+
+        email = EmailMessage(
+            email_subject,
+            email_body,
+            'nobody@azura-eln.com',
+            ['nobody@azura-eln.com'],
+        )
+
+        email.content_subtype = "html" 
+
+        try:
+            email.send()
+        except:
+            raise APIException('Email dispatch failed!')
+
+        password = validated_data.pop('password', None)
+        instance = self.Meta.model(**validated_data)
+        if password is not None:
+            instance.set_password(password)
+
+        instance.is_active = False
+        instance.save()
+
+        uidb64 = urlsafe_base64_encode(force_bytes(instance.pk))
+
+        domain = settings.DOMAIN
+        link=reverse('activate', kwargs={'uidb64':uidb64,'token':token_generator.make_token(instance)})
+        activate_url= 'https://' + domain + link
+
+        email_link=reverse('verify', kwargs={'uidb64':uidb64,'token':email_token_generator.make_token(instance)})
+        verify_url= 'https://' + domain + email_link
+
+        email_subject='Activate account'
+
+        file = open("shared/html/activation.html", "rt")
+        email_body = file.read()
+        email_body = email_body.replace('$HOME',settings.HOME)
+        email_body = email_body.replace('$NAME',instance.name)
+        email_body = email_body.replace('$EMAIL',instance.email)
+        email_body = email_body.replace('$URL',activate_url)
+
+        superusers_emails = list(User.objects.filter(is_superuser=True).values_list('email',flat=True))
+
+        email = EmailMessage(
+            email_subject,
+            email_body,
+            settings.DEFAULT_FROM_EMAIL,
+            superusers_emails, #[settings.ADMIN_EMAIL],
+        )
+
+        email.content_subtype = "html" 
+
+        try:
+            email.send()
+        except:
+            raise APIException('Email dispatch failed!!!')
+
+        email_subject='Registration and email address verification'
+
+        file = open("shared/html/verification.html", "rt")
+        email_body = file.read()
+        email_body = email_body.replace('$HOME',settings.HOME)
+        email_body = email_body.replace('$NAME',instance.name)
+        email_body = email_body.replace('$URL',verify_url)
+
+        email = EmailMessage(
+            email_subject,
+            email_body,
+            settings.DEFAULT_FROM_EMAIL,
+            [instance.email],
+        )
+        email.content_subtype = "html"
+
+        try:
+            email.send()       
+        except:
+            pass # still need to send QR code if email fails
+
+        return instance 
+
+class UserBackupSerializer(serializers.ModelSerializer[User]):
+
+    class Meta:
+        model = User
+        fields = '__all__'
+
+class ActiveUserSerializer(serializers.ModelSerializer[User]):
+    date_joined = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")
+
+    class Meta:
+        model = User
+        read_only_fields = ['name','first_name','last_name','date_joined','profile_picture']
+        fields = ['name','first_name','last_name','date_joined','profile_picture']
+
+class GlobalsSerializer(serializers.ModelSerializer[Globals]):
+
+    class Meta:
+        model = Globals
+        fields = '__all__'
+        extra_kwargs = {
+            'ical_password': {'write_only': True}, # password will not be returned
+        }
+
+class MessageSerializer(serializers.ModelSerializer[Message]):
+    date = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")
+
+    class Meta:
+        model = Message
+        read_only_fields = ['date']
+        fields = '__all__'
+
+class SingleUserSerializer(serializers.ModelSerializer[User]):
+    last_login = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")
+
+    class Meta:
+        model = User
+        read_only_fields = ['name','last_login','profile_picture','is_staff','is_superuser',
+                            'restrict_access','runsheet_access']
+        fields = ['name','first_name','last_name','last_login','profile_picture',
+                  'is_staff','is_superuser','restrict_access','runsheet_access']
+
+class ProfilePictureSerializer(serializers.ModelSerializer[User]):
+
+  class Meta:
+        model = User
+        fields = ['profile_picture']
+
+  def validate_profile_picture(self,value):
+
+    if value.size > 64 * 1024:
+        raise serializers.ValidationError("File size is too large! Max 64 kb!")
+
+    # replace filename for user email, but keep same extension
+    #print(self.__dict__)
+    #print(value.__dict__)
+    filename = str(self.instance).replace('@','-at-')
+    value.name = filename + '.' + value.name.rsplit('.', maxsplit=1)[1]
+
+    return value
+
+class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
+  last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M") 
+
+  class Meta:
+        model = BackupInternal
+        fields = '__all__'
+
+  def validate_users(self,value):
+
+    if value.size > 10 * 1024 * 1024:
+        raise serializers.ValidationError("File size is too large! Max 10 Mb!")
+
+    return value
+
+class BackupExternalSerializer(serializers.ModelSerializer[BackupExternal]):
+  last_update = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")    
+
+  class Meta:
+        model = BackupExternal
+        fields = '__all__'
+
+  def validate_backup(self,value):
+
+    if value.size > 50 * 1024 * 1024:
+        raise serializers.ValidationError("File size is too large! Max 50 Mb!")
+
+    return value
+
+class BackupEventLogSerializer(serializers.ModelSerializer[BackupEventLog]):
+    last_event = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
+    
+    class Meta:
+        model = BackupEventLog
+        fields = '__all__'
+
+    def create(self, validated_data):
+
+        # limit number of logged events
+        query = BackupEventLog.objects.count()
+
+        if query > 50:
+            last_events  = BackupEventLog.objects.order_by('-last_event')[:40].values_list('id',flat=True)
+            BackupEventLog.objects.exclude(id__in=list(last_events)).delete()
+
+        instance = self.Meta.model(**validated_data)
+        instance.save()
+
+        return instance

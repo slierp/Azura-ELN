@@ -1,0 +1,7 @@
+td.nowrap, th.nowrap { /* make sure text does not wrap and cause misalignments */
+    white-space: nowrap;
+}
+  
+th.min-width {
+    min-width: 16em;
+}

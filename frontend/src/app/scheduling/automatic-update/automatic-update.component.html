@@ -1,0 +1,238 @@
+<div class="window-max-width has-background-dark has-text-light">
+<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+      
+<div class="m-0 p-2">
+
+    <div class="level m-1 p-1">
+        <div class="level-left">
+        <div class="level-item">
+            <p class="menu-label is-size-5 m-0">
+            {{extrafields.header}}
+            </p>
+        </div>
+        </div>
+        <div class="level-right">
+
+            @if(update_fail || stop_fail) {            
+                <div class="level-item"><div appNotification="{{apiresponses.update_fail}}: {{error}}" notificationType="error"></div></div>
+            }
+
+            @if(update_success) {
+                <div class="level-item"><div appNotification="{{apiresponses.update_success}}" notificationType="success"></div></div>                         
+            }      
+            
+            @if(stop_success) {
+                <div class="level-item"><div appNotification="{{apiresponses.stop_success}}" notificationType="success"></div></div>                         
+            }            
+
+            <div class="buttons level-item">
+                <button routerLink="/user-guide/schedules/." fragment="automatic_update" class="button is-link" tooltip="{{navfields.guide}}" placement="bottom">
+                <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+                </button>
+
+                @if(!executing) {
+                    <button class="button is-link" tooltip="{{buttonfields.stop}}" placement="bottom"
+                            (click)="stopSignal()" [disabled]="disabled">
+                            <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
+                    </button>
+                    <button class="button is-link" tooltip="{{buttonfields.start}}" placement="bottom"
+                            (click)="automaticUpdate()" [disabled]="disabled">
+                            <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
+                    </button>            
+                }
+                @else {
+                    <button class="button is-link is-loading">
+                        <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
+                    </button>
+                    <button class="button is-link is-loading">
+                        <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
+                    </button>            
+                }         
+            </div>
+        </div>
+    </div>
+
+    @if(formUpdate) {
+    <div [formGroup]="formUpdate" class="pl-4 pr-4">
+        <div class="field is-horizontal">
+          <div class="field-label is-normal">
+            <label class="subtitle">{{extrafields.time}}</label>
+          </div>
+         <div class="field-body">
+         </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.now}}" placement="right">{{extrafields.now}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="update_now" type="checkbox" id="update_now" name="update_now" class="switch is-rounded is-link" checked="update_now" (click)="toggle_update_now()">
+                <label class="label" for="update_now"></label>   
+              </div>            
+           </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+                <span tooltip="{{tooltips.select}}" placement="right">{{extrafields.select}}</span>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="update_date" class="input is-link datetime-max-width" type="datetime-local" (change)="limitDateInput1hour()">
+              </div>            
+           </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="subtitle">{{extrafields.policy}}</label>
+            </div>
+           <div class="field-body">
+           </div>
+        </div>        
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.all}}" placement="right">{{extrafields.all}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="update_clear_all" type="checkbox" id="update_clear_all" name="update_clear_all" class="switch is-rounded is-link" checked="update_clear_all" (click)="toggle_update_clear_all()">
+                <label class="label" for="update_clear_all"></label>   
+              </div>            
+           </div>
+        </div>
+    </div>
+    }
+
+</div>
+
+<hr class="m-0 p-0 has-background-grey-lighter noprint" />
+
+<div class="m-0 p-2">
+
+    <div class="level m-1 p-1">
+        <div class="level-left">
+        <div class="level-item">
+            <p class="menu-label is-size-5 m-0">{{extrafields.header2}}</p>
+        </div>
+        </div>
+        <div class="level-right">
+
+            @if(save_success) {
+                <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+            }
+
+            @if(save_fail) {
+                <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+            }            
+            <div class="buttons">
+
+                @if(!saving) {
+                <button class="button is-link" tooltip="{{buttonfields.save}}" placement="left" (click)="editSettings()" [disabled]="disabled">
+                    <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                </button>
+                }
+                @else {
+                <button class="button is-link is-loading">
+                    <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                </button>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if(!read_success) {
+    <div class="notification is-danger is-light">
+        {{apiresponses.read_success}}: {{error}}
+    </div>
+    }
+
+    @if(formRecurring) {
+    <div [formGroup]="formRecurring" class="pl-4 pr-4">
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.enable}}" placement="right">{{extrafields.enable}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="enable" type="checkbox" id="enable" name="enable" class="switch is-rounded is-link" checked="enable" (click)="toggle_enable()">
+                <label class="label" for="enable"></label>   
+              </div>            
+           </div>
+        </div>
+
+        <div class="field is-horizontal">
+          <div class="field-label is-normal">
+            <label class="subtitle">{{extrafields.time}}</label>
+          </div>
+         <div class="field-body">
+         </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+                <span tooltip="{{tooltips.daily}}" placement="right">{{extrafields.daily}}</span>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="update_time" class="input is-link time-max-width" type="time" (change)="limitTimeInput1hour()" min="00:00" max="23:59" required>
+              </div>            
+           </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+                <span tooltip="{{tooltips.days}}" placement="right">{{extrafields.days}}</span>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                @for(day of day_names; track day; let i = $index) {
+                    <button tooltip="{{day_names_full[i]}}" placement="bottom" class="button is-small m-1" [ngClass]="week_days_checkboxes[i] ? 'is-link' : 'is-dark'" (click)="week_days_checkboxes[i] = !week_days_checkboxes[i]">{{day}}</button>
+                }
+              </div>            
+           </div>
+        </div>  
+        
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="subtitle">{{extrafields.policy}}</label>
+            </div>
+           <div class="field-body">
+           </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+                <span tooltip="{{tooltips.old}}" placement="right">{{extrafields.old}}</span>
+            </div>
+           <div class="field-body">
+            <div class="control select is-link">
+                <select formControlName="clear_old" value="">
+                    <option value="" hidden>Select</option>
+                    @for(i of durations; track i; let j = $index) {<option [ngValue]="j+1">{{i}}</option>}
+                </select>
+              </div>            
+           </div>
+        </div>   
+        
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.all}}" placement="right">{{extrafields.all}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="clear_all" type="checkbox" id="clear_all" name="clear_all" class="switch is-rounded is-link" checked="clear_all" (click)="toggle_recurring_clear_all()">
+                <label class="label" for="clear_all"></label>   
+              </div>            
+           </div>
+        </div>        
+
+    </div>
+    }
+      
+</div>      
+</div>

@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file source-language="en" datatype="plaintext" original="ng2.template" target-language="nl" date="2024-11-28T15:44:19Z">
+        <body>
+            <trans-unit id="6674393593872468886" datatype="html">
+                <source>portal</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">12</context>
+                </context-group>
+                <target>portaal</target>
+            </trans-unit>
+            <trans-unit id="2454050363478003966" datatype="html">
+                <source>Login</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">13</context>
+                </context-group>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">49</context>
+                </context-group>
+                <target>Log in</target>
+            </trans-unit>
+            <trans-unit id="2565164139557117651" datatype="html">
+                <source>Password reset</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">14</context>
+                </context-group>
+                <target>Wachtwoord reset</target>
+            </trans-unit>
+            <trans-unit id="7028204981963450021" datatype="html">
+                <source>Sign up</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">15</context>
+                </context-group>
+                <target>Aanmelden</target>
+            </trans-unit>
+            <trans-unit id="3731138383017594666" datatype="html">
+                <source>Password reset request</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">16</context>
+                </context-group>
+                <target>Wachtwoordresetverzoek</target>
+            </trans-unit>
+            <trans-unit id="1519954996184640001" datatype="html">
+                <source>Error</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">17</context>
+                </context-group>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">60</context>
+                </context-group>
+                <target>Fout</target>
+            </trans-unit>
+            <trans-unit id="3875670943507671418" datatype="html">
+                <source>Password requirements</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">21</context>
+                </context-group>
+                <target>Wachtwoordvereisten</target>
+            </trans-unit>
+            <trans-unit id="8538907211332184141" datatype="html">
+                <source>At least 9 characters consisting of letters, numbers or special symbols</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">22</context>
+                </context-group>
+                <target>Ten minste 9 tekens bestaande uit letters, cijfers of speciale symbolen</target>
+            </trans-unit>
+            <trans-unit id="3501546829279917322" datatype="html">
+                <source>Not in list of 20000 commonly used passwords</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">23</context>
+                </context-group>
+                <target>Niet in de lijst van 20000 veelgebruikte wachtwoorden</target>
+            </trans-unit>
+            <trans-unit id="3271892001301367745" datatype="html">
+                <source>No similarity to other inputs</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">24</context>
+                </context-group>
+                <target>Geen gelijkenis met andere inputs</target>
+            </trans-unit>
+            <trans-unit id="1196128574213096823" datatype="html">
+                <source>Not entirely numeric</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">25</context>
+                </context-group>
+                <target>Niet helemaal numeriek</target>
+            </trans-unit>
+            <trans-unit id="9159869636221253624" datatype="html">
+                <source>You have reached an error page. Please click on the button below to return to the home page.</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">26</context>
+                </context-group>
+                <target>U hebt een foutpagina bereikt. Klik op de onderstaande knop om terug te keren naar de startpagina.</target>
+            </trans-unit>
+            <trans-unit id="3967269098753656610" datatype="html">
+                <source>Email address</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">30</context>
+                </context-group>
+                <target>E-mailadres</target>
+            </trans-unit>
+            <trans-unit id="1431416938026210429" datatype="html">
+                <source>Password</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">31</context>
+                </context-group>
+                <target>Wachtwoord</target>
+            </trans-unit>
+            <trans-unit id="359940420265511432" datatype="html">
+                <source>again</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">32</context>
+                </context-group>
+                <target>opnieuw</target>
+            </trans-unit>
+            <trans-unit id="3972513134742461695" datatype="html">
+                <source>Email address is required</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">33</context>
+                </context-group>
+                <target>E-mailadres is vereist</target>
+            </trans-unit>
+            <trans-unit id="3807227298445586294" datatype="html">
+                <source>Email address is invalid</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">34</context>
+                </context-group>
+                <target>e-mailadres is ongeldig</target>
+            </trans-unit>
+            <trans-unit id="205044832662301680" datatype="html">
+                <source>Password is required</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">35</context>
+                </context-group>
+                <target>Een wachtwoord is verplicht</target>
+            </trans-unit>
+            <trans-unit id="4921026930080024548" datatype="html">
+                <source>User tag</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">36</context>
+                </context-group>
+                <target>Gebruiker tag</target>
+            </trans-unit>
+            <trans-unit id="4672050601677267631" datatype="html">
+                <source>User tag is required</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">37</context>
+                </context-group>
+                <target>Gebruikerslabel is vereist</target>
+            </trans-unit>
+            <trans-unit id="5135659169158832318" datatype="html">
+                <source>Hint</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">38</context>
+                </context-group>
+                <target>Tips</target>
+            </trans-unit>
+            <trans-unit id="1597865402959931506" datatype="html">
+                <source>Right-click to get a password suggestion from your browser</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">39</context>
+                </context-group>
+                <target>Klik met de rechtermuisknop om een wachtwoordsuggestie van uw browser te krijgen</target>
+            </trans-unit>
+            <trans-unit id="3892825090402620438" datatype="html">
+                <source>Two-factor authentication</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">40</context>
+                </context-group>
+                <target>Tweefactorauthenticatie</target>
+            </trans-unit>
+            <trans-unit id="4795459907989149631" datatype="html">
+                <source>Please enter verification code from the authenticator app</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">41</context>
+                </context-group>
+                <target>Voer de verificatiecode in van de Authenticator -app</target>
+            </trans-unit>
+            <trans-unit id="815490371855828291" datatype="html">
+                <source>Verification code is required</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">42</context>
+                </context-group>
+                <target>verificatiecode is vereist</target>
+            </trans-unit>
+            <trans-unit id="6694360972578123789" datatype="html">
+                <source>Verification code has 6 characters</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">43</context>
+                </context-group>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">44</context>
+                </context-group>
+                <target>Verificatiecode heeft 6 tekens</target>
+            </trans-unit>
+            <trans-unit id="1039122499560278279" datatype="html">
+                <source>Automatic login</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">45</context>
+                </context-group>
+                <target>Automatische login</target>
+            </trans-unit>
+            <trans-unit id="1553174351024290302" datatype="html">
+                <source>Sign up as new user</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">50</context>
+                </context-group>
+                <target>Meld u aan als nieuwe gebruiker</target>
+            </trans-unit>
+            <trans-unit id="1636934520301910285" datatype="html">
+                <source>Reset password</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">51</context>
+                </context-group>
+                <target>Reset wachtwoord</target>
+            </trans-unit>
+            <trans-unit id="3064493529049446623" datatype="html">
+                <source>Login as existing user</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">52</context>
+                </context-group>
+                <target>Log in als bestaande gebruiker</target>
+            </trans-unit>
+            <trans-unit id="736940570258467336" datatype="html">
+                <source>Send request</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">53</context>
+                </context-group>
+                <target>Verzend verzoek</target>
+            </trans-unit>
+            <trans-unit id="5261595325941116751" datatype="html">
+                <source>Click here</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">54</context>
+                </context-group>
+                <target>Klik hier</target>
+            </trans-unit>
+            <trans-unit id="734934965373819800" datatype="html">
+                <source>Go back</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">55</context>
+                </context-group>
+                <target>Ga terug</target>
+            </trans-unit>
+            <trans-unit id="2159130950882492111" datatype="html">
+                <source>Cancel</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">56</context>
+                </context-group>
+                <target>Annuleren</target>
+            </trans-unit>
+            <trans-unit id="7491975681736324604" datatype="html">
+                <source>Invalid input field(s)</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">61</context>
+                </context-group>
+                <target>Ongeldige invoerveld (s)</target>
+            </trans-unit>
+            <trans-unit id="6591466505949016489" datatype="html">
+                <source>No response from server</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">62</context>
+                </context-group>
+                <target>Geen reactie van de server</target>
+            </trans-unit>
+            <trans-unit id="3520766167405532060" datatype="html">
+                <source>Login was successful. If you are not redirected then please click on the button.</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">63</context>
+                </context-group>
+                <target>Inloggen was succesvol. Als u niet wordt omgeleid, klik dan op de knop.</target>
+            </trans-unit>
+            <trans-unit id="4388471475116711676" datatype="html">
+                <source>Your account was created and will be reviewed by an administrator. A confirmation email was sent to you.</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">64</context>
+                </context-group>
+                <target>Uw account is aangemaakt en wordt beoordeeld door een beheerder. Er is een bevestigingsmail naar u verzonden.</target>
+            </trans-unit>
+            <trans-unit id="564426823048812993" datatype="html">
+                <source>An email was sent to you with a link to reset your password</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">65</context>
+                </context-group>
+                <target>Er is een e-mail naar u verzonden met een link om uw wachtwoord te resetten</target>
+            </trans-unit>
+            <trans-unit id="4552969623237208003" datatype="html">
+                <source>Invalid password reset credentials</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">66</context>
+                </context-group>
+                <target>Ongeldige wachtwoord gereset referenties</target>
+            </trans-unit>
+            <trans-unit id="2090343587483938036" datatype="html">
+                <source>Passwords are not identical</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">67</context>
+                </context-group>
+                <target>Wachtwoorden zijn niet identiek</target>
+            </trans-unit>
+            <trans-unit id="1009047068670978785" datatype="html">
+                <source>Your password was reset successfully</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">68</context>
+                </context-group>
+                <target>Uw wachtwoord is succesvol gereset</target>
+            </trans-unit>
+            <trans-unit id="7758381350592834473" datatype="html">
+                <source>Please use the QR code below to activate two-factor authentication, by using an authenticator app.</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">69</context>
+                </context-group>
+                <target>Gebruik de onderstaande QR-code om tweefactor-authenticatie te activeren met behulp van een authenticator-app.</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

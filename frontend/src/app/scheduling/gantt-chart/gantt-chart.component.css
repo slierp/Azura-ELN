@@ -1,0 +1,120 @@
+.min-width {
+/* minimum width for table to prevent bad viewing on mobile
+    do not make too large because then content will not scroll for intermediate window width
+*/
+min-width: 720px;
+}
+
+.nowrap { /* make sure text does not wrap and cause misalignments */
+white-space: nowrap;
+}
+
+.table.is-borderless td, th {
+border: 0
+}
+
+caption {
+color: white;
+background-color: #485fc7;
+}
+
+.time-sch-wrapper {
+overflow: auto;
+}
+
+.time-sch-wrapper, .time-sch-header-wrapper, .time-sch-table-wrapper {
+position: relative;
+}
+
+.time-sch-header-wrapper {
+padding: .5em;
+margin-bottom: .5em;
+}
+
+.time-sch-table {
+width: 100%;
+table-layout: fixed;
+border-collapse: collapse;
+border-spacing: 0;
+}
+
+.time-sch-section {
+/* width: 200px;*/
+width: 10em;
+white-space: nowrap;
+}
+
+.time-sch-wrapper th, .time-sch-wrapper td {
+border-width: 1px; /* things will mis-align if you increase it*/
+border-top-width: 0px;
+border-bottom-width: 0px;
+border-style: solid;
+border-top-color: #FFFFFF; /* #E1E1E1; */
+border-bottom-color: #FFFFFF; /* #E1E1E1; */
+border-left-color: #C1C1C1;
+border-right-color: #C1C1C1;
+}
+
+.time-sch-content-wrap {
+position: relative;
+}
+
+.time-sch-section-wrapper {
+position: absolute;
+top: 0;
+right: 0;
+bottom: 0;
+z-index: 1;
+padding-left: 1px;
+padding-right: 1px;
+}
+
+.time-sch-section-container {
+position: relative;
+overflow: hidden;
+}
+
+.time-sch-item {
+position: absolute;
+min-height: 1em;
+clear: both;
+border-radius: 0px;
+border-width: 1px;
+border-style: solid;
+border-color: #C1C1C1;
+box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2), 0 8px 10px 1px rgba(0, 0, 0, 0.14), 0 3px 14px 2px rgba(0, 0, 0, 0.12);
+}
+
+.time-sch-item-content {
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+position: relative;
+z-index: 1;
+color: white;
+}
+
+.time-sch-item-start, .time-sch-item-end {
+position: absolute;
+top: 2px;
+bottom: 2px;
+}
+
+.time-sch-item-start {
+left: 2px;
+border-right: 2px solid rgba(255,255,255,.5);
+}
+
+.time-sch-item-end {
+right: 2px;
+border-left: 2px solid rgba(255,255,255,.5);
+}
+
+.time-sch-current-time {
+position: absolute;
+top: 0;
+bottom: 0;
+width: 10px;
+z-index: 2;
+background-color: rgba(255, 0, 0, 0.2);
+}

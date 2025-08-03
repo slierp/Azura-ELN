@@ -1,0 +1,31 @@
+export const tooltips = {
+  'guide': $localize`Go to user guide`,
+  'area': $localize`Select globe area to set time zone`,
+  'current': $localize`Current time and date for selected settings`,
+  'location': $localize`Select location within selected globe area`,
+  'format': $localize`Select date and time format`,
+  'path': $localize`(Optional) Set URL path to fileserver`,
+  'pathexample': $localize`Example of file server link for sheet A1`,
+  'enforce_2fa': $localize`Enforce two-factor authentication`,
+  'ical_password': $localize`(Optional) Set password to enable export of schedule to calendar software`,
+};
+
+export const extrafields = {
+  'settings': $localize`All global settings`,
+  'area': $localize`Global area`,
+  'select': $localize`Select`,
+  'location': $localize`Location`,
+  'format': $localize`Date and time format`,
+  'path': $localize`File server path`,
+  'link': $localize`Link`,
+  'notes': $localize`Notes`,
+  'browser': $localize`Timezone suggested by your browser`,
+  'enforce_2fa': $localize`Two-factor authentication`,
+  'datetime': $localize`Date and time settings`,
+  'security': $localize`Security settings`,  
+  'files': $localize`File management settings`,    
+  'ical_password': $localize`Calendar password`,
+  'invalid_pw': $localize`Invalid password`,    
+  'invalid_url': $localize`Invalid file server path`,
+  'current': $localize`Current date and time`,
+};

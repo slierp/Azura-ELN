@@ -1,0 +1,101 @@
+<div class="columns m-0 p-0">
+    <div class="column m-0 p-0"></div>
+    <div class="column m-0 p-0">
+      <div class="tabs is-toggle is-centered m-0 p-0 pt-2">
+        <ul>
+          <li [ngClass]="view_mode == 0 ? 'is-active' : ''">
+            <a (click)="toggleTab('view')" tooltip="{{tooltips.view}}" placement="bottom">
+              <span class="icon"><fa-icon icon="calendar" size="xl"></fa-icon></span>
+            </a>
+          </li>
+          <li [ngClass]="view_mode == 1 ? 'is-active' : ''" tooltip="{{tooltips.add}}" placement="bottom">
+            <a (click)="toggleTab('add')">
+              <span class="icon"><fa-icon icon="calendar-plus" size="xl"></fa-icon></span>
+            </a>
+          </li>
+          <li [ngClass]="view_mode == 2 ? 'is-active' : ''" tooltip="{{tooltips.edit}}" placement="bottom">
+            <a (click)="toggleTab('edit')">
+              <span class="icon"><fa-icon icon="calendar-minus" size="xl"></fa-icon></span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div class="column m-0 p-0">
+      <div class="tabs is-toggle is-centered m-0 p-0 pt-2">
+        <ul>
+          <li [ngClass]="sort_mode == 0 ? 'is-active' : ''">
+            <a (click)="toggleTab('sort_by_resources')" tooltip="{{tooltips.resources}}" placement="bottom">
+              <span class="icon"><fa-icon icon="gears" size="xl"></fa-icon></span>
+            </a>
+          </li>
+          <li [ngClass]="sort_mode == 1 ? 'is-active' : ''" tooltip="{{tooltips.runsheets}}" placement="bottom">
+            <a (click)="toggleTab('sort_by_runsheets')">
+              <span class="icon"><fa-icon icon="list" size="xl"></fa-icon></span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    @if(!read_success) {
+      <div class="column m-0 p-0 pt-2 pr-2"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+    }      
+    <div class="column m-0 p-0">
+      <div class="buttons is-pulled-right is-hidden-touch pt-2 pr-2">
+        <button routerLink="/user-guide/schedules/." fragment="schedule_view" class="button is-link" tooltip="{{navfields.guide}}" placement="bottom">
+          <span class="icon is-small"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+        </button>
+  
+        @if(view_mode) {
+          @if(enable_refresh) {
+            <button class="button is-link" (click)="refresh()" tooltip="{{buttonfields.refresh}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+            </button>
+          }
+          @else {
+            <button class="button is-link is-loading">
+              <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+            </button>
+          }
+        }
+      </div>
+    </div>
+  </div>  
+
+<app-view-timeline [hidden]="!(view_mode == 0)"
+                    [locale]="locale"
+                    [timezone]="timezone"
+                    [disabled]="disabled"
+                    [currentTime]="currentTime"
+                    [creation_settings]="creation_settings"
+                    [tools]="tools"
+                    [operators]="operators"
+                    [row_elements]="row_elements"
+                    [api_response]="api_response"
+                    [areas]="areas"></app-view-timeline>
+
+<app-make-booking-timeline [hidden]="!(view_mode == 1)"
+                    [locale]="locale"
+                    [timezone]="timezone"
+                    [disabled]="disabled"
+                    [currentTime]="currentTime"
+                    [creation_settings]="creation_settings"
+                    [tools]="tools"
+                    [operators]="operators"
+                    [row_elements]="row_elements"
+                    [api_response]="api_response"
+                    [areas]="areas"></app-make-booking-timeline>
+
+<app-edit-schedule-timeline [hidden]="!(view_mode == 2)"
+                    [locale]="locale"
+                    [timezone]="timezone"
+                    [disabled]="disabled"
+                    [currentTime]="currentTime"
+                    [creation_settings]="creation_settings"
+                    [tools]="tools"
+                    [operators]="operators"
+                    [row_elements]="row_elements"
+                    [api_response]="api_response"
+                    [areas]="areas"></app-edit-schedule-timeline>
+  

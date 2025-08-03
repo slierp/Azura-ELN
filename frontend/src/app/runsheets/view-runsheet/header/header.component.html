@@ -1,0 +1,355 @@
+<div class="window-max-width has-background-dark has-text-light">
+<hr class="m-0 p-0 has-background-grey-lighter noprint" />
+<div class="m-0 p-2 pt-0">
+
+    @if(editHeaderForm) {
+    <form [formGroup]="editHeaderForm">
+    <div class="level is-mobile p-1 pt-2">
+      <div class="level-left">
+        <div class="level-item">
+          <p class="menu-label is-size-5 m-0" tooltip="{{tooltips.code}}" placement="right">{{extrafields.sheet}} {{header.prefix+header.code}}</p>
+        </div>
+      </div>
+      <div class="level-right">
+
+        @if(save_success) {
+          <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+        }
+
+        @if(save_fail) {
+          <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+        }
+
+        <div class="level-item buttons noprint">
+          @if(!edit_mode && fileserverPath.length) {
+          <button class="button is-link" tooltip="{{headerfields.file_server}}" placement="left" (click)="goToLink()">
+            <span class="icon is-small"><fa-icon icon="server"></fa-icon></span>
+          </button>        
+          }
+          @if(edit_mode) {
+            @if(!saving) {
+              <button class="button is-link" tooltip="{{buttonfields.save}}" placement="left" (click)="editHeaderFormSubmit()">
+                <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+              </button>             
+            }
+            @else {
+              <button class="button is-link is-loading">
+                <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+              </button>            
+            }
+
+            <button class="button is-link" (click)="edit_mode = false" tooltip="{{buttonfields.close}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
+            </button> 
+          }
+          @else {
+            <button class="button is-link" (click)="edit_mode = true" tooltip="{{tooltips.edit}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="pen-ruler"></fa-icon></span>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  
+    <div class="columns m-0 p-0 ">
+      <div class="column my-0 py-0">
+  
+        <div class="level my-0 py-0 border-bottom is-mobile">
+          <div tooltip="{{tooltips.title}}" placement="right">{{headerfields.title}}:</div>
+
+          @if(!edit_mode) {
+            <div class="my-2">{{title?.value}}</div>
+          }
+          @else {
+          <div class="control is-small m-0 p-0">
+            <input formControlName="title" class="input is-link" type="text" placeholder="{{placeholders.title}}" size="32" maxlength="32" required>
+            @if(title?.invalid && (title?.dirty || title?.touched)) {
+            <div class="notification is-danger is-light m-0 p-1">              
+                @if(title?.errors?.['required']) { {{notifications.title}} }
+            </div>
+            }
+          </div>
+          }
+        </div>
+  
+      </div>
+  
+      <div class="column my-0 py-0">
+  
+        <div class="level my-0 py-0 border-bottom is-mobile">
+          <div tooltip="{{tooltips.author}}" placement="right">{{headerfields.owner}}:</div>
+          <div class="my-2">{{header.name}}</div>
+        </div>
+  
+      </div>
+    </div>
+  
+    <div class="columns m-0 p-0 ">
+      <div class="column my-0 py-0">
+  
+        <div class="level border-bottom is-mobile">
+          <div tooltip="{{tooltips.state}}" placement="right">{{headerfields.state}}:</div>
+
+          @if(!edit_mode) {
+          <div class="my-2">{{states[header.state]}}</div>
+          }
+          @else {
+          <div class="select m-0 p-0">
+            <select formControlName="state" class="select is-link" value="">
+              <option value="" hidden>{{buttonfields.select}}</option>
+              @for(item of states; track item; let j = $index;) {<option [ngValue]="j">{{item}}</option>}              
+            </select>
+          </div>
+          }
+        </div>
+  
+      </div>
+  
+      <div class="column my-0 py-0">
+  
+        <div class="level border-bottom is-mobile">
+          <div tooltip="{{tooltips.priority}}" placement="right">{{headerfields.priority}}:</div>
+          @if(!edit_mode) {
+          <div class="my-2">{{priorities[header.priority]}}</div>
+          }
+          @else {
+          <div class="select m-0 p-0">
+            <select formControlName="priority" class="select is-link" value="">
+              <option value="" hidden>{{buttonfields.select}}</option>
+              @for(item of priorities; track item; let j = $index;) {<option [ngValue]="j">{{item}}</option>}   
+            </select>
+          </div>
+          }
+        </div>
+  
+      </div>
+    </div>
+  
+    @if(header.budget_code.length || header.involved.length || edit_mode) {
+    <div class="columns m-0 p-0 ">
+      <div class="column my-0 py-0">
+  
+        <div class="level border-bottom is-mobile">
+          <div tooltip="{{tooltips.budget}}" placement="right">{{headerfields.budget}}:</div>
+
+          @if(!edit_mode) {
+          <div class="my-2">{{printEmpty(header.budget_code)}}</div>
+          }
+          @else {
+          <div class="control is-small m-0 p-0">
+            <input formControlName="budget_code" class="input is-link" type="text" placeholder="Budget code" size="16" maxlength="32">
+          </div>
+          }
+        </div>
+  
+      </div>
+  
+      <div class="column my-0 py-0">
+  
+        <div class="level border-bottom is-mobile">
+          <div tooltip="{{tooltips.others}}" placement="right">{{headerfields.others}}:</div>
+
+          @if(!edit_mode) {
+          <div class="my-2">{{printEmpty(header.involved)}}</div>
+          }
+          @else {
+          <div class="control is-small m-0 p-0">
+            <input formControlName="involved" class="input is-link" type="text" placeholder="Others involved go here" size="16" maxlength="32">
+          </div>
+          }
+        </div>
+  
+      </div>
+    </div>
+    }
+  
+    <div class="columns m-0 p-0">
+      <div class="column my-0 py-0">
+  
+        <div class="level border-bottom is-mobile">
+          <div tooltip="{{tooltips.earliest}}" placement="right">{{headerfields.earliest}}:</div>
+
+          @if(!edit_mode) {
+          <div class="my-2">{{formatDateTime(earliest_date?.value)}}</div>
+          }
+          @else {
+          <div class="control is-small m-0 p-0">
+            <input formControlName="earliest_date" class="input is-link" type="datetime-local" (change)="limitDateTimeInput()" required>
+          </div>
+          }
+        </div>
+  
+      </div>
+  
+      <div class="column my-0 py-0">
+  
+        <div class="level border-bottom is-mobile">
+          <div tooltip="{{tooltips.completion}}" placement="right">{{headerfields.completion}}:</div>
+
+          @if(!edit_mode) {
+          <div class="my-2">{{formatDateTime(completion_date?.value)}}</div>
+          }
+          @else {
+          <div class="control is-small m-0 p-0">
+            <input formControlName="completion_date" class="input is-link" type="datetime-local" (change)="limitDateTimeInput()" required>
+          </div>
+          }
+        </div>
+  
+      </div>
+    </div>
+  
+    <div class="columns is-hidden-tablet m-0 p-0">
+      <div class="column my-0 py-0">
+  
+        <div class="level is-mobile border-bottom">
+          <div tooltip="{{tooltips.created}}" placement="right">{{headerfields.created}}:</div>
+          <div class="my-2" [style.display]="'inline-flex'">{{convertAndFormatFromUTCDateTime(header.created)}}</div>
+        </div>
+  
+      </div>
+  
+      <div class="column my-0 py-0">
+  
+        <div class="level is-mobile"
+              [ngClass]="header.description || edit_mode ? 'border-bottom' : ''">
+          <div tooltip="{{tooltips.last}}" placement="right">{{headerfields.last}}:</div>
+          <div class="my-2" [style.display]="'inline-flex'">{{convertAndFormatFromUTCDateTime(header.last_update)}}</div>
+        </div>
+  
+      </div>
+    </div>
+  
+    <div class="columns is-hidden-mobile m-0 p-0 ">
+      <div class="column my-0 py-0">
+  
+        <div class="level is-mobile"
+              [ngClass]="header.description || edit_mode || filenames_list.length ? 'border-bottom' : ''">
+          <div tooltip="{{tooltips.created}}" placement="right">{{headerfields.created}}:</div>
+          <div class="my-2" [style.display]="'inline-flex'">{{convertAndFormatFromUTCDateTime(header.created)}}</div>
+        </div>
+  
+      </div>
+  
+      <div class="column my-0 py-0">
+  
+        <div class="level is-mobile"
+              [ngClass]="header.description || edit_mode || filenames_list.length ? 'border-bottom' : ''">
+          <div tooltip="{{tooltips.last}}" placement="right">{{headerfields.last}}:</div>
+          <div class="my-2" [style.display]="'inline-flex'">{{convertAndFormatFromUTCDateTime(header.last_update)}}</div>
+        </div>
+  
+      </div>
+    </div>
+  
+    @if(edit_mode || header.description) {
+    <div class="columns m-0 p-0">
+      <div class="column is-narrow my-0 py-0 pt-1">
+        <div tooltip="{{tooltips.description}}" placement="right">{{headerfields.description}}:</div>
+      </div>
+      <div class="column my-0 py-0 pt-1">
+        @if(!edit_mode && header.description) {<div class="level my-1 pre-wrap" [style.display]="'block'"><span [innerHTML]="header.description | linky"></span></div>}
+        @if(edit_mode) {<textarea class="textarea is-link" formControlName="description" placeholder="{{placeholders.description}}" maxlength="1024" rows="4">{{header.description}}</textarea>}
+      </div>
+    </div>
+    }
+  
+    @if((filenames_list.length && !edit_mode) || edit_mode) {
+    <div class="columns m-0 p-0 ">
+      <div class="column is-narrow my-0 py-0 pt-1">
+        <div tooltip="{{tooltips.files}}" placement="right">{{headerfields.files}}:</div>
+      </div>
+      <div class="column my-0 py-0 pt-1">
+  
+        @if(!edit_mode) {
+        <span>
+          @for(filename of filenames_list; track filename) {
+          <span class="p-2">
+            <span class="icon-text">
+              <span class="icon"><fa-icon class="fa-icon" icon="file"></fa-icon></span>
+  
+              <span>
+                <a (click)="goToLink(filename)">
+                  {{shortenFilename(filename)}}
+                </a>
+              </span>
+            </span>    
+          </span>
+          }
+        </span>
+        }
+  
+        @if(edit_mode && filenames_list_unsaved.length) {
+        <span>
+          @for( filename of filenames_list_unsaved; track filename) {
+          <span class="p-2">
+            <span>
+              <span class="icon"><fa-icon icon="trash"></fa-icon></span>
+              <span>
+                <a (click)="deleteFile(filename)">
+                  {{shortenFilename(filename)}}
+                </a>
+              </span>
+            </span>          
+          </span>
+          }
+        </span>
+        }
+  
+        @if(edit_mode && !filenames_list_unsaved.length) {<span>{{extrafields.nofiles}}</span>}
+  
+      </div>
+    </div>
+    }
+  
+    @if(edit_mode) {
+    <div class="m-0 p-2 pt-0">
+  
+          <div class="field has-addons">
+  
+            <div class="control">
+              <button class="button is-link" tooltip="{{buttonfields.copy}}" placement="bottom" (click)="copyFile()">
+                <span class="icon is-small"><fa-icon icon="copy"></fa-icon></span>
+              </button>
+            </div>
+            
+            <div class="control">
+              <button class="button is-link" tooltip="{{buttonfields.paste}}" placement="bottom" (click)="pasteFile()">
+                <span class="icon is-small"><fa-icon icon="paste"></fa-icon></span>
+              </button>
+            </div>
+  
+            <div class="control is-expanded">
+              <input class="input is-link pl-2 pr-2" formControlName="file_link" id="file_link" placeholder="{{file_placeholder}}" type="text">
+              @switch(file_link_error) {
+                @case (1) {
+                  <div class="notification is-danger is-light m-0 p-1">{{extrafields.error_empty}}</div>
+                } 
+                @case (2) {
+                  <div class="notification is-danger is-light m-0 p-1">{{extrafields.error_duplicate}}</div>
+                } 
+                @case (3) {
+                  <div class="notification is-danger is-light m-0 p-1">{{extrafields.error_max}}</div>
+                } 
+                @case (4) {
+                  <div class="notification is-danger is-light m-0 p-1">{{extrafields.error_url}}</div>
+                }                                                                
+              }
+            </div>
+    
+            <div class="control">
+              <button class="button is-link" tooltip="{{buttonfields.add}}" placement="left" (click)="addFile()">
+                <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+              </button>
+            </div>
+  
+          </div>
+  
+    </div> 
+    } 
+  
+  </form>
+  }
+</div>
+
+</div>

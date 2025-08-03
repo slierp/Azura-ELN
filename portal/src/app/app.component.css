@@ -1,0 +1,9 @@
+div.columns {
+    height: 100vh;
+  }
+  
+  @media print { /* needs to be after all other elements */
+    .noprint {
+      display: none;
+    }
+  }

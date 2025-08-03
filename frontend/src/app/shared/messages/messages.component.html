@@ -1,0 +1,150 @@
+<div class="window-max-width has-background-dark has-text-light">
+
+    <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>  
+  
+    <section>
+
+        <div class="p-4">         
+    
+        <div class="level">
+            <div class="level-left">
+                <div class="level-item">
+                <p class="menu-label is-size-5 m-0">
+                    {{buttonfields.write}}
+                </p>
+                </div>             
+            </div>
+            <div class="level-right">
+                @if(send_success) {
+                    <div class="level-item"><div appNotification="{{apiresponses.send_success}}" notificationType="success"></div></div>                         
+                }
+        
+                @if(send_fail) {
+                    <div class="level-item"><div appNotification="{{apiresponses.send_fail}}: {{error}}" notificationType="error"></div></div>
+                }   
+                
+                <button routerLink="/user-guide/general/." fragment="messaging" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+                    <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+                </button>                
+            </div>
+        </div>
+    
+        @if(messageForm) {
+            <div [formGroup]="messageForm" class="container is-max-desktop p-4">
+        
+                <div class="field">
+                    <label class="label">{{placeholders.tag}}</label>
+                    <div class="control has-icons-left">
+                    <input formControlName="to_user" type="text" placeholder="{{placeholders.tag}}" class="input is-link" maxlength="32">
+                    <span class="icon is-small is-left">
+                        <fa-icon icon="user"></fa-icon>
+                    </span>
+        
+                    @if(to_user?.invalid && (to_user?.dirty || to_user?.touched)) {
+                        <div class="notification is-danger is-light m-0 p-1">
+                            @if(to_user?.errors?.['required']) { {{notifications.tag}} }
+                        </div>                    
+                    }
+        
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="label">{{extrafields.message}}</label>
+                    <div class="control">
+                    <textarea formControlName="message" class="textarea is-link" placeholder="{{placeholders.message}}" maxlength="255" rows="2"></textarea>
+                    </div>
+        
+                    @if(message?.invalid && (message?.dirty || message?.touched)) {
+                        <div class="notification is-danger is-light m-0 p-1">
+                            @if(message?.errors?.['required']) { {{notifications.message}} }
+                        </div>                    
+                    }                
+                </div>
+        
+                <div class="control mt-2">
+                    @if(!sending) {
+                        <button class="button is-link" (click)="messageFormSubmit()" tooltip="{{buttonfields.send}}" placement="left">
+                        <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
+                        </button>                    
+                    }
+                    @else {
+                        <button class="button is-link is-loading">
+                            <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
+                        </button>                    
+                    }            
+        
+                </div>
+            </div>
+        }
+        </div> 
+      
+    </section>
+
+    <hr class="m-0 p-0 has-background-grey-lighter noprint" />  
+
+    <section class="p-4">
+  
+      <div class="level m-1 p-1">
+        <div class="level-left">
+          <div class="level-item">
+            <p class="menu-label is-size-5 m-0">
+              {{extrafields.messages}}
+            </p>
+          </div>
+          @if(!read_success) {
+            <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+          }                  
+        </div>
+    
+        <div class="level-right">
+            @if(save_fail) {
+                <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>                
+            }             
+
+          <div class="buttons level-item">
+  
+            @if(enable_refresh) {
+              <button class="button is-link" (click)="get_messages()" tooltip="{{buttonfields.check}}" placement="top">
+                  <span class="icon is-small"><fa-icon icon="download"></fa-icon></span>
+              </button>            
+            }
+            @else {
+              <button class="button is-link is-loading">
+                  <span class="icon is-small"><fa-icon icon="download"></fa-icon></span>
+              </button>
+            }
+  
+          </div>
+  
+        </div>
+    </div>
+
+    @for(message of messages; track message; let i = $index) {
+        <div class="columns p-2 pl-4 pr-4" [ngClass]="i + 1> 0 && i + 1 < messages.length ? 'border-bottom' : ''">
+            <div class="column is-narrow m-0 p-1">
+            <strong>{{extrafields.from}}: </strong><br class="is-hidden-touch" />{{message.from_user}}
+            </div>
+            <div class="column is-narrow m-0 p-1">
+            <strong>{{extrafields.date}}: </strong><br class="is-hidden-touch" />{{convertDateTime(message.date)}}
+            </div>
+            <div class="column m-0 p-1">
+            <strong>{{extrafields.message}}: </strong><br class="is-hidden-touch" /><span [innerHTML]="message.message | linky"></span>
+            </div>
+            <div class="column is-narrow m-0 p-1 is-vcentered">
+            <div class="buttons">
+                <button (click)="deleteMessageSubmit(message.id)" class="button is-link">
+                <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                </button>
+            </div>
+            </div>
+        </div>
+    }
+    @empty {
+        <div class="p-4">
+            {{extrafields.nomessage}}
+        </div>
+    }
+    
+    </section>
+  
+</div>

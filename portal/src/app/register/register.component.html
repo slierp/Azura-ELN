@@ -1,0 +1,179 @@
+<section class="hero is-link is-small">
+    <div class="hero-body">
+      <p class="title">
+        {{routefields.signup}}
+      </p>
+    </div>
+  </section>
+  
+  <div class="box has-text-light has-background-dark p-4">
+    <form [formGroup]="registration_form" (submit)="submit()">
+  
+      <div class="field">
+        <label class="label" for="tag">{{formfields.tag}}</label>
+        <div class="control has-icons-left">
+          <input formControlName="name" type="text" id="tag" name="tag" placeholder="JDo" class="input is-link is-medium" maxlength="4" autocomplete="off" required>
+          <span class="icon is-small is-left">
+            <fa-icon [icon]="faUser"></fa-icon>
+          </span>
+        </div>
+
+        @if(name?.invalid && (name?.dirty || name?.touched)) {
+          <div class="notification is-danger is-light m-0 p-1">
+            @if(name?.errors?.['required']) {
+              {{formfields.tag_req}}
+            }
+          </div>
+        }
+
+        <div class="is-size-7">{{formfields.hint}}: John Doe - JDo</div>
+      </div>
+      <div class="field">
+        <label class="label" for="email">{{formfields.email}}</label>
+        <div class="control has-icons-left">
+          <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-link is-medium" autocomplete="on" required>
+          <span class="icon is-small is-left">
+            <fa-icon [icon]="faEnvelope"></fa-icon>
+          </span>
+        </div>
+
+        @if(email?.invalid && (email?.dirty || email?.touched)) {
+          <div class="notification is-danger is-light m-0 p-1">
+            @if(email?.errors?.['email']) {
+              {{formfields.email_inv}}
+            }
+            @if(email?.errors?.['required']) {
+              {{formfields.email_req}}
+            }
+          </div>
+        }
+
+      </div>
+      <div class="field">
+        <label class="label" for="password">{{formfields.passw}}</label>
+        <div class="control has-icons-left">
+          <input formControlName="password" type="password" id="password" name="password" placeholder="**************" class="input is-link is-medium" required>
+          <span class="icon is-small is-left">
+            <fa-icon [icon]="faLock"></fa-icon>
+          </span>
+        </div>
+
+        @if(password?.invalid && (password?.dirty || password?.touched)) {
+          <div class="notification is-danger is-light m-0 p-1">
+            @if(password?.errors?.['required']) {
+              {{formfields.passw_req}}
+            }
+          </div>
+        }
+
+        <div class="is-size-7">{{formfields.hint}}: {{formfields.right_click}}</div>
+      </div>
+      <div class="field buttons is-centered p-2">
+        <button class="button is-link">
+          <span class="icon is-small">
+            <fa-icon [icon]="faUserPlus"></fa-icon>
+          </span>          
+          <span>{{buttonfields.signup}}</span>
+        </button>
+      </div>
+    </form>
+  
+    @if(register_success) {
+      <div class="notification is-success is-light">
+        {{apiresponses.register_success}}
+      </div>
+    }
+
+    @if(register_fail) {
+      <div class="notification is-danger is-light">
+        {{apiresponses.error}}: {{error}}
+      </div>
+    }
+  
+    <div class="is-size-7 p-2 content">
+      <i>{{extrafields.passw_req}}: </i>
+      <ul>
+        <li>{{extrafields.passw_req1}} (&#64;#$%^&+=)</li>
+        <li>{{extrafields.passw_req2}}</li>
+        <li>{{extrafields.passw_req3}}</li>
+        <li>{{extrafields.passw_req4}}</li>
+      </ul>
+    </div>
+  
+    <hr class="has-background-grey-lighter m-2 p-0" />
+    <aside class="menu is-medium has-text-centered">
+      <p>
+        <a routerLink="/login/.">
+          {{buttonfields.login_exist}}
+        </a>
+      </p>
+    </aside>
+
+  </div>
+  
+  @if(qrcode_mode) {
+    <div class="modal is-active">
+      <div class="modal-background"></div>
+      <div class="modal-content has-background-dark p-4">
+    
+        <div class="buttons is-right">
+          <button class="delete" (click)="cancelQR()"></button>
+        </div>
+    
+        <div class="notification is-success is-light">
+          {{apiresponses.register_success}}
+        </div>
+    
+        <div class="notification is-success is-light">
+          {{apiresponses.qrcode}}
+
+              
+          <div class="buttons is-centered">
+            <button class="button is-link" (click)="goToLink('https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2')">
+              <span class="icon">
+                <fa-icon [icon]="faGooglePlay" size="xl"></fa-icon>
+              </span>              
+            </button>
+      
+            <button class="button is-link" (click)="goToLink('https://apps.apple.com/nl/app/microsoft-authenticator/id983156458')">
+              <span class="icon">
+                <fa-icon [icon]="faAppStore" size="xl"></fa-icon>
+              </span>  
+            </button>
+          </div>
+        </div>
+    
+        <div class="has-text-centered">
+          <qr-code value="{{qrcode}}" size="300" errorCorrectionLevel="Q"></qr-code>
+        </div>
+    
+        <div class="columns is-centered is-vcentered is-mobile pt-2">
+          <div class="column is-three-fifths">
+            <pre><code>{{qrcode_copy_text}}</code></pre>
+          </div>
+          <div class="column is-one-fifth">
+    
+            @if(!text_copy_confirm) {
+              <button class="button is-link" (click)="copyText()">
+                <span class="icon is-small">
+                  <fa-icon [icon]="faCopy"></fa-icon>
+                </span>                   
+              </button>              
+            }
+            @else {
+              <button class="button is-link" disabled>
+                <span class="icon is-small">
+                  <fa-icon [icon]="faCheck"></fa-icon>
+                </span>                   
+              </button>
+            }  
+    
+          </div>
+        </div>
+    
+      </div>
+      <button class="modal-close is-large" (click)="cancelQR()"></button>
+    </div>    
+  }
+
+  

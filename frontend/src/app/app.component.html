@@ -1,0 +1,390 @@
+<div [ngClass]="session_expired ? 'modal is-active' : 'modal'">
+  <div class="modal-background"></div>
+  <div class="modal-content">
+    <section class="hero is-dark">
+      <div class="hero-body">
+        <a href="/portal/">
+          <p class="title has-text-centered">
+            {{extrafields.expired}}
+          </p>
+        </a>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="columns is-gapless m-0 p-0">
+
+    <!-- SIDE BAR -->
+    <div class="column is-narrow is-hidden-touch noprint m-0 p-0">
+
+      <a class="level m-0 ml-4 mt-4 mr-4" routerLink="/" tooltip="{{tooltips.back}}" placement="right">
+        <figure class="image level-item"><img class="logo" src="/assets/azura_logo.svg" alt="{{extrafields.logo}}"></figure>
+        <h2 class="is-size-3 has-text-white level-item">&nbsp;AZURA</h2>
+      </a>
+      
+      <nav class="ml-2">
+        <aside class="menu">
+      
+          <div class="menu-label is-clickable is-size-6 m-0 p-0 pt-2" (click)="toggle_runsheets = !toggle_runsheets">
+            <fa-icon icon="{{sections.experiments[0]}}"></fa-icon>&nbsp;{{sections.experiments[1]}}&nbsp;
+            @if(toggle_runsheets) {<fa-icon icon="chevron-up"></fa-icon> }
+            @else {<fa-icon icon="chevron-down"></fa-icon> }
+          </div>
+    
+          @if(toggle_runsheets) {
+            <ul class="menu-list">
+              @for(shortcut of runsheet_shortcuts; track shortcut) {
+                <li><a class="menu-item" routerLink="{{shortcut[0]}}"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+              }
+            </ul>
+          }
+      
+          <div class="menu-label is-clickable is-size-6 m-0 p-0 pt-2" (click)="toggle_scheduling = !toggle_scheduling">
+            <fa-icon icon="{{sections.schedules[0]}}"></fa-icon>&nbsp;{{sections.schedules[1]}}&nbsp;
+            @if(toggle_scheduling) {<fa-icon icon="chevron-up"></fa-icon> }
+            @else {<fa-icon icon="chevron-down"></fa-icon> }
+          </div>
+    
+          @if(toggle_scheduling) {
+            <ul class="menu-list">
+              @for(shortcut of schedule_shortcuts; track shortcut) {
+                <li><a class="menu-item" routerLink="{{shortcut[0]}}"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+              }       
+            </ul>
+          }
+      
+          <div class="menu-label is-clickable is-size-6 m-0 p-0 pt-2" (click)="toggle_resources = !toggle_resources">
+            <fa-icon icon="{{sections.resources[0]}}"></fa-icon>&nbsp;{{sections.resources[1]}}&nbsp;
+            @if(toggle_resources) {<fa-icon icon="chevron-up"></fa-icon> }
+            @else {<fa-icon icon="chevron-down"></fa-icon> }
+          </div>      
+    
+          @if(toggle_resources) {
+            <ul class="menu-list">
+              @for(shortcut of facilities_shortcuts; track shortcut) {
+                <li><a class="menu-item" routerLink="{{shortcut[0]}}"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+              }        
+            </ul>
+          }
+    
+          <div class="menu-label is-clickable is-size-6 m-0 p-0 pt-2" (click)="toggle_profiles = !toggle_profiles">
+            <fa-icon icon="{{sections.profiles[0]}}"></fa-icon>&nbsp;{{sections.profiles[1]}}&nbsp;
+            @if(toggle_profiles) {<fa-icon icon="chevron-up"></fa-icon> }
+            @else {<fa-icon icon="chevron-down"></fa-icon> }
+          </div>
+    
+          @if(toggle_profiles) {  
+            <ul class="menu-list">
+    
+                  <ul class="menu-border-color p-0">
+                    @for(shortcut of profiles_shortcuts; track shortcut) {
+                      <li><a class="menu-item" routerLink="{{shortcut[0]}}"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+                    } 
+                  </ul>
+    
+            </ul>
+          }      
+      
+          <div class="menu-label is-clickable is-size-6 m-0 p-0 pt-2" (click)="toggle_global = !toggle_global">
+            <fa-icon icon="{{sections.global[0]}}"></fa-icon>&nbsp;{{sections.global[1]}}&nbsp;
+            @if(toggle_global) {<fa-icon icon="chevron-up"></fa-icon> }
+            @else {<fa-icon icon="chevron-down"></fa-icon> }
+          </div>        
+    
+          @if(toggle_global) {
+          <ul class="menu-list">
+            @for(shortcut of global_shortcuts; track shortcut) {
+              <li><a class="menu-item" routerLink="{{shortcut[0]}}"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+            }                
+            <li>
+
+              <a class="menu-item" (click)="toggle_languages = !toggle_languages">
+                <fa-icon icon="earth-americas"></fa-icon>&nbsp;{{languages.languages}}&nbsp;
+                @if(toggle_languages) {<fa-icon icon="chevron-up"></fa-icon> }
+                @else {<fa-icon icon="chevron-down"></fa-icon> }                  
+              </a>
+
+              @if(toggle_languages) {
+                <ul class="menu-border-color">
+                    <li><a href="/en" class="menu-item is-size-6">{{languages.en}}</a></li>
+                    <li><a href="/nl" class="menu-item is-size-6">{{languages.nl}}</a></li>
+                    <li><a href="/de" class="menu-item is-size-6">{{languages.de}}</a></li>
+                    <li><a href="/fr" class="menu-item is-size-6">{{languages.fr}}</a></li>
+                    <li><a href="/it" class="menu-item is-size-6">{{languages.it}}</a></li>
+                    <li><a href="/es" class="menu-item is-size-6">{{languages.es}}</a></li>
+                    <li><a href="/pt" class="menu-item is-size-6">{{languages.pt}}</a></li>
+                </ul>            
+              }
+    
+            </li> 
+            <li>
+
+              <a class="menu-item" (click)="toggle_backups = !toggle_backups">
+                <fa-icon icon="database"></fa-icon>&nbsp;{{navfields.backups}}&nbsp;
+                @if(toggle_backups) {<fa-icon icon="chevron-up"></fa-icon> }
+                @else {<fa-icon icon="chevron-down"></fa-icon> }                  
+              </a>                  
+    
+              @if(toggle_backups) {
+                <ul class="menu-border-color">
+                    <li><a class="menu-item" routerLink="/experiments/backups/.">{{navfields.experiments}}</a></li>              
+                    <li><a class="menu-item" routerLink="/facilities/backups/.">{{navfields.resources}}</a></li>   
+                    <li><a class="menu-item" routerLink="/profile-backups/.">{{navfields.profiles}}</a></li>                               
+                </ul>            
+              }            
+            </li>  
+          
+          </ul>            
+          }    
+
+          <div class="menu-label is-clickable is-size-6 m-0 p-0 pt-2" routerLink="/messages/." (click)="new_message=false">
+            @if(new_message) { 
+              <fa-layers [fixedWidth]="true">
+                <fa-icon icon="message"></fa-icon>
+                <fa-layers-counter content="!" style="background:Tomato"></fa-layers-counter>
+              </fa-layers>
+            }
+            @else {
+              <fa-layers [fixedWidth]="true">
+                <fa-icon icon="message"></fa-icon>
+              </fa-layers>            
+            }
+            {{routefields.messages}}
+          </div>     
+    
+        </aside>
+      </nav>
+
+      <div class="p-2 has-text-centered has-text-white">       
+        <span class="icon-text" tooltip="{{tooltips.expiration}}" placement="right">
+          <span class="icon">
+            <fa-icon icon="clock"></fa-icon>
+          </span>
+          <span><strong class="has-text-white">{{expiration_str}}</strong></span>
+        </span>
+      </div>
+      
+      <div class="buttons m-0 p-2 is-centered">
+      
+        @if(!logout_started) {
+            <button class="button is-link" (click)="logout()" tooltip="{{extrafields.logout}}" placement="right">
+                <span class="icon is-small">
+                    <fa-icon icon="right-from-bracket"></fa-icon>
+                </span>
+            </button>        
+        }
+        @else {
+            <button class="button is-link is-loading">
+                <span class="icon is-small">
+                    <fa-icon icon="right-from-bracket"></fa-icon>
+                </span>
+            </button>
+        }
+    
+      </div>   
+      
+      <div class="content has-text-centered has-text-white ml-2 mt-2">
+        <p><span class="nopointer">{{extrafields.version}} {{version}}</span></p>
+      </div>
+      
+      <br />
+
+    </div>
+
+    <div class="column has-background-dark m-0 p-0">
+
+        <!-- TOP BAR -->
+        <div class="noprint is-hidden-desktop">
+
+          <nav class="navbar is-dark">
+            <div class="navbar-brand has-text-weight-bold"
+                  (click)="toggleTopBar()"
+                  [style.cursor]="'pointer'">
+                <a routerLink="/" (click)="closeTopBar()" class="navbar-item">
+                  <h2 class="menu-brand is-size-4 has-text-white">&nbsp;AZURA</h2>
+                </a>
+        
+                <div class="navbar-burger mt-2 mr-4 has-text-weight-bold" [ngClass]="{'is-active' : topBarActive}">
+                  <span class="larger"></span>
+                  <span class="larger"></span>
+                  <span class="larger"></span>
+                </div>            
+            </div>
+          </nav>
+
+          @if(topBarActive) {
+
+            <nav>
+            <aside class="menu">
+
+              <div class="menu-label is-clickable is-size-5 m-0 p-0 pl-2" (click)="toggle_runsheets = !toggle_runsheets">
+                <fa-icon icon="flask"></fa-icon>&nbsp;{{navfields.experiments}}&nbsp;
+                @if(toggle_runsheets) {<fa-icon icon="chevron-up"></fa-icon> }
+                @else {<fa-icon icon="chevron-down"></fa-icon> }
+              </div>   
+
+              @if(toggle_runsheets) {
+                <ul class="menu-list">
+                  @for(shortcut of runsheet_shortcuts; track shortcut) {
+                    <li><a class="menu-item" routerLink="{{shortcut[0]}}" (click)="toggleTopBar()"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+                  }                   
+                </ul>
+              }
+
+              <div class="menu-label is-clickable is-size-5 m-0 p-0 pl-2" (click)="toggle_scheduling = !toggle_scheduling">
+                <fa-icon icon="calendar-day"></fa-icon>&nbsp;{{navfields.schedules}}&nbsp;
+                @if(toggle_scheduling) {<fa-icon icon="chevron-up"></fa-icon> }
+                @else {<fa-icon icon="chevron-down"></fa-icon> }
+              </div>
+
+              @if(toggle_scheduling) {          
+              <ul class="menu-list">
+                @for(shortcut of schedule_shortcuts; track shortcut) {
+                  <li><a class="menu-item" routerLink="{{shortcut[0]}}" (click)="toggleTopBar()"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+                }                                 
+              </ul>
+              }
+      
+              <div class="menu-label is-clickable is-size-5 m-0 p-0 pl-2" (click)="toggle_resources = !toggle_resources">
+                <fa-icon icon="toolbox"></fa-icon>&nbsp;{{navfields.resources}}&nbsp;
+                @if(toggle_resources) {<fa-icon icon="chevron-up"></fa-icon> }
+                @else {<fa-icon icon="chevron-down"></fa-icon> }
+              </div>                  
+
+              @if(toggle_resources) {          
+              <ul class="menu-list">
+                @for(shortcut of facilities_shortcuts; track shortcut) {
+                  <li><a class="menu-item" routerLink="{{shortcut[0]}}" (click)="toggleTopBar()"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+                }                 
+              </ul>
+              }
+
+              <div class="menu-label is-clickable is-size-5 m-0 p-0 pl-2" (click)="toggle_profiles = !toggle_profiles">
+                <fa-icon icon="users"></fa-icon>&nbsp;{{navfields.profiles}}&nbsp;
+                @if(toggle_profiles) {<fa-icon icon="chevron-up"></fa-icon> }
+                @else {<fa-icon icon="chevron-down"></fa-icon> }
+              </div>                    
+              
+              @if(toggle_profiles) {          
+              <ul class="menu-list">
+                @for(shortcut of profiles_shortcuts; track shortcut) {
+                  <li><a class="menu-item" routerLink="{{shortcut[0]}}" (click)="toggleTopBar()"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+                }                           
+              </ul>
+              }
+
+              <div class="menu-label is-clickable is-size-5 m-0 p-0 pl-2" (click)="toggle_global = !toggle_global">
+                <fa-icon icon="globe"></fa-icon>&nbsp;{{navfields.global}}&nbsp;
+                @if(toggle_global) {<fa-icon icon="chevron-up"></fa-icon> }
+                @else {<fa-icon icon="chevron-down"></fa-icon> }
+              </div>                        
+      
+              @if(toggle_global) {
+                <ul class="menu-list">
+                  @for(shortcut of global_shortcuts; track shortcut) {
+                    <li><a class="menu-item" routerLink="{{shortcut[0]}}" (click)="toggleTopBar()"><fa-icon icon="{{shortcut[1]}}"></fa-icon>&nbsp;{{shortcut[2]}}</a></li>                
+                  }                   
+
+                  <li>
+                    <a class="menu-item" (click)="toggle_languages = !toggle_languages">
+                      <fa-icon icon="earth-americas"></fa-icon>&nbsp;{{languages.languages}}
+                      @if(toggle_languages) {<fa-icon icon="chevron-up"></fa-icon> }
+                      @else {<fa-icon icon="chevron-down"></fa-icon> }                  
+                    </a>                  
+          
+                    @if(toggle_languages) {
+                      <ul class="menu-border-color">
+                        <li><a class="menu-item" href="/en">{{languages.en}}</a></li>
+                        <li><a class="menu-item" href="/nl">{{languages.nl}}</a></li>
+                        <li><a class="menu-item" href="/de">{{languages.de}}</a></li>
+                        <li><a class="menu-item" href="/fr">{{languages.fr}}</a></li>
+                        <li><a class="menu-item" href="/it">{{languages.it}}</a></li>
+                        <li><a class="menu-item" href="/es">{{languages.es}}</a></li>
+                        <li><a class="menu-item" href="/pt">{{languages.pt}}</a></li>                           
+                      </ul>            
+                    }   
+                  </li>
+
+                  <li>
+                    <a class="menu-item" (click)="toggle_backups = !toggle_backups">
+                      <fa-icon icon="database"></fa-icon>&nbsp;{{navfields.backups}}
+                      @if(toggle_backups) {<fa-icon icon="chevron-up"></fa-icon> }
+                      @else {<fa-icon icon="chevron-down"></fa-icon> }                  
+                    </a>                  
+          
+                    @if(toggle_backups) {
+                      <ul class="menu-border-color">
+                          <li><a class="menu-item" routerLink="/experiments/backups/." (click)="toggleTopBar()">{{navfields.experiments}}</a></li>              
+                          <li><a class="menu-item" routerLink="/facilities/backups/." (click)="toggleTopBar()">{{navfields.resources}}</a></li>   
+                          <li><a class="menu-item" routerLink="/profile-backups/." (click)="toggleTopBar()">{{navfields.profiles}}</a></li>                               
+                      </ul>            
+                    }   
+                  </li>
+
+
+                </ul>  
+              }  
+              
+              <div class="menu-label is-clickable is-size-5 m-0 p-0 pl-2" routerLink="/messages/." (click)="toggleTopBar(); new_message=false">
+                @if(new_message) { 
+                  <fa-layers [fixedWidth]="true">
+                    <fa-icon icon="envelope"></fa-icon>
+                    <fa-layers-counter content="!" style="background:Tomato"></fa-layers-counter>
+                  </fa-layers>
+                }
+                @else {
+                  <fa-layers [fixedWidth]="true">
+                    <fa-icon icon="envelope"></fa-icon>
+                  </fa-layers>            
+                }
+                {{routefields.messages}}
+              </div>              
+      
+            </aside>
+            </nav>
+
+            <div class="p-2 has-text-centered has-text-white">
+              <span class="icon-text">
+                <span class="icon">
+                  <fa-icon icon="clock"></fa-icon>
+                </span>
+                <span><strong class="has-text-white">{{expiration_str}}</strong></span>
+              </span>
+            </div>
+      
+            <div class="buttons m-0 p-2 is-centered">
+      
+              @if(!logout_started) {
+                  <button class="button is-link" (click)="toggleTopBar(); logout()" title="{{extrafields.logout}}">
+                      <span class="icon is-small"><fa-icon icon="right-from-bracket"></fa-icon></span>
+                  </button>            
+              }
+              @else {
+                  <button class="button is-link is-loading">
+                      <span class="icon is-small"><fa-icon icon="right-from-bracket"></fa-icon></span>
+                  </button>
+              }
+      
+            </div>
+      
+            <div class="content has-text-centered has-text-white mt-2 pb-2">
+              <p><span class="nopointer">&nbsp;{{extrafields.version}} {{version}}</span></p>
+            </div>
+
+          }
+
+        </div>
+
+        <router-outlet></router-outlet>
+
+        <!-- Some minimal whitespace underneath -->
+        <div class="p-2" id="watermark">Copyright &copy; AZURA APP</div>
+
+    </div>      
+
+</div>
+  
+  
+  
+  

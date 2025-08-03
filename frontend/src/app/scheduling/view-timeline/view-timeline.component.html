@@ -1,0 +1,287 @@
+<div class="p-2">
+
+<div class="columns is-centered is-desktop m-0 p-0">
+
+    @if(viewport.single_workday && creation_settings.start_time != creation_settings.end_time) {
+        <div class="column is-narrow tabs is-centered m-0 p-1 is-toggle">
+    
+          <ul>
+            <li [ngClass]="viewport.businesshours ? 'is-active' : ''">
+              <a (click)="toggleHours(true);" tooltip="{{navfields.businesshours}}" placement="bottom">
+                <span>&nbsp;</span>
+                <span class="icon is-small"><fa-icon icon="business-time"></fa-icon></span>
+                <span>&nbsp;</span>
+              </a>
+            </li>
+            <li [ngClass]="viewport.businesshours ? '' : 'is-active'">
+              <a (click)="toggleHours(false);" tooltip="{{navfields.off}}" placement="bottom">
+                <span>&nbsp;</span>
+                <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
+                <span>&nbsp;</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      }
+    
+      <div class="column is-narrow tabs is-centered m-0 p-1 is-toggle">
+    
+        <ul>
+          <li [ngClass]="viewport.period_type && viewport.period_length ? 'is-active' : ''">
+            <a (click)="togglePeriod(true,true);" tooltip="{{navfields.oneday}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
+              <span>1</span>
+            </a>
+          </li>
+          <li [ngClass]="viewport.period_type && !viewport.period_length ? 'is-active' : ''">
+            <a (click)="togglePeriod(true,false);" tooltip="{{navfields.threedays}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
+              <span>3</span>
+            </a>
+          </li>
+          <li [ngClass]="!viewport.period_type && viewport.period_length ? 'is-active' : ''">
+            <a (click)="togglePeriod(false,true);" tooltip="{{navfields.oneweek}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="calendar-week"></fa-icon></span>
+              <span>1</span>
+            </a>
+          </li>
+          <li [ngClass]="!viewport.period_type && !viewport.period_length ? 'is-active' : ''">
+            <a (click)="togglePeriod(false,false);" tooltip="{{navfields.twoweeks}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="calendar-week"></fa-icon></span>
+              <span>2</span>
+            </a>
+          </li>
+        </ul>
+    
+      </div>
+    
+      @if(viewport.single_workday) {
+      <div class="column is-narrow tabs is-centered m-0 p-1 is-toggle">
+    
+        <ul>
+          <li [ngClass]="!viewport.day_all && viewport.day_segment ? 'is-active' : ''">
+            <a (click)="toggleDaySegment(false,true);" tooltip="{{navfields.am}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="clock"></fa-icon></span>
+              <span>AM</span>
+            </a>
+          </li>
+          <li [ngClass]="!viewport.day_all && !viewport.day_segment ? 'is-active' : ''">
+            <a (click)="toggleDaySegment(false,false);" tooltip="{{navfields.pm}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="clock"></fa-icon></span>
+              <span>PM</span>
+            </a>
+          </li>
+          <li [ngClass]="viewport.day_all ? 'is-active' : ''">
+            <a (click)="toggleDaySegment(true,viewport.day_segment);" tooltip="{{navfields.off}}" placement="bottom">
+              <span>&nbsp;</span>
+              <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
+              <span>&nbsp;</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+      }
+    
+</div>
+
+<div class="columns is-gapless">
+    <div class="column"></div>  
+    <div class="column">
+      <div class="buttons is-centered has-text-centered pt-2 mb-1">
+  
+        <button class="button is-link" (click)="modal_mode_on();" tooltip="{{navfields.fullscreen}}" placement="bottom">
+          <span>&nbsp;</span>
+          <span class="icon is-small"><fa-icon icon="expand"></fa-icon></span>
+          <span>&nbsp;</span>
+        </button>
+      
+        <button class="button is-link" (click)="gotoToday();" tooltip="{{navfields.today}}" placement="bottom">
+          <span>&nbsp;</span>
+          <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
+          <span>&nbsp;</span>
+        </button>
+      
+        <button class="button is-link" (click)="previousPeriod();" tooltip="{{navfields.prev}}" placement="bottom">
+          <span>&nbsp;</span>
+          <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
+          <span>&nbsp;</span>
+        </button>
+      
+        <button class="button is-link" (click)="nextPeriod();" tooltip="{{navfields.next}}" placement="bottom">
+          <span>&nbsp;</span>
+          <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
+          <span>&nbsp;</span>
+        </button>
+      
+      </div>    
+    </div>
+    <div class="column">
+      @if(viewport.areas.length > 1) {
+        <div class="tabs is-centered is-toggle pt-2 mb-1">
+      
+          <ul>
+            @for(area of viewport.areas; track $index) {<li [ngClass]="viewport.area == area ? 'is-active' : ''"><a (click)="onAreaSelectChange(area)">{{area}}</a></li>}
+          </ul>
+      
+        </div>
+      }    
+    </div>  
+    <div class="column"></div>  
+  </div>
+
+</div>
+
+<div class="p-2" [ngClass]="modal_active ? 'modal is-active' : ''">
+<div [ngClass]="modal_active ? 'modal-background has-background-dark' : ''" (click)="modal_mode_off()"></div>
+<div [ngClass]="modal_active ? 'modal-content has-background-dark' : ''">
+
+    <div class="is-narrow has-text-centered pb-2">
+    <strong [ngClass]="modal_active ? 'has-text-white' : ''">
+        <span class="icon-text" tooltip="{{navfields.range}}" placement="top">
+        <span class="icon"><fa-icon icon="calendar"></fa-icon></span>
+        <span>{{printStartEnd()}}</span>
+        </span>
+        &nbsp;|&nbsp;
+        <span class="icon-text" tooltip="{{navfields.last}}" placement="top">
+        <span class="icon"><fa-icon icon="bell"></fa-icon></span>
+        <span>{{last_update}}</span>
+        </span>
+    </strong>
+    </div>
+
+    <div class="time-sch-wrapper">
+
+    <div class="m-0 p-0 time-sch-table-wrapper min-width">
+
+        <!-- table for the headers rows only -->
+        <table class="table m-0 p-0 time-sch-table">
+        <thead>
+
+            @for(header of headers; track $index; let i = $index) {
+                <tr>
+    
+                  @if(i === 0) {
+                    <th class="m-0 p-0 is-link time-sch-section is-vcentered has-text-centered" [rowSpan]="periods.length">
+                      <fa-icon icon="list"></fa-icon>
+                    </th>
+                  }
+    
+                  @for(dateTime of header.headerDetails; track $index) {
+                    <th class="m-0 p-0 is-link is-vcentered has-text-centered" [colSpan]="dateTime.colspan" [style.cursor]="'default'"> {{dateTime.name}}</th>
+                  }
+    
+                </tr>
+            }            
+            
+        </thead>
+        </table>
+
+        <div class="m-0 p-0 time-sch-content-wrap">
+        <table class="table is-striped m-0 p-0 time-sch-table">
+            <tbody>
+
+                @for(rowItem of filterRowItems(); track $index; let i = $index) {
+                    <tr [style.height]="rowItem.minRowHeight + 'px'">
+      
+                      <!-- Row names -->
+                        <td class="is-vcentered time-sch-section m-0 p-0 pl-2" #row_td id="row_td">
+                            <span><fa-icon icon="list"></fa-icon> {{rowItem.row_element.prefix}}{{rowItem.row_element.code}}<br /><small>{{rowItem.row_element.owner}}</small></span>
+                        </td>
+      
+                        <!-- background to items but not reachable by click due to time-sch-section-wrapper on top -->
+                        @for(td of headers[headers.length - 1].headerDetails; track $index) {<td></td>}
+      
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="time-sch-section-wrapper" [style.left]="RowLeftStyle" [style.cursor]="toggle_period_activate ? 'ew-resize' : ''" (mousedown)="onMouseDown($event)" (mouseup)="onMouseUp($event)" (wheel)="onMouseWheel($event)">
+
+            @for(rowItem of filterRowItems(); track rowItem; let i = $index) {
+                <div class="time-sch-section-container" [style.height]="rowItem.minRowHeight + 'px'" id="schedule-item-space-view">
+
+                @for(itemMeta of rowItem.itemMetas; track itemMeta; let j = $index) {
+                    <div class="time-sch-item"
+                            [style.height]="itemMeta.item.blocked ? rowItem.minRowHeight + 'px' : minRowHeight + 'px'"
+                            [style.top]="itemMeta.cssTop + 'px'"
+                            [style.left]="itemMeta.cssLeft + '%'"
+                            [style.width]="itemMeta.cssWidth + '%'"
+                            [ngClass]="itemMeta.item.blocked ? 'has-background-grey' : 'has-background-'+colors[(itemMeta.item.code)%colors.length]"
+                            [routerLink]="!itemMeta.item.blocked ? '/experiments/sheet/' + itemMeta.item.code + '/.': null"
+                            fragment="{{itemMeta.item.previous_id+1}}"
+                            [style.cursor]="(!itemMeta.item.blocked) ? 'pointer' : ''">
+
+                        @if(itemMeta.isStart && !itemMeta.item.blocked) {<div class="time-sch-item-start m-0 p-0"></div>}
+
+                        @if(!itemMeta.item.blocked) {
+                            <div class="time-sch-item-content is-mobile" tooltip="{{itemMeta.item.resource_name}}" placement="bottom">
+                                <div class="ml-2 mr-2">
+                                    <fa-icon icon="hashtag"></fa-icon> {{itemMeta.item.previous_id+1}} {{itemMeta.item.resource_name}}
+                                    <br />
+
+                                    @switch(itemMeta.item.object_type) {
+                                        @case(0) {
+                                            <small><fa-icon icon="gear"></fa-icon> {{itemMeta.item.area}}</small>                                        
+                                        }
+                                        @case(1) {
+                                            <small><fa-icon icon="helmet-safety"></fa-icon> {{itemMeta.item.area}}</small>
+                                        }
+                                        @case(2) {
+                                            <small><fa-icon icon="hourglass-half"></fa-icon> {{itemMeta.item.area}}</small>
+                                        }                                                                        
+                                    }                                                                                               
+
+                                    @if(itemMeta.item.user_booking) {<small class="pl-2 pr-2"><fa-icon icon="user" class="is-size-7"></fa-icon></small>}
+                                </div>
+                            </div>
+                        }
+
+                        @if(itemMeta.isEnd && !itemMeta.item.blocked) {<div class="time-sch-item-end"></div>}
+
+                    </div>
+                }
+
+                </div>
+            }
+
+            @if(showCurrentTime && filterRowItems().length) {
+                <div class="time-sch-current-time" [title]="currentTimeTitle"
+                    [style.visibility]="currentTimeVisibility"
+                    [style.left]="currentTimeIndicatorPosition">
+                </div>
+            }
+
+        </div>
+
+        </div>
+    </div>
+    </div>
+
+    @if(modal_active) {
+        <div class="buttons is-centered pt-2">
+        <button class="button is-link" (click)="gotoToday();" tooltip="{{navfields.today}}" placement="bottom">
+            <span>&nbsp;</span>
+            <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
+            <span>&nbsp;</span>
+        </button>
+
+        <button class="button is-link" (click)="previousPeriod();" tooltip="{{navfields.prev}}" placement="bottom">
+            <span>&nbsp;</span>
+            <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
+            <span>&nbsp;</span>
+        </button>
+
+        <button class="button is-link" (click)="nextPeriod();" tooltip="{{navfields.next}}" placement="bottom">
+            <span>&nbsp;</span>
+            <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
+            <span>&nbsp;</span>
+        </button>
+        </div>
+    }
+
+</div>
+
+@if(modal_active) {<button class="modal-close is-large" (click)="modal_mode_off()"></button>}
+</div>
+  

@@ -1,0 +1,290 @@
+import { Component, OnInit, OnDestroy, Inject } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { RunsheetsService } from '../runsheets.service';
+import { Subscription } from 'rxjs';
+import { Header } from '../models/header.model'
+import { FormBuilder, ReactiveFormsModule, FormGroup } from '@angular/forms';
+import { Title } from '@angular/platform-browser';
+import { DOCUMENT } from '@angular/common';
+import { states, priorities, apiresponses, buttonfields } from '../runsheets.enums'
+import { placeholders, tooltips, extrafields } from './view-runsheet.enums'
+import { headerfields } from '../runsheets.enums'
+import { TooltipDirective } from '../../ui/tooltip.directive';
+import { AutofocusDirective } from '../../ui/autofocus.directive';
+import { HeaderComponent } from './header/header.component';
+import { GroupsComponent } from './groups/groups.component';
+import { StepsComponent } from './steps/steps.component';
+import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
+import { fas } from '@fortawesome/free-solid-svg-icons';
+import { RouterLink } from '@angular/router';
+import { NotificationDirective } from '../../ui/notification.directive';
+
+@Component({
+  selector: 'app-view-runsheet',
+  standalone: true,
+  imports: [TooltipDirective,AutofocusDirective,HeaderComponent,GroupsComponent,StepsComponent,ReactiveFormsModule,FontAwesomeModule,RouterLink,NotificationDirective],
+  templateUrl: './view-runsheet.component.html',
+  styleUrl: './view-runsheet.component.css'
+})
+export class ViewRunsheetComponent implements OnInit, OnDestroy {
+
+  enable_refresh: boolean = false;
+  enable_delete: boolean = true;
+  askDelete: boolean = false;
+  askReassign: boolean = false;
+  state: number = 0;
+
+  locale: string = 'en-GB';
+  timezone: string = 'Europe/Amsterdam';
+  type: string = '';
+  fileserverPath: string = '';
+
+  subscription: Subscription;
+
+  api_response: boolean = false;
+  read_success: boolean = true;
+  save_success: boolean = true;
+  error: string = '';
+
+  actionsDropdown: boolean = false;
+
+  generateStepsCSV: boolean = false;
+  stepsCSV: string = '';
+
+  headerId: number = 0;
+  headerCode: number = 0;
+  headerView: Header = new Header();
+  groupsView: any = [];
+  sampletypesView: any = [];
+  stepsView: any = [];
+  categoriesView: any = [];
+  recipesView: any = [];
+
+  reassignForm: FormGroup | null = null;
+
+  apiresponses = apiresponses;
+  extrafields = extrafields;
+  placeholders = placeholders;
+  buttonfields = buttonfields;
+  tooltips = tooltips;
+  headerfields = headerfields;
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private runsheetsService: RunsheetsService,
+    private formBuilder: FormBuilder,
+    private titleService: Title,
+    @Inject(DOCUMENT) private _doc: Document,
+    public library: FaIconLibrary,    
+  ) {
+    library.addIconPacks(fas); 
+    this.subscription = new Subscription();
+    this.headerCode = +this.route.snapshot.paramMap.get('id')!;
+  }
+
+  ngOnInit(): void {
+
+    this.getGlobals();
+    this.getRunsheetData();
+
+    this.reassignForm = this.formBuilder.group({
+      header_id: '',
+      to_user: '',
+    });
+
+    // disable clicking refresh right away
+    setTimeout(() => { this.enable_refresh = true; }, 5000);
+  }
+
+  ngOnDestroy(): void {    
+    this.subscription?.unsubscribe();    
+  }
+
+  getGlobals() {
+    [this.locale, this.timezone, this.type, this.fileserverPath] = this.runsheetsService.getGlobals();
+  }
+
+  reassign() {
+
+    if (!this.askReassign) { return }
+
+    let formData = this.reassignForm?.getRawValue();
+    formData['header_id'] = this.headerId;
+
+    this.runsheetsService.reassignHeader(formData).subscribe(
+      {
+        complete: () => {      
+          this.askReassign = false;  
+          setTimeout(() => { this.refresh(); }, 1000);          
+        },
+        error: (err) => {
+          this.save_success = false;
+          this.error = `${err.status} ${err.error.detail}`;
+          setTimeout(() => { this.error = ''; this.save_success = true; }, 5000);
+        },
+      }
+    );
+  }
+
+  delete() {
+
+    if (!this.askDelete) { return }
+
+    this.runsheetsService.deleteHeader({'header_id': this.headerId}).subscribe(
+      {
+        complete: () => {
+          this.enable_delete = false;
+          setTimeout(() => { this.enable_delete = true; }, 5000);
+          this.router.navigate(['experiments/sheets/.']);
+          this.askDelete = false;
+        },
+        error: (err) => {
+          this.save_success = false;
+          this.error = `${err.status} ${err.error.detail}`;
+          this.enable_delete = false;
+          setTimeout(() => { this.enable_delete = true; this.error = ''; this.askDelete = false; this.save_success = true; }, 5000);
+        },
+      }
+    );
+  }
+
+  onNewState(event: number) {
+    this.state = event;
+  }
+
+  getRunsheetData() {
+
+    this.subscription = this.runsheetsService.getRunsheetData(this.headerCode).subscribe(
+      {
+        next: (res: any) => {
+
+          if (!res) { this.api_response = true; return }
+
+          const { header,groups,sampletypes,steps,categories,recipes } = res;
+
+          this.headerId = header.id;
+          this.headerView = header;
+          this.groupsView = groups;
+          this.sampletypesView = sampletypes;
+          this.stepsView = steps;
+          this.categoriesView = categories;
+          this.recipesView = recipes;
+
+          let title: string = `${this.titleService.getTitle()} ${header.prefix}${header.code}`;
+          this.titleService.setTitle(title);
+
+          this.api_response = true;
+        },
+        error: (err) => {
+          this.api_response = true;
+          this.error = `${err.status} ${err.error.detail}`;
+          this.read_success = false;
+          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+        },
+      }
+    );
+
+  }
+
+  refresh() {
+    if (!this.enable_refresh) { return; }
+
+    this.router.navigateByUrl('/', { skipLocationChange: true }).then(() => {
+      this.router.navigate(['experiments/sheet/' + this.headerCode + '/.']);
+    });
+  }
+
+  setStepsCSV(event: any) { this.stepsCSV = event; }
+
+  generateCSV() {    
+    this.actionsDropdown = false;
+    this.runsheetsService.csvExport(); // tell steps component to generate csv string
+    setTimeout(() => { this.generateCSV2(); }, 1000);
+  }
+
+  generateCSV2() {
+
+    const separator: string = "\t";
+
+    const del_list = ['prefix', 'id', 'header_id', 'previous_id']
+
+    // create headers and delete unnecessary headers
+    let groupHeaders: string[] = [];
+    if (this.groupsView.length) {
+      groupHeaders = Object.keys(this.groupsView[0]);
+      groupHeaders = groupHeaders.filter(item => !del_list.includes(item));
+    }
+
+    // generate header and groups CSV content here
+    let filenamesString: string = '';
+    if(this.headerView.filenames.length) {
+      filenamesString = JSON.parse(this.headerView.filenames).join('\n');
+    }
+    
+    const fileServerPath = this.fileserverPath ? `${this.fileserverPath}${this.headerView.prefix}${this.headerView.id}` : '';
+
+    const csvContent1 = [
+      `${headerfields.code}\t${this.headerView.prefix}${this.headerView.code}`,
+      `${headerfields.title}\t${this.headerView.title}`,
+      `${headerfields.owner}\t${this.headerView.name}`,
+      `${headerfields.state}\t${states[this.headerView.state]}`,
+      `${headerfields.priority}\t${priorities[this.headerView.priority]}`,
+      `${headerfields.budget}\t${this.headerView.budget_code}`,
+      `${headerfields.others}\t${this.headerView.involved}`,
+      `${headerfields.earliest}\t${this.convertDateTime(this.headerView.earliest_date)}`,
+      `${headerfields.completion}\t${this.convertDateTime(this.headerView.completion_date)}`,
+      `${headerfields.created}\t${this.convertDateTime(this.headerView.created)}`,
+      `${headerfields.last}\t${this.convertDateTime(this.headerView.last_update)}`,
+      `${headerfields.description}\t${this.headerView.description}`,
+      `${headerfields.file_server}\t${fileServerPath}`,
+      `${headerfields.files}`,
+      filenamesString
+    ].join('\n');
+
+    const csvContent2 = groupHeaders.length ? [
+      groupHeaders.join(separator),
+      ...this.groupsView.map((group: { [x: string]: any; }) => groupHeaders.map(k => this.formatCell(group[k])).join(separator))
+    ].join('\n') : ''
+
+    // get steps CSV content from steps child component
+    const csvContent3 = this.stepsCSV
+
+    let csvContent = csvContent1;
+    if (groupHeaders.length) { csvContent += `\n${csvContent2}`; }
+    if (this.stepsView.length) { csvContent += `\n${csvContent3}`; }
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+
+    if (link.download !== undefined) { // Only for browsers that support HTML5 download
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `${this.headerView.prefix}${this.headerView.code}`);
+      link.style.visibility = 'hidden';
+      this._doc.body.appendChild(link);
+      link.click();
+      this._doc.body.removeChild(link);
+    }
+
+  }
+
+  formatCell(cell: any): string {
+    cell = cell instanceof Date ? cell.toLocaleString() : cell.toString().replace(/"/g, '""');
+    return cell.search(/("|,|\n)/g) >= 0 ? `"${cell}"` : cell;
+  }
+
+  convertDateTime(date: string) {
+    return this.runsheetsService.convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
+  }
+
+  printSheet() {
+
+    this.actionsDropdown = false;
+    
+    // allow some time for the mode to change
+    setTimeout(() => { if (this._doc.defaultView) { this._doc.defaultView.print(); }  }, 1000);    
+       
+  }
+
+}

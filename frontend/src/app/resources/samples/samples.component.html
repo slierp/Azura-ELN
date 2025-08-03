@@ -1,0 +1,222 @@
+<div class="window-max-width has-background-dark has-text-light">
+<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+
+<div class="p-2">
+
+    <div class="level m-1 p-1">
+      <div class="level-left">
+        <div class="level-item">
+          <p class="menu-label is-size-5 m-0">
+            {{extrafields.header}}
+          </p>
+        </div>
+        @if(!read_success) {
+          <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+        }        
+      </div>
+  
+      <div class="level-right">
+        @if(save_success) {
+          <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+        }
+
+        @if(save_fail) {
+          <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+        }
+
+        <div class="buttons level-item">
+          <button routerLink="/user-guide/facilities/." fragment="samples" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+            <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+          </button>
+          @if(enable_refresh) {
+          <button class="button is-link" (click)="refresh()" tooltip="{{buttonfields.refresh}}" placement="bottom"
+                  [disabled]="disabled">
+            <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+          </button>
+            }
+            @else {
+          <button class="button is-link is-loading">
+            <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+          </button>
+            }
+
+            @if(!saving) {
+          <button class="button is-link" (click)="editSampleTypeFormsSubmit()" tooltip="{{buttonfields.save}}" placement="bottom"
+                  [disabled]="disabled">
+            <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+          </button>
+            }
+            @else {
+          <button class="button is-link is-loading">
+            <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+          </button>
+            }
+        </div>
+      </div>
+    </div>   
+  
+    @if(api_response) {
+
+    <div style="display: grid"> {{ '' // dirty hack to get table scrolling to work }}
+      @if(!edit_mode) {
+  
+          <div class="pl-4 pr-4 table-container">
+              <table class="table">
+              <thead>
+                  <tr>
+                    <th class="min-width is-vcentered"><span tooltip="{{tooltips.name}}" placement="top">{{extrafields.name}}</span></th>
+                    <th class="is-vcentered"><span tooltip="{{tooltips.unit}}" placement="top">{{extrafields.unit}}</span></th>
+                    <th class="is-vcentered"><span>{{extrafields.spec}}</span></th>
+                    <th></th>                    
+                    <th class="is-vcentered has-text-centered">
+                      <span tooltip="{{tooltips.active}}" placement="top"><fa-icon icon="power-off"></fa-icon></span>
+                    </th>
+                    <th></th>                    
+                  </tr>
+              </thead>
+              <tbody>
+                  @for(editSampleTypeForm of editSampleTypeForms; track editSampleTypeForm;let i = $index) {
+                      <tr [formGroup]="editSampleTypeForm">
+                          <td class="is-vcentered">{{get_name(i)}}</td>
+                          <td class="is-vcentered">{{get_unit(i)}}</td>   
+                          <td class="is-vcentered">{{get_specification(i)}}</td>   
+                          <td></td>
+                          <td class="is-vcentered has-text-centered">
+                              @if(active(i)) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
+                              @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}                                        
+                          </td>                        
+                          <td class="is-vcentered is-narrow">
+                              <div class="buttons is-centered">
+                              <button class="button is-link" (click)="edit(i)" tooltip="{{extrafields.edit}}" placement="left">
+                                  <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
+                              </button>
+                              </div>
+                          </td>
+                        </tr>                    
+                  }
+  
+                  @empty {
+                      <tr>
+                          <td colspan="100"><i>{{extrafields.none}}</i></td>
+                      </tr>                    
+                  }
+  
+                  <tr>
+                    @if(addSampleTypeForm) {
+                      <td class="is-vcentered" [formGroup]="addSampleTypeForm">
+            
+            
+                        <div class="field has-addons">
+            
+                          <div class="control">
+            
+                            <input formControlName="name" class="input is-link" type="text" placeholder="{{placeholders.name}}" size="16" maxlength="16">
+                          </div>
+                          <div class="control">
+                            <button class="button is-link" (click)="addSampleTypeFormSubmit()" tooltip="{{extrafields.add}}" placement="bottom"
+                                    [disabled]="disabled">
+                              <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    }
+                    <td colspan="100">
+                    </td>
+                  </tr>
+              </tbody>
+              </table>
+          </div>        
+      }
+      </div>
+
+      @if(edit_mode) {
+        <div class="level m-1 p-1">
+          <div class="level-left">
+          <div class="level-item subtitle">
+              {{extrafields.settings}}
+          </div>
+          </div>
+          <div class="level-right">
+          <div class="buttons level-item">
+              <button class="button is-link" (click)="edit_mode = !edit_mode" tooltip="{{buttonfields.back}}" placement="bottom">
+              <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>       
+              </button>
+          </div>
+          </div>
+        </div> 
+      }
+
+      @if(edit_mode) {
+        <div [formGroup]="editSampleTypeForms[edit_index]">
+
+          <div class="pl-4 pr-4">
+          <div class="field is-horizontal pt-4">
+                  <div class="field-label is-normal" tooltip="{{tooltips.active}}" placement="right">
+                      <label class="label">{{extrafields.active}}</label>
+                  </div>
+                  <div class="field-body">
+                  <div class="field">
+                      <div class="control">
+                          <input formControlName="active" type="checkbox" id="active" name="active" class="switch is-rounded is-link" checked="active" (click)="toggle_active(edit_index)">
+                          <label class="label" for="active"></label>                                  
+                      </div>                  
+                  </div>
+              </div>
+          </div>             
+          <div class="field is-horizontal pt-4">
+              <div class="field-label is-normal" tooltip="{{tooltips.name}}" placement="right">
+                  <label class="label">{{extrafields.name}}</label>
+              </div>
+              <div class="field-body">
+              <div class="field">
+                  <div class="control">
+                  <input formControlName="name" class="input is-link" type="text" size="64" maxlength="16" placeholder="{{placeholders.name}}">                                    
+                  </div>                  
+              </div>
+              </div>
+          </div> 
+          <div class="field is-horizontal pt-4">
+              <div class="field-label is-normal">
+                  <label class="label">{{extrafields.unit}}</label>
+              </div>
+              <div class="field-body">
+              <div class="field">
+                  <div class="control">
+                  <input formControlName="unit" class="input is-link" type="text" size="64" maxlength="8">                                    
+                  </div>                  
+              </div>
+              </div>
+          </div>   
+          <div class="field is-horizontal pt-4">
+              <div class="field-label is-normal">
+                  <label class="label">{{extrafields.spec}}</label>
+              </div>
+              <div class="field-body">
+              <div class="field">
+                  <div class="control">
+                  <input formControlName="specification" class="input is-link" type="text" size="64" maxlength="64">                                    
+                  </div>                  
+              </div>
+              </div>
+          </div>                        
+          <div class="field is-horizontal pt-4">
+              <div class="field-label is-normal">
+                  <label class="label">{{extrafields.delete}}</label>
+              </div>
+              <div class="field-body">
+              <div class="field">
+                <button class="button is-link" (click)="deleteSampleTypeFormSubmit(edit_index)"  tooltip="{{buttonfields.delete}}" placement="bottom"
+                [disabled]="disabled">
+                    <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                </button>               
+              </div>
+          </div>
+          </div>                                             
+          </div> 
+        </div>         
+      }
+    }
+  </div>  
+
+</div>

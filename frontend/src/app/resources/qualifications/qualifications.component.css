@@ -1,0 +1,7 @@
+th.nowrap, td.nowrap { /* make sure text does not wrap and cause misalignments */
+    white-space: nowrap;
+}
+
+.table {
+    --bulma-table-row-hover-background-color: #4258ff;
+}

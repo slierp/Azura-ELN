@@ -1,0 +1,17 @@
+.selected-transition {
+    color: white;
+    background-color: #485fc7;
+    transition: background 1s ease,
+}
+
+td {
+    border-color: #555555;
+}
+
+input.max-width {
+    max-width: 20em;
+}
+
+input.max-width-path {
+    max-width: 40em;
+}

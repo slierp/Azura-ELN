@@ -1,0 +1,16 @@
+td.rs_title, th.rs_title {
+    min-width: 200px;
+    white-space: nowrap;
+}
+
+.dropdown-content {
+    --bulma-dropdown-content-background-color: #2e333d;
+}
+
+.table {
+    --bulma-table-row-hover-background-color: #4258ff;
+}
+
+td {
+    border-color: #555555;
+}

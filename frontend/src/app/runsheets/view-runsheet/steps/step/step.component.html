@@ -1,0 +1,378 @@
+<div class="columns is-vcentered">
+@if(editStepForm) {
+<div [formGroup]="editStepForm" class="column">
+    <div class="p-0"><span class="menu-label p-2 is-7">{{extrafields.settings}}</span></div>
+    <div class="p-0">
+    <span tooltip="{{tooltips.category}}" placement="top" class="p-2"><fa-icon class="fa-icon" icon="folder"></fa-icon>&nbsp;{{ printEmpty(step.process_category) }}</span>
+    <span tooltip="{{tooltips.recipe}}" placement="top" class="p-2"><fa-icon class="fa-icon" icon="file-lines"></fa-icon>&nbsp;{{ printEmpty(step.process_recipe) }}</span>
+    @if(step.same_day_needed) {<span tooltip="{{tooltips.same_day}}" placement="top" class="p-2"><fa-icon class="fa-icon" icon="calendar-day"></fa-icon></span>}
+    </div>
+
+    <div class="columns is-multiline is-mobile m-0 p-0">
+
+    @if(step.tool) {
+    <div class="column is-narrow m-0 p-0">
+        <div class="border-bottom p-2" tooltip="{{tooltips.tool}}" placement="top"><fa-icon class="fa-icon" icon="gear"></fa-icon></div>
+        
+        @if(!edit_mode || step.operator_stop.length) {
+        <div class="p-1 has-text-centered">
+            @if(step.tool_needed) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
+            @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}
+        </div>
+        }
+
+        @if(edit_mode) {
+        <div class="p-1 has-text-centered">
+            <input formControlName="tool_needed" type="checkbox" id="tool_needed" name="tool_needed" class="switch is-rounded is-link" checked="tool_needed" (click)="set_tool_needed(!tool_needed())">
+            <label class="label" for="tool_needed"></label>
+        </div>
+        }
+    </div>
+    }
+
+    @if(step.operator) {
+    <div class="column is-narrow m-0 p-0">
+        <div class="border-bottom p-2" tooltip="{{tooltips.operator}}" placement="top"><fa-icon class="fa-icon" icon="helmet-safety"></fa-icon></div>
+        
+        @if(!edit_mode || step.operator_stop.length) {
+        <div class="p-1 has-text-centered">
+            @if(step.operator_needed) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
+            @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}                        
+        </div>
+        }
+
+        @if(edit_mode) {
+            <div class="p-1 has-text-centered">
+                <input formControlName="operator_needed" type="checkbox" id="operator_needed" name="operator_needed" class="switch is-rounded is-link" checked="operator_needed" (click)="set_operator_needed(!operator_needed())">
+                <label class="label" for="operator_needed"></label>                            
+            </div>
+        }                    
+    </div>
+    }
+
+    @if(step.dependency) {
+    <div class="column is-narrow m-0 p-0">
+        <div class="border-bottom p-2" tooltip="{{tooltips.dependency}}" placement="top"><fa-icon class="fa-icon" icon="list-ol"></fa-icon></div>
+
+        @if(!edit_mode || step.operator_stop.length) {
+        <div class="p-1 has-text-centered">
+            @if(step.dependency_needed) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
+            @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}
+        </div>
+        }
+
+        @if(edit_mode) {
+        <div class="p-1 has-text-centered">
+            <input formControlName="dependency_needed" type="checkbox" id="dependency_needed" name="dependency_needed" class="switch is-rounded is-link" checked="dependency_needed" (click)="set_dependency_needed(!dependency_needed())">
+            <label class="label" for="dependency_needed"></label> 
+        </div>
+        }
+    </div>
+    }
+
+    @if(step.chain) {
+    <div class="column is-narrow m-0 p-0">
+        <div class="border-bottom p-2" tooltip="{{tooltips.chain}}" placement="top"><fa-icon class="fa-icon" icon="link"></fa-icon></div>
+
+        @if(!edit_mode || step.operator_stop.length) {
+            <div class="p-1 has-text-centered">
+                @if(step.chain_needed) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
+                @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}
+            </div>
+        }
+
+        @if(edit_mode) {
+            <div class="p-1 has-text-centered">
+                <input formControlName="chain_needed" type="checkbox" id="chain_needed" name="chain_needed" class="switch is-rounded is-link" checked="chain_needed" (click)="set_chain_needed(!chain_needed())">
+                <label class="label" for="chain_needed"></label>                             
+            </div>
+        }
+    </div>
+    }
+
+    @if(step.time) {
+    <div class="column is-narrow m-0 p-0">
+        <div class="border-bottom p-2" tooltip="{{tooltips.time_delta}}" placement="top"><fa-icon class="fa-icon" icon="clock"></fa-icon></div>
+        
+        @if(!edit_mode || step.operator_stop.length) {
+            <div class="has-text-centered">
+                <div class="p-1">
+                    @if(printTimeDelta(step.time_delta_sign,step.time_delta) !== '-') { {{ printTimeDelta(step.time_delta_sign,step.time_delta) }} }
+                    @else {<fa-icon class="fa-icon" icon="minus"></fa-icon>}                                
+                </div>
+            </div>
+        }
+
+        @if(edit_mode) {
+            <div class="field has-addons p-1">
+                <div class="control">
+
+                    @if(time_delta_sign()) {
+                        <button class="button is-link" (click)="set_time_delta_sign(false)">
+                            <fa-icon icon="plus"></fa-icon>
+                        </button>
+                    }
+                    @else {
+                        <button class="button is-link" (click)="set_time_delta_sign(true)">
+                            <fa-icon icon="minus"></fa-icon>
+                        </button>
+                    }
+                </div>
+                <div class="select is-link control">
+                <select formControlName="time_delta">
+                    <option value="" hidden>{{buttonfields.select}}</option>
+                    @for(time_delta of time_delta_options; track $index) {<option value="{{time_delta}}">{{time_delta}}</option>}
+                </select>
+                </div>
+            </div>
+        }
+    </div>
+    }
+
+    @if(step.groups) {
+        <div class="column is-narrow m-0 p-0">
+            <div class="border-bottom p-2" tooltip="{{tooltips.groups}}" placement="top"><fa-icon class="fa-icon" icon="tags"></fa-icon></div>
+            
+            @if(!edit_mode || step.operator_stop.length) {
+                <div class="has-text-centered">
+                    <div class="p-1">{{ printGroupSelection([step,groups]) }}</div>
+                </div>
+            }
+
+
+            @if(edit_mode) {
+            <div class="select is-link m-0 p-1">
+                <select (change)="groupOptionSelection($event)" formControlName="selection_method">
+                <option value="" hidden>{{buttonfields.select}}</option>
+                @for(option of groupOptions; track $index; let j = $index) {<option [ngValue]="j">{{option}}</option>}
+                </select>
+            </div>
+            }
+        </div>
+    }
+
+    <!-- Print custom parameters -->
+    @if(step.customization && step.customization_needed && !edit_mode) {
+        @for(custom_setting of custom_settings; track $index; let j = $index) {
+            @if(custom_setting.active) {
+                <div class="column is-narrow m-0 p-0">
+                    <div class="border-bottom p-2">
+                        {{custom_setting.parameter}}
+                    </div>
+                    
+                    <div class="has-text-centered">
+                        <div class="p-1">{{custom_setting.value}}&nbsp;{{custom_setting.unit}}</div>
+                    </div>
+
+                </div>
+            }
+        }
+    }
+
+    <!-- Edit custom parameters -->
+    @if(step.customization && edit_mode) {
+        <div class="column table-container is-narrow">
+            <table class="table is-narrow is-borderless">
+            <tr>
+                <td class="with-separator">{{extrafields.parameter}}</td>
+                <td class="with-separator">{{extrafields.value}}</td>
+                <td class="with-separator">{{extrafields.unit}}</td>
+                <td class="with-separator">{{extrafields.active}}</td>
+            </tr>
+
+            @for(editCustomDummyForm of editCustomDummyForms; track $index; let j = $index) {
+                <tr [formGroup]="editCustomDummyForm">
+                <td class="is-borderless">{{custom_settings[j].parameter}}</td>
+                <td class="is-borderless"><input class="input is-link" formControlName="value" type="number" min="0" max="9999" required></td>
+                <td class="is-borderless">{{custom_settings[j].unit}}</td>
+                <td class="is-borderless has-text-centered">
+                    <input formControlName="active{{j}}" type="checkbox" id="active{{j}}" name="active{{j}}" class="switch is-rounded is-link" checked="active{{j}}" (click)="toggle_active(j)">
+                    <label class="label" for="active{{j}}"></label>                            
+                </td>
+            }
+
+            </table>
+        </div>
+    }    
+
+    <div class="column">&nbsp;</div>
+    
+    @if(!edit_mode && step.groups) {
+        <div class="column is-narrow m-0 p-0">
+            <div class="border-bottom p-2" tooltip="{{tooltips.size}}" placement="top"><fa-icon class="fa-icon" icon="cubes-stacked"></fa-icon></div>
+            <div>
+            <div class="p-1 has-text-centered">{{ calcSize() }}</div>
+            </div>
+        </div>
+        <div class="column is-narrow m-0 p-0">
+            <div class="border-bottom p-2" tooltip="{{tooltips.time}}" placement="top"><fa-icon class="fa-icon" icon="clock"></fa-icon></div>
+            <div>
+            <div class="p-1 has-text-centered">
+                @if(printTimeNeeded(calcTime()) !== '-') { {{printTimeNeeded(calcTime())}} }
+                @else {<fa-icon class="fa-icon" icon="infinity"></fa-icon>}
+            </div>
+            </div>
+        </div>                
+    }
+
+    @if(!edit_mode && step.operator_start.length) {
+        <div class="column is-narrow m-0 p-0">
+            <div class="border-bottom p-2">
+            <span tooltip="{{tooltips.start}}" placement="top"><fa-icon class="fa-icon" icon="play"></fa-icon></span>&nbsp;
+            <span>{{ printStartStop(step.start) + ' ' + step.operator_start }}</span>
+            </div>
+            <div>
+            <div class="p-1 pl-2">
+                <span tooltip="{{tooltips.stop}}" placement="bottom"><fa-icon class="fa-icon" icon="stop"></fa-icon></span>&nbsp;
+                <span>{{ printStartStop(step.stop) + ' ' + step.operator_stop }}</span>
+            </div>
+            </div>
+        </div>
+    }
+
+    </div> <!-- End of inner columns -->
+
+    <!-- DIV for selecting groups -->
+    @if(edit_mode && groupSelectCustom && !step.operator_start.length) {
+        <div class="m-0 p-1 buttons is-grouped">
+            {{extrafields.groupselect}}:&nbsp;
+            @for(group of groups; track $index; let k = $index) {
+            <button class="button is-small is-dark"
+                    [ngClass]="groupCheckboxes[k] ? 'is-link' : ''"
+                    (click)="groupCheckboxes[k] = !groupCheckboxes[k]">
+            {{group.label}}
+            </button>
+            }
+            <button class="button is-link" (click)="setAllCheckboxes(true)" tooltip="{{buttonfields.selectall}}" placement="top">
+            <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+            </button>
+            <button class="button is-link" (click)="setAllCheckboxes(false)" tooltip="{{buttonfields.deselectall}}" placement="top">
+            <span class="icon is-small"><fa-icon icon="minus"></fa-icon></span>
+            </button>
+        </div>
+    } 
+    
+    @if(edit_mode || step.protocol.length) {        
+        <div class="with-border-top pb-1">            
+            <div class="p-0"><span class="menu-label p-2 is-7">{{extrafields.protocol}}</span></div>
+
+            @if(edit_mode) {
+                <div class="columns is-vcentered is-mobile">
+                    <div class="column">
+                        <div class="field">
+                            <div class="control"> 
+                                <textarea class="textarea is-link" formControlName="protocol"
+                                        placeholder="{{placeholders.description}}"
+                                        maxlength="8192" rows="4">{{step.protocol}}</textarea>
+                            </div>
+                        </div>                        
+                    </div>
+                    <div class="column is-narrow">
+                        <button class="button is-link" (click)="eraseProtocol()" tooltip="{{buttonfields.erase}}" placement="left">
+                            <span class="icon is-small"><fa-icon icon="eraser"></fa-icon></span>
+                        </button>
+                    </div>
+                </div>
+            }
+            @else if(step.protocol.length){
+                <div class="m-0 p-1 pl-2 pre-wrap"><span [innerHTML]="step.protocol | linky"></span></div>
+            }                  
+        </div>
+    }    
+</div>
+}
+
+@if(edit_mode) { <!-- Buttons for saving step data-->
+    @if(save_success) {
+        <div class="column is-narrow"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>
+    }
+
+    @if(save_fail) {
+        <div class="column is-narrow"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+    }  
+
+    <div class="column is-narrow">
+
+        <div class="p-1">
+            @if(!saving) {
+                <button class="button is-link" (click)="editStepFormSubmit()"
+                    tooltip="{{buttonfields.save}}" placement="left">
+                    <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                </button>
+            }
+            @else {
+                <button class="button is-link is-loading"
+                    tooltip="{{buttonfields.save}}" placement="left">
+                    <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                </button>
+            }            
+        </div>
+
+        @if(editStepForm) {
+        <div [formGroup]="editStepForm" class="p-1">
+
+            @if(checkMoveUp(step.previous_id) > 1 && !step.operator_stop.length) {
+                <div class="field has-addons mb-1">
+                    <div class="select is-link control">
+                    <select formControlName="move_up">
+                        @for(i_up of [].constructor(checkMoveUp(step.previous_id)); track $index; let j = $index) {<option value="{{j+1}}">{{j+1}}</option>}
+                    </select>
+                    </div>
+                    <div class="control">
+                    <button class="button is-link m-0" (click)="moveStep(true)">
+                        <fa-icon icon="up-long"></fa-icon>
+                    </button>
+                    </div>
+                </div>
+            }
+
+            @if(checkMoveUp(step.previous_id) == 1 && !step.operator_stop.length) {
+                <div class="field has-addons mb-1">
+                    <div class="select is-link control">
+                    <select disabled>
+                        <option>1</option>
+                    </select>
+                    </div>
+                    <div class="control">
+                    <button class="button is-link m-0" (click)="moveStep(true)">
+                        <fa-icon icon="up-long"></fa-icon>
+                    </button>
+                    </div>
+                </div>
+            }
+
+            @if(checkMoveDown(step.previous_id) > 1 && !step.operator_stop.length) {
+                <div class="field has-addons mb-1">
+                    <div class="select is-link control">
+                    <select formControlName="move_down">
+                        @for(i_down of [].constructor(checkMoveDown(step.previous_id)); track $index; let j = $index) {<option value="{{j+1}}">{{j+1}}</option>}
+                    </select>
+                    </div>
+                    <div class="control">
+                    <button class="button is-link m-0" (click)="moveStep(false)">
+                        <fa-icon icon="down-long"></fa-icon>
+                    </button>
+                    </div>
+                </div>
+            }
+
+            @if(checkMoveDown(step.previous_id) == 1 && !step.operator_stop.length) {
+                <div class="field has-addons mb-1">
+                    <div class="select is-link control">
+                    <select disabled>
+                        <option>1</option>
+                    </select>
+                    </div>
+                    <div class="control">
+                    <button class="button is-link m-0" (click)="moveStep(false)">
+                        <fa-icon icon="down-long"></fa-icon>
+                    </button>
+                    </div>
+                </div>
+            }            
+        </div>
+        }
+
+    </div>
+}
+</div>

@@ -1,0 +1,40 @@
+@if((notes.length && !edit_mode) || show_add_note) {
+    <div class="with-border-top pb-1">
+        <div class="p-0"><span class="menu-label p-2 is-7">{{extrafields.notes}}</span></div>
+    </div>
+}
+
+@if(notes.length && !edit_mode) {           
+    <div class="control">
+        <div class="tags has-addons are-medium">
+        @for(note of notes; track note; let j = $index) {                
+            @if(step.operator_stop.length) {
+                <span class="tag is-dark is-narrow"><u>{{note.name}}</u>:</span>
+            }
+            @else {
+                <span class="tag is-dark is-narrow is-clickable" tooltip="{{tooltips.delete}}" placement="bottom" (click)="deleteNote(j)">
+                    <u>{{note.name}}</u>:
+                </span>
+            }
+
+            <span class="tag is-dark" [innerHTML]="note.text | linky"></span>            
+        }
+        </div>
+    </div>
+}
+
+@if(show_add_note && editStepForm) {
+    <div class="columns">
+        <div [formGroup]="editStepForm" class="column">
+            <input autofocus-ext formControlName="notes" class="input is-link" placeholder="{{placeholders.description}}" maxlength="255" (keydown.enter)="addNote()">
+        </div>
+        @if(save_fail) {
+            <div class="column is-narrow"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>    
+        }
+        <div class="column is-narrow">
+            <button class="button is-link" (click)="addNote()" tooltip="{{buttonfields.save}}" placement="left">
+                <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+            </button>
+        </div>
+    </div>
+}

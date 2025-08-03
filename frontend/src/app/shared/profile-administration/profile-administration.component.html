@@ -1,0 +1,584 @@
+<div class="window-max-width has-background-dark has-text-light">
+
+
+    <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+      
+    <div class="tabs is-toggle is-centered m-0 p-0 pt-2">
+        <ul>
+            <li [ngClass]="view_mode == 0 ? 'is-active' : ''">
+            <a (click)="view_mode = 0;" tooltip="{{extrafields.profiles}}" placement="bottom">
+                <span class="icon" size="xl"><fa-icon icon="users"></fa-icon></span>
+            </a>
+            </li>
+            <li [ngClass]="view_mode == 2 ? 'is-active' : ''">
+              <a (click)="view_mode = 2;" tooltip="{{extrafields.add}}" placement="bottom">
+                  <span class="icon" size="xl"><fa-icon icon="user-plus"></fa-icon></span>
+              </a>
+            </li>            
+            <li [ngClass]="view_mode == 1 ? 'is-active' : ''">
+            <a (click)="view_mode = 1;" tooltip="{{extrafields.messaging}}" placement="bottom">
+                <span class="icon" size="xl"><fa-icon icon="envelope"></fa-icon></span>
+            </a>
+            </li>            
+        </ul>
+    </div>
+    
+    @if(api_response) {
+        @if(view_mode == 0) {
+
+            <section class="p-2">
+      
+                <div class="level m-1 p-1">
+                  <div class="level-left">
+                    <div class="level-item">
+                      <p class="menu-label is-size-5 m-0">
+                        {{extrafields.profiles}}
+                      </p>
+                    </div>
+                    @if(!read_success) {
+                      <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+                    }                    
+                  </div>
+            
+                  <div class="level-right">
+
+                    @if(save_success) {
+                      <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+                    }
+          
+                    @if(save_fail) {
+                      <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+                    }
+
+                    <div class="buttons level-item">
+                      <button routerLink="/user-guide/general" fragment="user_profiles" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+                        <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+                      </button>
+
+                      @if(enable_refresh && !registering) {
+                        <button class="button is-link" (click)="refresh()"
+                            tooltip="{{buttonfields.refresh}}" placement="bottom" [disabled]="disabled">
+                            <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+                        </button>                        
+                      }
+
+                      @if(!enable_refresh || registering) {
+                        <button class="button is-link is-loading">
+                            <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+                        </button>
+                      }
+
+                      @if(edit_mode) {
+                        <button class="button is-link" (click)="edit_mode=false; profile_index=-1;"
+                            tooltip="{{buttonfields.back}}" placement="bottom">
+                        <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
+                        </button>                        
+                      }
+
+                    </div>
+                  </div>
+                </div>            
+            
+                <div class="pl-4 pr-4 pb-4">
+            
+                    @if(!edit_mode) {
+                        <div class="table-container">
+                            <table class="table is-fullwidth">
+                              <thead>
+                                <tr>
+                                  <th class="is-narrow"><span tooltip="{{tooltips.tag}}" placement="top"><fa-icon icon="user-tag" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span tooltip="{{tooltips.last}}" placement="top"><fa-icon icon="user-clock" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span tooltip="{{tooltips.email}}" placement="top"><fa-icon icon="envelope" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span tooltip="{{tooltips.verification}}" placement="top"><fa-icon icon="envelope-circle-check" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span tooltip="{{tooltips.restrict}}" placement="top"><fa-icon icon="user-lock" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span tooltip="{{tooltips.staff}}" placement="top"><fa-icon icon="user-gear" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span tooltip="{{tooltips.admin}}" placement="top"><fa-icon icon="user-gear" flip="horizontal" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span tooltip="{{tooltips.active}}" placement="top"><fa-icon icon="power-off" size="lg"></fa-icon></span></th>
+                                  <th>
+                                    <div class="buttons is-right">
+                                        @if(hide_inactive) {
+                                            <button (click)="toggleHideInactive()" tooltip="Show inactive" placement="top"><fa-icon icon="eye-slash" size="lg"></fa-icon></button>
+                                        }
+                                        @else {
+                                            <button (click)="toggleHideInactive()" tooltip="Hide inactive" placement="top"><fa-icon icon="eye" size="lg"></fa-icon></button>                                            
+                                        }                                      
+                                    </div>
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                @for(profile of profiles; track profile; let i = $index) {
+                                    <tr [ngClass]="hide_inactive && !profile.is_active ? 'is-hidden' : ''">
+                                        <td class="is-vcemtered">{{profile.name}}</td>
+                                        <td class="is-vcemtered">{{convertDateOnly(profile.last_login)}}</td>
+                                        <td class="is-vcemtered">{{profile.email}}</td>
+                                        <td class="has-text-centered is-vcemtered">
+                                            @if(profile.email_verified) {<fa-icon icon="check"></fa-icon>}
+                                            @else {<fa-icon icon="xmark"></fa-icon>}                                        
+                                        </td>
+                                        <td class="has-text-centered is-vcemtered">
+                                            @if(profile.restrict_access) {<fa-icon icon="check"></fa-icon>}
+                                            @else {<fa-icon icon="xmark"></fa-icon>}                                                  
+                                        </td>
+                                        <td class="has-text-centered is-vcemtered">
+                                            @if(profile.is_staff) {<fa-icon icon="check"></fa-icon>}
+                                            @else {<fa-icon icon="xmark"></fa-icon>}                                                  
+                                        </td>
+                                        <td class="has-text-centered is-vcemtered">
+                                            @if(profile.is_superuser) {<fa-icon icon="check"></fa-icon>}
+                                            @else {<fa-icon icon="xmark"></fa-icon>}                                                  
+                                        </td>
+                                        <td class="has-text-centered is-vcemtered">
+                                            @if(profile.is_active) {<fa-icon icon="check"></fa-icon>}
+                                            @else {<fa-icon icon="xmark"></fa-icon>}                                                  
+                                        </td>
+                                        <td class="is-vcemtered">
+                                          <div class="buttons is-right">
+                                            <button class="button is-link" (click)="editProfile(i)">
+                                              <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
+                                            </button>  
+                                          </div>
+                                        </td>
+                                      </tr>
+                                }
+
+                                @empty {
+                                    <tr>
+                                        <td colspan="100"><i>{{extrafields.noprofiles}}</i></td>
+                                    </tr>                                    
+                                }
+
+                              </tbody>
+                            </table>
+                          </div>                        
+                    }
+                    @else if(editProfileForm){
+                      <div [formGroup]="editProfileForm">
+
+                      <div class="level m-0 p-0 pt-4">
+                        <div class="level-left">
+                          <div class="level-item subtitle">{{extrafields.settings}} {{profile_name?.value}}</div>
+                        </div>
+                        <div class="level-right">
+                          <div class="level-item">
+                            <div class="buttons">
+                                
+                              @if(!saving) {
+                                  <button class="button is-link" (click)="editProfileFormSubmit()" tooltip="{{buttonfields.save}}" placement="bottom">
+                                  <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                                  </button>                                    
+                              }
+                              @else {
+                                  <a class="button is-link is-loading">
+                                      <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                                  </a>
+                              }
+          
+                            </div>
+                          </div>                          
+                        </div>
+                      </div>
+
+                        <div class="field is-horizontal">
+                                <div class="field-label is-normal">
+                                    <label class="label">{{tooltips.active}}</label>                        
+                                </div>
+                                <div class="field-body">
+                                <div class="field">
+                                    <div class="control">
+                                        <input formControlName="is_active" type="checkbox" id="is_active" name="is_active" class="switch is-rounded is-link" checked="is_active" (click)="toggle_profile_is_active()">
+                                        <label class="label" for="is_active"></label>                                  
+                                    </div>                  
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="field is-horizontal">
+                          <div class="field-label is-normal">
+                              <label class="label">{{tooltips.verification}}</label>    
+                              <span class="icon"><fa-icon icon="envelope-circle-check" size="lg"></fa-icon></span>                    
+                          </div>
+                          <div class="field-body">
+                          <div class="field">
+                              <div class="control">
+                                <input formControlName="email_verified" type="checkbox" id="email_verified" name="email_verified" class="switch is-rounded is-link" checked="email_verified" (click)="toggle_profile_email_verified()">
+                                <label class="label" for="email_verified"></label>                                 
+                              </div>                  
+                          </div>
+                        </div>
+                        </div>
+                        
+                        <div class="field is-horizontal">
+                          <div class="field-label is-normal">
+                              <label class="label">{{tooltips.staff}}</label>    
+                              <span class="icon"><fa-icon icon="user-gear" size="lg"></fa-icon></span>                    
+                          </div>
+                          <div class="field-body">
+                          <div class="field">
+                              <div class="control">
+                                <input formControlName="is_staff" type="checkbox" id="is_staff" name="is_staff" class="switch is-rounded is-link" checked="is_staff" (click)="toggle_profile_is_staff()">
+                                <label class="label" for="is_staff"></label>                                 
+                              </div>                  
+                          </div>
+                        </div>
+                        </div>
+                        
+                        <div class="field is-horizontal">
+                          <div class="field-label is-normal">
+                              <label class="label">{{tooltips.admin}}</label>    
+                              <span class="icon"><fa-icon icon="user-gear" flip="horizontal" size="lg"></fa-icon></span>                    
+                          </div>
+                          <div class="field-body">
+                          <div class="field">
+                              <div class="control">
+                                <input formControlName="is_superuser" type="checkbox" id="is_superuser" name="is_superuser" class="switch is-rounded is-link" checked="is_superuser" (click)="toggle_profile_is_superuser()">
+                                <label class="label" for="is_superuser"></label>                                  
+                              </div>                  
+                          </div>
+                        </div>
+                        </div>
+                        
+                        <div class="field is-horizontal">
+                          <div class="field-label is-normal">
+                              <label class="label">{{tooltips.restrict}}</label>    
+                              <span class="icon"><fa-icon icon="user-lock" size="lg"></fa-icon></span>                    
+                          </div>
+                          <div class="field-body">
+                          <div class="field">
+                              <div class="control">
+                                <input formControlName="restrict_access" type="checkbox" id="restrict_access" name="restrict_access" class="switch is-rounded is-link" checked="restrict_access" (click)="toggle_profile_restrict_access()">
+                                <label class="label" for="restrict_access"></label>     
+                                
+                                <div class="buttons is-grouped pl-4 pr-4">
+                                  @for(prefix of prefixes; track prefix; let i = $index) {
+                                      <button class="button is-small is-dark" [ngClass]="prefixIndexSelection[i] ? 'is-link' : ''"
+                                          (click)="prefixIndexSelection[i] = !prefixIndexSelection[i]"
+                                          [disabled]="!profile_restrict_access?.value"
+                                          >{{prefixes[i]}}
+                                      </button>                                    
+                                  }
+  
+                                  <button class="button is-small is-link" (click)="setAllCheckboxes(true)" [disabled]="!profile_restrict_access?.value">{{extrafields.selectall}}</button>
+                                  <button class="button is-small is-link" (click)="setAllCheckboxes(false)" [disabled]="!profile_restrict_access?.value">{{extrafields.deselectall}}</button>
+                                  </div>                                
+                              </div>                  
+                          </div>
+                        </div>
+                        </div>                         
+                        
+                        <div class="field is-horizontal">
+                          <div class="field-label is-normal">
+                              <label class="label">{{tooltips.tag}}</label>   
+                              <span class="icon"><fa-icon icon="user-tag" size="lg"></fa-icon></span>                                                   
+                          </div>
+                          <div class="field-body">
+                          <div class="field">
+                              <div class="control">
+                                <input formControlName="name" class="input is-link" type="text" size="4" maxlength="4">                             
+                              </div>                  
+                          </div>
+                        </div>
+                        </div> 
+                        
+                        <div class="field is-horizontal">
+                          <div class="field-label is-normal">
+                              <label class="label">{{tooltips.email}}</label>   
+                              <span class="icon"><fa-icon icon="envelope" size="lg"></fa-icon></span>                                                   
+                          </div>
+                          <div class="field-body">
+                          <div class="field">
+                              <div class="control">
+                                <input formControlName="email" class="input is-link" type="text" size="32" maxlength="64">                           
+                              </div>                  
+                          </div>
+                        </div>
+                        </div>
+
+                        <div class="field is-horizontal">
+                          <div class="field-label is-normal">
+                              <label class="label">{{extrafields.reset}}</label>                                               
+                          </div>
+                          <div class="field-body">
+                          <div class="field">
+                              <div class="control">
+                                @if(!sending) {
+                                  <button class="button is-link" (click)="passwordResetRequestFormSubmit()">
+                                      <span class="icon is-small"><fa-icon icon="key"></fa-icon></span>
+                                  </button>                                        
+                                }
+                                @else {
+                                    <a class="button is-link is-loading">
+                                        <span class="icon is-small"><fa-icon icon="key"></fa-icon></span>
+                                    </a>                                        
+                                }                        
+                              </div>                  
+                          </div>
+                        </div>
+                        </div> 
+                        
+                        <div class="field is-horizontal">
+                          <div class="field-label is-normal">
+                              <label class="label">{{extrafields.delete}}</label>                                               
+                          </div>
+                          <div class="field-body">
+                          <div class="field">
+                              <div class="control">
+                                @if(!deleteSignal) {
+                                  @if(!deleteStarted) {
+                                      <button class="button is-link" (click)="switchSignal()">
+                                          <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                                      </button>                                            
+                                  }
+                                  @else {
+                                      <button class="button is-link is-loading">
+                                          <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                                      </button>                                                
+                                  }                                    
+                                }
+                                @else {
+                                    <button class="button is-danger" (click)="deleteProfileFormSubmit()">
+                                        <span class="icon is-small"><fa-icon icon="triangle-exclamation"></fa-icon></span>
+                                    </button>                                        
+                                }                    
+                              </div>                  
+                          </div>
+                        </div>
+                        </div>                          
+
+                      </div>
+                     
+                    }        
+                </div>            
+            </section>            
+
+        }
+
+        @if(view_mode == 1) {
+
+            <section class="p-2">
+          
+                <div class="level m-1 p-1">
+                  <div class="level-left">
+                    <div class="level-item">
+                      <p class="menu-label is-size-5 m-0">{{extrafields.message}}</p>
+                    </div>
+                  </div>
+                  <div class="level-right">
+                    @if(send_success) {
+                      <div class="level-item"><div appNotification="{{apiresponses.send_success}}" notificationType="success"></div></div>                         
+                    }
+          
+                    @if(send_fail) {
+                      <div class="level-item"><div appNotification="{{apiresponses.send_fail}}: {{error}}" notificationType="error"></div></div>
+                    }
+                  </div>
+                </div>
+            
+                @if(messageForm) {
+                <div [formGroup]="messageForm" class="container is-max-desktop p-4">
+                  <div>
+            
+                    <div class="field">
+                      <label class="label">{{extrafields.tag}}</label>
+                      <div class="control has-icons-left">
+                        <input formControlName="to_user" type="text"
+                               placeholder="{{placeholders.to_user}}"
+                               class="input is-link"
+                               maxlength="4">
+                        <span class="icon is-small is-left">
+                          <fa-icon icon="user"></fa-icon>
+                        </span>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label class="label">{{extrafields.msg}}</label>
+                      <div class="control">
+                        <textarea formControlName="message" class="textarea is-link" placeholder="{{placeholders.message}}" maxlength="1023" rows="2"></textarea>
+                      </div>
+                      @if(message?.invalid && (message?.dirty || message?.touched)) {
+                        <div class="notification is-danger is-light m-0 p-1">
+                            @if(message?.errors?.['required']) { {{extrafields.message_req}} }
+                        </div>
+                      }
+
+                    </div>
+            
+                    <div class="control mt-2">
+                        @if(!sending) {
+                            <button class="button is-link" (click)="messageFormSubmit()"
+                                [disabled]="disabled" tooltip="{{buttonfields.send}}" placement="left">
+                                <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
+                            </button>                            
+                        }
+                        @else {
+                            <a class="button is-link is-loading">
+                                <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
+                            </a>
+                        }
+
+                    </div>
+            
+                  </div>
+                </div>
+                }
+              </section>
+            
+              <hr class="m-0 p-0 has-background-grey-lighter noprint" />
+            
+              <section class="p-2">
+            
+                <div class="level m-1 p-1">
+                  <div class="level-left">
+                    <div class="level-item">
+                      <p class="menu-label is-size-5 m-0">{{extrafields.test}}</p>
+                    </div>
+                  </div>
+                  <div class="level-right">
+                    @if(send_success) {
+                      <div class="level-item"><div appNotification="{{apiresponses.send_success}}" notificationType="success"></div></div>                         
+                    }
+          
+                    @if(send_fail) {
+                      <div class="level-item"><div appNotification="{{apiresponses.send_fail}}: {{error}}" notificationType="error"></div></div>
+                    }
+                  </div>                  
+                </div>
+            
+                @if(testEmailForm) {
+                <div [formGroup]="testEmailForm" class="container is-max-desktop p-4">
+                  <div>
+            
+                    <div class="field">
+                      <label class="label">{{extrafields.email}}</label>
+                      <div class="control has-icons-left">
+                        <input formControlName="email" type="email" placeholder="email@email.com" class="input is-link" maxlength="48">
+                        <span class="icon is-small is-left">
+                          <fa-icon icon="envelope"></fa-icon>
+                        </span>
+                      </div>
+                      @if(test_email?.invalid && (test_email?.dirty || test_email?.touched)) {
+                        <div class="notification is-danger is-light m-0 p-1">
+                            @if(test_email?.errors?.['required']) { {{extrafields.email_req}} }
+                            @if(test_email?.errors?.['email']) { {{extrafields.email_inv}} }                            
+                          </div>                        
+                      }
+                    </div>
+            
+                    <div class="control mt-2">
+                        @if(!sending) {
+                            <button class="button is-link" (click)="testEmailFormSubmit()"
+                                [disabled]="disabled" tooltip="{{buttonfields.send}}" placement="left">
+                                <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
+                            </button>                            
+                        }
+                        @else {
+                            <a class="button is-link is-loading">
+                                <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
+                            </a>
+                        }
+                    </div>
+            
+                  </div>
+                </div>
+                }
+              </section>        
+          }         
+
+        @if(view_mode == 2) {
+
+            <section class="p-2">            
+
+                <div class="level m-1 p-1">
+                  <div class="level-left">
+                    <div class="level-item">
+                      <p class="menu-label is-size-5 m-0">{{extrafields.add}}</p>
+                    </div>
+                  </div>
+                  <div class="level-right">
+                    @if(register_success) {
+                      <div class="level-item"><div appNotification="{{extrafields.register_success}}" notificationType="success"></div></div>                         
+                    }
+          
+                    @if(register_fail) {
+                      <div class="level-item"><div appNotification="{{extrafields.register_fail}}: {{error}}" notificationType="error"></div></div>
+                    }
+                  </div>                  
+                </div>                
+
+                <form [formGroup]="registration_form" (submit)="adminRegister()">
+
+                  <div class="field is-horizontal">
+                    <div class="field-label is-normal">
+                        <label class="label">{{tooltips.tag}}</label>                     
+                    </div>
+                    <div class="field-body">
+                    <div class="field">
+                      <div class="control has-icons-left">
+                        <input formControlName="name" type="text" id="tag" name="tag" placeholder="JDo" class="input is-link" maxlength="4" autocomplete="off" required>
+                        <span class="icon is-small is-left">
+                          <fa-icon icon="user"></fa-icon>
+                        </span>
+                      </div>
+                      @if(register_name.invalid && (register_name.dirty || register_name.touched)) {
+                        <div class="control has-text-danger pl-4">
+                            @if(register_name.errors?.['required']) { {{extrafields.tag_req}} }
+                        </div>                            
+                      }                                    
+                    </div>
+                  </div>
+                  </div>
+
+                  <div class="field is-horizontal">
+                    <div class="field-label is-normal">
+                        <label class="label">{{tooltips.email}}</label>                     
+                    </div>
+                    <div class="field-body">
+                    <div class="field">
+                      <div class="control has-icons-left">
+                        <div class="control has-icons-left">
+                          <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-link" autocomplete="on" required>
+                          <span class="icon is-small is-left">
+                            <fa-icon icon="envelope"></fa-icon>
+                          </span>
+                        </div>
+                        @if(register_email.invalid && (register_email.dirty || register_email.touched)) {
+                            <div class="control has-text-danger pl-4">
+                                @if(register_email.errors?.['required']) { {{extrafields.email_req}} }
+                                @if(register_email.errors?.['email']) { {{extrafields.email_inv}} }                                
+                            </div>
+                        }                                
+                    </div>
+                  </div>
+                  </div> 
+                  </div>
+
+                  <div class="field is-horizontal">
+                    <div class="field-label is-normal">               
+                      <label class="label">{{extrafields.add}}</label> 
+                    </div>
+                    <div class="field-body">
+                    <div class="field">              
+                        @if(!registering) {
+                        <p class="control">
+                          <button class="button is-link" [disabled]="disabled">
+                            <span class="icon is-small"><fa-icon icon="user-plus"></fa-icon></span>
+                          </button>
+                        </p>
+                        }
+                        @else {
+                        <p class="control">
+                          <button class="button is-link is-loading">
+                            <span class="icon is-small"><fa-icon icon="user-plus"></fa-icon></span>
+                          </button>
+                        </p>
+                        }               
+                    </div>
+                    </div>
+                  </div>                                    
+                </form>
+              
+            </section>            
+        }
+    }           
+      
+</div>

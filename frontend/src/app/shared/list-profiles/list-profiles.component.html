@@ -1,0 +1,52 @@
+<div class="window-max-width has-background-dark has-text-light">
+
+    <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>      
+      
+    <section class="p-4">
+
+    <div class="level m-1 p-1">
+        <div class="level-left">
+            <div class="level-item">
+            <p class="menu-label is-size-5 m-0">
+                {{extrafields.users}}
+            </p>
+            </div>
+            @if(!read_success) {
+                <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+            }                  
+        </div>
+    </div>
+    
+    @if(api_response) {
+        <div class="columns is-multiline is-mobile">
+    
+            @for(profile of profiles; track $index) {
+                <div class="column is-narrow">
+                    <div class="card">
+                        <div class="card-content">
+                        <div class="media">
+                            <div class="media-left">
+                            <figure class="image is-128x128">
+                                <img src="{{profile.profile_picture ? addServerPath(profile.profile_picture) : ''}}" alt="{{extrafields.alt}}">
+                            </figure>
+                            </div>
+                            <div class="media-content">
+                            <p class="title has-text-dark is-4">{{profile.name}}</p>
+                            </div>
+                        </div>
+                
+                        <div class="content">
+                            <p>{{profile.first_name}}&nbsp;{{profile.last_name}}</p>
+                            <p>{{extrafields.joined}} {{convertDateOnly(profile.date_joined)}}</p>
+                        </div>
+                        </div>
+                    </div>
+                </div>                    
+            }
+        
+        </div>            
+    }
+
+    </section>  
+
+</div>

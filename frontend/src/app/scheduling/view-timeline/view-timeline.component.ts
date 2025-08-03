@@ -1,0 +1,17 @@
+import { Component } from '@angular/core';
+import { ViewScheduleComponent } from '../view-schedule/view-schedule.component'
+import { TooltipDirective } from '../../ui/tooltip.directive';
+import { NgClass } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+
+@Component({
+  selector: 'app-view-timeline',
+  standalone: true,
+  imports: [TooltipDirective,NgClass,RouterLink,FontAwesomeModule],
+  templateUrl: './view-timeline.component.html',
+  styleUrls: ['../gantt-chart/gantt-chart.component.css','../view-schedule/view-schedule.component.css']
+})
+export class ViewTimelineComponent extends ViewScheduleComponent {
+
+}

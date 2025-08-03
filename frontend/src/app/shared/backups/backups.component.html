@@ -1,0 +1,269 @@
+<div class="window-max-width has-background-dark has-text-light">
+
+  <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>      
+      
+  <section class="p-2">
+  
+    <div class="level m-1 p-1">
+      <div class="level-left">
+        <div class="level-item">
+          <p class="menu-label is-size-5 m-0">
+            {{extrafields.title}}
+          </p>
+        </div>
+
+        @if(!read_success) {
+          <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+        }        
+      </div>
+  
+      <div class="level-right">
+
+        @if(save_success) {
+          <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+        }
+
+        @if(save_fail) {
+          <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+        }        
+
+        @if(restore_success) {
+          <div class="level-item"><div appNotification="{{apiresponses.backup_success}}" notificationType="success"></div></div>                         
+        }
+
+        @if(restore_fail) {
+          <div class="level-item"><div appNotification="{{apiresponses.backup_fail}}: {{error}}" notificationType="error"></div></div>
+        }        
+
+        <div class="buttons level-item">
+          <button routerLink="/user-guide/export/." fragment="backups" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+            <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  
+    <input class="file-input is-hidden" type="file" (change)="onFileSelected($event)" #fileUpload>
+  
+    <div class="table-container m-0 p-0 pl-4 pr-4">
+      <table class="table is-fullwidth">
+        <tbody>
+          <tr><td colspan="3"></td></tr>          
+          <tr>
+            <td class="border-right pr-4" rowspan="3"><span tooltip="{{tooltips.internal}}" placement="top">{{extrafields.internal}}</span></td>
+            <td>{{extrafields.last}}</td>
+            <td>
+              {{int_last_update}}
+            </td>
+          </tr>
+          <tr>
+            <td><span tooltip="{{tooltips.create}}" placement="top">{{extrafields.create}}</span></td>
+            <td>
+              @if(!saving) {
+                <button class="button is-link" [disabled]="disabled" (click)="createInternalBackup()">
+                  <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                </button>                
+              }
+              @else {
+                <button class="button is-link is-loading">
+                  <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                </button>              
+              }
+
+            </td>
+          </tr>
+          <tr>
+            <td><span tooltip="{{tooltips.restore}}" placement="top">{{extrafields.restore}}</span></td>
+            <td>
+              @if(!saving) {
+                <button class="button is-link" [disabled]="disabled || disable_int_restore()" (click)="confirmRestore(true)">
+                  <span class="icon is-small"><fa-icon icon="arrow-rotate-left"></fa-icon></span>
+                </button>                
+              }
+              @else {
+                <button class="button is-link is-loading">
+                  <span class="icon is-small"><fa-icon icon="arrow-rotate-left"></fa-icon></span>
+                </button>                
+              }
+
+            </td>
+          </tr>
+          <tr>
+            <td class="pr-4" rowspan="5"><span tooltip="{{tooltips.external}}" placement="top">{{extrafields.external}}</span></td>
+            <td>{{extrafields.last}}</td>
+            <td>
+              {{ext_last_update}}
+            </td>
+          </tr>
+          <tr>
+            <td><span tooltip="{{tooltips.create}}" placement="top">{{extrafields.create}}</span></td>
+            <td>
+              @if(!saving) {
+                <button class="button is-link" [disabled]="disabled || disable_ext_create()" (click)="createExternalBackup()">
+                  <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                </button>             
+              }
+              @else {
+                <button class="button is-link is-loading">
+                  <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                </button>         
+              }              
+
+            </td>
+          </tr>
+          <tr>
+            <td><span tooltip="{{tooltips.download}}" placement="top">{{extrafields.download}}</span></td>
+            <td>
+              @if(!saving) {
+                <button class="button is-link" [disabled]="disabled || disable_download()" (click)="downloadExternalBackup()">
+                  <span class="icon is-small"><fa-icon icon="download"></fa-icon></span>
+                </button>           
+              }
+              @else {
+                <button class="button is-link is-loading">
+                  <span class="icon is-small"><fa-icon icon="download"></fa-icon></span>
+                </button>      
+              }                
+
+            </td>
+          </tr>
+          <tr>
+            <td><span tooltip="{{tooltips.upload}}" placement="top">{{extrafields.upload}}</span></td>
+            <td>
+              @if(!saving) {
+                <button class="button is-link" [disabled]="disabled" (click)="fileUpload.click()">
+                  <span class="icon is-small"><fa-icon icon="upload"></fa-icon></span>
+                </button>          
+              }
+              @else {
+                <button class="button is-link is-loading">
+                  <span class="icon is-small"><fa-icon icon="upload"></fa-icon></span>
+                </button>   
+              }                
+
+            </td>
+          </tr>
+          <tr>
+            <td><span tooltip="{{tooltips.restore}}" placement="top">{{extrafields.restore}}</span></td>
+            <td>
+              @if(!saving) {
+                <button class="button is-link" [disabled]="disabled || disable_ext_restore()" (click)="confirmRestore(false)">
+                  <span class="icon is-small"><fa-icon icon="arrow-rotate-left"></fa-icon></span>
+                </button>       
+              }
+              @else {
+                <button class="button is-link is-loading">
+                  <span class="icon is-small"><fa-icon icon="arrow-rotate-left"></fa-icon></span>
+                </button>
+              }                
+            </td>
+          </tr>
+          <tr><td colspan="3"></td></tr>
+        </tbody>
+      </table>
+  
+    </div>
+  
+  </section>
+      
+  <hr class="m-0 p-0 has-background-grey-lighter noprint" />
+      
+  <section class="p-2">
+  
+    <div class="level m-1 p-1">
+      <div class="level-left">
+        <div class="level-item">
+          <p class="menu-label is-size-5 m-0">
+            {{extrafields.logbook_title}}
+          </p>
+        </div>
+      </div>
+  
+      <div class="level-right">
+        <div class="buttons level-item">
+          @if(enable_events && !processing_events) {
+            <button class="button is-link"
+              tooltip="{{tooltips.delete}}" placement="bottom"
+              (click)="clearEvents()" [disabled]="disabled">
+              <span class="icon"><fa-icon icon="trash"></fa-icon></span>
+            </button>            
+          }
+
+          @if(enable_events && processing_events) {
+            <button class="button is-link is-loading">
+              <span class="icon"><fa-icon icon="trash"></fa-icon></span>
+            </button>            
+          }
+
+          @if(!processing_events) {
+            <button class="button is-link" tooltip="{{tooltips.logbook}}"
+              placement="bottom" (click)="getEvents()"
+              [disabled]="disabled">
+              <span class="icon"><fa-icon icon="download"></fa-icon></span>
+            </button>            
+          }
+
+          @if(processing_events) {
+            <button class="button is-link is-loading">
+              <span class="icon"><fa-icon icon="download"></fa-icon></span>
+            </button>            
+          }
+
+        </div>
+      </div>
+    </div>
+  
+    @if(enable_events) {
+      <div class="table-container panel-block m-0 pl-4 pr-4 pb-4">
+        <table class="table is-fullwidth">
+          <thead>
+            <tr>
+              <th><span tooltip="{{tooltips.date}}" placement="top">{{extrafields.date}}</span></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for(event of events; track $index; let i = $index) {
+              <tr>
+                <td>{{ convertAndFormatFromUTCDateTime(event.last_event) }}</td>
+                <td>
+                  <span class="mr-1 mb-1">
+                    {{event.message}}
+                  </span>
+                </td>
+              </tr>
+            }
+
+            @empty {
+              <tr>
+                <td colspan="100"><i>{{extrafields.noevents}}</i></td>
+              </tr>              
+            }
+
+          </tbody>
+        </table>
+      </div>      
+    }
+
+  
+  </section>
+      
+  @if(confirm_restore) {
+    <div class="modal is-active">
+      <div class="modal-background" (click)="cancelConfirm()"></div>
+      <div class="modal-content has-text-centered p-4">
+        <p><strong>{{extrafields.ask1}}<br />{{extrafields.ask2}}<br /></strong></p>
+    
+        <div class="buttons is-centered pt-2">
+          @if(confirm_int_restore && !saving) {<button class="button is-danger" (click)="restoreBackup(true)">{{buttonfields.confirm}}</button>}
+          @if(confirm_ext_restore && !saving) {<button class="button is-danger" (click)="restoreBackup(false)">{{buttonfields.confirm}}</button>}
+          @if((confirm_int_restore || confirm_ext_restore) && saving) {<button class="button is-danger is-loading">{{buttonfields.confirm}}</button>}
+          @if(!saving) {<button class="button is-link" (click)="cancelConfirm()">{{buttonfields.cancel}}</button>}
+          @else {<button class="button is-link is-loading">{{buttonfields.cancel}}</button>}                                        
+        </div>
+    
+      </div>
+    </div>   
+  }             
+
+</div>

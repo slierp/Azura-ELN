@@ -1,0 +1,435 @@
+<div class="window-max-width has-background-dark has-text-light">
+<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header> 
+
+@if(api_response) {
+
+    <div class="tabs is-toggle is-centered m-0 p-0 pt-2">
+        <ul>
+            <li [ngClass]="view_mode ? 'is-active' : ''">
+            <a (click)="view_mode = true;" tooltip="{{extrafields.header}}" placement="bottom">
+                <span class="icon" size="xl"><fa-icon icon="hand-pointer"></fa-icon></span>
+            </a>
+            </li>
+            <li [ngClass]="!view_mode ? 'is-active' : ''">
+            <a (click)="view_mode = false;" tooltip="{{extrafields.header2}}" placement="bottom">
+                <span class="icon" size="xl"><fa-icon icon="plus"></fa-icon></span>
+            </a>
+            </li>
+        </ul>
+    </div> 
+    
+@if(view_mode) {
+<div class="m-0 p-2 pb-4">
+    
+    <div class="level m-1 p-1">
+        <div class="level-left">
+        <div class="level-item">
+            <p class="menu-label is-size-5 m-0">
+            {{extrafields.header}}
+            </p>
+        </div>
+        @if(!read_success) {
+            <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+        }
+        </div>
+        <div class="level-right">
+
+            @if(save_success) {
+                <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+            }
+
+            @if(save_fail) {
+                <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+            }    
+        
+            <div class="buttons level-item">
+                <button routerLink="/user-guide/schedules/." fragment="automatic_scheduling" class="button is-link" tooltip="{{navfields.guide}}" placement="bottom">
+                <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+                </button>
+
+                @if(!saving) {
+                    <button class="button is-link" tooltip="{{tooltips.save}}" placement="bottom" (click)="editPriorityList()"
+                            [disabled]="disabled || !selected_headers.length">
+                        <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                    </button>
+                }
+                @else {
+                    <button class="button is-link is-loading">
+                        <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                    </button>
+                }
+            </div>
+    
+        </div>
+    </div>
+    
+    <div class="columns m-0 p-2 pl-4 pr-4">
+        <div class="column m-0 p-0" style="display: grid"> {{ '' // dirty hack to get table scrolling to work }}               
+        <div class="table-container max-heigth">
+        <table class="table is-hoverable is-fullwidth">
+            <caption class="has-background-link"><strong class="has-text-centered" tooltip="{{tooltips.exp_list}}" placement="top">{{extrafields.exp_list}}</strong></caption>            
+            <thead>
+            <tr>
+                <th><span class="icon is-small" tooltip="{{tooltips.code}}" placement="bottom"><fa-icon icon="hashtag"></fa-icon></span></th>
+                <th><span class="icon is-small" tooltip="{{tooltips.owner}}" placement="bottom"><fa-icon icon="user"></fa-icon></span></th>
+                <th><span class="icon is-small" tooltip="{{tooltips.prio}}" placement="bottom"><fa-icon icon="triangle-exclamation"></fa-icon></span></th>
+                <th><span class="icon is-small" tooltip="{{tooltips.activation}}" placement="bottom"><fa-icon icon="clock"></fa-icon></span></th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody class="is-clickable">
+                @for(header of headers; track $index; let i = $index) {
+                    <tr (click)="header.active = !header.active" [ngClass]="header.active ? 'is-selected' : ''">
+                        <td class="is-narrow">{{ header.prefix + header.code }}</td>
+                        <td class="is-narrow">{{ header.name }}</td>
+                        <td class="is-narrow">{{ priorities[header.priority] }}</td>
+                        <td class="is-narrow activation_date">{{ convertAndFormatFromUTCDateTime(header.activation_date)}}</td>
+                        <td></td>
+                    </tr>
+                }
+                @empty {
+                    <tr>
+                        <td colspan="100"><i>{{extrafields.none}}</i></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        </div>
+        </div>
+        <div class="column is-narrow">
+    
+        <div class="columns is-hidden-mobile">
+    
+            <div class="column m-0 p-0 pl-1 pr-1">
+            <button class="button is-link m-1" tooltip="{{tooltips.selectall}}" placement="right" (click)="moveAllRight()" [disabled]="disabled">
+                <span class="icon"><fa-icon icon="angles-right"></fa-icon></span>
+            </button>
+            </div>
+    
+        </div>
+    
+    
+        <div class="columns is-hidden-mobile">
+    
+            <div class="column m-0 p-0 pl-1 pr-1">
+            <button class="button is-link m-1" tooltip="{{tooltips.deselectall}}" placement="right" (click)="moveAllLeft()" [disabled]="disabled">
+                <span class="icon"><fa-icon icon="angles-left"></fa-icon></span>
+            </button>
+            </div>
+    
+        </div>
+    
+        <div class="columns is-hidden-mobile">
+    
+            <div class="column m-0 p-0 pl-1 pr-1">
+            <button class="button is-link m-1" tooltip="{{tooltips.select}}" placement="right" (click)="moveRight()" [disabled]="disabled">
+                <span class="icon"><fa-icon icon="right-long"></fa-icon></span>
+            </button>
+            </div>
+    
+        </div>
+    
+        <div class="columns is-hidden-mobile">
+    
+            <div class="column m-0 p-0 pl-1 pr-1">
+            <button class="button is-link m-1" tooltip="{{tooltips.deselect}}" placement="right" (click)="moveLeft()" [disabled]="disabled">
+                <span class="icon"><fa-icon icon="left-long"></fa-icon></span>
+            </button>
+            </div>
+    
+        </div>
+    
+    
+        <div class="columns is-mobile is-hidden-tablet">
+    
+            <div class="column">
+            <button class="button is-link m-1" tooltip="{{tooltips.selectall}}" placement="right" (click)="moveAllRight()" [disabled]="disabled">
+                <span class="icon"><fa-icon icon="angles-down"></fa-icon></span>
+            </button>
+            </div>
+    
+            <div class="column">
+            <button class="button is-link m-1" tooltip="{{tooltips.deselectall}}" placement="right" (click)="moveAllLeft()" [disabled]="disabled">
+                <span class="icon"><fa-icon icon="angles-up"></fa-icon></span>
+            </button>
+            </div>
+    
+            <div class="column">
+            <button class="button is-link m-1" tooltip="{{tooltips.select}}" placement="right" (click)="moveRight()" [disabled]="disabled">
+                <span class="icon"><fa-icon icon="down-long"></fa-icon></span>
+            </button>
+            </div>
+    
+            <div class="column">
+            <button class="button is-link m-1" tooltip="{{tooltips.deselect}}" placement="right" (click)="moveLeft()" [disabled]="disabled">
+                <span class="icon"><fa-icon icon="up-long"></fa-icon></span>
+            </button>
+            </div>
+    
+        </div>
+    
+        </div>
+        <div class="column m-0 p-0" style="display: grid"> {{ '' // dirty hack to get table scrolling to work }}
+        <div class="table-container max-heigth">        
+        <table class="table is-fullwidth">
+            <caption class="has-background-link"><strong class="has-text-centered" tooltip="{{tooltips.prio_list}}" placement="top">{{extrafields.prio_list}}</strong></caption>                 
+            <thead>
+            <tr>
+                <th><span class="icon is-small" tooltip="{{tooltips.code}}" placement="bottom"><fa-icon icon="hashtag"></fa-icon></span></th>
+                <th><span class="icon is-small" tooltip="{{tooltips.owner}}" placement="bottom"><fa-icon icon="user"></fa-icon></span></th>
+                <th><span class="icon is-small" tooltip="{{tooltips.prio}}" placement="bottom"><fa-icon icon="triangle-exclamation"></fa-icon></span></th>
+                <th><span class="icon is-small" tooltip="{{tooltips.activation}}" placement="bottom"><fa-icon icon="clock"></fa-icon></span></th>
+                <th></th>
+                <th *cdkDragPlaceholder></th>
+            </tr>
+            </thead>
+            <tbody cdkDropList (cdkDropListDropped)="drop($event)" class="drag-boundary">
+            @for(selected_header of selected_headers; track selected_header; let i = $index) {
+                <tr
+                    class="is-clickable"
+                    [ngClass]="selected_header.active ? 'is-selected' : ''"
+                    cdkDrag cdkDragLockAxis="y"
+                    cdkDragBoundary="tbody.drag-boundary">
+                    <td class="is-narrow" (click)="selected_header.active = !selected_header.active">{{ selected_header.prefix + selected_header.code }}</td>
+                    <td class="is-narrow" (click)="selected_header.active = !selected_header.active">{{ selected_header.name }}</td>
+                    <td class="is-narrow" (click)="selected_header.active = !selected_header.active">{{ priorities[selected_header.priority] }}</td>
+                    <td class="activation_date" (click)="selected_header.active = !selected_header.active">{{ convertAndFormatFromUTCDateTime(selected_header.activation_date)}}</td>
+                    <td class="is-narrow drag-cursor has-text-right" cdkDragHandle>
+                    <span class="icon">
+                        <fa-icon icon="arrows-up-down"></fa-icon>
+                    </span>
+                    </td>
+                    <td *cdkDragPlaceholder>
+                    <span class="icon">
+                        <fa-icon icon="angles-right"></fa-icon>
+                    </span>
+                    </td>
+                </tr>
+            }
+            @empty {
+                <tr>
+                    <td colspan="100"><i>{{extrafields.none}}</i></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        </div>
+        </div>
+    </div>
+</div>
+}
+
+@if(!view_mode) {
+<div class="m-0 p-2 pb-4">   
+
+    <div class="level m-1 p-1">
+        <div class="level-left">
+        <div class="level-item">
+            <p class="menu-label is-size-5 m-0">{{extrafields.header2}}</p>
+        </div>
+        </div>
+        <div class="level-right">
+
+            @if(create_fail || stop_fail) {
+                <div class="level-item"><div appNotification="{{apiresponses.create_fail}}: {{error}}" notificationType="error"></div></div>                
+            }
+
+            @if(create_success) {
+                <div class="level-item"><div appNotification="{{apiresponses.create_success}}" notificationType="success"></div></div>                         
+            }            
+
+            @if(stop_success) {
+                <div class="level-item"><div appNotification="{{apiresponses.stop_success}}" notificationType="success"></div></div>                         
+            }            
+
+            <div class="buttons level-item">                    
+                    @if(!executing) {
+                        <button class="button is-link" tooltip="{{buttonfields.stop}}" placement="bottom"
+                                (click)="stopSignal()"
+                                [disabled]="disabled">
+                                <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
+                        </button>
+                        <button class="button is-link" tooltip="{{buttonfields.start}}" placement="bottom"
+                                (click)="createSchedule()"
+                                [disabled]="disabled">
+                                <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
+                        </button>    
+                    }
+                    @else {
+                        <button class="button is-link is-loading">
+                            <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
+                        </button>
+                        <button class="button is-link is-loading">
+                            <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
+                        </button>                                                       
+                    }
+            </div>            
+        </div>
+    </div>
+
+    @if(createScheduleForm) {
+    <div [formGroup]="createScheduleForm">
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="subtitle">{{extrafields.starttime}}</label>
+            </div>
+           <div class="field-body">
+           </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.now}}" placement="right">{{extrafields.now}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="schedule_start_now" type="checkbox" id="schedule_start_now" name="schedule_start_now" class="switch is-rounded is-link" checked="schedule_start_now" (click)="toggle_start_now()">
+                <label class="label" for="schedule_start_now"></label>   
+              </div>            
+           </div>
+        </div>         
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.sched_select}}" placement="right">{{extrafields.sched_select}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="schedule_start" class="input is-link datetime-max-width" type="datetime-local" (change)="limitDateInput1hour()">
+              </div>            
+           </div>
+        </div>  
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="subtitle">{{extrafields.period}}</label>
+            </div>
+           <div class="field-body">
+           </div>
+        </div>
+        
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.days}}" placement="right">{{extrafields.days}}</label>
+            </div>
+           <div class="field-body">
+                <div class="control select is-link">
+                    <select formControlName="schedule_duration" value="">
+                        <option value="" hidden>Select</option>
+                        @for(i of durations; track $index; let j = $index) {<option [ngValue]="j+1">{{i}}</option>}
+                    </select>
+                </div>           
+           </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.week}}" placement="right">{{extrafields.week}}</label>
+            </div>
+           <div class="field-body">
+                <div class="control">
+                    <div class="buttons">
+                        @for(day of day_names; track $index; let i = $index) {
+                            <button tooltip="{{day_names_full[i]}}" placement="bottom" class="button is-small m-1"
+                                [ngClass]="week_days_checkboxes[i] ? 'is-link' : 'is-dark'"
+                                (click)="week_days_checkboxes[i] = !week_days_checkboxes[i]">
+                                {{day}}
+                            </button>}
+                    </div>
+                </div>           
+           </div>
+        </div>  
+        
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="subtitle">{{extrafields.businesshours}}</label>
+            </div>
+           <div class="field-body">
+           </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.start}}" placement="right">{{extrafields.start}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="start_time" class="input is-link time-max-width" type="time" (change)="limitTimeInput()" width="48" min="00:00" max="23:59" required>
+              </div>            
+           </div>
+        </div>  
+        
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.stop}}" placement="right">{{extrafields.stop}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="end_time" class="input is-link time-max-width" type="time" (change)="limitTimeInput()" min="00:00" max="23:59" required>
+              </div>            
+           </div>
+        </div>              
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.block}}" placement="right">{{extrafields.block}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="business_block" type="checkbox" id="business_block" name="business_block" class="switch is-rounded is-link" checked="business_block" (click)="toggle_business_block()">
+                <label class="label" for="business_block"></label>   
+              </div>            
+           </div>
+        </div> 
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="subtitle">{{extrafields.policy}}</label>
+            </div>
+           <div class="field-body">
+           </div>
+        </div>
+
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.replace}}" placement="right">{{extrafields.replace}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="replace_existing" type="checkbox" id="replace_existing" name="replace_existing" class="switch is-rounded is-link" checked="replace_existing" (click)="toggle_replace_existing()">
+                <label class="label" for="replace_existing"></label>   
+              </div>            
+           </div>
+        </div> 
+        
+        <div class="field is-horizontal">
+            <div class="field-label is-normal">
+              <label class="label" tooltip="{{tooltips.strict}}" placement="right">{{extrafields.strict}}</label>
+            </div>
+           <div class="field-body">
+            <div class="control">
+                <input formControlName="strict_prioritization" type="checkbox" id="strict_prioritization" name="strict_prioritization" class="switch is-rounded is-link" checked="strict_prioritization" (click)="toggle_strict_prioritization()">
+                <label class="label" for="strict_prioritization"></label>   
+              </div>            
+           </div>
+        </div>        
+
+    </div>
+    }       
+</div>
+}
+
+}
+@else {
+    <div class="m-0 p-2 pl-4 pr-4 pb-4">
+        <div class="columns is-gapless is-flex is-vcentered">
+            <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
+            <div class="column"><button class="button is-dark large is-loading is-fullwidth title is-1">{{apiresponses.loading}}</button></div>
+            <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
+        </div>
+    </div> 
+}
+      
+</div>

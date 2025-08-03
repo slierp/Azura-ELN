@@ -1,0 +1,368 @@
+<div class="window-max-width has-background-dark has-text-light">
+<hr class="m-0 p-0 has-background-grey-lighter noprint" />
+
+<div class="m-0 p-0 pl-2 pr-2">
+
+    <div class="level is-mobile p-1 pt-2">
+        <div class="level-left">
+        <div class="level-item">
+            <p class="menu-label is-size-5 m-0">{{extrafields.steps}}</p>
+        </div>
+        </div>
+
+        <div class="level-right">  
+        @if(steps.length) {           
+            <div class="level-item noprint">
+                <button class="button is-link" (click)="toggle_matrix_mode()" tooltip="{{tooltips.table}}" placement="left">
+                <span class="icon"><fa-icon icon="border-all" size="lg"></fa-icon></span>
+                </button>
+            </div>
+        }
+        </div>
+    </div>
+
+    @if(!matrix_mode) {
+        @for(step of steps; track step; let i = $index) {
+
+            <div class="columns is-mobile is-vcentered with-border-bottom">
+                <div class="column is-narrow">
+                    <span tooltip="{{tooltips.step}}" placement="top"><fa-icon class="fa-icon" icon="hashtag"></fa-icon></span><br/>{{ step.previous_id+1 }}
+                </div>            
+                <div class="column">
+                    <app-step
+                        [headerId]="headerId"
+                        [edit_mode]="edit_mode_step[i]"
+                        [groups]="groups"
+                        [step]="step"
+                        [steps]="steps"
+                        [state]="state"
+                        [locale]="locale"
+                        [timezone]="timezone">
+                    </app-step>
+                    
+                    <app-notes
+                        [headerId]="headerId"
+                        [edit_mode]="edit_mode_step[i]"                
+                        [show_add_note]="show_add_note.id === i ? true: false"                    
+                        [step]="step">
+                    </app-notes>
+                </div>
+                <div class="column is-narrow">
+                    @if(state === 0) {
+
+                        @if(!step.operator_stop.length) {
+                            <div class="p-1">                                
+                            @if(!edit_mode_step[i]) {
+                                <button class="button is-link" (click)="set_edit_mode_step(i)" tooltip="{{buttonfields.edit}}" placement="left">
+                                    <span class="icon is-small"><fa-icon icon="pen-ruler"></fa-icon></span>
+                                </button>
+                            }
+                            @else {
+                                <button class="button is-link" (click)="set_edit_mode_step()" tooltip="{{buttonfields.close}}" placement="left">
+                                    <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
+                                </button>   
+                            }                               
+                            </div>                                
+                        }
+
+                        @if(!step.operator_stop.length && !edit_mode_step[i] && show_add_note.id !== i) {                                                            
+                            <div class="p-1">                                
+                            @if(checkDelete(i)) {
+                                <button class="button is-link" (click)="askConfirmDelete(i)"
+                                        tooltip="{{buttonfields.delete}}" placement="left">
+                                    <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                                </button>
+                            } 
+                            @if(confirm_delete.id == i && confirm_delete.confirm) {
+                                <button class="button is-danger" (click)="deleteStep(i)"
+                                        tooltip="{{buttonfields.confirm}}" placement="left">
+                                    <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                                </button>
+                            }                            
+                            </div>                                
+                        }
+                    }
+                    @else if(state === 1) {
+
+                        @if(checkStart(i)) {
+                            <div class="p-1">                                
+                            <button class="button is-link" (click)="startStep(i)"
+                                    tooltip="{{buttonfields.start}}" placement="left">
+                                <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
+                            </button>
+                            </div>                                
+                        } 
+                        @if(checkCancelStart(i)) {
+                            <div class="p-1">                                
+                            <button class="button is-link" (click)="cancelStartStep(i)"
+                                    tooltip="{{buttonfields.cancel}}" placement="left">
+                                <span class="icon is-small"><fa-icon icon="ban"></fa-icon></span>
+                            </button>
+                            </div>                                
+                        }  
+
+                        @if(checkStop(i)) {
+                            <div class="p-1">                                
+                            <button class="button is-link" (click)="askConfirmStop(i)"
+                                    tooltip="{{buttonfields.stop}}" placement="left">
+                                <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
+                            </button>
+                            </div>                                
+                        }    
+
+                        @if(confirm_stop.id == i && confirm_stop.confirm) {
+                            <div class="p-1">                                
+                            <button class="button is-danger" (click)="stopStep(i)"
+                                    tooltip="{{buttonfields.confirm}}" placement="left">
+                                <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
+                            </button>
+                            </div>                                 
+                        }                                                       
+                    }
+
+                    @if(state === 0 || state === 1) {
+                        <div class="p-1">
+                            @if(show_add_note.id !== i) {
+                                <button class="button is-link noprint" (click)="openNoteInput(i)" tooltip="{{buttonfields.note}}" placement="left">
+                                    <span class="icon is-small"><fa-icon icon="note-sticky"></fa-icon></span>
+                                </button>
+                            }
+                            @else{
+                                <button class="button is-link" (click)="closeNoteInput()" tooltip="{{buttonfields.close}}" placement="left">
+                                    <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
+                                </button>                        
+                            } 
+                        </div>
+                    }                                     
+                </div>            
+            </div>    
+        }
+        @empty {
+            <div class="pb-2">
+                <i>{{extrafields.nosteps}}</i>
+            </div>
+        }   
+    }
+    @else {
+    <div class="columns is-centered is-mobile pl-2 pr-2 pb-2">
+        <div class="column" style="display: grid"> {{ '' // dirty hack to get table scrolling to work }}
+        <div class="table-container">
+        <table class="table is-fullwidth is-bordered">
+            <thead>
+            <tr>
+                <th tooltip="{{tooltips.step}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="hashtag"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.category}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="folder"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.recipe}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="file-lines"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.same_day}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="calendar-day"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.tool}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="gear"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.operator}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="helmet-safety"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.dependency}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="list-ol"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.chain}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="link"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.time_delta}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="clock"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.groups}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="tags"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.size}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="cubes-stacked"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.time}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="clock"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.start}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="play"></fa-icon>
+                </span>
+                </th>
+                <th tooltip="{{tooltips.stop}}" placement="top">
+                <span class="icon">
+                    <fa-icon icon="stop"></fa-icon>
+                </span>
+                </th>
+            </tr>
+            </thead>
+            <tbody>
+
+            @for(step of steps; track step; let i = $index) {
+            <tr>
+                <td>{{ i+1 }}</td>
+                <td class="nowrap">{{ printEmpty(step.process_category) }}</td>
+                <td class="nowrap">{{ printEmpty(step.process_recipe) }}</td>
+                <td>
+                <span>
+                    @if(step.same_day_needed) {<span><fa-icon icon="check"></fa-icon></span>}
+                    @else {<span><fa-icon icon="minus"></fa-icon></span>}
+                </span>
+                </td>
+                <td>
+                <span>
+                    @if(step.tool) {
+                        @if(step.tool_needed) {<span><fa-icon icon="check"></fa-icon></span>}
+                        @else {<span><fa-icon icon="xmark"></fa-icon></span>  }                                                                      
+                    }
+                    @else {
+                        <span><fa-icon icon="minus"></fa-icon></span>                        
+                    }
+                </span>
+                </td>
+                <td>
+                <span>
+                    @if(step.operator) {
+                        @if(step.operator_needed) {<span><fa-icon icon="check"></fa-icon></span>}
+                        @else {<span><fa-icon icon="xmark"></fa-icon></span>  }                                                                      
+                    }
+                    @else {
+                        <span><fa-icon icon="minus"></fa-icon></span>                        
+                    }                    
+                </span>
+                </td>
+                <td>
+                <span>
+                    @if(step.dependency) {
+                        @if(step.dependency_needed) {<span><fa-icon icon="check"></fa-icon></span>}
+                        @else {<span><fa-icon icon="xmark"></fa-icon></span>  }                                                                      
+                    }
+                    @else {
+                        <span><fa-icon icon="minus"></fa-icon></span>                        
+                    }                     
+                </span>
+                </td>
+                <td>
+                <span>
+                    @if(step.chain) {
+                        @if(step.chain_needed) {<span><fa-icon icon="check"></fa-icon></span>}
+                        @else {<span><fa-icon icon="xmark"></fa-icon></span>  }                                                                      
+                    }
+                    @else {
+                        <span><fa-icon icon="minus"></fa-icon></span>                        
+                    }                       
+                </span>
+                </td>
+                <td>
+                <span>
+                    @if(step.time && printTimeDelta(step.time_delta_sign,step.time_delta) !== '-') {<span>{{ printTimeDelta(step.time_delta_sign,step.time_delta) }}</span>}
+                    @else {<span><fa-icon icon="minus"></fa-icon></span>}
+                </span>
+                </td>
+                <td class="nowrap">{{ printGroupSelection([step,groups]) }}</td>
+                <td>
+                    @if(step.groups) {<span>{{ calcSize([step,groups]) }}</span>}
+                    @else {<span><fa-icon icon="minus"></fa-icon></span>}
+                </td>
+                <td>
+                    @if(printTimeNeeded(calcTime([step,groups])) !== '-') { {{printTimeNeeded(calcTime([step,groups]))}} }
+                    @else { <fa-icon icon="infinity"></fa-icon>}                    
+                </td>
+                <td>
+                    @if(step.operator_start.length) {<span>{{ printStartStop(step.start) }}</span>}
+                    @else {<span><fa-icon icon="minus"></fa-icon></span>}
+                </td>
+                <td>
+                    @if(step.operator_stop.length) {<span>{{ printStartStop(step.stop) }}</span>}
+                    @else {<span><fa-icon icon="minus"></fa-icon></span>}
+                </td>
+            </tr>
+            }
+            </tbody>
+    
+    
+        </table>
+        </div>
+        </div>
+    </div>
+    }
+      
+    @if(state === 0) {
+        <div class="level p-1 pt-2">
+            <div class="level-left"></div>
+            <div class="level-right">
+                @if(save_success) {
+                    <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>
+                }
+                @if(save_fail) {
+                    <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+                }  
+                <div class="select is-link level-item">
+                    <select value="" tooltip="{{tooltips.categoryselect}}" placement="top" (change)="processCategorySelection($event)">
+                    <option value="" hidden>{{extrafields.category}}</option>
+                    @for(branch of branches_selection; track branch; let i = $index) {<option value="{{i}}">{{branch.name}}</option>}
+                    </select>
+                </div>
+                <div class="select is-link level-item">
+                    <select [disabled]="!recipes_selection.length" tooltip="{{tooltips.recipeselect}}" placement="top" value="" (change)="processRecipeSelection($event)">
+                    <option value="" hidden>{{extrafields.recipe}}</option>
+                    @for(recipe of recipes_selection; track recipe; let i = $index) {<option value="{{i}}">{{recipe.name}}</option>}
+                    </select>
+                </div>
+                @if(!saving) {
+                    <div class="level-item">
+                        <button class="button is-link" tooltip="{{tooltips.reset}}" placement="top" (click)="resetTree()">
+                        <span class="icon is-small"><fa-icon icon="rotate-left"></fa-icon></span>
+                        </button>
+                    </div>                 
+                    <div class="level-item">
+                        <button [disabled]="add_disable" tooltip="{{tooltips.add}}" placement="top" (click)="addStepFormSubmit()" class="button is-link">
+                        <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+                        </button>
+                    </div>    
+                }
+                @else {
+                    <div class="level-item">
+                        <button class="button is-link is-loading">
+                        <span class="icon is-small"><fa-icon icon="rotate-left"></fa-icon></span>
+                        </button>
+                    </div>                 
+                    <div class="level-item">
+                        <button class="button is-link is-loading">
+                        <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+                        </button>
+                    </div>                     
+                }             
+            </div>
+        </div>
+    }
+
+</div>
+
+</div>

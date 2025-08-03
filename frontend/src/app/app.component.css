@@ -1,0 +1,46 @@
+div.columns {
+  height: 100vh;
+}
+  
+#watermark {
+  bottom: 0;
+  text-align: left;
+  z-index: 999;
+} 
+
+/* for topbar */
+.navbar-menu.is-active {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+  
+span.larger {
+  width: 30px;
+  height: 2px;
+}  
+
+/* for sidebar */
+.sidebar-wrapper {
+  position: sticky;
+  top: 2rem;
+}
+  
+.logo {
+  height: 82px;
+  width: auto;
+}
+
+.menu-item {
+  color:white;
+  background-color: hsla(0, 0%, 0%, 0.0);
+}
+
+.menu-item:hover {
+  color:white;
+  background-color: hsl(0, 0%, 40%);
+}
+
+.menu-border-color {
+  border-left-color: white;
+}

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Creator: CorelDRAW Standard 2021 (64-Bit) -->
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="600px" height="665px" version="1.1" style="shape-rendering:geometricPrecision; text-rendering:geometricPrecision; image-rendering:optimizeQuality; fill-rule:evenodd; clip-rule:evenodd"
+viewBox="0 0 600 665.063"
+ xmlns:xlink="http://www.w3.org/1999/xlink"
+ xmlns:xodm="http://www.corel.com/coreldraw/odm/2003">
+ <defs>
+  <style type="text/css">
+   <![CDATA[
+    .fil2 {fill:#F6F8F9}
+    .fil1 {fill:#2E333D}
+    .fil0 {fill:#485FC8}
+    .fil3 {fill:#485FC7;fill-rule:nonzero}
+   ]]>
+  </style>
+ </defs>
+ <g id="Laag_x0020_1">
+  <metadata id="CorelCorpID_0Corel-Layer"/>
+  <path class="fil0" d="M19.882 32.532l280.278 0 0 40.384 172.917 0 0 -40.384 107.041 0c10.937,0 19.882,8.949 19.882,19.884l0 560.231c0,10.935 -8.945,19.885 -19.882,19.885l-280.118 0 0 -40.385 -173.077 0 0 40.385 -107.041 0c-10.937,0 -19.882,-8.95 -19.882,-19.885l0 -560.231c0,-10.935 8.945,-19.884 19.882,-19.884z"/>
+  <rect class="fil1" x="40.385" y="72.913" width="519.231" height="519.231" rx="10.893" ry="17.207"/>
+  <polygon class="fil2" points="80.769,113.301 403.846,113.301 519.231,228.685 519.231,551.762 80.769,551.762 "/>
+  <rect class="fil0" x="213.462" y="188.301" width="187.112" height="57.692"/>
+  <rect class="fil0" x="213.462" y="303.685" width="259.615" height="57.692"/>
+  <rect class="fil0" x="213.462" y="419.07" width="86.538" height="57.692"/>
+  <rect class="fil0" x="126.922" y="188.3" width="57.692" height="57.692"/>
+  <rect class="fil0" x="126.922" y="303.683" width="57.692" height="57.692"/>
+  <rect class="fil0" x="126.922" y="419.069" width="57.692" height="57.692"/>
+  <path class="fil3" d="M242.542 105.448l0 -105.448 103.379 52.724 -103.379 52.724zm0 -52.724m51.689 -26.362m0 52.724"/>
+  <path class="fil3" d="M345.922 665.063l0 -105.448 -103.379 52.724 103.379 52.724zm0 -52.724m-51.689 -26.362m0 52.724"/>
+ </g>
+</svg>

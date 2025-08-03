@@ -1,0 +1,141 @@
+<section class="hero is-link is-small">
+    <div class="hero-body">
+      <p class="title">
+        {{routefields.passw_reset}}
+      </p>
+    </div>
+  </section>
+  
+  <div class="box has-text-light has-background-dark p-4">
+  
+    <form [formGroup]="reset_form" (submit)="submit()">
+      <div class="field">
+        <label class="label">{{formfields.passw}}</label>
+        <div class="control has-icons-left">
+          <input formControlName="password1" type="password" placeholder="**************" class="input is-link is-medium" required>
+          <span class="icon is-small is-left">
+            <fa-icon [icon]="faLock"></fa-icon>
+          </span>
+        </div>
+
+        @if(password1?.invalid && (password1?.dirty || password1?.touched)) {
+            <div class="notification is-danger is-light m-0 p-1">
+              @if(password1?.errors?.['required']) {
+                {{formfields.passw_req}}
+              }
+            </div>
+        }
+
+      </div>
+      <div class="field">
+        <label class="label">{{formfields.passw}} ({{formfields.again}})</label>
+        <div class="control has-icons-left">
+          <input formControlName="password2" type="password" placeholder="**************" class="input is-link is-medium" required>
+          <span class="icon is-small is-left">
+            <fa-icon [icon]="faLock"></fa-icon>
+          </span>
+        </div>
+
+        @if(password2?.invalid && (password2?.dirty || password2?.touched)) {
+            <div class="notification is-danger is-light m-0 p-1">
+              @if(password2?.errors?.['required']) {
+                {{formfields.passw_req}}
+              }
+            </div>
+        }
+
+      </div>
+      <div class="field buttons is-centered p-2">
+        <button class="button is-link">{{buttonfields.send}}</button>
+      </div>
+    </form>
+
+    @if(reset_success) {
+        <div class="notification is-success is-light">
+          {{apiresponses.reset_success}}
+        </div>
+    }
+
+    @if(request_fail) {
+    <div class="notification is-danger is-light">
+        {{apiresponses.error}}: {{error}}
+    </div>
+    }
+  
+    <hr class="has-background-grey-lighter m-2 p-0" />
+    <aside class="menu is-medium has-text-centered">
+      <p>
+        <a routerLink="/login/.">
+          {{buttonfields.login_exist}}
+        </a>
+      </p>
+    </aside>
+  
+  </div>
+  
+  @if(qrcode_mode) {
+
+    <div class="modal is-active">
+        <div class="modal-background"></div>
+        <div class="modal-content has-background-dark p-4">
+      
+          <div class="buttons is-right">
+            <button class="delete" (click)="cancelQR()"></button>
+          </div>
+      
+          <div class="notification is-success is-light">
+            {{apiresponses.register_success}}
+          </div>
+      
+          <div class="notification is-success is-light">
+            {{apiresponses.qrcode}}
+  
+                
+            <div class="buttons is-centered">
+              <button class="button is-link" (click)="goToLink('https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2')">
+                <span class="icon">
+                  <fa-icon [icon]="faGooglePlay" size="xl"></fa-icon>
+                </span>              
+              </button>
+        
+              <button class="button is-link" (click)="goToLink('https://apps.apple.com/nl/app/microsoft-authenticator/id983156458')">
+                <span class="icon">
+                  <fa-icon [icon]="faAppStore" size="xl"></fa-icon>
+                </span>  
+              </button>
+            </div>
+          </div>
+      
+          <div class="has-text-centered">
+            <qr-code value="{{qrcode}}" size="300" errorCorrectionLevel="Q"></qr-code>
+          </div>
+      
+          <div class="columns is-centered is-vcentered is-mobile pt-2">
+            <div class="column is-three-fifths">
+              <pre><code>{{qrcode_copy_text}}</code></pre>
+            </div>
+            <div class="column is-one-fifth">
+      
+              @if(!text_copy_confirm) {
+                <button class="button is-link" (click)="copyText()">
+                  <span class="icon is-small">
+                    <fa-icon [icon]="faCopy"></fa-icon>
+                  </span>                   
+                </button>              
+              }
+              @else {
+                <button class="button is-link" disabled>
+                  <span class="icon is-small">
+                    <fa-icon [icon]="faCheck"></fa-icon>
+                  </span>                   
+                </button>
+              }  
+      
+            </div>
+          </div>
+      
+        </div>
+        <button class="modal-close is-large" (click)="cancelQR()"></button>
+      </div>
+  }
+  

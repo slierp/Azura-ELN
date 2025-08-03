@@ -1,0 +1,103 @@
+from django.db import models
+from datetime import timedelta
+
+# enable filtering on charfield length
+from django.db.models.functions import Length
+models.CharField.register_lookup(Length, 'length')
+import uuid
+
+class AbstractHeader(models.Model):
+    id = models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+    code = models.PositiveIntegerField(unique=True)
+    prefix = models.CharField(max_length=1,default='A')
+    title = models.CharField(max_length=32)
+    budget_code = models.CharField(blank=True,max_length=32)
+    description = models.TextField(blank=True,max_length=1024)
+    involved = models.CharField(blank=True,max_length=32)
+    created = models.DateTimeField(blank=True) #auto_now_add=True)
+    last_update = models.DateTimeField(blank=True) #auto_now=True)
+    earliest_date = models.DateTimeField(blank=True) #auto_now_add=True)
+    completion_date = models.DateTimeField(blank=True) #auto_now_add=True)
+    priority = models.PositiveSmallIntegerField(default=1)
+    state = models.PositiveSmallIntegerField(default=0)
+    name = models.CharField(max_length=4,default='None')
+    activation_date = models.DateTimeField(blank=True) #auto_now_add=True)
+    filenames = models.JSONField(blank=True,null=True) # for file links
+    # do not forget to add to serializer if you add something here
+
+    class Meta: # needed to be able to change inherited fields
+        abstract = True
+
+class Header(AbstractHeader):
+    pass
+
+class AbstractGroup(models.Model): # order in database is order in groups
+    header_id = models.ForeignKey(Header, on_delete=models.CASCADE) # multiple objects linked to unique header
+    label = models.CharField(max_length=3)
+    description = models.CharField(blank=True,max_length=16)
+    sample_type = models.CharField(blank=True,max_length=8)
+    size = models.PositiveSmallIntegerField(default=1)
+    prefix = models.CharField(max_length=1,default='A') # for access restriction
+    # do not forget to add to serializer if you add something here
+
+    class Meta: # needed to be able to change inherited fields
+        abstract = True
+
+class Group(AbstractGroup):
+    pass
+
+class AbstractStep(models.Model):
+    header_id = models.ForeignKey(Header,on_delete=models.CASCADE) # multiple objects linked to unique header
+    previous_id = models.PositiveSmallIntegerField(blank=True, null=True)
+    process_category = name = models.CharField(blank=True,max_length=16)
+    process_recipe = models.CharField(blank=True,max_length=16)
+    tool = models.BooleanField(default=False) # enable/disable tool function
+    tool_needed = models.BooleanField(default=False) # enable/disable by user
+    operator = models.BooleanField(default=False) # enable/disable operator function
+    operator_needed = models.BooleanField(default=False) # enable/disable by user
+    groups = models.BooleanField(default=False)
+    selection_method = models.PositiveSmallIntegerField(default=0)
+    selected_groups = models.PositiveBigIntegerField(default=0) # 64 bits
+    start = models.DateTimeField(blank=True)
+    stop = models.DateTimeField(blank=True)
+    operator_start = models.CharField(blank=True,max_length=4)
+    operator_stop = models.CharField(blank=True,max_length=4)
+    notes = models.JSONField(blank=True, null=True)
+    time_fixed = models.DurationField(default=timedelta(minutes=0))
+    time_per_batch = models.DurationField(default=timedelta(minutes=0))
+    time = models.BooleanField(default=False) # enable time delta function
+    time_delta = models.DurationField(default=timedelta(minutes=0))
+    time_delta_sign = models.BooleanField(default=True) # True = add/False = subtract
+    batch_size = models.PositiveSmallIntegerField(blank=True, null=True)
+    customization = models.BooleanField(default=False)
+    customization_needed = models.BooleanField(default=False)
+    custom_settings = models.JSONField(blank=True,null=True) # empty list does not work in angular
+    same_day_needed = models.BooleanField(default=False)
+    dependency = models.BooleanField(default=False) # enable/disable operator function
+    dependency_needed = models.BooleanField(default=False) # enable/disable by user
+    chain = models.BooleanField(default=False) # enable/disable chain function
+    chain_needed = models.BooleanField(default=False) # enable/disable by user
+    stop_groups = models.JSONField(blank=True,null=True) # groups information that is stored when step is stopped
+    prefix = models.CharField(max_length=1,default='A') # for access restriction
+    protocol = models.TextField(blank=True,max_length=8192)
+    # do not forget to add to serializer if you add something here
+
+    class Meta: # needed to be able to change inherited fields
+        abstract = True
+
+class Step(AbstractStep):
+    pass
+
+class BackupInternal(models.Model): # always stays on server
+    headers = models.FileField(blank=True, null=True,upload_to='backups') 
+    groups = models.FileField(blank=True, null=True,upload_to='backups') 
+    steps = models.FileField(blank=True, null=True,upload_to='backups') 
+    last_update = models.DateTimeField(auto_now=True)
+
+class BackupExternal(models.Model): # can be imported/exported; file protected by encryption
+    backup = models.FileField(blank=True, null=True,upload_to='backups')
+    last_update = models.DateTimeField(auto_now=True)
+
+class BackupEventLog(models.Model):
+    last_event = models.DateTimeField(auto_now=True)
+    message = models.TextField(blank=True,max_length=1024)

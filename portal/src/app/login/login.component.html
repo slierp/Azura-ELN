@@ -1,0 +1,172 @@
+<section class="hero is-link is-small">
+    <div class="hero-body">
+      <p class="title">
+        {{routefields.login}}
+      </p>
+    </div>
+  </section>
+  
+  <div class="box has-text-light has-background-dark p-4">
+    <form [formGroup]="login_form" (submit)="submit()">
+      <div class="field">
+        <label class="label" for="email">{{formfields.email}}</label>
+        <div class="control has-icons-left">
+          <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-link is-medium" autocomplete="on" required>
+          <span class="icon is-small is-left">
+              <fa-icon [icon]="faEnvelope"></fa-icon>
+          </span>
+        </div>
+
+        @if(email?.invalid && (email?.dirty || email?.touched)) {
+            <div class="notification is-danger is-light m-0 p-1">
+              @if(email?.errors?.['email']) {
+                {{formfields.email_inv}}
+              }
+              @if(email?.errors?.['required']) {
+                {{formfields.email_req}}
+              }
+            </div>
+        }
+
+      </div>
+      <div class="field">
+        <label class="label" for="password">{{formfields.passw}}</label>
+
+        <div class="control has-icons-left">
+          <input formControlName="password" type="password" id="password" name="password" placeholder="**************" class="input is-link is-medium" required>
+          <span class="icon is-small is-left">
+              <fa-icon [icon]="faLock"></fa-icon>
+          </span>
+        </div>    
+
+        @if(password?.invalid && (password?.dirty || password?.touched)) {
+            <div class="notification is-danger is-light m-0 p-1">
+              @if(password?.errors?.['required']) {
+                {{formfields.passw_req}}
+              }
+            </div>
+        }
+      </div>
+
+      
+
+      <div class="columns is-mobile is-vcentered pl-2 pr-2">
+        <div class="column control is-narrow">
+
+          <div class="field">
+            <input formControlName="auto_login" type="checkbox" id="auto_login" name="auto_login" class="switch is-rounded is-link" checked="{{auto_login}}" (click)="toggle_auto_login()">
+            <label class="label" for="auto_login">{{formfields.auto_login}}</label>
+          </div>
+          
+        </div>
+        <div class="column">
+          @if(auto_login?.value && auto_login_counter_enabled) {
+            <progress class="progress is-link is-small" value="{{auto_login_counter}}" max="10"></progress>
+          }         
+        </div>   
+        <div class="column"></div>
+      </div>
+
+      <div class="field buttons is-centered p-2">
+        <button class="button is-link">
+          <span class="icon is-small">
+              <fa-icon [icon]="faRightToBracket"></fa-icon>
+          </span>
+          <span>{{buttonfields.login}}</span>
+        </button>      
+      </div>
+  
+    </form>
+  
+    @if(login_success) {
+        <div class="notification is-success is-light">
+        <p>{{apiresponses.login_success}}</p>
+        <div class="buttons is-centered p-2">
+            <a class="button is-link is-small" href="{{home}}">{{buttonfields.click_here}}</a>
+        </div>
+        </div>
+    }
+  
+    @if(login_fail) {
+        <div class="notification is-danger is-light">
+            {{apiresponses.error}}: {{error}}
+        </div>
+    }
+  
+    <hr class="has-background-grey-lighter m-2 p-0" />
+    <aside class="menu is-medium has-text-centered">
+      <p>
+        <a routerLink="/sign-up/.">
+          {{buttonfields.signup}}
+        </a>
+      </p>
+
+      <p>
+        <a routerLink="/reset-request/.">
+          {{buttonfields.reset}}
+        </a>
+      </p>
+    </aside>
+  
+  </div>
+  
+  @if(otp_mode) {
+    <div class="modal is-active">
+        <div class="modal-background"></div>
+        <div class="modal-content has-background-dark p-4">
+      
+          <div class="buttons is-right">
+            <button class="delete" (click)="cancelOTP()"></button>
+          </div>
+      
+          <div class="notification">
+            <div class="title">
+              {{formfields.otp_title}}
+            </div>
+      
+            {{formfields.otp_subtitle}}
+          </div>
+      
+          <form [formGroup]="otp_form" (submit)="submit_otp()">
+            <div class="field">
+              <div class="control has-icons-left">
+                <input formControlName="otp" type="text" id="otp" name="otp" placeholder="******" class="input is-link is-medium" required>
+                <span class="icon is-small is-left">
+                    <fa-icon [icon]="faLock"></fa-icon>
+                </span>
+              </div>
+
+                @if(otp?.invalid && (otp?.dirty || otp?.touched)) {
+                    <div class="notification is-danger is-light m-0 p-1">
+                        @if(otp?.errors?.['required']) {
+                        {{formfields.otp_req}}
+                        }
+                        @if(otp?.errors?.['minLength']) {
+                        {{formfields.otp_min}}
+                        }
+                        @if(otp?.errors?.['maxLength']) {
+                        {{formfields.otp_max}}
+                        }                                    
+                    </div>
+                }
+
+            </div>
+            <div class="field buttons is-centered p-2">
+              <button class="button is-link">
+                <span class="icon is-small">
+                    <fa-icon [icon]="faRightToBracket"></fa-icon>
+                </span>
+                <span>{{buttonfields.login}}</span>
+              </button>
+            </div>
+      
+          </form>
+                
+        </div>
+        <button class="modal-close is-large" (click)="cancelOTP()"></button>
+    </div>
+  }
+
+  
+  
+  

@@ -1,0 +1,12 @@
+.vs
+*.pyc
+*.pyo
+__pycache__
+.mypy_cache
+migrations
+backend/files/backups/*
+backend/files/profile_pictures/*
+backend/backend/settings_local.py
+build
+dist
+.angular

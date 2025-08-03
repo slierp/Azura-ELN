@@ -1,0 +1,160 @@
+<div class="window-max-width has-background-dark has-text-light">
+<hr class="m-0 p-0 has-background-grey-lighter noprint" />  
+
+<div class="m-0 p-0 pl-2 pr-2">
+
+  <div class="level is-mobile p-1 pt-2">
+    <div class="level-left">
+      <div class="level-item">
+        <p class="menu-label is-size-5 m-0">{{extrafields.groups}}</p>
+      </div>
+    </div>
+
+    <div class="level-right">
+
+      @if(save_success) {
+        <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
+      }
+
+      @if(save_fail) {
+        <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+      }      
+
+      <div class="buttons level-item">
+      @if(edit_mode) {
+
+          <button class="button is-link" tooltip="{{tooltips.add}}" placement="left" (click)="addGroupFormSubmit()"
+                  [disabled]="groups.length > 52 ? true : false">
+            <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+          </button>
+
+          @if(!saving) {
+          <button class="button is-link" (click)="editGroupFormsSubmit()" tooltip="{{buttonfields.save}}" placement="left">
+            <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+          </button>
+          }
+          @else {
+          <button class="button is-link is-loading">
+            <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+          </button>
+          }
+
+          <button class="button is-link" (click)="edit_mode = false" tooltip="{{buttonfields.close}}" placement="bottom">
+            <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
+          </button>          
+
+      }
+      @else if(state == 0) {
+        <button class="button is-link" (click)="edit_mode = true" tooltip="{{buttonfields.edit}}" placement="bottom">
+          <span class="icon is-small"><fa-icon icon="pen-ruler"></fa-icon></span>
+        </button>
+      }
+      </div>      
+    </div>
+  </div>
+  
+  <div class="pl-2 pr-2 pb-2">
+
+    @if(!edit_mode) {
+    <div class="columns is-multiline m-0 p-0">
+      @for(group of groups; track group; let i = $index) {
+        @if(group.size) {
+          <div class="column m-0 p-0 is-narrow">
+            <table class="table m-1 p-0">
+              <tbody>
+                <tr>
+                  <td tooltip="{{tooltips.label}}" placement="top"><span><fa-icon icon="tag" class="fa-icon is-size-6"></fa-icon></span> {{ printEmpty(group.label) }}</td>
+                  <td tooltip="{{tooltips.number}}" placement="top"><span><fa-icon icon="hashtag" class="fa-icon is-size-6"></fa-icon></span> {{i+1}}</td>
+                  <td tooltip="{{tooltips.amount}}" placement="top"><span><fa-icon icon="cubes-stacked" class="fa-icon is-size-6"></fa-icon></span> {{ group.size }}</td>
+                  @if(group.sample_type) {<td tooltip="{{tooltips.type}}" placement="top">{{ printEmpty(group.sample_type) }}</td>}
+                  @if(group.description) {<td tooltip="{{tooltips.description}}" placement="top">{{ printEmpty(group.description) }}</td>}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+      @empty {<i>{{extrafields.none}}</i>}
+    </div>
+    }
+    @else {
+
+    <div class="columns is-multiline m-0 p-0">
+      @for(editGroupForm of editGroupForms; track editGroupForm; let i = $index) {
+      <div class="column m-0 p-0 is-narrow">
+        <table class="table m-1 p-0">
+          <tbody>
+            <tr [formGroup]="editGroupForm">
+              <td tooltip="{{tooltips.number}}" placement="top">
+                <span><fa-icon icon="hashtag" class="is-size-6"></fa-icon></span><br />
+                {{i+1}}
+              </td>
+              <td class="m-0 p-0" tooltip="{{tooltips.label}}" placement="top">
+                <span>
+                  <fa-icon icon="tag" class="is-size-6"></fa-icon><br />
+                  <input formControlName="label" class="input is-link" type="text" size="2" maxlength="3">
+                </span>
+              </td>
+              <td class="m-0 p-0" tooltip="{{tooltips.amount}}" placement="top">
+                <span><fa-icon icon="cubes-stacked" class="is-size-6"></fa-icon></span><br />
+                <input formControlName="size" class="input is-link" type="number" min="0" max="9999" step="1" size="4" maxlength="4">
+
+                @if(size(i)?.invalid && (size(i)?.dirty || size(i)?.touched)) {
+                <div class="notification is-danger is-light m-0 p-1">
+                  {{notifications.number}}
+                </div>
+                }
+              </td>
+              <td class="m-0 p-0" tooltip="{{tooltips.type}}" placement="top">
+                {{extrafields.type}}<br />
+                <div class="select is-link mr-0">
+                  <select formControlName="sample_type">
+                    <option value="" hidden>{{buttonfields.select}}</option>
+                    @for(type of sampletypes; track type) {<option value="{{type.name}}">{{type.name}}</option>}
+                  </select>
+                </div>
+              </td>
+              <td class="m-0 p-0" tooltip="{{tooltips.description}}" placement="top">
+                {{extrafields.description}}<br />
+                <input formControlName="description" class="input is-link" type="text" size="16" maxlength="16">
+              </td>
+              <td class="m-0 p-0 pl-1">
+                &nbsp;<br />
+                <button class="button is-link" (click)="askConfirmDelete(i)" tooltip="{{buttonfields.delete}}" placement="left">
+                  <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      }
+      @empty {<i>{{extrafields.none}}</i>}
+    </div>
+    }
+
+  </div>
+</div>
+
+@if(confirm_delete.confirm) {
+<div class="modal is-active">
+    <div class="modal-background" (click)="cancelConfirmDelete()"></div>
+    <div class="modal-content has-text-centered p-4">
+      <p><strong>{{extrafields.ask1}}<br />{{extrafields.ask2}}<br /></strong></p>
+  
+      <div class="buttons is-centered pt-2">
+        @if(!saving) {
+          <button class="button is-danger" (click)="deleteGroup(confirm_delete.id)">{{buttonfields.confirm}}</button>
+          <button class="button is-link" (click)="cancelConfirmDelete()">{{buttonfields.cancel}}</button>          
+        }
+        @else {
+          <button class="button is-danger is-loading">{{buttonfields.confirm}}</button>
+          <button class="button is-link is-loading">{{buttonfields.cancel}}</button>
+        }
+      </div>
+  
+    </div>
+</div> 
+}
+
+</div>

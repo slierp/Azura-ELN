@@ -1,0 +1,155 @@
+<div class="window-max-width has-background-dark has-text-light">
+<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+    
+<div class="m-0 p-2 pb-4">
+
+<div class="level m-1 p-1">
+    <div class="level-left">
+    <div class="level-item">
+        <p class="menu-label is-size-5 m-0">
+        {{extrafields.settings}}
+        </p>
+    </div>
+    </div>
+    <div class="level-right">
+        @if(save_fail) {
+            <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
+        }            
+    </div>
+</div>
+
+@if(createHeaderForm) {
+<div [formGroup]="createHeaderForm" class="pt-4 pl-4 pr-4">
+
+    <div class="field is-horizontal">
+        <div class="field-label is-normal">
+          <label class="label" tooltip="{{tooltips.title}}" placement="right">{{headerfields.title}}</label>
+        </div>
+       <div class="field-body">
+        <div class="control">
+            <input formControlName="title" class="input is-link" type="text" placeholder="{{placeholders.title}}" maxlength="32" size="32">
+        </div>            
+        @if(title?.invalid && (title?.dirty || title?.touched)) {
+            <div class="control has-text-danger pl-4">
+                {{notifications.title}}
+            </div>
+        }        
+
+       </div>
+    </div>
+
+    <div class="field is-horizontal">
+        <div class="field-label is-normal">
+          <label class="label" tooltip="{{tooltips.prefix}}" placement="right">{{headerfields.prefix}}</label>
+        </div>
+       <div class="field-body">
+        <div class="control">
+            <div class="select is-link">
+                <select formControlName="prefix" [attr.disabled]="prefixes.length ? null : ''">
+                    <option value="" hidden>{{headerfields.prefix}}</option>
+                    @for(prefix of prefixes; track $index) {
+                    <option value="{{prefix}}">{{prefix}}</option>
+                    }
+                </select>
+            </div>
+           
+          </div>
+            @if(prefix?.invalid && (prefix?.dirty || prefix?.touched)) {
+                <div class="control has-text-danger pl-4">
+                    {{notifications.prefix}}
+                </div>
+            }                 
+       </div>
+    </div>
+
+    <div class="field is-horizontal">
+        <div class="field-label is-normal">
+          <label class="label" tooltip="{{tooltips.copy}}" placement="right">{{extrafields.copy}}</label>
+        </div>
+       <div class="field-body">
+        <div class="control">
+            <input formControlName="code_copy" class="input is-link" type="number" min="0" step="1" required>           
+        </div>               
+        @if(code_copy?.invalid && (code_copy?.dirty || code_copy?.touched)) {
+            <div class="control has-text-danger pl-4">
+            {{notifications.number}}
+            </div>
+        }
+       </div>
+    </div>
+    
+    <div class="field is-horizontal">
+        <div class="field-label is-normal">
+          <label class="label" tooltip="{{tooltips.notes}}" placement="right">{{extrafields.notes}}</label>
+        </div>
+       <div class="field-body">
+        <div class="control">
+            <input formControlName="copy_notes" type="checkbox" id="copy_notes" name="copy_notes" class="switch is-rounded is-link" checked="copy_notes" (click)="toggleNotes()">
+            <label class="label" for="copy_notes"></label>   
+          </div>            
+       </div>
+    </div>    
+
+</div>
+}
+
+<div class="buttons is-centered">
+    
+    @if(!submit_started) {
+        <button class="button is-link" (click)="submit()" [attr.disabled]="prefixes.length ? null : ''" tooltip="{{extrafields.create}}" placement="bottom">
+            <span>&nbsp;</span>
+            <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+            <span>&nbsp;</span>
+        </button>
+    }
+    @else {
+        <button class="button is-link is-loading">
+            <span>&nbsp;</span>
+            <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+            <span>&nbsp;</span>
+        </button>
+    }
+</div>
+
+</div>
+
+@if(!production && createRandomHeadersForm) {
+    <form [formGroup]="createRandomHeadersForm">
+    
+        <hr class="has-background-grey-lighter noprint" />
+    
+        <div class="pl-4 pr-4">
+        <div class="m-1 p-1">
+            <p class="menu-label is-size-5">DEV MODE ONLY: CREATE RANDOM EXPERIMENT SHEETS</p>        
+        </div>    
+    
+        <div class="field has-addons">
+    
+        <div class="control">
+            <input formControlName="max_headers" class="input is-link" type="number" min="0" step="1" max="999" required>
+        </div>
+        <div class="control">
+            @if(!creating) {
+            <button class="button is-link" (click)="submitRandomHeaders()">
+            <span class="icon is-small"><fa-icon icon="bolt"></fa-icon></span>
+            </button>
+            }
+            @else {
+            <button class="button is-link is-loading">
+            <span class="icon is-small"><fa-icon icon="bolt"></fa-icon></span>
+            </button>
+            }
+        </div>
+        </div>
+    
+        @if(max_headers?.invalid && (max_headers?.dirty || max_headers?.touched)) {
+        <div class="notification is-danger is-light">
+        {{notifications.number}}
+        </div>
+        }
+        </div>
+    
+    </form>
+}
+      
+</div>
