@@ -10,8 +10,6 @@ Azura ELN integrates experiment management and task scheduling into one collabor
 * Support for internationalization
 * Access security and data encryption
 
-Source code coming soon...
-
 # How to deploy Azura ELN 
 Azura ELN uses a combination of Angular, Django and Postgres and can be deployed in any environment that is supported by these technologies. In this README we will use a Linux Ubuntu server environment, UWSGI for deploying the backend and Apache for deploying the frontend.
 
