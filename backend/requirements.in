@@ -1,0 +1,16 @@
+# Azura ELN backend — direct runtime dependencies (Phase 0 inventory).
+# Built from an AST scan of every .py import in the repo (prompts/01-phase-0-baseline.md §3.1,
+# evidence in the session log of prompts/00-CONTEXT.md). Keep loose here; the exact pins
+# live in requirements.txt (pip-compile output). Do not add anything the app does not import.
+Django>=6.1,<7            # host venv carries 6.1.4; Django 6.1 needs PostgreSQL 15+
+djangorestframework       # `rest_framework`, 12 files
+pandas                    # runsheets/utils.py + scheduling (services/utils/utils_mixin)
+numpy                     # scheduling (services/utils/utils_mixin); also cython build
+cryptography              # shared/assistant.py + shared/views.py (Fernet)
+PyJWT                     # imported as `jwt` — shared/views.py
+pyotp                     # shared/views.py (TOTP)
+django-ical               # scheduling/views.py
+APScheduler               # imported as `apscheduler` — scheduling/mule.py
+six                       # shared/utils.py (`from six import text_type`)
+Cython                    # unconditional `import cython as ct` in scheduling/utils_mixin.py:17
+                          # -> RUNTIME dependency even in plain-Python mode; do not move to dev

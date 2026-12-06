@@ -1,0 +1,20 @@
+# Minimal Phase 0 tooling config (prompts/01-phase-0-baseline.md §3.3).
+# No [project] table yet: packaging metadata is out of scope for this rebuild.
+
+[tool.pytest.ini_options]
+# Consumed by pytest-django once it is installed (Phase 1+). Plain pytest ignores it.
+DJANGO_SETTINGS_MODULE = "backend.settings"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py314"   # host interpreter is Python 3.14.4
+# Code's actual style: max observed line 165 chars, 623 lines > 88. 120 is the
+# intended target going forward; E501 is NOT enabled so nothing fails today.
+line-length = 120
+exclude = [".venv", "build", "dist", "__pycache__", ".mypy_cache"]
+
+[tool.ruff.lint]
+# Start with error-prone rules only. Mass-reformatting rule sets (I, UP, Q, ...)
+# are deliberate follow-ups, not Phase 0 scope.
+select = ["E9", "F", "B"]

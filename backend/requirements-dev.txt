@@ -1,0 +1,15 @@
+# Development / verification tooling for the Azura ELN backend.
+# Runtime dependencies come from requirements.txt (fully pinned).
+-r requirements.txt
+
+pytest
+pytest-django            # NOTE: do NOT install into the venv until Phase 1 fixes
+                         # backend/settings.py — pytest-django validates
+                         # DJANGO_SETTINGS_MODULE at startup and settings.py cannot
+                         # load today (prompts/00-CONTEXT.md §6.1 B1-B5).
+ruff
+mypy                     # mypy.cfg / mypy.build.cfg exist in repo; code does not pass yet (Q4)
+
+# Manifest-generation tooling (used to produce requirements.txt via pip-compile;
+# installed in .venv on 2026-12-06 — declared here so the venv state is reproducible).
+pip-tools

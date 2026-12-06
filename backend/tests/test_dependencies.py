@@ -1,0 +1,126 @@
+"""Phase 0 dependency-inventory guard (prompts/01-phase-0-baseline.md §3.4).
+
+Must run WITHOUT touching Django: it only parses source with `ast` and reads
+`requirements.txt`. It rescans third-party imports exactly like the Phase 0
+inventory scan and asserts every third-party import root is declared in
+requirements.txt, failing with the list of undeclared ones.
+"""
+
+import ast
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+# Directories never scanned (mirrors the Phase 0 inventory scan).
+EXCLUDE_DIRS = {".venv", ".git", "build", "dist", "__pycache__", ".tmp", ".mypy_cache"}
+
+# Files excluded from the "must be declared" check, with justification.
+# cython/setup.py is the OPTIONAL Cython build script (prompts/00-CONTEXT.md §7):
+# its `setuptools` / `Cython.Distutils` imports are build-time only. The lowercase
+# `cython` RUNTIME import lives in scheduling/utils_mixin.py and IS covered.
+BUILD_ONLY_FILES = {"cython/setup.py"}
+
+# Import roots deliberately NOT declared as dependencies, with justification.
+# `backports` appears only in an `except ImportError:` fallback for `zoneinfo`
+# (runsheets/utils.py:10, scheduling/utils.py:43). Python >= 3.9 has stdlib
+# zoneinfo and the host runs 3.14, so the fallback is unreachable.
+# Decision: drop it entirely — user, 2026-12-06, prompt 01 session.
+INTENTIONALLY_UNDECLARED = {
+    "backports": "unreachable zoneinfo fallback on Python >= 3.9 (host is 3.14); "
+    "deliberately not declared, user decision 2026-12-06",
+}
+
+FIRST_PARTY = {"backend", "shared", "resources", "runsheets", "scheduling"}
+
+# Import root -> PyPI distribution name, for the irregular cases. Everything
+# else maps to itself after case/punctuation normalisation.
+IMPORT_TO_DISTRIBUTION = {
+    "rest_framework": "djangorestframework",
+    "jwt": "pyjwt",
+}
+
+
+def _normalise(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _scan_import_roots() -> dict[str, set[str]]:
+    """root -> set of relative file paths importing it (top-level AND nested)."""
+    roots: dict[str, set[str]] = {}
+    for path in sorted(REPO.rglob("*.py")):
+        rel = path.relative_to(REPO)
+        if set(rel.parts) & EXCLUDE_DIRS or str(rel) in BUILD_ONLY_FILES:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                if node.level > 0:  # relative import -> first-party, skip
+                    continue
+                names = [node.module or ""]
+            else:
+                continue
+            for name in names:
+                root = name.split(".")[0]
+                if root:
+                    roots.setdefault(root, set()).add(str(rel))
+    return roots
+
+
+def _third_party_roots() -> set[str]:
+    stdlib = set(sys.stdlib_module_names)
+    return {
+        root
+        for root in _scan_import_roots()
+        if root not in stdlib and root not in FIRST_PARTY
+    }
+
+
+def _declared_distributions() -> set[str]:
+    declared = set()
+    for line in (REPO / "requirements.txt").read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith(("#", "-")):
+            continue
+        # distribution name is everything before a specifier / marker / comment
+        match = re.match(r"^([A-Za-z0-9._-]+)", line)
+        if match:
+            declared.add(_normalise(match.group(1)))
+    return declared
+
+
+def test_requirements_txt_exists_and_is_nonempty():
+    text = (REPO / "requirements.txt").read_text(encoding="utf-8")
+    pins = [l for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    assert pins, "requirements.txt has no package lines"
+
+
+def test_every_third_party_import_is_declared():
+    declared = _declared_distributions()
+    undeclared = []
+    for root in sorted(_third_party_roots()):
+        if root in INTENTIONALLY_UNDECLARED:
+            continue
+        distribution = _normalise(IMPORT_TO_DISTRIBUTION.get(root, root))
+        if distribution not in declared:
+            files = ", ".join(sorted(_scan_import_roots()[root]))
+            undeclared.append(f"{root} (imported in {files})")
+    assert not undeclared, (
+        "third-party imports not declared in requirements.txt:\n  "
+        + "\n  ".join(undeclared)
+    )
+
+
+def test_inventory_covers_known_runtime_imports():
+    """Guard against the scanner silently finding nothing (e.g. broken walk)."""
+    roots = _third_party_roots()
+    # Spot-check a few roots that the 2026-12-06 inventory scan found.
+    for expected in {"django", "rest_framework", "pandas", "numpy", "cryptography",
+                     "jwt", "pyotp", "django_ical", "apscheduler", "six", "cython"}:
+        assert expected in roots, f"scanner missed known import root {expected!r}"
+    # And must NOT pick up first-party or stdlib roots.
+    assert not (roots & FIRST_PARTY)
+    assert "os" not in roots and "json" not in roots
