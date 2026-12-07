@@ -14,3 +14,26 @@ APScheduler               # imported as `apscheduler` — scheduling/mule.py
 six                       # shared/utils.py (`from six import text_type`)
 Cython                    # unconditional `import cython as ct` in scheduling/utils_mixin.py:17
                           # -> RUNTIME dependency even in plain-Python mode; do not move to dev
+
+# --- declared 2026-12-07 (Phase 0 audit): dependencies that no `import` statement can
+# --- reveal, so the AST-only inventory in prompt 01 §3.1 structurally could not see them.
+# --- Guards for all three now live in tests/test_dependencies.py.
+django-cors-headers>=4.7,<5
+                          # settings.py:60 INSTALLED_APPS 'corsheaders' + settings.py:73
+                          # MIDDLEWARE 'corsheaders.middleware.CorsMiddleware' — dotted-path
+                          # strings, never imported. Without it `manage.py check` dies with
+                          # ModuleNotFoundError: No module named 'corsheaders' on a clean venv.
+                          # Bounds follow prompts/02-phase-1-settings.md (4.9.0 measured there).
+psycopg[binary]>=3.1.12,<4
+                          # the PostgreSQL DB-API driver. settings.py:107 ENGINE
+                          # (django.db.backends.postgresql*) needs psycopg >= 3.1.12 or
+                          # psycopg2 >= 2.9.9; without it Django raises
+                          # ImproperlyConfigured: Error loading psycopg2 or psycopg module.
+                          # psycopg3 chosen over psycopg2 (maintained, works on Python 3.14).
+                          # LICENCE: LGPL-3.0-or-later — see 00-CONTEXT §9 licence table.
+Pillow>=11,<13
+                          # shared/models.py:18 models.ImageField. DRF's ImageField
+                          # (rest_framework/fields.py) defers image validation to Django's
+                          # forms.ImageField, which does `from PIL import Image`; `check`
+                          # also fails fields.E210 without it. Bounded >=11,<13 to match
+                          # prompts/02-phase-1-settings.md §1.

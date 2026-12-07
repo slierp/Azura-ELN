@@ -5,17 +5,21 @@
 #    pip-compile --annotation-style=line --output-file=requirements.txt requirements.in
 #
 apscheduler==3.11.3       # via -r requirements.in
-asgiref==3.13.0           # via django
+asgiref==3.13.0           # via django, django-cors-headers
 cffi==2.1.1               # via cryptography
 cryptography==51.0.1      # via -r requirements.in
 cython==3.3.2             # via -r requirements.in
-django==6.1.4             # via -r requirements.in, django-ical, django-recurrence, djangorestframework
+django==6.1.4             # via -r requirements.in, django-cors-headers, django-ical, django-recurrence, djangorestframework
+django-cors-headers==4.9.0  # via -r requirements.in
 django-ical==1.10.0       # via -r requirements.in
 django-recurrence==1.15.1  # via django-ical
 djangorestframework==3.18.3  # via -r requirements.in
 icalendar==7.3.2          # via django-ical
 numpy==2.5.5              # via -r requirements.in, pandas
 pandas==3.1.2             # via -r requirements.in
+pillow==12.3.0            # via -r requirements.in
+psycopg[binary]==3.3.9    # via -r requirements.in
+psycopg-binary==3.3.9     # via psycopg
 pycparser==3.12           # via cffi
 pyjwt==2.15.1             # via -r requirements.in
 pyotp==2.12.4             # via -r requirements.in

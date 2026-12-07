@@ -9,8 +9,11 @@ pythonpath = ["."]
 
 [tool.ruff]
 target-version = "py314"   # host interpreter is Python 3.14.4
-# Code's actual style: max observed line 165 chars, 623 lines > 88. 120 is the
-# intended target going forward; E501 is NOT enabled so nothing fails today.
+# Code's actual style, re-measured 2026-12-07: 623 lines longer than 88 chars across
+# shared/resources/runsheets/scheduling/backend (622 in the four apps alone), longest
+# single line 220 chars at resources/services.py:5 (a 220-char import). The earlier
+# "max 165" figure in prompts/00-CONTEXT.md §9 was wrong. 120 is the intended target
+# going forward; E501 is NOT in `select`, so nothing fails today.
 line-length = 120
 exclude = [".venv", "build", "dist", "__pycache__", ".mypy_cache"]
 

@@ -4,6 +4,12 @@ Must run WITHOUT touching Django: it only parses source with `ast` and reads
 `requirements.txt`. It rescans third-party imports exactly like the Phase 0
 inventory scan and asserts every third-party import root is declared in
 requirements.txt, failing with the list of undeclared ones.
+
+Extended 2026-12-07 (Phase 0 audit): an `import` statement cannot reveal everything
+the app needs at runtime, so three import-blind cases are now guarded separately —
+`INSTALLED_APPS` / `MIDDLEWARE` dotted paths (`corsheaders`), the DB-API driver
+required by `DATABASES["default"]["ENGINE"]` (`psycopg`/`psycopg2`), and Pillow,
+which Django requires for `models.ImageField` but no module ever imports.
 """
 
 import ast
@@ -34,11 +40,14 @@ INTENTIONALLY_UNDECLARED = {
 
 FIRST_PARTY = {"backend", "shared", "resources", "runsheets", "scheduling"}
 
-# Import root -> PyPI distribution name, for the irregular cases. Everything
-# else maps to itself after case/punctuation normalisation.
+# Import root (or settings dotted-path root) -> PyPI distribution name, for the
+# irregular cases. Everything else maps to itself after case/punctuation
+# normalisation. `corsheaders` is never imported anywhere — it is only named by
+# string in settings.INSTALLED_APPS / settings.MIDDLEWARE.
 IMPORT_TO_DISTRIBUTION = {
     "rest_framework": "djangorestframework",
     "jwt": "pyjwt",
+    "corsheaders": "django-cors-headers",
 }
 
 
@@ -124,3 +133,160 @@ def test_inventory_covers_known_runtime_imports():
     # And must NOT pick up first-party or stdlib roots.
     assert not (roots & FIRST_PARTY)
     assert "os" not in roots and "json" not in roots
+
+
+# --- import-blind dependency guards (added 2026-12-07, Phase 0 audit) -----------
+#
+# prompt 01 §3.1 built the inventory from `import` statements only. Three runtime
+# requirements are invisible to that method, and each one actually broke a clean
+# install (`manage.py check` died in AppConfig.create on `corsheaders`; Django
+# raised "Error loading psycopg2 or psycopg module"; ImageField needs PIL).
+# These tests keep them from silently regressing.
+
+DJANGO_OWNED_ROOTS = {"django"}  # django.contrib.* / django.* ships with Django
+
+# Settings roots intentionally left undeclared, with justification.
+# `django_filters` is in settings.INSTALLED_APPS but imported nowhere (B4): per
+# prompt 01 §3.2 the entry goes in Phase 1, the dependency does not get added.
+INTENTIONALLY_UNDECLARED_APP_ROOTS = {
+    "django_filters": "B4 - settings-only entry, imported nowhere; Phase 1 deletes "
+                      "the entry rather than declaring the package",
+}
+
+# DATABASES[...]['ENGINE'] backend suffix -> distributions that can serve it.
+# Django's postgres backend accepts psycopg (>= 3.1.12) or psycopg2 (>= 2.9.9).
+DB_ENGINE_DRIVERS = {
+    "postgresql": ("psycopg", "psycopg2"),
+    "postgresql_psycopg2": ("psycopg", "psycopg2"),  # removed alias, still driver-bound (B1)
+    "sqlite3": (),  # stdlib
+    "dummy": (),
+}
+
+
+def _settings_files() -> list[Path]:
+    """The settings module: a single `backend/settings.py`, or the `backend/settings/`
+    package that Phase 1 splits it into (prompts/02-phase-1-settings.md §3).
+
+    A `backend/settings/` directory holding no .py sources is debris (this checkout
+    had one containing only a stale `__pycache__/` from an interrupted Phase 1 run),
+    so the flat `settings.py` is still the module Django loads."""
+    package = REPO / "backend" / "settings"
+    if package.is_dir():
+        files = sorted(package.glob("*.py"))
+        if files:
+            return files
+    return [REPO / "backend" / "settings.py"]
+
+
+def _first_party_trees() -> list[tuple[Path, ast.Module]]:
+    out = []
+    for app in sorted(FIRST_PARTY):
+        for path in sorted((REPO / app).rglob("*.py")):
+            if set(path.relative_to(REPO).parts) & EXCLUDE_DIRS:
+                continue
+            out.append((path, ast.parse(path.read_text(encoding="utf-8"), filename=str(path))))
+    return out
+
+
+def _settings_string_roots(setting_names: set[str]) -> dict[str, set[str]]:
+    """root -> {"file:line"} for every dotted path in the named list-valued settings."""
+    found: dict[str, set[str]] = {}
+
+    def collect(elements, where):
+        for elt in elements:
+            if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                root = elt.value.split(".")[0]
+                if root:
+                    found.setdefault(root, set()).add(where)
+
+    for path in _settings_files():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Assign, ast.AugAssign)):
+                continue
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names = {t.id for t in targets if isinstance(t, ast.Name)}
+            if not (names & setting_names) or node.value is None:
+                continue
+            where = f"{path.relative_to(REPO)}:{node.lineno}"
+            value = node.value
+            if isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add):
+                for part in (value.left, value.right):
+                    if isinstance(part, ast.List):
+                        collect(part.elts, where)
+            elif isinstance(value, ast.List):
+                collect(value.elts, where)
+    return found
+
+
+def test_every_installed_app_and_middleware_is_declared():
+    """INSTALLED_APPS / MIDDLEWARE are dotted-path strings, so the §3.1 import scan
+    cannot see them. Every non-Django, non-first-party root must be declared."""
+    declared = _declared_distributions()
+    stdlib = set(sys.stdlib_module_names)
+    undeclared = []
+    for root, where in sorted(_settings_string_roots({"INSTALLED_APPS", "MIDDLEWARE"}).items()):
+        if root in DJANGO_OWNED_ROOTS or root in FIRST_PARTY or root in stdlib:
+            continue
+        if root in INTENTIONALLY_UNDECLARED_APP_ROOTS:
+            continue
+        distribution = _normalise(IMPORT_TO_DISTRIBUTION.get(root, root))
+        if distribution not in declared:
+            undeclared.append(f"{root} -> {distribution} (settings {', '.join(sorted(where))})")
+    assert not undeclared, (
+        "INSTALLED_APPS/MIDDLEWARE roots not declared in requirements.txt:\n  "
+        + "\n  ".join(undeclared)
+    )
+
+
+def test_database_engine_driver_is_declared():
+    """The DB-API driver is demanded by settings and never imported by app code."""
+    declared = _declared_distributions()
+    engines: dict[str, set[str]] = {}
+    for path in _settings_files():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Dict):
+                continue
+            for key, value in zip(node.keys, node.values):
+                if (
+                    isinstance(key, ast.Constant) and key.value == "ENGINE"
+                    and isinstance(value, ast.Constant) and isinstance(value.value, str)
+                ):
+                    engines.setdefault(value.value, set()).add(
+                        f"{path.relative_to(REPO)}:{value.lineno}"
+                    )
+    assert engines, "no DATABASES ENGINE found in the settings module - did it move?"
+    problems = []
+    for engine, where in sorted(engines.items()):
+        drivers = DB_ENGINE_DRIVERS.get(engine.rsplit(".", 1)[-1])
+        if drivers is None:
+            problems.append(
+                f"unknown ENGINE {engine!r} ({', '.join(sorted(where))}) "
+                f"- extend DB_ENGINE_DRIVERS"
+            )
+        elif drivers and not (set(drivers) & declared):
+            problems.append(
+                f"ENGINE {engine!r} needs one of {list(drivers)}; none is declared "
+                f"({', '.join(sorted(where))})"
+            )
+    assert not problems, "database driver not declared:\n  " + "\n  ".join(problems)
+
+
+def test_imagefield_use_declares_pillow():
+    """`models.ImageField` needs Pillow at runtime (Django's forms.ImageField
+    does `from PIL import Image`, and DRF defers image validation to it) even though
+    no module imports PIL. Guard added after the Phase 0 audit found the omission."""
+    uses = []
+    for path, tree in _first_party_trees():
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Attribute) and node.attr == "ImageField") or (
+                isinstance(node, ast.Name) and node.id == "ImageField"
+            ):
+                uses.append(f"{path.relative_to(REPO)}:{node.lineno}")
+    if not uses:
+        return  # no ImageField anywhere -> nothing to declare
+    assert "pillow" in _declared_distributions(), (
+        "models.ImageField used at " + ", ".join(sorted(uses))
+        + " requires Pillow, which is not declared in requirements.txt"
+    )

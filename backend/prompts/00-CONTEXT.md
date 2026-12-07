@@ -42,6 +42,13 @@ the 3-line Django stub).
   `django_ical`, `APScheduler` (`apscheduler`), `six`, `line_profiler` (`cython` /
   `setuptools` are optional-build only). **None of these are installed in the new venv yet** —
   until they are, the app cannot even be imported.
+  > **Superseded 2026-12-07** (see the Phase 0 and Phase 0-audit entries in §9). Three
+  > corrections: (a) `line_profiler` has **zero** imports — it appears only inside a
+  > `"""…"""` block at `scheduling/utils.py:9`; `Cython` is **not** optional-build, it is
+  > imported unconditionally at `scheduling/utils_mixin.py:17`; (b) imports are not the whole
+  > story — `django-cors-headers`, the PostgreSQL driver and `Pillow` are runtime
+  > requirements with no `import` statement anywhere (B10); (c) the venv now has every
+  > pinned runtime dependency installed.
 - **No migration files are tracked.** `.gitignore` line `migrations` excludes every
   `migrations/` directory. Any migration history exists only on whatever machine created it
   (the old Windows host or a prod server — see §8).
@@ -147,6 +154,7 @@ Severity: **B**locks running · **C**orrectness · **S**ecurity · **Q**uality/m
 | B7 | `scheduling/views.py` | Module-level code performs **database queries at import time**. Fails before the DB is ready and makes `manage.py check` unreliable. |
 | B8 | repo root | No dependency manifest → nothing is reproducible, no install, no CI. |
 | B9 | repo | No migration files → `migrate` builds nothing; no schema can be created from a clone. |
+| B10 | `requirements.in` / `requirements.txt` | **Found by the 2026-12-07 audit of prompt 01.** The AST-only inventory (prompt 01 §3.1) could not see three hard runtime requirements, so a clean `pip install -r requirements.txt` still could not start the app: `django-cors-headers` (`settings.py:60` `INSTALLED_APPS` + `:73` `MIDDLEWARE`, dotted-path strings that are never imported — `AppConfig.create` died with `ModuleNotFoundError: No module named 'corsheaders'`), the PostgreSQL DB-API driver (`settings.py:107` `ENGINE` → Django raises `ImproperlyConfigured: Error loading psycopg2 or psycopg module`), and `Pillow` (`shared/models.py:18` `models.ImageField`, which DRF validates through Django's `forms.ImageField` → `from PIL import Image`, and which `check` fails as `fields.E210`). **Closed 2026-12-07**: all three declared and pinned; regression guards `test_every_installed_app_and_middleware_is_declared`, `test_database_engine_driver_is_declared`, `test_imagefield_use_declares_pillow` added to `tests/test_dependencies.py`. See §9. |
 
 ### 6.2 Security
 
@@ -167,6 +175,7 @@ Severity: **B**locks running · **C**orrectness · **S**ecurity · **Q**uality/m
 | **S13** | `scheduling/views.py:638-643`, `shared/models.py:47` | iCal feed is a single global plaintext password, compared with `==`, arriving as a **query parameter** (so it lands in access logs and `Referer`), cached at process import, and empty is its default value — determine whether empty means "allow all". Prompt 18 §1. |
 | **S14** | `shared/views.py:263-324` | JWT HS256 with no revocation: logout clears cookies only, so a stolen access token survives logout and password change. `AutoLoginView` decodes with `verify_exp=False` and re-checks manually. |
 | **S15** | `shared/urls.py:34` + `shared/tools.py:422` | `files/profile_pictures/<str:path>` — `<str:path>` admits `..`; if joined onto `MEDIA_ROOT` the traversal target of interest is `backups/`. Prompt 07 §1. |
+| **S16** | `prompts/developmentdb_backup.sql`, committed in `a0746db` (Phase 0) | **A real `pg_dump` is now in git.** One `shared_user` row — superuser `root` / `info@azura-eln.com` with a `pbkdf2_sha256$870000$…` hash (`otp_base32` is `NULL`, `shared_globals.ical_password` empty) — plus dev datasets for every app table and the full `django_migrations` history. `origin` is `https://github.com/slierp/Azura-ELN.git` and `a0746db` is **local only** (`master` ahead 1), so nothing is published yet — but the next `git push` publishes it. Decide before pushing: drop the file, or keep it as Phase 2 evidence with `shared_user` redacted. §9 has the details. |
 
 ### 6.3 Correctness
 
@@ -237,11 +246,27 @@ deployment optimisation only. Therefore:
 - [ ] **Production PostgreSQL version.** Django 6.1 needs 15+. If prod is 13/14, upgrade prod
       or pin Django lower. **Answer before Phase 2.** *Dev side is no longer an open question:
       the dev database server (192.168.2.25) is PostgreSQL 18.6 (≥15), verified 2026-12-06.*
-- [ ] Do production migrations exist somewhere (a server, a backup, an old branch)?
+- [x] **Do production migrations exist somewhere (a server, a backup, an old branch)?**
       Check `git log --all --oneline -- '*migrations*'`. Recovering them beats regenerating.
       *The fresh Linux clone has no migrations anywhere; the only candidates are the old
       Windows host or the prod server. `prompts/developmentdb_backup.sql` may also be worth
       inspecting.*
+
+      **Answered 2026-12-07:** no `.py` migration files exist in git history — the
+      only hit for that pathspec is `prompts/03-phase-2-migrations.md`. But
+      `prompts/developmentdb_backup.sql` (pg_dump of the old dev DB, "Dumped from database
+      version 14.18") contains a populated `django_migrations` COPY block: **28 applied
+      migrations, 2023-07-27 → 2024-12-01**, of which 13 belong to the four apps —
+
+      | app | migrations named in the dump |
+      |---|---|
+      | `shared` | `0001_initial`, `0002_backupeventlog`, `0003_user_openid`, `0004_user_openid_2fa`, `0005_globals_ical_password` |
+      | `runsheets` | `0001_initial`, `0002_alter_header_activation_date_and_more`, `0003_backupeventlog`, `0004_header_filenames` |
+      | `resources` | `0001_initial`, `0002_backupeventlog` |
+      | `scheduling` | `0001_initial`, `0002_schedulingeventlog_message` |
+
+      *Phase 2 still has to generate the files, but it now has the exact migration names and
+      the order to reconcile against, plus 15 Django/sessions/auth/contenttypes rows. See §9.*
 - [ ] Is the API contract truly frozen, or can verb/payload cleanups be scheduled with the
       frontend team?
 - [ ] Is the uwsgi mule the production scheduler entry point, or the in-process
@@ -371,5 +396,161 @@ deleted after this entry — excerpts verbatim):
 **Follow-ups spotted, not fixed (Phase 0 discipline):** `shared/views.py:87` emits a
 `SyntaxWarning` (invalid escape sequence in the email regex — will become a SyntaxError in a
 future Python); `scheduling/utils_mixin.py:1-2` import-time `django.setup()` (B6) confirmed
-live in baseline (3); runtime deps still not installed in `.venv`; `mypy.cfg`/`mypy.build.cfg`
-unexercised (Q4).
+live in baseline (3); runtime deps still not installed in `.venv` <sup>(stale — see the
+2026-12-07 audit entry below)</sup>; `mypy.cfg`/`mypy.build.cfg` unexercised (Q4).
+
+### 2026-12-07 — Phase 0 audited (prompt 01 re-checked) and manifest fixed — closes B10
+
+Prompt 01's deliverables were re-verified independently, then the gaps were closed.
+
+**What held up.** An AST re-scan reproduced the declared third-party set exactly — 11 roots:
+`django`, `rest_framework`, `pandas`, `numpy`, `cryptography`, `jwt`, `pyotp`, `django_ical`,
+`apscheduler`, `six`, `cython`. Treating `Cython` as a runtime dep is right
+(`scheduling/utils_mixin.py:17` imports it unconditionally). Every deliberate exclusion is
+correct: `django-filter` (`settings.py:65` only, zero imports), `backports.zoneinfo` (fallback
+at `runsheets/utils.py:10` / `scheduling/utils.py:43`, unreachable on 3.14), `line_profiler`
+(zero imports — it lives inside a `"""…"""` block at `scheduling/utils.py:9`) and `typeguard`
+(a comment at `scheduling/utils.py:6`). `requirements.txt` is genuine pip-compile output, the
+harness is Django-free, and the guard genuinely bites (adding `import requests` to any scanned
+file turns it red). The per-app `tests.py` stubs were kept, all four `apps.py` declare
+`BigAutoField`, every app `__init__.py` is 0 bytes. `pytest -q` and the pip dry-run both exit 0
+today, and `git diff v1.34..a0746db` over the app packages is **empty** — nothing was fixed in
+Phase 0, and `a0746db` was never pushed.
+
+**What was wrong.** The §3.1 method — `import` statements only — cannot see dependencies that
+Django resolves from strings or loads itself, so **B8 was not actually closed**: a clean
+`pip install -r requirements.txt` still cannot start the app. Recorded as **B10** and fixed:
+
+| missing dependency | why the import scan could not see it | measured proof |
+|---|---|---|
+| `django-cors-headers` | named only by string: `settings.py:60` `INSTALLED_APPS` and `settings.py:73` `MIDDLEWARE` | throwaway venv + `pip install -r requirements.txt` → `manage.py check` → `ModuleNotFoundError: No module named 'corsheaders'` |
+| PostgreSQL DB-API driver | demanded by `settings.py:107` `ENGINE`; app code never imports a driver | `ImproperlyConfigured: Error loading psycopg2 or psycopg module` |
+| `Pillow` | `shared/models.py:18` `models.ImageField`; DRF's `ImageField.to_internal_value` defers to Django's `forms.ImageField`, which does `from PIL import Image` | `fields.E210` at `check`; the upload endpoint 500s without it |
+
+**Manifest after the fix** (re-compiled with
+`pip-compile --annotation-style=line --output-file=requirements.txt requirements.in`):
+`django-cors-headers==4.9.0`, `psycopg[binary]==3.3.9` (+ `psycopg-binary==3.3.9`),
+`pillow==12.3.0`. `.in` bounds: `django-cors-headers>=4.7,<5`, `psycopg[binary]>=3.1.12,<4`,
+`Pillow>=11,<13` — the Pillow bound matches what prompt 02 §1 prescribes, and 12.3.0 is the
+same pin it predicts. `pip check` → *No broken requirements found.*
+
+**Runtime licences**, harvested from each distribution's installed metadata (PEP 639
+`License-Expression` where present) rather than from memory — this closes the licence part of
+prompt 01 §3.2, which the original entry skipped:
+
+| distribution | pin | licence |
+|---|---|---|
+| `Django` | 6.1.4 | BSD-3-Clause |
+| `djangorestframework` | 3.18.3 | BSD-3-Clause |
+| `pandas` | 3.1.2 | BSD-3-Clause |
+| `numpy` | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| `cryptography` | 51.0.1 | Apache-2.0 OR BSD-3-Clause |
+| `PyJWT` | 2.15.1 | MIT |
+| `pyotp` | 2.12.4 | MIT |
+| `django-ical` | 1.10.0 | MIT |
+| `APScheduler` | 3.11.3 | MIT |
+| `six` | 1.17.0 | MIT |
+| `Cython` | 3.3.2 | Apache-2.0 |
+| `django-cors-headers` | 4.9.0 | MIT |
+| `psycopg` / `psycopg-binary` | 3.3.9 | **LGPL-3.0-only** |
+| `Pillow` | 12.3.0 | MIT-CMU |
+| `asgiref` | 3.13.0 | BSD-3-Clause |
+| `sqlparse` | 0.6.1 | BSD-3-Clause (licence file text; no SPDX field in metadata) |
+| `django-recurrence` | 1.15.1 | BSD-3-Clause |
+| `icalendar` | 7.3.2 | BSD-2-Clause |
+| `python-dateutil` | 4.0.0 | BSD-3-Clause |
+| `tzdata` | 2026.6 | Apache-2.0 |
+| `tzlocal` | 5.4.5 | MIT |
+| `cffi` | 2.1.1 | MIT-0 |
+| `pycparser` | 3.12 | BSD-3-Clause |
+
+`psycopg` is the only copyleft component in the matrix (LGPL ⇒ keep it dynamically importable,
+ship the licence, do not fork it into the tree); everything else is permissive.
+
+**Venv state — corrects the earlier entry.** Every pinned runtime dependency is now installed.
+The venv had also picked up `django-cors-headers 4.9.0` and `pillow 13.0.0` at 2026-12-06 12:44,
+i.e. outside the manifest (the undeclared Pillow was also *above* the bound prompt 02 will add);
+`pillow` has been downgraded to the pinned 12.3.0 so venv and manifest agree again.
+**Venv state — corrects the earlier entry.** Every pinned runtime dependency is now installed.
+The venv had also picked up `django-cors-headers 4.9.0` and `pillow 13.0.0` at 2026-12-06 12:44,
+i.e. outside the manifest (the undeclared Pillow was also *above* the bound prompt 02 will add);
+`pillow` has been downgraded to the pinned 12.3.0 so venv and manifest agree again.
+`pytest-django`, `ruff` and `mypy` remain uninstalled on purpose (Phase 1 / Q4).
+
+**Driver verified against the real dev server (read-only).** With the newly declared
+`psycopg 3.3.9`, a SELECT-only probe connected to **`192.168.2.25:5432` / `localhostdb`** as
+`postgres`: the server reports **PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) on
+arm-unknown-linux-gnueabihf**, schema `public` has **0 tables** and no `django_migrations` —
+exactly as §2 and §8 claim. Django's own `django.db.backends.postgresql` wrapper opens the same
+connection (`is_usable: True`, `SELECT 1` → 1), so once B1 renames the engine alias there is a
+working database path end to end. Nothing was created, migrated or written; **Phase 2 still works
+in `azura_scratch`, never against `localhostdb`.**
+
+**Numbers corrected.** The earlier "max 165 chars" is wrong: the longest line in the app
+packages is **220 chars** (`resources/services.py:5`), and 12 lines exceed 165. "623 lines
+longer than 88" is right only when `backend/` is included (622 in the four apps). `pyproject.toml`
+now records the true figures; `line-length = 120` is unchanged because `E501` is not selected.
+
+**Baseline re-captured with the dependencies installed** (all four exit=1):
+
+```
+.venv/bin/python manage.py check
+  → ModuleNotFoundError: No module named 'django_filters'          (B4, the first real blocker now)
+.venv/bin/python -c "import django; django.setup()"
+  → ImproperlyConfigured: Requested setting LOGGING_CONFIG, but settings are not configured…
+.venv/bin/python -c "import scheduling.utils"
+  → ImproperlyConfigured: Requested setting LOGGING_CONFIG…        (B6 live: utils.py:3-4)
+.venv/bin/python -c "import scheduling.views"
+  → ImproperlyConfigured: Requested setting REST_FRAMEWORK, but settings are not configured…
+```
+
+This is the baseline later phases should measure against. The 2026-12-06 capture could not show
+any of it: with no third-party packages installed, (1) and (4) died on
+`ModuleNotFoundError: No module named 'rest_framework'`, so **B1–B5 were never isolated** — the
+entry itself said they "sit behind it". After Phase 1 deletes the `django_filters` entry, `check`
+should surface B1 (removed engine alias) and the psycopg/Pillow paths.
+
+**New regression guards** in `tests/test_dependencies.py` (3 added, repo-wide now **9 passed**):
+`test_every_installed_app_and_middleware_is_declared` (parses `INSTALLED_APPS` / `MIDDLEWARE`
+list literals out of the settings module — `backend/settings.py` today, the `backend/settings/`
+package after Phase 1 — and requires every non-Django, non-first-party root to be declared, with
+`django_filters` allow-listed and justified per B4); `test_database_engine_driver_is_declared`
+(`DATABASES[...]['ENGINE']` → `psycopg`/`psycopg2` must be declared);
+`test_imagefield_use_declares_pillow` (any `ImageField` use in a first-party app → Pillow must be
+declared). Verified by deletion: stripping `pillow`, `psycopg*` and `django-cors-headers` from
+`requirements.txt` turns exactly those three tests red.
+
+**Working-tree debris found while auditing** (not Phase 0's, all untracked/ignored):
+
+- `backend/settings/` exists and contains **only** a stale `__pycache__/` —
+  `base/prod/dev/test/__init__.cpython-314.pyc`, dated 2026-12-06 18:09, i.e. leftovers of a
+  Phase 1 run whose `.py` sources are gone. `import backend.settings` still resolves to the flat
+  `backend/settings.py` (verified: `__file__` points at the `.py`), so nothing is broken, but the
+  directory is misleading — delete `backend/settings/` before Phase 1 re-runs, or Phase 1 will be
+  writing a package into a directory that already holds alien bytecode.
+- `backend/settings_local.py` (1.4 KB, 2026-12-06 13:16, gitignored) exists, but the flat
+  `settings.py` **does not import it** — it is inert until Phase 1 adds the loader.
+- `.tmp/` is **not** in `.gitignore`, so Phase logs reappear as untracked noise and contradict
+  prompt 01 §4's "git status shows only new files". Prompt 02 follow-up 8 fixes this in Phase 1.
+- The git root is **`/home/ronald/git/Azura-ELN`**, one level *above* the workspace directory
+  `…/Azura-ELN/backend`. That is why commit `a0746db` lists files as `backend/requirements.in`
+  and why `.gitignore:9` reads `backend/backend/settings_local.py` (correct, relative to the real
+  root) while §2 calls the workspace "repo path". Worth remembering for every `git add` in later
+  phases.
+
+**`prompts/developmentdb_backup.sql` is now tracked (S16).** `a0746db` added the 86 KB dump. It
+carries `COPY public.shared_user` with one row — superuser `root` / `info@azura-eln.com`,
+`pbkdf2_sha256$870000$…` (`otp_base32` is `NULL`) — plus `shared_globals` (`ical_password` empty,
+consistent with S13) and small dev datasets. `origin` is `https://github.com/slierp/Azura-ELN.git`
+and the commit is local (`master` ahead 1), so **nothing is published yet**; the next push will.
+Upside: the dump's `django_migrations` block answers §8's migration question (§8 now records the
+13 app migrations it names).
+
+**Follow-ups from this audit, deliberately not done here:** install `pytest-django`, `ruff` and
+`mypy` (Phase 1 / Q4) — `ruff` has still never been run, so "E9/F/B, nothing fails today" in
+`pyproject.toml` is unverified; add `backend/.tmp/` and `backend/logs/` to `.gitignore` (Phase 1
+follow-up 8); fix `shared/views.py:87` `SyntaxWarning` (still emitted on every pytest run);
+pandas 3.1.2 / numpy 2.5.5 were chosen as newest-compatible in Phase 0 and only their *import* is
+proved — `pd.read_json` (`runsheets/utils.py:77`) and the `.str`/`&` accesses behind C7/C8 are the
+places that will actually exercise them, in Phase 5/6; delete `backend/settings/__pycache__/`.
+
