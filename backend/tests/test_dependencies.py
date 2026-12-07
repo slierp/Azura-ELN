@@ -239,6 +239,22 @@ def test_every_installed_app_and_middleware_is_declared():
     )
 
 
+def _engine_literal(value):
+    """The engine string behind `ENGINE: "..."` or `ENGINE: env("AZURA_DB_ENGINE", "...")`.
+
+    Phase 1 moved the engine behind the env helper (backend/settings/base.py:171). What a
+    deployment needs is still decided by the tracked *default*, so that is what resolves
+    here; an env var name is never dotted, which is what distinguishes the two arguments.
+    """
+    if isinstance(value, ast.Constant) and isinstance(value.value, str):
+        return value.value
+    if isinstance(value, ast.Call):
+        args = [a.value for a in value.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+        if len(args) >= 2 and "." in args[-1]:
+            return args[-1]
+    return None
+
+
 def test_database_engine_driver_is_declared():
     """The DB-API driver is demanded by settings and never imported by app code."""
     declared = _declared_distributions()
@@ -249,13 +265,10 @@ def test_database_engine_driver_is_declared():
             if not isinstance(node, ast.Dict):
                 continue
             for key, value in zip(node.keys, node.values):
-                if (
-                    isinstance(key, ast.Constant) and key.value == "ENGINE"
-                    and isinstance(value, ast.Constant) and isinstance(value.value, str)
-                ):
-                    engines.setdefault(value.value, set()).add(
-                        f"{path.relative_to(REPO)}:{value.lineno}"
-                    )
+                if isinstance(key, ast.Constant) and key.value == "ENGINE":
+                    engine = _engine_literal(value)
+                    if engine:
+                        engines.setdefault(engine, set()).add(f"{path.relative_to(REPO)}:{value.lineno}")
     assert engines, "no DATABASES ENGINE found in the settings module - did it move?"
     problems = []
     for engine, where in sorted(engines.items()):

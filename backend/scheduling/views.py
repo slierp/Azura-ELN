@@ -25,12 +25,37 @@ from urllib.parse import urlparse
 from shared.models import Globals
 from django.core.cache import cache
 
-try: # create cache of feed password
-    globals_instance = Globals.objects.get(pk=1)
-    cache.set('feed_password', globals_instance.ical_password)
-except:
-    pass
+# B7 / C33 fix (prompts/02-phase-1-settings.md SS6.2): this module used to run
+#   try:
+#       globals_instance = Globals.objects.get(pk=1)
+#       cache.set('feed_password', globals_instance.ical_password)
+#   except:
+#       pass
+# at import time. Consequences: a database hit before the app was ready (hidden by the
+# bare except, so it failed silently), one extra query per imported module per uwsgi
+# worker, and a feed password frozen at process start - rotating it needed a restart.
+# The cached value was never even read back: EventFeed.__call__ queried the DB itself.
+# It is now read on demand through the accessor below, which keeps the cache warm.
+FEED_PASSWORD_CACHE_KEY = 'feed_password'
 
+
+def get_feed_password():
+    """Read the iCal feed password from the single Globals row, on demand (no import I/O).
+
+    Refreshes the cache key on every read, so anything that later wants the cached value
+    without a query can use cache.get(FEED_PASSWORD_CACHE_KEY). Whatever the ORM raises
+    (DoesNotExist, database errors) propagates to the caller unchanged, so the exception
+    handling - and therefore every response body and status code - stays as it was.
+    """
+    globals_instance = Globals.objects.get(pk=1)
+    cache.set(FEED_PASSWORD_CACHE_KEY, globals_instance.ical_password)
+    return globals_instance.ical_password
+
+
+# Kept module-level on purpose in Phase 1: constructing these performs no I/O (mp.Process
+# __init__ + an Event), and §6 says keep the scheduling fix minimal. The real work on the
+# per-process singleton lifecycle - one WorkerProcess per uwsgi worker, restart/double-start
+# guards - is prompt 15/16 territory (C16, C17, C33).
 worker = WorkerProcess() # shared single worker for scheduling
 updater = UpdateProcess() # shared single worker for updating the schedule
 
@@ -630,12 +655,10 @@ class EventFeed(ICalFeed):
         if not query_password:
             raise NotFound('No password entered!')
 
-        try:
-            globals_instance = Globals.objects.get(pk=1)
+        try: # lazy read - used to be a module-level query at import time (B7 / C33)
+            ical_password = get_feed_password()
         except:
             raise NotFound('Calendar feed settings unavailable!')
-
-        ical_password = globals_instance.ical_password
 
         if not ical_password:
             raise NotFound('Calendar feed is not enabled!')

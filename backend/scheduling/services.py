@@ -1,7 +1,10 @@
-# add multiprocessing to INSTALLED_APPS in settings.py
-# then make sure it is loaded before importing it using django.setup()
-import django
-django.setup()
+# B6 fix (prompts/02-phase-1-settings.md SS6.1): the module-level `import django` +
+# `django.setup()` that used to sit here are gone - they ran at import time and break
+# under WSGI/ASGI/management commands. `django.db` must stay imported because
+# run_update() calls django.db.connections.close_all(); the app-registry bootstrap moved
+# into run(), where it is a no-op under fork (Linux default, and what uwsgi uses).
+import django.db
+from django.apps import apps
 
 #from typeguard import typechecked
 
@@ -70,6 +73,9 @@ class UpdateProcess(WorkerProcess):
         self.clear_old: bool = args['clear_old']
 
     def run(self) -> None: # special function called after start()
+
+        if not apps.ready: # spawn/forkserver re-import this module cold; no-op under fork
+            django.setup()
 
         if self.debug: # send error messages to console
             self.run_update()

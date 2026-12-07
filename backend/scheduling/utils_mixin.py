@@ -1,6 +1,6 @@
-import django
-django.setup()
-
+# B6 fix (prompts/02-phase-1-settings.md SS6.1): `import django` + `django.setup()` at
+# module import time removed - this module is pure numpy/Cython-annotated Python and never
+# touches a Django API, so it has no app-registry dependency at all.
 #from typeguard import typechecked
 
 """

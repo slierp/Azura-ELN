@@ -139,7 +139,17 @@ Severity: **B**locks running · **C**orrectness · **S**ecurity · **Q**uality/m
 > **State of this checkout (2026-12-06):** this Linux repo is a **fresh clone of v1.34** and
 > every defect below is **present in this checkout** — verified: no `tests/`, no `docs/`,
 > no `shared/backup.py`, and the §6.1 blockers (B1–B9) are all still in the source. Prompts
-> 01–19 prescribe the fix work; nothing of it has been done here yet.
+> 01–19 prescribe the fix work.
+>
+> **State after Phase 1 (2026-12-07):** **B1–B5 and B7 are closed**, and B6 is closed for the three
+> scheduling modules that needed it — `backend/settings.py` is now the `backend/settings/` package,
+> secrets are out of tracked source, and no module queries the DB at import time. Measurement
+> downgraded four of the six claims: **B4 was the only one that actually stopped `manage.py check`**,
+> while B1 (the `postgresql_psycopg2` alias is still rewritten at `django/db/utils.py:112`), B2
+> (`USE_L10N` is inert, it does not raise), B3 and B5 (inert no-op app entries) never broke anything.
+> B8/B10 are closed (Phase 0); B9 stays open for Phase 2. S1/S3/S11 no longer have values in tracked
+> code — they live in the untracked `backend/settings_local.py` or `AZURA_*` environment variables.
+> Full measurements in §9.
 
 ### 6.1 Blocks the app from starting (all in Phase 1/2)
 
@@ -553,4 +563,118 @@ follow-up 8); fix `shared/views.py:87` `SyntaxWarning` (still emitted on every p
 pandas 3.1.2 / numpy 2.5.5 were chosen as newest-compatible in Phase 0 and only their *import* is
 proved — `pd.read_json` (`runsheets/utils.py:77`) and the `.str`/`&` accesses behind C7/C8 are the
 places that will actually exercise them, in Phase 5/6; delete `backend/settings/__pycache__/`.
+
+### 2026-12-07 — Phase 1 complete (prompt 02): settings split, §6.1 blockers cleared, scheduling import landmines fixed
+
+`backend/settings.py` (168 flat lines) is deleted. `DJANGO_SETTINGS_MODULE = "backend.settings"`
+still resolves — it now names the package `backend/settings/`, whose `__init__.py` is the entry
+point. **No edit was needed** in `manage.py:9`, `backend/wsgi.py:14`, `backend/asgi.py:14` or
+`pyproject.toml` (`test_settings.py` pins all four strings so they cannot drift silently).
+
+**Flavour and precedence.** `AZURA_SETTINGS_FLAVOUR` selects `dev` (default) / `prod` / `test`;
+anything else gets dev, and `settings.FLAVOUR` reports the flavour **in effect**, not the typo — a
+deployment that mistypes `prodd` must not be told it got "prodd". Precedence is
+*flavour default < `AZURA_*` environment variable < `backend/settings_local.py`*; the local file is
+imported **last by every module** (base and each flavour), guarded by `try/except ImportError`, so
+it wins over `from .base import *` too. `base.py` sits one level deeper than the old flat file, so
+`BASE_DIR` needs the extra `.parent` — `MEDIA_ROOT` (`backend/files`), `LOGS_DIR` and the new
+`STATIC_ROOT` all hang off it, and dropping it silently relocates live data.
+
+**Blockers as measured, not as described.** Prompt 02 §2 inherited the §6.1 wording; four of the six
+claims about *why* something was broken are wrong. What each actually does on the pinned Django 6.1.4:
+
+| ID | ledger claim | measured here | action |
+|---|---|---|---|
+| B1 | engine alias "removed in Django 6.0" | **still works**: `load_backend()` rewrites `postgresql_psycopg2` → `postgresql` at `django/db/utils.py:112` ("renamed in Django 1.9") | renamed to the documented name; never a blocker |
+| B2 | `USE_L10N` "raises in Django 6.x" | **inert**: absent from `global_settings.py`; a settings module setting `USE_L10N = True` boots and reads it back — nothing consumes it | deleted; guard asserts the name is assigned nowhere |
+| B3 | `'multiprocessing'` — "`AppConfig.create` fails on it" | **inert**: it is a package with `__path__`, so Django accepts it as a no-op app — `.tmp/03-after-B4.log` is `check` passing with it still listed | removed |
+| B4 | `'django_filters'` listed, not installed | **the only real one**: `check` → `ModuleNotFoundError: No module named 'django_filters'` (`.tmp/00-baseline-check.log`) | removed |
+| B5 | `'django.contrib.postgres'` unused | real app, so inert; zero contrib.postgres fields/indexes in code | removed |
+| B6 | — | `CORS_ORIGIN_WHITELIST` is still merged into `allowed_origins` at `corsheaders/conf.py:50` (alias at `checks.py:77`): silently honoured, not ignored | renamed to `CORS_ALLOWED_ORIGINS`; `CORS_ALLOW_CREDENTIALS` stays `True` (cookie auth) |
+
+The practical consequence: **B4 alone** stopped `manage.py check`, and because it sits twelfth in
+`INSTALLED_APPS` it masked B3/B5 behind it — which is why the Phase 0 baseline could not isolate
+them. `manage.py check` now exits 0 with 0 issues.
+
+**Frozen deliberately (prompt 02 §3).** `AUTH_USER_MODEL = "shared.User"` and `DEFAULT_AUTO_FIELD`
+are load-bearing — omitting either broke the model registry during the split. Cookie **names** stay
+literal in `base.py` (the Angular client hard-codes them); only their **values** moved. `MEDIA_URL`
+keeps its relative source form `"files/"`, and measurement explains why old and new behave
+identically: Django rewrites it on *read* (`django/conf/__init__.py:140-141` →
+`Settings._add_script_prefix`), so `settings.MEDIA_URL` is `/files/` for both. No `REST_FRAMEWORK`
+dict was introduced — DRF defaults (`AllowAny`) apply today and the views gate themselves, so a
+global `DEFAULT_PERMISSION_CLASSES` would silently change every endpoint's contract.
+`CSRF_COOKIE_HTTPONLY` / `SESSION_COOKIE_HTTPONLY` untouched; templates keep `DIRS = []` /
+`APP_DIRS = True` (Q8). `BACKUP_ENCRYPTION_KEY` stays an **int** because `shared/assistant.py:24`
+does `key.to_bytes(32, "big")`.
+
+**Secrets (S1/S3/S11).** `SECRET_KEY`, the three cookie values, `BACKUP_ENCRYPTION_KEY`,
+`EMAIL_HOST_PASSWORD` and the DB password are now `env("AZURA_*", "")` — never a tracked literal.
+`test_settings.py` scans every tracked file (enumerated with `git ls-files`, `prompts/` excluded
+because it *is* the record of the move) for the five disclosed v1.34 values, and asserts each secret
+is read through `env()` with an empty tracked default. `backend/settings_local.py` was already
+covered by the root `.gitignore:9` (`backend/backend/settings_local.py`, relative to the real git
+root one level above this workspace) and `git check-ignore -v` confirms it;
+`backend/settings_local.example.py` is the committed template, placeholders only. `logs/`,
+`staticfiles/` and `.tmp/` are now ignored (`backend/.gitignore:19-21`), closing Phase 0's
+follow-up 8.
+
+**prod refuses to start rather than booting insecure** — a missing `AZURA_ALLOWED_HOSTS`,
+`AZURA_SECRET_KEY` or `AZURA_BACKUP_ENCRYPTION_KEY` each raise `ImproperlyConfigured`, and
+`test_settings.py` proves all three guards fire by pre-seeding an empty
+`sys.modules["backend.settings_local"]` so a developer's local file cannot satisfy them. Behind the
+guards prod sets `SECURE_SSL_REDIRECT`, secure session/CSRF cookies, HSTS (31 536 000 s with
+include-subdomains, **preload off** — W021 is left to warn on purpose) and `X_FRAME_OPTIONS=DENY`;
+`SECURE_PROXY_SSL_HEADER` stays `None` until `AZURA_SECURE_PROXY_SSL_HEADER` is set, because enabling
+it without a proxy that actually injects the header lets any client spoof https. dev carries none of
+it. Email settings did not exist before at all; they are added per flavour (console / SMTP / locmem)
+with `DEFAULT_FROM_EMAIL` derived from `ADMIN_EMAIL`, and deliberately **not** migrated to the
+Django 6.1 `MAILERS` shape — prompts 05/06 own email behaviour.
+
+**Scheduling landmines (prompt 02 §6).** `import django; django.setup()` deleted from
+`scheduling/utils.py`, `scheduling/services.py` and `scheduling/utils_mixin.py`; the bootstrap moved
+*inside* `WorkerProcess.run()` and `UpdateProcess.run()` behind `if not apps.ready:`, which stays
+correct under `spawn` and `forkserver` where a fork-inheriting registry would not. The import-time
+`Globals.objects.get(pk=1)` at `scheduling/views.py:44` became `get_feed_password()`, called where
+`EventFeed` uses it. Module-level `.objects` access is now **0 repo-wide**, and module-level
+`django.setup()` survives in exactly four justified places: the three `*/assistant.py` scripts run
+standalone (prompts 05/06/07) and `scheduling/mule.py` is loaded directly by `uwsgi/uwsgi.ini:19`
+(`mule = scheduling.mule:run`), bypassing `backend/wsgi.py`, so nothing else populates that
+process's registry. The guard asserts that set **by equality**, so it can only shrink.
+
+**One pre-existing guard had to follow the code.**
+`test_dependencies.py::test_database_engine_driver_is_declared` recognised only a literal
+`ENGINE: "…"` and went red once the engine became `env("AZURA_DB_ENGINE",
+"django.db.backends.postgresql")`. It now resolves the default out of the call (`_engine_literal`);
+an env-var name is never dotted, which is what distinguishes the two arguments.
+
+**Gates.** `manage.py check` → 0 issues. `check --deploy` on dev → 6 warnings
+(W004/W008/W009/W012/W016/W018 — all dev-flavour by design); on prod → 2: W021 (intentional) and
+W009, which comes from **this machine's untracked `settings_local.py` still holding the disclosed
+`django-insecure-…` key** — rotate it there, not in code. `pytest -q` → **45 passed** (Phase 0's 9 +
+36 new in `tests/test_settings.py`); `pytest-django` is still deliberately not installed, so every
+settings test either parses source with `ast` or loads the settings object in a subprocess with
+`AZURA_*` scrubbed from the environment. The DB-blind probe confirms `scheduling.services / utils /
+utils_mixin / views` import with the socket layer poisoned (`connect`, `connect_ex`,
+`create_connection`, `getaddrinfo` all patched to raise) while `get_feed_password()` still reaches
+the DB on demand — patching only Django's abstract wrapper was not enough, the concrete PostgreSQL
+backend and driver bypass it.
+
+**Still open, deliberately:** W009 on this machine (rotate the local `SECRET_KEY`);
+`settings_local.py` still carries the legacy `BACKUP_ENCRYPTION_KEY` — carry it verbatim, never
+regenerate (every archive under `backend/files/backups/` is Fernet-decryptable only with the
+original integer); a new `AZURA_*` knob must be added to `ENV_VAR_DOC` *and*
+`settings_local.example.py` together or the drift guard bites; `shared/views.py:87` `SyntaxWarning`
+still fires on every pytest run (not Phase 1's); `mypy` / `ruff` remain unrun.
+
+**Two staging notes.** The `test_settings.py` tripwire keeps the five legacy values base64-encoded
+(`_LEGACY_SECRETS_B64`, decoded at runtime). That is not decoration: once the test file is itself
+tracked it falls inside its own scan, and a plaintext copy of what it hunts for would land in the
+same commit that removes the originals. Verified after `git add` — 64 tracked files scanned
+(`prompts/` excluded), **0** plaintext hits; the staged diff has **0 added** lines carrying one. But
+**5 removed** lines do, because deleting `backend/settings.py` prints them as `-`. That is
+pre-existing disclosure — the values are in `v1.34` and every ancestor — so **deleting the file does
+not delete them from history**; `git filter-repo`/`BFG` plus rotation remains the owner's call
+(prompts/02 §8.1), and it has to happen before the next `git push`, which would publish `a0746db`
+(the `developmentdb_backup.sql` of S16) together with this work.
 

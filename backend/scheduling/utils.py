@@ -1,7 +1,14 @@
-# add multiprocessing to INSTALLED_APPS in settings.py
-# then make sure it is loaded before importing it using django.setup()
-import django
-django.setup()
+# B6 fix (prompts/02-phase-1-settings.md SS6.1): this module used to `import django` and
+# call `django.setup()` at module import time, which breaks under any WSGI/ASGI/management
+# command and risks app-registry recursion. `django.db` still has to be imported here
+# because run_scheduling() below calls django.db.connections.close_all(); populating the
+# app registry moved into run() instead. That guard is a no-op under fork (the default
+# start method on Linux, and what uwsgi uses) and necessary under spawn/forkserver, where
+# the child re-imports this module cold. The comment about multiprocessing in
+# INSTALLED_APPS that used to sit here is stale: B3 removed that entry and scheduling
+# only ever needed the stdlib `multiprocessing` module, imported below.
+import django.db
+from django.apps import apps
 
 #from typeguard import typechecked
 
@@ -275,6 +282,9 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         self.exit.set()
 
     def run(self) -> None: # special function called after start()
+
+        if not apps.ready: # spawn/forkserver re-import this module cold; no-op under fork
+            django.setup()
 
         if self.debug: # send error messages to console
             self.run_scheduling()

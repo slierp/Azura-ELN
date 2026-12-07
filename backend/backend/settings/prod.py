@@ -1,0 +1,105 @@
+"""
+Production flavour - AZURA_SETTINGS_FLAVOUR=prod.
+
+DEBUG off, HTTPS enforced, cookies secure, HSTS on. It **refuses to start** rather than
+fall back to an insecure default: a missing host list, SECRET_KEY or
+BACKUP_ENCRYPTION_KEY is a deployment error, not something to paper over.
+
+Serving behind a TLS-terminating proxy? Set AZURA_SECURE_PROXY_SSL_HEADER
+(see below) or SECURE_SSL_REDIRECT will bounce the proxy's plaintext hop in a loop.
+"""
+
+from django.core.exceptions import ImproperlyConfigured  # noqa: E402
+
+from backend.settings.base import *  # noqa: E402,F401,F403
+
+DEBUG = False
+
+# ------------------------------------------------------------------------------------
+# Fail-fast guards
+# ------------------------------------------------------------------------------------
+
+# S2: the old file had ALLOWED_HOSTS = [] with DEBUG = True, i.e. Host-header
+# protection effectively off.
+ALLOWED_HOSTS = env_list("AZURA_ALLOWED_HOSTS", [])
+if not ALLOWED_HOSTS:
+    raise ImproperlyConfigured(
+        "AZURA_ALLOWED_HOSTS must list the host names this deployment serves, "
+        'comma-separated (e.g. "azura.example.com,api.azura.example.com"). '
+        "Refusing to start rather than defaulting to a wildcard."
+    )
+
+# S1
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "AZURA_SECRET_KEY (or SECRET_KEY in backend/settings_local.py) must be set for the "
+        "prod flavour. Generate one with: "
+        "python -c \"from django.core.management.utils import get_random_secret_key; "
+        "print(get_random_secret_key())\""
+    )
+
+# S11 + the operator note in prompts/02 §8. A fresh value here is DATA LOSS: every
+# archive under backend/files/backups/ is Fernet-decryptable only with the original
+# integer (shared/assistant.py:24). prod.py therefore demands the existing one instead
+# of letting a blank default through.
+if not BACKUP_ENCRYPTION_KEY:
+    raise ImproperlyConfigured(
+        "AZURA_BACKUP_ENCRYPTION_KEY must be set for the prod flavour. Supply the value "
+        "this deployment has ALWAYS used - generating a new one makes every existing "
+        "backup archive under backend/files/backups/ permanently unreadable."
+    )
+
+# ------------------------------------------------------------------------------------
+# HTTPS / HSTS (S2). Values are env-tunable so an operator can dial HSTS back without a
+# code change; the defaults are a full year.
+# ------------------------------------------------------------------------------------
+
+SECURE_SSL_REDIRECT = env("AZURA_SECURE_SSL_REDIRECT", "True").strip().lower() in {"1", "true", "yes", "on"}
+
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+
+# CSRF_COOKIE_HTTPONLY / SESSION_COOKIE_HTTPONLY are deliberately NOT touched: Django's
+# defaults already apply and changing them alters how the client reads the CSRF token -
+# behaviour, not tidiness (prompts/02 §3).
+
+SECURE_HSTS_SECONDS = int(env("AZURA_SECURE_HSTS_SECONDS", 31536000))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env("AZURA_SECURE_HSTS_INCLUDE_SUBDOMAINS", "True").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
+# W021 will still warn about this in a prod check, ON PURPOSE: preload submission is a
+# hard-to-undo commitment for every subdomain, so it stays an operator decision.
+SECURE_HSTS_PRELOAD = env("AZURA_SECURE_HSTS_PRELOAD", "False").strip().lower() in {"1", "true", "yes", "on"}
+
+# Off unless set, as prescribed. Format: "Header,Value", e.g. "X-Forwarded-Proto,https".
+# Only set this when something in front of uwsgi actually injects the header, otherwise
+# a client can spoof it.
+_proxy_header = env("AZURA_SECURE_PROXY_SSL_HEADER", "")
+if _proxy_header:
+    _name, _, _value = _proxy_header.partition(",")
+    SECURE_PROXY_SSL_HEADER = (_name.strip(), _value.strip() or "https")
+
+X_FRAME_OPTIONS = env("AZURA_X_FRAME_OPTIONS", "DENY")
+
+# ------------------------------------------------------------------------------------
+# CORS in prod: the dev origins must NOT leak into a deployment. Unset -> [] -> only
+# same-origin requests are permitted (CORS_ALLOW_CREDENTIALS stays True, from base.py).
+# ------------------------------------------------------------------------------------
+
+CORS_ALLOWED_ORIGINS = env_list("AZURA_CORS_ALLOWED_ORIGINS", [])
+
+# ------------------------------------------------------------------------------------
+# Email: real SMTP. Host / credentials come from the environment (never from this file).
+# ------------------------------------------------------------------------------------
+
+EMAIL_BACKEND = env("AZURA_EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+
+# Re-import so a settings_local.py override survives every assignment above.
+try:
+    from backend.settings_local import *  # noqa: E402,F401,F403
+except ImportError:
+    pass

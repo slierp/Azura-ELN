@@ -10,3 +10,12 @@ backend/backend/settings_local.py
 build
 dist
 .angular
+
+# --- Phase 1 (prompts/02-phase-1-settings.md) -----------------------------------------
+# Generated at runtime, never tracked:
+#   logs/         LOGS_DIR - the rotating log file backend/settings/base.py writes
+#   staticfiles/  STATIC_ROOT - the collectstatic target added in Phase 1
+#   .tmp/         per-phase scratch for long command output (prompts/02 §0)
+logs/
+staticfiles/
+.tmp/
