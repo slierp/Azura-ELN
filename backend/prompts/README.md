@@ -11,7 +11,10 @@ Run **one prompt per session**. Finish it, commit it, then start the next sessio
 next prompt. Sessions that cross two phases drift and produce regressions.
 
 Between sessions, commit the work and record the result at the bottom of the prompt file in
-the `## Session log` block (create it the first time you finish that prompt).
+the `## Session log` block (create it the first time you finish that prompt). Anything **not**
+specific to one prompt — host and tooling facts, corrections to the context file or to the prompt
+library itself, decisions that outlive a phase — goes at the end of `90-session-log.md`. That file
+is also where every "see §9" reference in the prompts resolves.
 
 ## Order
 
@@ -37,6 +40,7 @@ the `## Session log` block (create it the first time you finish that prompt).
 | 17 | `17-sub-scheduling-jobs.md` | 6b — start/cancel/replace, atomicity | 1 day |
 | 18 | `18-sub-scheduling-items-feed.md` | 6c — item writes + `/feed` auth | 0.5 day |
 | 19 | `19-phase-7-quality-deploy.md` | 7 — tests, ruff, deploy hardening | 1 day |
+| 90 | `90-session-log.md` | session journal — reference, not a task | — |
 
 Total: roughly 12 working days of agent+reviewer time.
 

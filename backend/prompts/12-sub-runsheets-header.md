@@ -16,8 +16,9 @@ Steps (`add-step`, `edit-step`, …) are prompt 13. Utilization is prompt 14.
   append `; echo "exit=$?"` to the command and read it back. Non-zero means it failed, however
   tidy the output looks.
 - The repo path is `/home/ronald/git/Azura-ELN/backend` (`~/git/Azura-ELN/backend`). No spaces —
-  paths do not need quoting. Activate the venv with `source .venv/bin/activate` if you prefer,
-  but calling `.venv/bin/python` directly is equally fine.
+  paths do not need quoting. The `.venv` is **already active** in the shell (`VIRTUAL_ENV` set,
+  `.venv/bin` first on `PATH`), so never run `source .venv/bin/activate` — `python`, `pip` and
+  `pytest` resolve into it, and `.venv/bin/python` (used throughout below) is equally fine.
 - Output over ~40 lines: `> .tmp/X.log 2>&1` then read the file. `mkdir -p .tmp` first;
   `rm -rf .tmp` last.
 - **Ask me before:** `git push`/`reset`/`clean`; non-scratch DB; any `rm -rf` outside `.tmp`;

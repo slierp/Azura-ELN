@@ -9,8 +9,9 @@ Do only Phase 0. **Do not fix any application defect in this session.**
   append `; echo "exit=$?"` to the command and read it back, or check `$?` directly. Non-zero
   means it failed, however tidy the output looks.
 - The repo path is `/home/ronald/git/Azura-ELN/backend` (`~/git/Azura-ELN/backend`). No spaces —
-  paths do not need quoting. Activate the venv with `source .venv/bin/activate` if you prefer,
-  but calling `.venv/bin/python` directly is equally fine.
+  paths do not need quoting. The `.venv` is **already active** in the shell (`VIRTUAL_ENV` set,
+  `.venv/bin` first on `PATH`), so never run `source .venv/bin/activate` — `python`, `pip` and
+  `pytest` resolve into it, and `.venv/bin/python` (used throughout below) is equally fine.
 - Anything printing more than ~40 lines: redirect with
   `> .tmp/X.log 2>&1` then read that file with the file-reader tool. Never dump whole logs.
   `mkdir -p .tmp` first; `rm -rf .tmp` last.
