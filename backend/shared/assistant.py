@@ -12,6 +12,13 @@ import uuid, base64
 from django.conf import settings
 from cryptography.fernet import Fernet
 
+import logging
+
+# The `azura` logger configured in settings (Phase 1). `django.setup()` above has
+# already applied the LOGGING configuration, so this is safe at import time even
+# though this module is also imported into a child process.
+logger = logging.getLogger('azura')
+
 class BackupEncryptionMixin(object):
 
     def encrypt(self,i_file_list,o_file_list):
@@ -182,7 +189,7 @@ class BackupRestoreProcess(mp.Process,RestoreBackupMixin,BackupEncryptionMixin):
             if event_serializer.is_valid():
                 event_serializer.save()
             else:
-                print(str(event_serializer.errors))
+                logger.warning(str(event_serializer.errors))
 
     def run_backup_restore(self): # special function called after start()
 

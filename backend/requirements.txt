@@ -24,7 +24,6 @@ pycparser==3.12           # via cffi
 pyjwt==2.15.1             # via -r requirements.in
 pyotp==2.12.4             # via -r requirements.in
 python-dateutil==4.0.0    # via django-recurrence, icalendar, pandas
-six==1.17.0               # via -r requirements.in
 sqlparse==0.6.1           # via django
 tzdata==2026.6            # via icalendar, python-dateutil
 tzlocal==5.4.5            # via apscheduler

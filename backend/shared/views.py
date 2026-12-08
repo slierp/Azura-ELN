@@ -1,4 +1,3 @@
-from ast import Pass
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.exceptions import AuthenticationFailed, APIException, NotFound
@@ -12,8 +11,8 @@ from django.shortcuts import redirect
 from django.http import HttpResponse
 from django.utils.encoding import force_str, force_bytes
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
-from .utils import token_generator, email_token_generator, password_token_generator
-from django.core.mail import EmailMessage
+from .utils import (get_globals, isvalidEmail, send_html_email, logger,
+                    token_generator, email_token_generator, password_token_generator)
 from datetime import datetime, timedelta, timezone
 #import urllib.request
 import json # JWT library used by default
@@ -21,7 +20,6 @@ import json # JWT library used by default
 #import uuid
 
 from django.conf import settings
-import re
 import base64
 
 from cryptography.fernet import Fernet
@@ -79,20 +77,7 @@ def check_authentication_superuser(payload):
     if not payload['spr']:
         raise AuthenticationFailed('Current account is not superuser!')
 
-def isvalidEmail(email):
-
-    if not len(email):
-        return False
-
-    pattern = '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}$'
-
-    objs = re.search(pattern, email)
-    try:
-        if objs.string == email:
-            return True
-    except:
-        return False
-
+# isvalidEmail moved to shared/utils.py (prompt 04 §5.3) and imported at the top.
 #check did not accept perfectly valid passwords
 #def isstrongPassword(password):
 #    return bool(re.fullmatch(r'[A-Za-z0-9@#$%^&+=]{8,}', password))
@@ -139,32 +124,17 @@ class PasswordResetRequestMixin(object):
         if test:
             reset_url = ''
 
-        email_subject='Password reset request'
-
-        file = open("shared/html/reset.html", "rt")
-        email_body = file.read()
-        email_body = email_body.replace('$NAME',user.name)
-        email_body = email_body.replace('$HOME',settings.HOME)
-        email_body = email_body.replace('$URL',reset_url)
-
         destination = user.email
 
         if test:
             destination = 'nobody@azura-eln.com'
 
-        email = EmailMessage(
-            email_subject,
-            email_body,
-            settings.DEFAULT_FROM_EMAIL,
+        send_html_email(
+            "shared/html/reset.html",
+            'Password reset request',
+            {'$NAME': user.name, '$HOME': settings.HOME, '$URL': reset_url},
             [destination],
         )
-        
-        email.content_subtype = "html" 
-
-        try:
-            email.send()
-        except:            
-            raise APIException('Email dispatch failed!')
 
         return Response(status=status.HTTP_200_OK)
 
@@ -204,11 +174,11 @@ class RegisterView(APIView,OTPMixin):
 
         # do not do 2FA if it is not enforced in global settings
         try:
-            globals_instance = Globals.objects.get(pk=1)
+            globals_instance = get_globals()
 
             if not globals_instance.enforce_2fa:
                 return Response(status=status.HTTP_200_OK)
-        except:
+        except Globals.DoesNotExist:
             pass
 
         return self.generate_otp(serializer.data['email'],form['otp_base32'])
@@ -375,7 +345,7 @@ class LoginView(APIView, LoginMixin):
             encrypted_id = bytes.decode(fernet.encrypt(str(user.id).encode()),'utf-8')
 
             try:
-                globals_instance = Globals.objects.get(pk=1)
+                globals_instance = get_globals()
 
                 if globals_instance.enforce_2fa:
 
@@ -394,7 +364,7 @@ class LoginView(APIView, LoginMixin):
 class AutoLoginView(APIView, LoginMixin):   
     def put(self, request):
 
-        print(request.data)
+        logger.info("auto-login request body: %s", request.data)
         token = request.COOKIES.get(settings.AUTO_LOGIN_COOKIE)
 
         if not token:
@@ -428,11 +398,11 @@ class AutoLoginView(APIView, LoginMixin):
         # exception for superuser that has empty otp_base32
         if not superuser or user.otp_base32 is not None:
             try:
-                globals_instance = Globals.objects.get(pk=1)
+                globals_instance = get_globals()
 
                 if globals_instance.enforce_2fa and not user.openid_2fa:
                     raise AuthenticationFailed('Two-factor authentication not verified for automatic login!')
-            except:
+            except (Globals.DoesNotExist, AuthenticationFailed):
                 raise AuthenticationFailed('Two-factor authentication not verified for automatic login!')
 
         # proceed without 2FA
@@ -531,24 +501,12 @@ class ActivateView(APIView):
 
             email_subject = 'Account has been activated at ' + settings.HOME
 
-            file = open("shared/html/activated.html", "rt")
-            email_body = file.read()
-            email_body = email_body.replace('$HOME',settings.HOME)
-            email_body = email_body.replace('$NAME',user.name)
-
-            email = EmailMessage(
+            send_html_email(
+                "shared/html/activated.html",
                 email_subject,
-                email_body,
-                settings.DEFAULT_FROM_EMAIL,
+                {'$HOME': settings.HOME, '$NAME': user.name},
                 [user.email],
             )
-
-            email.content_subtype = "html" 
-        
-            try:
-                email.send()
-            except:
-                raise APIException('Email dispatch failed!')
 
             html = "<html><body>Account has been activated. The user was informed by email.</body></html>"
             return HttpResponse(html)
@@ -670,7 +628,7 @@ class PasswordResetView(APIView,OTPMixin):
 
         # do not do 2FA if it is not enforced in global settings
         try:
-            globals_instance = Globals.objects.get(pk=1)
+            globals_instance = get_globals()
 
             if not globals_instance.enforce_2fa:
                 user.set_password(password1)

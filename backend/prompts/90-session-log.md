@@ -478,3 +478,49 @@ outlive the phase:
   deployed `django_migrations` already records `0001_initial` for all four apps. That is a
   coincidence of names, and it is safe only while the drift check stays clean:
   `docs/migration-runbook.md`.
+
+### 2026-12-08 — Phase 3a (prompt 04): `shared` contract frozen, helper layer consolidated, `six` dropped
+
+- **The unauthenticated contract is data now, not prose.** `tests/fixtures/shared_unauthenticated_matrix.json`
+  holds **350 rows** = 35 routes × 5 verbs (GET/POST/PUT/PATCH/DELETE) × 2 body variants, captured
+  against `azura_scratch_test`; `tests/test_shared_contract.py` replays all 350 through
+  `Client(raise_request_exception=False)` and asserts status, content type and body (`get-time`'s
+  timestamp normalised), and two more tests assert that the fixture still covers every route declared
+  in `shared/urls.py` and that the cross-product is complete. Codes over the 350 cells:
+  **262×405, 68×401, 8×500, 8×200, 2×415, 2×404**; **44 of the 175 route/verb pairs have a handler,
+  `PATCH` has none** on any route.
+- **The verb set was corrected mid-prompt:** the first pass assumed four verbs; the capture always
+  had five (`PATCH` is DRF's `partial_update`, unimplemented everywhere in `shared`). 35 × 5 × 2 is the
+  real 350, and `docs/api/shared.md` §0/§5 now say so.
+- **Test-client traps, measured:** `Client.get(url, data="<str>")` raises inside Django (`urlencode` over
+  the string) — GET `data` is a **query string**, which DRF never parses, so GET rows are variant-independent.
+  And DRF **skips its parser when the body is empty**, so the "no-body" variant has to carry one opaque
+  byte with `application/octet-stream`; that is what produces the two 415 cells.
+- **`SECRET_KEY` is deployment-local** (`env("AZURA_SECRET_KEY", "")` plus the gitignored
+  `backend/settings_local.py`), so a captured token *digest* is not re-derivable on another checkout.
+  `tests/test_shared_tokens.py` therefore pins the **hash inputs** — the only thing the `six` → `str`
+  swap could touch — byte-for-byte, the token shape (`base36(ts) + "-" + hexdigest()[::2]`), `key_salt`,
+  `algorithm == "sha256"`, and determinism for an explicitly supplied secret. The captured digests stay
+  in the file as provenance only.
+- **Django 6.1.4 token facts:** `PasswordResetTokenGenerator.__mro__ == (PasswordResetTokenGenerator, object)`
+  (no `BaseTokenGenerator`), `_make_hash_value(self, user, timestamp)` still returns a **`str`**,
+  `_make_token_with_timestamp` gained an explicit `secret` argument the overrides never touch,
+  `check_token` compares with `constant_time_compare` and walks `SECRET_KEY_FALLBACKS`, and all three
+  call sites (`views.py:495/528/621`) go through `check_token` — no `==` on tokens anywhere.
+  `PASSWORD_RESET_TIMEOUT` is **never set by the project**; 6.1.4's default is `60 * 60 * 24 * 3`, which is
+  why the "valid up to three days" comments happen to be true, for all three token types.
+- **`six` is gone** from `requirements.in` and `requirements.txt`; `tests/test_dependencies.py` now asserts
+  `"six" not in roots` so it cannot come back silently (`python-dateutil==4.0.0` no longer depends on it).
+- **Gate numbers after the change:** `pytest -q` → **419 passed**; `manage.py check` → exit 0;
+  `ruff check shared` → **61** findings, down from 65 at HEAD with none introduced;
+  `grep -rnE '^\s*print\(' --include='*.py' shared` → **0**.
+- **4 handlers narrowed, 74 left bare on purpose** — `docs/api/shared.md` §8.2 lists every one with what it
+  can raise and what the response is today. The rule used: narrow only where the handler body and the
+  resulting status are provably identical. Every `except:` wrapping a `request.data` read is **refused**,
+  because that handler is exactly what turns DRF's 415/400 into **500 `Invalid input!`** — and the same
+  reasoning keeps `activate`/`verify` answering **200 + HTML** on failure. Those refusals are contract
+  decisions handed to prompts 05-07, not oversights.
+- Docs written: `docs/api/shared.md` (security list first, route contract, verb quirks, pinned matrix,
+  helper/token findings with the measured Django 6.1 signatures, applied-vs-refused ledger and full handler
+  inventory) and `docs/backup-duplication.md` (nine backup tables instead of three, 24 duplicated routes,
+  the divergence list prompt 06 needs, and what it may not do mechanically).

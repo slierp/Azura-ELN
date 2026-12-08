@@ -11,7 +11,6 @@ PyJWT                     # imported as `jwt` — shared/views.py
 pyotp                     # shared/views.py (TOTP)
 django-ical               # scheduling/views.py
 APScheduler               # imported as `apscheduler` — scheduling/mule.py
-six                       # shared/utils.py (`from six import text_type`)
 Cython                    # unconditional `import cython as ct` in scheduling/utils_mixin.py:17
                           # -> RUNTIME dependency even in plain-Python mode; do not move to dev
 

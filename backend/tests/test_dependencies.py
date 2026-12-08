@@ -182,8 +182,15 @@ def test_inventory_covers_known_runtime_imports():
     roots = _third_party_roots()
     # Spot-check a few roots that the 2026-12-06 inventory scan found.
     for expected in {"django", "rest_framework", "pandas", "numpy", "cryptography",
-                     "jwt", "pyotp", "django_ical", "apscheduler", "six", "cython"}:
+                     "jwt", "pyotp", "django_ical", "apscheduler", "cython"}:
         assert expected in roots, f"scanner missed known import root {expected!r}"
+    # Phase 3a (prompts/04-phase-3-shared.md §3.1) dropped `six`: `shared/utils.py`
+    # used `six.text_type`, which *is* `str` on Python 3 (the hash-input goldens in
+    # tests/test_shared_tokens.py prove the swap changed nothing). No other module
+    # imported it and `python-dateutil` 4.0 no longer depends on it, so it is out of
+    # requirements.in and requirements.txt. The negative guard keeps a re-introduction
+    # from happening silently.
+    assert "six" not in roots, "six was dropped in Phase 3a; nothing may import it again"
     # And must NOT pick up first-party or stdlib roots.
     assert not (roots & FIRST_PARTY)
     assert "os" not in roots and "json" not in roots

@@ -83,12 +83,14 @@ collected, because `pyproject.toml` sets `testpaths = ["tests"]`.
   exist on disk — see §9 (2026-12-08) and `docs/migration-runbook.md` §4.
 - Git state (re-checked 2026-12-08): branch `master` at the **Phase 2 commit**, **ahead 5** of
   `origin/master` (`https://github.com/slierp/Azura-ELN.git`), sitting on the v1.34 clone `6d94286`.
-  The five local commits are `a0746db` (Phase 0), `1f4c335` (Phase 0 audit), `e37c797` (Phase 1),
-  `71923ca` (documentation) and the Phase 2 commit itself — **all unpushed**, so the S16 decision
+  The six local commits are `a0746db` (Phase 0), `1f4c335` (Phase 0 audit), `e37c797` (Phase 1),
+  `71923ca` (documentation), the Phase 2 commit and the Phase 3a commit — **all unpushed**, so the S16 decision
   about `prompts/developmentdb_backup.sql` (added in `a0746db`) still gates the next `git push`;
-  Phase 2 publishes nothing new, and the tree is clean with `backend/settings_local.py`
+  Phase 3a publishes nothing new, and the tree is clean with `backend/settings_local.py`
   (`.gitignore:16`) and `backend/files/backups/*` (`:14`) still ignored. Now present in this
-  checkout: `tests/`, `docs/migration-runbook.md`, `scripts/schema_diff.py`, the four committed
+  checkout: `tests/` (incl. `tests/test_shared_contract.py`, `tests/test_shared_tokens.py`,
+  `tests/fixtures/`), `docs/migration-runbook.md`, `docs/api/shared.md`, `docs/backup-duplication.md`,
+  `scripts/schema_diff.py`, the four committed
   `*/migrations/` packages, the `backend/settings/` package,
   `backend/settings_local.example.py`, `requirements*.txt`, `pyproject.toml`.
   Still **absent**: `backend/files/`, `shared/backup.py`.
@@ -367,6 +369,7 @@ instruction**, and it had grown to 58% of the document. **Write new session entr
 | 2026-12-07 — Phase 1 complete (prompt 02) | **B1–B5 and B7 closed**, B6 partial; `backend/settings/` package; S1/S3/S11 secrets moved out of tracked source |
 | 2026-12-07 — Documentation maintenance (4 items merged) | venv activation facts, ground-rules sweep, CRLF→LF, §1/§2/§5 re-measurement |
 | 2026-12-08 — Phase 2 complete (prompt 03) | **B9 closed**, **C22 closed as FALSE**; migration baseline committed, **zero** schema drift vs the deployed database, `docs/migration-runbook.md`; pytest pinned to `backend.settings.test` |
+| 2026-12-08 — Phase 3a complete (prompt 04) | `shared` endpoint contract frozen: 350 measured cells replayed by `tests/test_shared_contract.py` from `tests/fixtures/shared_unauthenticated_matrix.json` (35 routes × 5 verbs × 2 body variants); helper layer consolidated in `shared/utils.py`; `six` dropped from both manifests (hash inputs pinned in `tests/test_shared_tokens.py`); 4 `except:` narrowed, 74 left bare with the reason recorded in `docs/api/shared.md` §8; new docs `docs/api/shared.md` + `docs/backup-duplication.md` |
 
 The durable conclusions of all of the above are already folded into §2, §5 and §6 — read those
 first, and open the archive only when you need the evidence or reasoning behind a claim.

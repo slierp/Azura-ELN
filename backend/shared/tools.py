@@ -1,4 +1,3 @@
-from ast import Pass
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.http.response import FileResponse
@@ -7,9 +6,9 @@ from .serializers import UserSerializer, SingleUserSerializer, GlobalsSerializer
 from .models import User, Globals, Message
 import os
 from django.shortcuts import get_object_or_404
-from django.core.mail import EmailMessage
 from datetime import datetime, timedelta, timezone
-from .views import check_authentication, authentication_failed, check_authentication_superuser, isvalidEmail
+from .views import check_authentication, authentication_failed, check_authentication_superuser
+from .utils import get_globals, isvalidEmail, send_html_email
 
 from django.conf import settings
 import re
@@ -167,14 +166,14 @@ class GetGlobalsView(APIView):
             return authentication_failed(request)
 
         try:
-            instance = Globals.objects.get(pk=1)
+            instance = get_globals()
             serializer = GlobalsSerializer(instance)
 
             # also send timestamp from django, so frontend does not have to use browser time
             response = Response(serializer.data, status=status.HTTP_200_OK)
             response.data['time'] = datetime.now(timezone.utc)
             return response
-        except:
+        except Globals.DoesNotExist: # was a bare `except:` - only the query above can fail
             return Response(status=status.HTTP_200_OK)
 
 class EditGlobalsView(APIView):
@@ -189,8 +188,8 @@ class EditGlobalsView(APIView):
         check_authentication_superuser(payload)
 
         try: # only one Globals object so get first one
-            instance = Globals.objects.get(pk=1)
-        except:
+            instance = get_globals()
+        except Globals.DoesNotExist:
             pass
 
         if 'instance' in locals(): # edit if globals already exists
@@ -227,28 +226,12 @@ class TestEmailView(APIView):
         if not isvalidEmail(email):
             raise APIException('Not a valid email address!')
 
-        email_subject = 'Message from ' + settings.HOME
-
-        message = 'This is just an e-mail test message.'
-
-        file = open("shared/html/message.html", "rt")
-        email_body = file.read()
-        email_body = email_body.replace('$HOME',settings.HOME)
-        email_body = email_body.replace('$MESSAGE',message)
-
-        email = EmailMessage(
-            email_subject,
-            email_body,
-            settings.DEFAULT_FROM_EMAIL,
+        send_html_email(
+            "shared/html/message.html",
+            'Message from ' + settings.HOME,
+            {'$HOME': settings.HOME, '$MESSAGE': 'This is just an e-mail test message.'},
             [email],
         )
-
-        email.content_subtype = "html" 
-        
-        try:
-            email.send()
-        except:
-            raise APIException('Email dispatch failed!')
 
         response = Response()
         response.data = {'message': 'success'}
