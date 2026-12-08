@@ -37,6 +37,13 @@ BACKUP_ENCRYPTION_KEY = 0
 # Development database. The dev server for this project is 192.168.2.25:5432
 # (PostgreSQL 18.6) - see prompts/00-CONTEXT.md §2/§9; `localhostdb` exists there with
 # no migrations applied. env: AZURA_DB_NAME / _USER / _PASSWORD / _HOST / _PORT / _ENGINE
+#
+# NOTE (prompts/03 §8): assigning DATABASES here replaces the dict wholesale, so it also
+# drops the "TEST" entry that backend/settings/test.py derives from AZURA_TEST_DB_NAME.
+# Merging instead is not possible from this file: it is imported last, into its own
+# namespace, and importing base to recover the dict would be a circular import (base.py
+# imports this file). tests/conftest.py re-applies the TEST name on every pytest run,
+# which is what keeps a test session off the database named below.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",

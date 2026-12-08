@@ -3,10 +3,11 @@
 -r requirements.txt
 
 pytest
-pytest-django            # NOTE: do NOT install into the venv until Phase 1 fixes
-                         # backend/settings.py — pytest-django validates
-                         # DJANGO_SETTINGS_MODULE at startup and settings.py cannot
-                         # load today (prompts/00-CONTEXT.md §6.1 B1-B5).
+pytest-django            # Installed Phase 2 (prompts/03 §8): the baseline tests use
+                         # @pytest.mark.django_db, which creates and drops the scratch
+                         # test database. pytest-django pins DJANGO_SETTINGS_MODULE at
+                         # startup, so pyproject.toml names backend.settings.test.
+                         # Still a DEV-only dependency: never add it to requirements.txt.
 ruff
 mypy                     # mypy.cfg / mypy.build.cfg exist in repo; code does not pass yet (Q4)
 

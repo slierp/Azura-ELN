@@ -88,9 +88,9 @@ def _third_party_roots() -> set[str]:
     }
 
 
-def _declared_distributions() -> set[str]:
+def _declared_distributions(requirements: str = "requirements.txt") -> set[str]:
     declared = set()
-    for line in (REPO / "requirements.txt").read_text(encoding="utf-8").splitlines():
+    for line in (REPO / requirements).read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith(("#", "-")):
             continue
@@ -101,6 +101,21 @@ def _declared_distributions() -> set[str]:
     return declared
 
 
+# Code that never ships to production. Its third-party imports may be declared in
+# requirements-dev.txt instead of requirements.txt - Phase 2 (prompts/03 §8) is the
+# first time a tracked file imports `pytest`.
+DEV_DIRECTORIES = ("tests", "scripts")
+
+
+def _is_dev_path(rel: str) -> bool:
+    return rel.split("/")[0] in DEV_DIRECTORIES
+
+
+def _declared_dev_distributions() -> set[str]:
+    """requirements-dev.txt plus everything requirements.txt declares (it -r-includes it)."""
+    return _declared_distributions() | _declared_distributions("requirements-dev.txt")
+
+
 def test_requirements_txt_exists_and_is_nonempty():
     text = (REPO / "requirements.txt").read_text(encoding="utf-8")
     pins = [l for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
@@ -108,19 +123,58 @@ def test_requirements_txt_exists_and_is_nonempty():
 
 
 def test_every_third_party_import_is_declared():
-    declared = _declared_distributions()
+    runtime = _declared_distributions()
+    dev = _declared_dev_distributions()
     undeclared = []
     for root in sorted(_third_party_roots()):
         if root in INTENTIONALLY_UNDECLARED:
             continue
         distribution = _normalise(IMPORT_TO_DISTRIBUTION.get(root, root))
-        if distribution not in declared:
-            files = ", ".join(sorted(_scan_import_roots()[root]))
-            undeclared.append(f"{root} (imported in {files})")
+        files = sorted(_scan_import_roots()[root])
+        app_files = [f for f in files if not _is_dev_path(f)]
+        if app_files:
+            # Production code must find the package in requirements.txt.
+            if distribution not in runtime:
+                undeclared.append(f"{root} (imported in {', '.join(app_files)})")
+        elif distribution not in dev:
+            undeclared.append(
+                f"{root} (dev-only, imported in {', '.join(files)}; declared in "
+                "neither requirements.txt nor requirements-dev.txt)"
+            )
     assert not undeclared, (
         "third-party imports not declared in requirements.txt:\n  "
         + "\n  ".join(undeclared)
     )
+
+
+def test_dev_only_imports_stay_out_of_production_code():
+    """A package declared only in requirements-dev.txt must not be imported by the app."""
+    runtime = _declared_distributions()
+    offenders = []
+    for root, files in sorted(_scan_import_roots().items()):
+        if (
+            root in sys.stdlib_module_names
+            or root in FIRST_PARTY
+            or root in INTENTIONALLY_UNDECLARED
+        ):
+            continue
+        distribution = _normalise(IMPORT_TO_DISTRIBUTION.get(root, root))
+        if distribution in runtime:
+            continue
+        app_files = sorted(f for f in files if not _is_dev_path(f))
+        if app_files:
+            offenders.append(f"{root} -> {', '.join(app_files)}")
+    assert not offenders, (
+        "production code imports packages that are missing from requirements.txt "
+        "(they are only in requirements-dev.txt):\n  " + "\n  ".join(offenders)
+    )
+
+
+def test_test_harness_dependencies_are_declared():
+    """Phase 2 (prompts/03 §8): tests/ imports pytest and pytest-django."""
+    dev = _declared_dev_distributions()
+    for name in ("pytest", "pytest-django"):
+        assert name in dev, f"{name} is not declared in requirements-dev.txt"
 
 
 def test_inventory_covers_known_runtime_imports():

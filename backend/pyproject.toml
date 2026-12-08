@@ -2,8 +2,13 @@
 # No [project] table yet: packaging metadata is out of scope for this rebuild.
 
 [tool.pytest.ini_options]
-# Consumed by pytest-django once it is installed (Phase 1+). Plain pytest ignores it.
-DJANGO_SETTINGS_MODULE = "backend.settings"
+# Phase 2 (prompts/03 §8) points pytest at the *test* settings module: pytest-django
+# forces the settings import inside `pytest_load_initial_conftests`, i.e. before
+# tests/conftest.py is imported, so the flavour cannot be selected from a conftest any
+# more - it has to be named here. `backend.settings` (the flavour shim) still resolves
+# for manage.py / wsgi.py / asgi.py, and `AZURA_SETTINGS_FLAVOUR` still selects the
+# flavour for every non-pytest entry point.
+DJANGO_SETTINGS_MODULE = "backend.settings.test"
 testpaths = ["tests"]
 pythonpath = ["."]
 

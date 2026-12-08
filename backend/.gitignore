@@ -3,7 +3,13 @@
 *.pyo
 __pycache__
 .mypy_cache
-migrations
+
+# Phase 2 (prompts/03 §5): the bare `migrations` pattern that used to sit here is REMOVED.
+# Django migrations are source code; excluding every `migrations/` directory is what made
+# the deployed schema impossible to reproduce from a clone (00-CONTEXT §6.1 B9). Compiled
+# artefacts stay ignored by `*.pyc` / `__pycache__` above, plus the explicit line below.
+# Do NOT re-add a bare `migrations` pattern.
+**/migrations/*.pyc
 backend/files/backups/*
 backend/files/profile_pictures/*
 backend/backend/settings_local.py

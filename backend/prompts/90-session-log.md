@@ -437,3 +437,44 @@ not delete them from history**; `git filter-repo`/`BFG` plus rotation remains th
   re-measure in Phase 2** note (deferred by the owner) and raised as a §8 open question; `README.md`
   gained the `90` row plus the rule separating per-prompt `## Session log` blocks from this
   cross-cutting journal.
+
+### 2026-12-08 — Phase 2 (prompt 03): migrations committed, and how pytest runs from here on
+
+Phase measurements live in `03-phase-2-migrations.md` §Session log. These are the facts that
+outlive the phase:
+
+- **B9 is closed** — the four apps each carry a committed `0001_initial.py`, and their generated
+  schema is **structurally identical** to the deployed schema restored from
+  `prompts/developmentdb_backup.sql` (34/34 tables, 0 column differences, 304/304 constraints,
+  75/75 indexes, 0 PK type mismatches, both using 28 identity columns and 0 sequences).
+  **C22 is closed as FALSE**, measured in a database and pinned by
+  `tests/test_migrations_baseline.py::test_step_has_no_stray_name_column_c22_is_false`.
+- **The `.gitignore` trap is defused, in two files.** A bare `migrations` pattern sat in the
+  repository root `.gitignore` *and* in `backend/.gitignore`; that is what made 13 applied
+  migrations unrecoverable. Both are removed, compiled artefacts stay excluded via
+  `**/migrations/*.pyc`, and re-verified after the edit: `backend/backend/settings_local.py`
+  (root `.gitignore:16`) and `backend/files/backups/*` (`:14`) are **still ignored**. Never
+  re-add a bare `migrations` line.
+- **pytest runs on `backend.settings.test`**, pinned in `pyproject.toml`, *not* selected from
+  `conftest.py`: pytest-django forces the settings import inside `pytest_load_initial_conftests`,
+  which runs before any conftest is imported, so a flavour chosen in a conftest arrives too late
+  (measured — the suite loaded the *dev* flavour). `backend/settings/test.py` now sets `FLAVOUR`
+  itself because importing it directly bypasses the shim that normally sets it. The Phase 1 guard
+  `test_django_settings_module_path_needs_no_change` was updated for this; `manage.py`, `wsgi.py`
+  and `asgi.py` still pin `backend.settings`.
+- **`backend/settings_local.py` replaces the whole `DATABASES` dict**, so it silently discards the
+  `TEST` entry that `backend/settings/test.py` derives from `AZURA_TEST_DB_NAME`. Merging instead
+  is not possible from that file — it is imported last, into its own namespace, and importing
+  `base` to recover the dict is circular. `tests/conftest.py` re-applies the name in
+  `pytest_configure` and refuses `localhostdb` / `azura_scratch` / `azura_prodcopy`, because a
+  pytest session **drops** its database on exit. Documented in `settings_local.example.py`.
+- **The dependency guard now has two scopes.** `tests/` and `scripts/` may import from
+  `requirements-dev.txt`; production code may not (`test_dev_only_imports_stay_out_of_production_code`).
+  `pytest-django` is installed and stays out of `requirements.txt`.
+- **Scratch databases live on `192.168.2.25`**: `azura_scratch` (migrated baseline — the drift
+  reference) and `azura_prodcopy` (the dump restore). `azura_scratch_test` is created and dropped
+  per pytest session. `localhostdb` and `postgres` were never written.
+- **Adopting this on a real database is a no-op, and `--fake-initial` is not needed** — the
+  deployed `django_migrations` already records `0001_initial` for all four apps. That is a
+  coincidence of names, and it is safe only while the drift check stays clean:
+  `docs/migration-runbook.md`.

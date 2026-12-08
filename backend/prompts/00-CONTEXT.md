@@ -71,22 +71,27 @@ collected, because `pyproject.toml` sets `testpaths = ["tests"]`.
   > Same audit: `line_profiler` has **zero** imports (it exists only inside a `"""…"""` block at
   > `scheduling/utils.py:9`), while `Cython` is **not** optional-build — it is imported
   > unconditionally at `scheduling/utils_mixin.py:17`.
-- **No migration files exist and none are tracked — B9 stays open for Phase 2.** `.gitignore` line
-  `migrations` excludes every `migrations/` directory, and on this checkout there is nothing to
-  exclude: `find . -type d -name migrations` (minus `.venv`) returns **nothing**, and
-  `manage.py showmigrations shared resources runsheets scheduling` prints `(no migrations)` for all
-  four apps — only Django's own `auth` / `contenttypes` / `sessions` are listed. Any migration
-  history exists only on whatever machine created it (the old Windows host or a prod server — see
-  §8). Re-verified 2026-12-07.
-- Git state (re-checked 2026-12-07): branch `master` @ **`e37c797`**, **ahead 3** of `origin/master`
-  (`https://github.com/slierp/Azura-ELN.git`), sitting on the v1.34 clone `6d94286`. The three local
-  commits are `a0746db` (Phase 0), `1f4c335` (Phase 0 audit), `e37c797` (Phase 1) — **all unpushed**,
-  so the S16 decision about `prompts/developmentdb_backup.sql` (added in `a0746db`) still gates the
-  next `git push`. `prompts/` is now **tracked**, so "the only untracked addition" is obsolete;
-  there are **0 untracked files** and the dirty tree is today's 21 `prompts/*.md` edits. Now present
-  in this checkout: `tests/`, the `backend/settings/` package, `backend/settings_local.py` (ignored,
-  `.gitignore:9`) and `backend/settings_local.example.py`, `requirements*.txt`, `pyproject.toml`.
-  Still **absent**: `docs/`, `backend/files/`, `shared/backup.py`.
+- **Migrations: B9 CLOSED in Phase 2 (2026-12-08).** `shared`, `resources`, `runsheets` and
+  `scheduling` each now carry a committed `0001_initial.py`, applied to a scratch database whose
+  schema matches the deployed one with **zero** structural drift (34/34 tables, 304/304
+  constraints, 75/75 indexes, 0 PK type mismatches). `docs/migration-runbook.md` is the adoption
+  path for the real database. What follows is the pre-Phase-2 state, kept as evidence of how the
+  history was lost: `.gitignore` line `migrations` excluded every `migrations/` directory,
+  `find . -type d -name migrations` (minus `.venv`) returned **nothing**, and
+  `manage.py showmigrations shared resources runsheets scheduling` printed `(no migrations)` for all
+  four apps. The deployed database still **records 13 migration names for these apps** while only 4
+  exist on disk — see §9 (2026-12-08) and `docs/migration-runbook.md` §4.
+- Git state (re-checked 2026-12-08): branch `master` at the **Phase 2 commit**, **ahead 5** of
+  `origin/master` (`https://github.com/slierp/Azura-ELN.git`), sitting on the v1.34 clone `6d94286`.
+  The five local commits are `a0746db` (Phase 0), `1f4c335` (Phase 0 audit), `e37c797` (Phase 1),
+  `71923ca` (documentation) and the Phase 2 commit itself — **all unpushed**, so the S16 decision
+  about `prompts/developmentdb_backup.sql` (added in `a0746db`) still gates the next `git push`;
+  Phase 2 publishes nothing new, and the tree is clean with `backend/settings_local.py`
+  (`.gitignore:16`) and `backend/files/backups/*` (`:14`) still ignored. Now present in this
+  checkout: `tests/`, `docs/migration-runbook.md`, `scripts/schema_diff.py`, the four committed
+  `*/migrations/` packages, the `backend/settings/` package,
+  `backend/settings_local.example.py`, `requirements*.txt`, `pyproject.toml`.
+  Still **absent**: `backend/files/`, `shared/backup.py`.
 - Database: PostgreSQL. Django 6.1 requires **PostgreSQL 15+**. The dev database server is
   **`192.168.2.25:5432`** — a different machine on the LAN (this host is 192.168.2.5). Re-probed
   read-only through Django on 2026-12-07: connection **OK**; `ENGINE =
@@ -199,7 +204,7 @@ Severity: **B**locks running · **C**orrectness · **S**ecurity · **Q**uality/m
 > downgraded four of the six claims: **B4 was the only one that actually stopped `manage.py check`**,
 > while B1 (the `postgresql_psycopg2` alias is still rewritten at `django/db/utils.py:112`), B2
 > (`USE_L10N` is inert, it does not raise), B3 and B5 (inert no-op app entries) never broke anything.
-> B8/B10 are closed (Phase 0); B9 stays open for Phase 2. S1/S3/S11 no longer have values in tracked
+> B8/B10 are closed (Phase 0) and **B9 is closed (Phase 2, 2026-12-08)**. S1/S3/S11 no longer have values in tracked
 > code — they live in the untracked `backend/settings_local.py` or `AZURA_*` environment variables.
 > Full measurements in §9.
 
@@ -215,7 +220,7 @@ Severity: **B**locks running · **C**orrectness · **S**ecurity · **Q**uality/m
 | B6 | `scheduling/utils.py:1-2`, `utils_mixin.py:1-2`, `services.py` | `import django; django.setup()` **at module import time**. Breaks under any WSGI/ASGI/management command and risks app-registry recursion. |
 | B7 | `scheduling/views.py` | Module-level code performs **database queries at import time**. Fails before the DB is ready and makes `manage.py check` unreliable. |
 | B8 | repo root | No dependency manifest → nothing is reproducible, no install, no CI. |
-| B9 | repo | No migration files → `migrate` builds nothing; no schema can be created from a clone. |
+| B9 | repo | No migration files → `migrate` builds nothing; no schema can be created from a clone. **Closed 2026-12-08 (Phase 2)**: `shared` / `resources` / `runsheets` / `scheduling` each carry a committed `0001_initial.py`. The bare `migrations` pattern was removed from the root `.gitignore` **and** `backend/.gitignore` — that is what made 13 applied migrations unrecoverable. The generated schema matches the deployed schema (restored from `prompts/developmentdb_backup.sql`) with **0** differences over 34 tables, 304 constraints and 75 indexes, and **0** primary-key type mismatches. Guards: `tests/test_migrations_baseline.py`, `scripts/schema_diff.py`; adoption path: `docs/migration-runbook.md`. |
 | B10 | `requirements.in` / `requirements.txt` | **Found by the 2026-12-07 audit of prompt 01.** The AST-only inventory (prompt 01 §3.1) could not see three hard runtime requirements, so a clean `pip install -r requirements.txt` still could not start the app: `django-cors-headers` (`settings.py:60` `INSTALLED_APPS` + `:73` `MIDDLEWARE`, dotted-path strings that are never imported — `AppConfig.create` died with `ModuleNotFoundError: No module named 'corsheaders'`), the PostgreSQL DB-API driver (`settings.py:107` `ENGINE` → Django raises `ImproperlyConfigured: Error loading psycopg2 or psycopg module`), and `Pillow` (`shared/models.py:18` `models.ImageField`, which DRF validates through Django's `forms.ImageField` → `from PIL import Image`, and which `check` fails as `fields.E210`). **Closed 2026-12-07**: all three declared and pinned; regression guards `test_every_installed_app_and_middleware_is_declared`, `test_database_engine_driver_is_declared`, `test_imagefield_use_declares_pillow` added to `tests/test_dependencies.py`. See §9. |
 
 ### 6.2 Security
@@ -264,7 +269,7 @@ Severity: **B**locks running · **C**orrectness · **S**ecurity · **Q**uality/m
 | C19 | `shared/utils.py` (18 lines) | Nearly empty; helpers are scattered across `tools.py` / `services.py` / `assistant.py`, producing copy-paste divergence. |
 | C20 | everywhere | `print()` in request paths instead of logging. **28 occurrences repo-wide.** |
 | **C21** | `runsheets/views.py:998,1042`; `runsheets/utils.py:77` | **Double-decode of `JSONField` values.** `json.loads(step_instance.notes)` and `pd.read_json(stop_groups)` — Django already deserialises `JSONField`. Either the paths are dead, or writers store a JSON *string* inside the JSON column. Same bug class in both places; resolve once. Prompts 13 §1, 14 §2. |
-| **C22** | `runsheets/models.py:51` | `process_category = name = models.CharField(blank=True,max_length=16)` — a **chained assignment**, not a comment (confirmed present, 2026-12-07). The reported consequence — that a stray `name` column appears on `Step` — is **believed FALSE** (`Field.set_attributes_from_name` keeps the field's first binding), but **this checkout holds no evidence for that**: the measurement was taken on the old Windows host, the §9 subsection previously cited here (`§9.23.3`) does not exist in this document, and no such guard test exists anywhere in `tests/`. Treat as **unverified — re-measure in Phase 2 and add the test**. Readability cleanup warranted either way. Prompt 11 §3. |
+| **C22** | `runsheets/models.py:51` | `process_category = name = models.CharField(blank=True,max_length=16)` — a **chained assignment**, not a comment (confirmed present, 2026-12-07). The reported consequence — that a stray `name` column appears on `Step` — is **believed FALSE** (`Field.set_attributes_from_name` keeps the field's first binding). **CLOSED 2026-12-08 (Phase 2) — FALSE.** Measured in a migrated database: `runsheets_step` has a `process_category` column and **no** `name` column, both in the generated `0001_initial` and in the deployed schema restored from `prompts/developmentdb_backup.sql` — the chained assignment binds exactly one field, as `Field.set_attributes_from_name` implies. Pinned by `tests/test_migrations_baseline.py::test_step_has_no_stray_name_column_c22_is_false`. Cleaning the chained assignment up for readability is still worth doing. Prompt 11 §3. |
 | **C23** | `scheduling/utils_mixin.py:296-300` | `np.intersect1d` returns **sorted** values, so `available_and_qualified[0]` picks the lexicographically smallest **UUID**. Which tool a lab gets is decided by random bytes, not by `Tool.previous_id` or name. Prompt 16 §5. |
 | **C24** | `scheduling/utils.py:1007` | `all_steps['duration'].dt.ceil('15 min')` — interval rounding hard-coded to 15 minutes while the interval itself comes from settings; a non-15-minute interval produces schedules that do not tile the grid. Prompt 16 §3. |
 | **C25** | `shared/services.py:94-96,155-157` (+ resources, runsheets) | **Delete-before-save**: `instance.users.delete()` then `serializer.save()` — a failed save leaves the user with **no backup at all**. Compounded by temp files created in the process CWD (`temp01.pickle`, `glob.glob("temp*.pickle")`) which **collide across uwsgi workers**. Prompt 06 §3.1-3.2. |
@@ -341,12 +346,10 @@ deployment optimisation only. Therefore:
       accepted. Phase 1 points the dev flavour at it via `backend/settings_local.py`
       (`HOST = '192.168.2.25'`); Phase 2 works exclusively in `azura_scratch` on that server
       and applies migrations to `localhostdb` only as a separate, asked-for step.
-- [ ] **C22 — confirm `Step` really has no stray `name` column.** `runsheets/models.py:51` chains
-      `process_category = name = models.CharField(...)`. The "harmless" conclusion was measured on
-      the old Windows host and **cannot be reproduced in this checkout** — the §9 subsection it
-      cited does not exist here and no guard test is in `tests/`. Owner deferred this to Phase 2
-      (2026-12-07): verify there (`makemigrations` will name the column if it exists) and land the
-      guard test. Ledger row: §6.3 **C22**.
+- [x] **C22 — `Step` has no stray `name` column: closed 2026-12-08 (Phase 2), as FALSE.**
+      `makemigrations` generated one column, `runsheets_step` in the deployed schema has one, and
+      `tests/test_migrations_baseline.py::test_step_has_no_stray_name_column_c22_is_false` pins it.
+      Ledger row: §6.3 **C22**.
 
 ## 9. Session log — archived in `90-session-log.md`
 
@@ -363,6 +366,7 @@ instruction**, and it had grown to 58% of the document. **Write new session entr
 | 2026-12-07 — Phase 0 audited; manifest fixed | **B10 closed**; measured B1–B9; why import-only inventories miss dependencies |
 | 2026-12-07 — Phase 1 complete (prompt 02) | **B1–B5 and B7 closed**, B6 partial; `backend/settings/` package; S1/S3/S11 secrets moved out of tracked source |
 | 2026-12-07 — Documentation maintenance (4 items merged) | venv activation facts, ground-rules sweep, CRLF→LF, §1/§2/§5 re-measurement |
+| 2026-12-08 — Phase 2 complete (prompt 03) | **B9 closed**, **C22 closed as FALSE**; migration baseline committed, **zero** schema drift vs the deployed database, `docs/migration-runbook.md`; pytest pinned to `backend.settings.test` |
 
 The durable conclusions of all of the above are already folded into §2, §5 and §6 — read those
 first, and open the archive only when you need the evidence or reasoning behind a claim.

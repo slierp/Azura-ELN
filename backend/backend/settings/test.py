@@ -17,6 +17,11 @@ Phase 2 (prompt 03) is where the scratch database gets wired in: set
 
 from backend.settings.base import *  # noqa: F401,F403
 
+# Self-describing flavour label. pyproject.toml names this module directly for pytest,
+# which bypasses the shim in backend/settings/__init__.py that sets FLAVOUR for every
+# other entry point, so a test run can still report which flavour it used.
+FLAVOUR = "test"
+
 DEBUG = False
 
 # Tests hit the test client by name/localhost only; no wildcard needed.

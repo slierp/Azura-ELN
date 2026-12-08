@@ -257,15 +257,24 @@ def test_flat_settings_module_replaced_by_package():
 
 
 def test_django_settings_module_path_needs_no_change():
-    """§4.3 - the dotted path backend.settings must keep resolving where it is written."""
+    """§4.3 - the dotted path backend.settings must keep resolving where it is written.
+
+    The pyproject entry moved to `backend.settings.test` in Phase 2 (prompts/03 §8):
+    pytest-django imports the settings module before conftest can select a flavour, so
+    pytest is pinned to the test flavour directly. The three runtime entry points below
+    are the ones prompt 02 §4.3 was about, and they still spell `backend.settings`.
+    """
     for rel, needle in [
         ("manage.py", "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings')"),
         ("backend/wsgi.py", "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings')"),
         ("backend/asgi.py", "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings')"),
-        ("pyproject.toml", 'DJANGO_SETTINGS_MODULE = "backend.settings"'),
     ]:
         text = (REPO / rel).read_text(encoding="utf-8")
         assert needle in text, f"{rel} no longer pins the backend.settings dotted path"
+    pytest_ini = (REPO / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'DJANGO_SETTINGS_MODULE = "backend.settings.test"' in pytest_ini, (
+        "pyproject.toml must run pytest on the test settings module (prompts/03 §8)"
+    )
 
 
 def test_flavour_shim_picks_the_right_module():
