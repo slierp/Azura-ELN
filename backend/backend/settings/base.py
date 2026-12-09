@@ -248,6 +248,28 @@ CACHES = {
 }
 
 # ------------------------------------------------------------------------------------
+# Auth hardening (Phase 3b, prompts/05 §3.0 / §3.3 / §3.4 / §3.7).
+# `AUTH_HANDOFF_SALT` + `AUTH_HANDOFF_MAX_AGE` replace the date-derived Fernet key
+# (prompts/05 §3.0): the handoff token that `login` hands to `login-otp` is now a
+# `django.core.signing` token keyed by SECRET_KEY and expiring after 5 minutes.
+# The two attempt budgets are per user per window; `LocMemCache` above means they are
+# per-worker on uwsgi, which is why §3.3 stays logging-only until a shared backend
+# (or django-axes) is agreed on. `AUTH_SINGLE_USE_RESET_TOKEN` defaults to today's
+# behaviour (a reset link is replayable until it expires) and is a flagged contract
+# risk - see the §3.1 note in shared/utils.py.
+# ------------------------------------------------------------------------------------
+
+AUTH_HANDOFF_SALT = env("AZURA_AUTH_HANDOFF_SALT", "azura.2fa-handoff")
+AUTH_HANDOFF_MAX_AGE = int(env("AZURA_AUTH_HANDOFF_MAX_AGE", 300))
+AUTH_OTP_MAX_ATTEMPTS = int(env("AZURA_AUTH_OTP_MAX_ATTEMPTS", 10))
+AUTH_LOGIN_FAILURE_LIMIT = int(env("AZURA_AUTH_LOGIN_FAILURE_LIMIT", 10))
+AUTH_ATTEMPT_WINDOW = int(env("AZURA_AUTH_ATTEMPT_WINDOW", 60 * 60))
+AUTH_LOGIN_COOKIE_MAX_AGE = int(env("AZURA_AUTH_LOGIN_COOKIE_MAX_AGE", 8 * 60 * 60))
+AUTH_AUTO_LOGIN_COOKIE_MAX_AGE = int(env("AZURA_AUTH_AUTO_LOGIN_COOKIE_MAX_AGE", 4 * 7 * 24 * 60 * 60))
+AUTH_COOKIE_SECURE = env("AZURA_AUTH_COOKIE_SECURE", "true").lower() == "true"
+AUTH_SINGLE_USE_RESET_TOKEN = env("AZURA_AUTH_SINGLE_USE_RESET_TOKEN", "false").lower() == "true"
+
+# ------------------------------------------------------------------------------------
 # Logging (Q3 - the old file had none, and the app has ~28 print() calls instead).
 # This is the destination for the print() -> logger migration in Phase 3+; no print()
 # was removed in Phase 1. `azura` is the project logger: `logging.getLogger("azura...")`.

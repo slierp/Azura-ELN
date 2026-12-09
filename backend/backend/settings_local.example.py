@@ -68,3 +68,19 @@ DATABASES = {
 # ADMIN_EMAIL = "azura@example.com"                  # DEFAULT_FROM_EMAIL derives from this
 # DOMAIN = "azura.example.com"
 # AZURA_SECURE_PROXY_SSL_HEADER is env-only: "X-Forwarded-Proto,https"
+# AZURA_SECURE_PROXY_SSL_HEADER is env-only: "X-Forwarded-Proto,https"
+
+# Auth hardening (Phase 3b). These are env-only, like AZURA_SECURE_PROXY_SSL_HEADER:
+# backend/settings/base.py reads them through env(), so set them in the environment
+# rather than uncommenting here. The defaults are the values the code was measured with.
+#
+#   AZURA_AUTH_HANDOFF_SALT              salt of the 2FA handoff token (default "azura.2fa-handoff")
+#   AZURA_AUTH_HANDOFF_MAX_AGE           seconds a handoff token stays valid (default 300)
+#   AZURA_AUTH_OTP_MAX_ATTEMPTS          OTP attempts per user per window (default 10)
+#   AZURA_AUTH_LOGIN_FAILURE_LIMIT       failed logins per user per window before the log event
+#   AZURA_AUTH_ATTEMPT_WINDOW            window of both counters, seconds (default 3600)
+#   AZURA_AUTH_LOGIN_COOKIE_MAX_AGE      access-token lifetime (default 28800)
+#   AZURA_AUTH_AUTO_LOGIN_COOKIE_MAX_AGE auto-login cookie lifetime (default 2419200)
+#   AZURA_AUTH_COOKIE_SECURE             "false" turns the Secure flag off (dev only)
+#   AZURA_AUTH_SINGLE_USE_RESET_TOKEN    "true" burns a reset link after one use (default false)
+

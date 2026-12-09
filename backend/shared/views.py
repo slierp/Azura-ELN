@@ -11,7 +11,9 @@ from django.shortcuts import redirect
 from django.http import HttpResponse
 from django.utils.encoding import force_str, force_bytes
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
-from .utils import (get_globals, isvalidEmail, send_html_email, logger,
+from .utils import (get_globals, globals_enforce_2fa, isvalidEmail, send_html_email, logger,
+                    issue_handoff, read_handoff, consume_handoff, count_auth_attempt,
+                    note_login_failure, request_ip, token_is_spent,
                     token_generator, email_token_generator, password_token_generator)
 from datetime import datetime, timedelta, timezone
 #import urllib.request
@@ -20,9 +22,7 @@ import json # JWT library used by default
 #import uuid
 
 from django.conf import settings
-import base64
 
-from cryptography.fernet import Fernet
 
 from rest_framework import status
 import pyotp
@@ -33,14 +33,16 @@ def check_authentication(request):
     if not token:
         raise
 
-    try: # turn off expiration check because it is incorrect
+    try: # §3.7: verify_exp re-enabled; the hand-rolled comparison below is gone
         payload = jwt.decode(token,settings.SECRET_KEY,algorithms='HS256',
-                             options={"require": ['id','tag','exp','stf','spr','res','acc'],"verify_exp": False}) # nasty: algorithmS for decode
-    except:
+                             options={"require": ['id','tag','exp','stf','spr','res','acc']}) # nasty: algorithmS for decode
+    except jwt.ExpiredSignatureError:
+        logger.info("auth event=session_token_expired")
         raise
-
-    # checking expiration manually because jwt decode does it incorrectly
-    if datetime.now(timezone.utc).timestamp() > payload['exp']:
+    except jwt.InvalidTokenError:
+        logger.info("auth event=session_token_rejected detail=undecodable_token")
+        raise
+    except:
         raise
 
     return payload
@@ -243,7 +245,7 @@ class LoginMixin(object):
             cookie_value = settings.COOKIE_VALUE_ADMIN
 
         if token_expiration is None:
-            expiration = datetime.now(timezone.utc) + timedelta(hours=8) # token valid for 8 hours
+            expiration = datetime.now(timezone.utc) + timedelta(seconds=settings.AUTH_LOGIN_COOKIE_MAX_AGE) # token valid for 8 hours
         else:
             expiration = datetime.fromtimestamp(token_expiration)
             
@@ -269,22 +271,27 @@ class LoginMixin(object):
 
         response = Response()    
 
-        # store token in cookie; only accessible to backend due to httponly        
-        response.set_cookie(key=settings.HTTP_ONLY_COOKIE, value=token, httponly=True, samesite='Strict', secure=True, expires=expiration)
+        # store token in cookie; only accessible to backend due to httponly
+        # §3.4: attributes set deliberately on every cookie; names untouched.
+        response.set_cookie(key=settings.HTTP_ONLY_COOKIE, value=token, httponly=True, samesite='Strict',
+                            secure=settings.AUTH_COOKIE_SECURE, max_age=settings.AUTH_LOGIN_COOKIE_MAX_AGE)
         
         # set cookie to signal frontend user is logged in
-        response.set_cookie(key=settings.COOKIE, value=cookie_value, httponly=False, samesite='Strict', secure=True, expires=expiration)
+        response.set_cookie(key=settings.COOKIE, value=cookie_value, httponly=False, samesite='Strict',
+                            secure=settings.AUTH_COOKIE_SECURE, max_age=settings.AUTH_LOGIN_COOKIE_MAX_AGE)
         
         # set cookie to signal frontend that user has received a new message or not
-        response.set_cookie(key='new_message', value=new_message, httponly=False, samesite='Strict', secure=True, expires=expiration)
+        response.set_cookie(key='new_message', value=new_message, httponly=False, samesite='Strict',
+                            secure=settings.AUTH_COOKIE_SECURE, max_age=settings.AUTH_LOGIN_COOKIE_MAX_AGE)
 
         # set cookie to give expiration date of jwt login credentials
-        response.set_cookie(key='expiration', value=expiration, httponly=False, samesite='Strict', secure=True, expires=expiration)
+        response.set_cookie(key='expiration', value=expiration, httponly=False, samesite='Strict',
+                            secure=settings.AUTH_COOKIE_SECURE, max_age=settings.AUTH_LOGIN_COOKIE_MAX_AGE)
 
         if not auto_login:
             return response
 
-        auto_expiration = datetime.now(timezone.utc) + timedelta(weeks=4) # token valid for 4 weeks
+        auto_expiration = datetime.now(timezone.utc) + timedelta(seconds=settings.AUTH_AUTO_LOGIN_COOKIE_MAX_AGE) # token valid for 4 weeks
 
         auto_payload = {
             'oid': str(user.openid),
@@ -294,7 +301,8 @@ class LoginMixin(object):
         auto_token = jwt.encode(auto_payload, settings.SECRET_KEY, algorithm='HS256')
 
         # store token in cookie; only accessible to backend due to httponly        
-        response.set_cookie(key=settings.AUTO_LOGIN_COOKIE, value=auto_token, httponly=True, samesite='Strict', secure=True, expires=auto_expiration)
+        response.set_cookie(key=settings.AUTO_LOGIN_COOKIE, value=auto_token, httponly=True, samesite='Strict',
+                            secure=settings.AUTH_COOKIE_SECURE, max_age=settings.AUTH_AUTO_LOGIN_COOKIE_MAX_AGE)
 
         return response        
 
@@ -319,70 +327,87 @@ class LoginView(APIView, LoginMixin):
         except:
             raise AuthenticationFailed('User account not found!')
         
+        if user is None: # §3.7: `.first()` answers None; attribute access below used to 500
+            note_login_failure(request, None, 'user_not_found')
+            raise AuthenticationFailed('User account not found!')
+
+
         auto_login = False
         if type(auto_login_request) is bool and auto_login_request:
             auto_login = True
 
         if user.is_active is False:
+            note_login_failure(request, user, 'account_not_activated')
             raise AuthenticationFailed('Account not activated!')
 
         if user.email_verified is False:
+            note_login_failure(request, user, 'email_not_verified')
             raise AuthenticationFailed('Email address not verified!')
 
         if not user.check_password(password):
+            note_login_failure(request, user, 'incorrect_password')
             raise AuthenticationFailed('Incorrect password!')
 
         # start 2FA if enforced by default or by global settings
         # exception for superuser that has empty otp_base32
         if not superuser or user.otp_base32 is not None:
 
-            # encrypt user_id in case user password was compromised in the past
-            current_date = datetime.now(timezone.utc)
-            date_int = current_date.year + current_date.month + current_date.day
-            login_id_encryption_key = base64.b64encode(date_int.to_bytes(32, 'big'))
+            # §3.0: signed, expiring handoff token keyed by SECRET_KEY. The old key was
+            # `base64.b64encode((year+month+day).to_bytes(32,'big'))`: a ~100-value public keyspace
+            # that Fernet also rejects outright, which measured as HTTP 500 for every login that
+            # reached this branch. The wire format is unchanged: one opaque string under `user_id`.
+            handoff = issue_handoff(user)
 
-            fernet = Fernet(login_id_encryption_key)
-            encrypted_id = bytes.decode(fernet.encrypt(str(user.id).encode()),'utf-8')
+            # §3.9: one explicit fail-closed read replaces a try/except whose handler returned
+            # the handoff token too, i.e. a missing Globals row enforced 2FA by accident.
+            if globals_enforce_2fa():
 
-            try:
-                globals_instance = get_globals()
-
-                if globals_instance.enforce_2fa:
-
-                    if auto_login:
-                        user.openid_2fa = False # ensure 2FA auto-login is not enabled by default when re-logging in
-                        user.save()                    
-                    return Response(encrypted_id,status=status.HTTP_200_OK)
-            except:
-                user.openid_2fa = False # ensure 2FA auto-login is not enabled by default when re-logging in
-                user.save()                   
-                return Response(encrypted_id,status=status.HTTP_200_OK)
+                if auto_login:
+                    user.openid_2fa = False # ensure 2FA auto-login is not enabled by default when re-logging in
+                    user.save()
+                logger.info("auth event=login_2fa_handoff user=%s ip=%s", user.name, request_ip(request))
+                return Response(handoff,status=status.HTTP_200_OK)
 
         # proceed without 2FA
+        logger.info("auth event=login_success user=%s ip=%s", user.name, request_ip(request))
+
         return self.make_jwt(user,staff,superuser, auto_login)
 
 class AutoLoginView(APIView, LoginMixin):   
     def put(self, request):
 
-        logger.info("auto-login request body: %s", request.data)
+        # §3.8: the body used to be logged whole, and on this endpoint it *is* the session
+        # credential (`openid` + `exp` travel in the cookie, and DRF would echo the body). Only
+        # field *names* and the media type are logged now. Reading `request.data` here is
+        # load-bearing, not incidental: an unparseable body must keep answering HTTP 415
+        # `Unsupported media type "..." in request.`, which is the frozen cell
+        # tests/test_shared_contract.py pins for auto-login PUT with no body.
+        body_fields = ",".join(request.data.keys()) if hasattr(request.data, "keys") else ""
+        logger.info("auth event=auto_login_requested fields=%s content_type=%s",
+                    body_fields, request.META.get("CONTENT_TYPE", "-"))
         token = request.COOKIES.get(settings.AUTO_LOGIN_COOKIE)
 
         if not token:
             raise APIException('No token present!')
 
-        try: # turn off expiration check because it is incorrect        
+        try: # §3.7: PyJWT's expiry check is correct, so verify_exp is back on
             payload = jwt.decode(token,settings.SECRET_KEY,algorithms='HS256',
-                                options={"require": ['oid','exp'],"verify_exp": False}) # nasty: algorithmS for decode
-        except:
-            raise AuthenticationFailed('Token not valid!')
-
-        # checking expiration manually because jwt decode does it incorrectly
-        if datetime.now(timezone.utc).timestamp() > payload['exp']:
+                                options={"require": ['oid','exp']}) # nasty: algorithmS for decode
+        except jwt.ExpiredSignatureError:
+            logger.info("auth event=auto_login_token_expired")
             raise AuthenticationFailed('Token is expired!')
+        except jwt.InvalidTokenError:
+            logger.info("auth event=auto_login_token_invalid")
+            raise AuthenticationFailed('Token not valid!')
 
         try:
             user = User.objects.filter(openid=payload['oid']).first()
         except:
+            logger.info("auth event=auto_login_user_unreadable")
+            raise AuthenticationFailed('User not found!')
+
+        if user is None: # §3.7: an unknown openid used to raise AttributeError -> HTTP 500
+            logger.info("auth event=auto_login_unknown_openid")
             raise AuthenticationFailed('User not found!')
 
         if user.is_active is False:
@@ -397,15 +422,13 @@ class AutoLoginView(APIView, LoginMixin):
         # check if 2FA enforced by default or by global settings
         # exception for superuser that has empty otp_base32
         if not superuser or user.otp_base32 is not None:
-            try:
-                globals_instance = get_globals()
-
-                if globals_instance.enforce_2fa and not user.openid_2fa:
-                    raise AuthenticationFailed('Two-factor authentication not verified for automatic login!')
-            except (Globals.DoesNotExist, AuthenticationFailed):
+            # §3.9: fail closed on a missing Globals row, and swallow 2FA problems only
+            if globals_enforce_2fa() and not user.openid_2fa:
                 raise AuthenticationFailed('Two-factor authentication not verified for automatic login!')
 
         # proceed without 2FA
+        logger.info("auth event=auto_login_success user=%s ip=%s", user.name, request_ip(request))
+
         return self.make_jwt(user,staff,superuser)
 
 
@@ -423,18 +446,26 @@ class LoginOTPView(APIView, LoginMixin):
         if encrypted_id is None or otp is None or auto_login_request is None:
             raise AuthenticationFailed('Invalid input!')
 
-        current_date = datetime.now(timezone.utc)
-        date_int = current_date.year + current_date.month + current_date.day
-        login_id_encryption_key = base64.b64encode(date_int.to_bytes(32, 'big'))
+        # §3.0: resolve the signed handoff token. Every failure answers with the body the
+        # frontend already handles for a second leg that does not match you, and never 500s:
+        # the old `Fernet(base64.b64encode((year+month+day).to_bytes(32,'big')))` line raised
+        # ValueError on *every* request, so login-otp was unreachable (measured HTTP 500) while
+        # being trivially forgeable by anyone able to read the source.
+        user = read_handoff(encrypted_id)
 
-        fernet = Fernet(login_id_encryption_key)
-        convert_to_bytes = bytes(encrypted_id, 'utf-8')
-        decrypted_id = fernet.decrypt(convert_to_bytes).decode()
-
-        try:
-            user = User.objects.filter(id=decrypted_id).first()
-        except:
+        if user is None:
+            logger.info("auth event=otp_handoff_rejected ip=%s", request_ip(request))
             raise AuthenticationFailed('User not found!')
+
+        if not consume_handoff(encrypted_id): # §3.0: one attempt per handoff token
+            logger.info("auth event=otp_handoff_replayed ip=%s", request_ip(request))
+            raise AuthenticationFailed('User not found!')
+
+        attempts = count_auth_attempt('otp', str(user.id))
+        if attempts > settings.AUTH_OTP_MAX_ATTEMPTS: # §3.0: per user, per window
+            logger.info("auth event=otp_attempts_exceeded user=%s ip=%s attempts=%s limit=%s",
+                        user.name, request_ip(request), attempts, settings.AUTH_OTP_MAX_ATTEMPTS)
+            raise AuthenticationFailed('Two-factor authentication not verified!')
 
         staff = getattr(user,'is_staff')
         superuser = getattr(user,'is_superuser')
@@ -452,9 +483,15 @@ class LoginOTPView(APIView, LoginMixin):
         if not user.otp_base32:
             raise AuthenticationFailed('Please reset password! Two-factor authentication not set up fully!')
 
+
         totp = pyotp.TOTP(user.otp_base32)
 
-        if not totp.verify(otp):
+        # §3.0: the clock is pinned and the window is stated deliberately. pyotp's default
+        # `valid_window` in the installed version is 0 (exact 30 s step only), which breaks
+        # on a user's clock drift; 1 means the check accepts the current step plus one step
+        # either side, i.e. **±30 s**. What actually bounds brute force is the per-user
+        # attempt cap plus the single-use handoff token above.
+        if not totp.verify(otp, for_time=datetime.now(timezone.utc), valid_window=1):
             raise AuthenticationFailed('Two-factor authentication not verified!')
 
         user.openid_2fa = True # indicate that 2fa has been passed
@@ -620,6 +657,15 @@ class PasswordResetView(APIView,OTPMixin):
         # token will be valid up to three days
         if not password_token_generator.check_token(user, token):
             raise APIException('Invalid password reset credentials!')
+
+        if settings.AUTH_SINGLE_USE_RESET_TOKEN and token_is_spent(token): # §3.1
+            # A reset link hashes `email`, which a reset does not change, so today the link
+            # stays replayable until PASSWORD_RESET_TIMEOUT expires it. Making it single-use
+            # is behind that setting because a client that reloads the link once would now
+            # lose its reset - flagged as a contract risk, default keeps today's answer.
+            raise APIException('Invalid password reset credentials!')
+
+
 
         try: # second custom check of password complexity; defined by AUTH_PASSWORD_VALIDATORS in settings.py
             validate_password(password1,user.email)

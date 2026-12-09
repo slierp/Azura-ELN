@@ -5,10 +5,11 @@ from .models import User, Globals, Message, BackupInternal, BackupExternal, Back
 from django.db.models.functions import Lower
 
 from django.core.mail import EmailMessage
+from django.db import transaction
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
-from .utils import token_generator, email_token_generator
+from .utils import email_token_generator, logger, token_generator
 
 from django.conf import settings
 
@@ -137,10 +138,18 @@ class UserSerializer(serializers.ModelSerializer[User]):
 
         email.content_subtype = "html" 
 
-        try:
-            email.send()
-        except:
-            raise APIException('Email dispatch failed!!!')
+        def dispatch_activation_link(email=email):
+            """§3.6: deferred to commit time, so a rolled-back registration cannot notify
+            the superusers of an account that does not exist. The synchronous "test send"
+            above still answers `Email dispatch failed!!!` for a mail backend that is broken
+            outright, which is what keeps this flow's frozen 500 shape intact."""
+            try:
+                email.send()
+            except Exception as error:
+                logger.error("email event=activation_dispatch_failed detail=%s",
+                             type(error).__name__)
+
+        transaction.on_commit(dispatch_activation_link)
 
         email_subject='Registration and email address verification'
 
@@ -158,10 +167,14 @@ class UserSerializer(serializers.ModelSerializer[User]):
         )
         email.content_subtype = "html"
 
-        try:
-            email.send()       
-        except:
-            pass # still need to send QR code if email fails
+        def dispatch_verification_email(email=email):
+            try:
+                email.send()
+            except Exception as error: # still have to hand back the QR code if the email fails
+                logger.info("email event=verification_dispatch_failed detail=%s",
+                            type(error).__name__)
+
+        transaction.on_commit(dispatch_verification_email)
 
         return instance 
 
