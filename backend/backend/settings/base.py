@@ -75,11 +75,40 @@ COOKIE_VALUE_ADMIN = env("AZURA_COOKIE_VALUE_ADMIN", "")
 
 # WARNING - DO NOT ROTATE WITHOUT RE-ENCRYPTING EXISTING ARCHIVES.
 # Every archive under backend/files/backups/ is Fernet-encrypted with a key derived from
-# this integer: base64.b64encode(key.to_bytes(32, "big")) at shared/assistant.py:24 and
-# :38, so it MUST stay an int. A different value makes every existing backup permanently
-# unreadable - silently, until someone tries to restore. The real value lives in
-# settings_local.py / AZURA_BACKUP_ENCRYPTION_KEY. See prompts/00-CONTEXT.md S11.
+# this integer: base64.urlsafe_b64encode(key.to_bytes(32, "big")) at shared/backup.py
+# (_fernet_key_bytes), so it MUST stay an int. A different value makes every existing
+# backup permanently unreadable - silently, until someone tries to restore. The real
+# value lives in settings_local.py / AZURA_BACKUP_ENCRYPTION_KEY. See prompts/00-CONTEXT.md S11.
 BACKUP_ENCRYPTION_KEY = int(env("AZURA_BACKUP_ENCRYPTION_KEY", 0))
+
+# ------------------------------------------------------------------------------------
+# Backup subsystem switches (prompts/06-sub-shared-backup.md §1.2/§1.3/§1.1/§3.3).
+# See docs/backup-rotation.md for the procedure each one belongs to.
+# ------------------------------------------------------------------------------------
+
+# Older key integers to try when DECRYPTING an archive, newest first. Writing always
+# uses BACKUP_ENCRYPTION_KEY. This is the zero-downtime rotation path: publish the
+# new key here plus the old one in the list, re-encrypt the archives, then shrink the
+# list. Without it, rotating the key makes every existing archive unreadable on a
+# production process that cannot be restarted back in time.
+BACKUP_ENCRYPTION_KEY_VERSIONS = [int(item) for item in
+                                 env_list("AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS", ())]
+
+# Payloads are JSON now (§1.2); the old ones are pickles, and unpickling executes
+# code. This switch keeps the legacy reader alive for archives written before the
+# switch, and setting it to false is the documented end state.
+BACKUP_ALLOW_LEGACY_PICKLE = env("AZURA_BACKUP_ALLOW_LEGACY_PICKLE", "true").lower() == "true"
+
+# §1.1: the member allow-list and extractall(filter="data") stop an archive writing
+# outside the temporary directory; this stops a 50 Mb upload expanding into gigabytes
+# of nothing inside it.
+BACKUP_MAX_UNCOMPENDED_BYTES = int(env("AZURA_BACKUP_MAX_UNCOMPENDED_BYTES", 500 * 1024 * 1024))
+
+# §3.3: the status endpoint can report whether this app's backup job slot is running.
+# Off by default because it adds a key to a frozen response body; the frontend reads
+# {"internal": {"last_update": ...}, "external": {...}} and tolerates the extra key,
+# but the operator should opt in deliberately.
+BACKUP_STATUS_INCLUDES_STATE = env("AZURA_BACKUP_STATUS_INCLUDES_STATE", "false").lower() == "true"
 
 # ------------------------------------------------------------------------------------
 # Media / static. MEDIA_URL keeps its RELATIVE form (no leading slash) - prompts/02 §3.

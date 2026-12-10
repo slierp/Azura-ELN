@@ -39,9 +39,11 @@ if not SECRET_KEY:
     )
 
 # S11 + the operator note in prompts/02 §8. A fresh value here is DATA LOSS: every
-# archive under backend/files/backups/ is Fernet-decryptable only with the original
-# integer (shared/assistant.py:24). prod.py therefore demands the existing one instead
-# of letting a blank default through.
+# archive under backend/files/backups/ is Fernet-decrypted with a key derived from the
+# original integer (base64.urlsafe_b64encode(key.to_bytes(32, "big")) in shared/backup.py,
+# _fernet_key_bytes). AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS is what makes a rotation
+# survivable (docs/backup-rotation.md §2); prod.py still demands the *current* key rather
+# than letting a blank default through.
 if not BACKUP_ENCRYPTION_KEY:
     raise ImproperlyConfigured(
         "AZURA_BACKUP_ENCRYPTION_KEY must be set for the prod flavour. Supply the value "

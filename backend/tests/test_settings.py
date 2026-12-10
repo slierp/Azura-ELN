@@ -56,14 +56,13 @@ LEGACY_BACKUP_ENCRYPTION_KEY = int(base64.b64decode(_LEGACY_SECRETS_B64["BACKUP_
 SECRET_SCAN_SKIP_DIRS = ("prompts/",)
 
 # django.setup() calls that survive Phase 1. §6 scoped the fix to the three scheduling
-# modules; the rest belong to later prompts (05 shared, 07 files/restore, 16 worker).
+# modules; the rest belonged to later prompts. Prompt 06 §2 deleted the three
+# `assistant.py` modules (the worker now lives in `shared/backup.py` and bootstraps
+# inside `run()`, prompts/02 §6.1), which is why the set below shrank.
 # mule.py must keep its own: uwsgi/uwsgi.ini:19 loads it directly
 # (`mule = scheduling.mule:run`), bypassing backend/wsgi.py, so nothing else populates
 # the app registry in that process. This list may only SHRINK.
 PERMITTED_MODULE_LEVEL_SETUP = {
-    "shared/assistant.py",
-    "resources/assistant.py",
-    "runsheets/assistant.py",
     "scheduling/mule.py",
 }
 
@@ -97,6 +96,11 @@ ENV_VAR_DOC = {
     "AZURA_AUTH_LOGIN_FAILURE_LIMIT", "AZURA_AUTH_ATTEMPT_WINDOW",
     "AZURA_AUTH_LOGIN_COOKIE_MAX_AGE", "AZURA_AUTH_AUTO_LOGIN_COOKIE_MAX_AGE",
     "AZURA_AUTH_COOKIE_SECURE", "AZURA_AUTH_SINGLE_USE_RESET_TOKEN",
+    # Phase 3c (prompts/06 §1.2/§1.3/§1.1/§3.3): the legacy-pickle switch, the key
+    # version list that makes rotation possible, the uncompended-size belt and the
+    # optional job-state key in the status response.
+    "AZURA_BACKUP_ALLOW_LEGACY_PICKLE", "AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS",
+    "AZURA_BACKUP_MAX_UNCOMPENDED_BYTES", "AZURA_BACKUP_STATUS_INCLUDES_STATE",
 }
 
 
@@ -510,7 +514,7 @@ def test_frozen_identity_settings_survived_the_split():
         "http-only-insecure-auto-login",
         "cookie-Zqj5YCJlIUxyKfq",
     ]
-    # shared/assistant.py calls .to_bytes(32, 'big') on it: an env string would break it.
+    # shared/backup.py calls .to_bytes(32, 'big') on it: an env string would break it.
     assert values["BACKUP_KEY_TYPE"] == "int"
 
 

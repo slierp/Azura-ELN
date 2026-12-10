@@ -29,10 +29,29 @@ COOKIE_VALUE_ADMIN = "put-the-real-admin-cookie-value-here"
 
 # NEVER generate a fresh value for an existing deployment: every archive under
 # backend/files/backups/ is Fernet-decrypted with a key derived from this integer
-# (base64.b64encode(key.to_bytes(32, "big")), shared/assistant.py:24) and must stay an
-# int. Rotating it makes all existing backups permanently unreadable.
+# (base64.urlsafe_b64encode(key.to_bytes(32, "big")), _fernet_key_bytes in shared/backup.py)
+# and must stay an int. Rotating it makes all existing backups permanently unreadable
+# unless the previous value is also listed in the version list below.
 # See the operator note in prompts/02-phase-1-settings.md §8. env: AZURA_BACKUP_ENCRYPTION_KEY
 BACKUP_ENCRYPTION_KEY = 0
+
+# prompts/06 §1.3: older key integers to keep ACCEPTING when reading archives, so a
+# rotation can be done without downtime (write with the new key, read with both, re-encrypt,
+# then shrink the list). Comma-separated; documented in docs/backup-rotation.md.
+# env: AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS
+# BACKUP_ENCRYPTION_KEY_VERSIONS = [0, 1]     # example only - use real key integers
+
+# prompts/06 §1.2: archives are JSON now; true keeps the labelled legacy reader alive
+# for archives written before the switch. env: AZURA_BACKUP_ALLOW_LEGACY_PICKLE
+# BACKUP_ALLOW_LEGACY_PICKLE = True
+
+# prompts/06 §1.1: how far an archive is allowed to expand when it is unpacked.
+# env: AZURA_BACKUP_MAX_UNCOMPENDED_BYTES
+# BACKUP_MAX_UNCOMPENDED_BYTES = 500 * 1024 * 1024
+
+# prompts/06 §3.3: add the job state to the status endpoint's body. Off until you have
+# checked that the frontend tolerates the extra key. env: AZURA_BACKUP_STATUS_INCLUDES_STATE
+# BACKUP_STATUS_INCLUDES_STATE = False
 
 # Development database. The dev server for this project is 192.168.2.25:5432
 # (PostgreSQL 18.6) - see prompts/00-CONTEXT.md §2/§9; `localhostdb` exists there with

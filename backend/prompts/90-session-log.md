@@ -524,3 +524,61 @@ outlive the phase:
   helper/token findings with the measured Django 6.1 signatures, applied-vs-refused ledger and full handler
   inventory) and `docs/backup-duplication.md` (nine backup tables instead of three, 24 duplicated routes,
   the divergence list prompt 06 needs, and what it may not do mechanically).
+
+### 2026-12-10 — Phase 3c (prompt 06): the backup subsystem becomes one implementation in `shared/backup.py`
+
+- **Consolidation without touching the contract.** `shared/assistant.py` (302 lines),
+  `resources/assistant.py` (251) and `runsheets/assistant.py` (214) plus the 24 view classes spread over
+  the three `services.py` are replaced by `shared/backup.py` (descriptor, payload, archive and job-slot
+  layer, one `BackupAPIView`) and three thin `services.py`. Nine tables and 24 routes with their verbs and
+  body shapes are unchanged, so **no migration is needed** - the data never moved, the code did.
+  `cython/setup.py` swaps `shared.assistant` for `shared.backup` and drops the two removed modules.
+- **The Fernet key derivation was wrong in a way only rotation makes fatal:** the old code
+  used `base64.b64encode(key.to_bytes(32, "big"))`, which happens to work for the committed ~50-bit
+  key. A full 32-byte key raises `ValueError: Fernet key must be 32 url-safe base64-encoded bytes`
+  (measured on this venv). `_fernet_key_bytes` now uses `urlsafe_b64encode`, and the test pins both
+  halves: the historical key still decrypts, a rotated large key would not have with standard base64.
+- **Rotation is possible without downtime**, via `BACKUP_ENCRYPTION_KEY_VERSIONS`
+  (`AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS`): writes use the current key, reads try the list newest-first.
+  The cycle is published in `docs/backup-rotation.md` and tested end to end - write with v1, publish v2 with
+  v1 listed, restore through v1, re-encrypt, retire v1, then "File decryption failed!".
+- **Pickle is out of the write path** (`write_payload` writes labelled JSON). `read_payload` still
+  reads archives written before the switch, but only through one explicitly named `legacy_pickle_loads`,
+  gated by `BACKUP_ALLOW_LEGACY_PICKLE` (default `true`, the documented end state is `false`) and warning
+  on every read with `backup event=legacy_pickle_payload_read source=…`. An AST test pins that exactly one
+  `pickle.loads` exists in the tree, that it sits inside that function, and that no `extractall` loses
+  `filter="data"` - so the grep prompt 06 asked for is enforced, not trusted.
+- **Extraction is three belts, measured not assumed:** the member allow-list comes from the descriptor and
+  is checked before anything touches the temporary directory (refusing `../`, absolute names, unexpected
+  names, symlinks, directories), then `extractall(filter="data")`, then `BACKUP_MAX_UNCOMPENDED_BYTES`
+  (500 Mb default) against expansion inside the directory. On this interpreter (Python 3.14.4) bare
+  `extractall()` already refuses `../evil.txt` with `tarfile.OutsideDestinationError`, so the allow-list
+  earns its keep on interpreter-independence and on the members `data` would let through.
+- **The job slot is a PostgreSQL advisory lock per app.** `job_is_running()` had to be rewritten for
+  PostgreSQL 16+: measured against the project server (18.6), `pg_locks` reports the 64-bit key as
+  `classid`/`objid`, and the old predicate's `objqry` / `db.name` columns do not exist - every call raised
+  `UndefinedColumn`. A test opens a second database session and asserts it sees the held lock.
+- **Write first, then discard.** `_replace_archive` stores the new archive and updates the row in one
+  `transaction.atomic()`; the previous file is deleted only afterwards and best-effort (`_discard`).
+  Failure injection (`FileSystemStorage.save` raising `OSError("disk full")`) leaves the previous archive
+  decryptable and the row unchanged; a `PUT` that carries no archive no longer deletes the stored one.
+- **Bugs the new tests caught in the in-progress refactor:** the `pg_locks` columns above; `_row()` could
+  create the backup row on a pk other than 1 after a rolled-back insert had advanced the sequence;
+  `_check_integrity` iterated the *keys* of a dict this DRF version keys by index (`TypeError` - the check
+  could never have reported anything but a crash); `destructive_steps()` listed an event-log prune that no
+  old worker ever performed.
+- **Restore stays atomic.** One `transaction.atomic()` around every destructive step of `perform_restore`;
+  a test injects a failure after the first table and asserts all three tables are back as they were. The
+  profiles restore still deletes every `Message` row - kept because the old worker did, now published in
+  `docs/backup-subsystem.md` §3's step inventory and pinned by an inventory test per app.
+- **Gate numbers after the change:** `manage.py check` 0 issues; `makemigrations --check --dry-run` clean;
+  `ruff check` on every touched file clean; `pytest tests/test_backup.py` → **56 passed**; whole suite
+  → **503 passed** (447 at Phase 3b plus exactly those 56). `PERMITTED_MODULE_LEVEL_SETUP` shrank from
+  four modules to one, and `ENV_VAR_DOC` grew the four new backup settings.
+- **Docs written:** `docs/backup-subsystem.md` (where each piece lives, the 24 routes, the three
+  destructive-step lists, the job slot, file locations and the write-first rule, the error table, and how
+  to run each part with the test that guards it) and `docs/backup-rotation.md` (why the committed key is
+  weak, how to derive a strong one, publish-then-re-encrypt-then-retire, retiring the legacy reader, and
+  what rotation does *not* fix). `docs/backup-duplication.md` keeps its survey numbers as provenance with a
+  status note that prompt 06 has been carried out.
+

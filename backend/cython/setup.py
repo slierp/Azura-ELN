@@ -5,7 +5,7 @@ from Cython.Distutils import build_ext
 
 ext_modules=[
     Extension("shared.apps", ["shared/apps.py"]),
-    Extension("shared.assistant", ["shared/assistant.py"]),
+    Extension("shared.backup", ["shared/backup.py"]),
     Extension("shared.models", ["shared/models.py"]),
     Extension("shared.serializers", ["shared/serializers.py"]),
     Extension("shared.services", ["shared/services.py"]),
@@ -26,7 +26,6 @@ ext_modules=[
     Extension("scheduling.utils_mixin", ["scheduling/utils_mixin.py"],include_dirs=[np.get_include()],define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]),
     Extension("scheduling.views", ["scheduling/views.py"]),
     Extension("runsheets.apps", ["runsheets/apps.py"]),
-    Extension("runsheets.assistant", ["runsheets/assistant.py"]),
     Extension("runsheets.models", ["runsheets/models.py"]),
     Extension("runsheets.serializers", ["runsheets/serializers.py"]),
     Extension("runsheets.services", ["runsheets/services.py"]),
@@ -35,7 +34,6 @@ ext_modules=[
     Extension("runsheets.utils", ["runsheets/utils.py"]),
     Extension("runsheets.views", ["runsheets/views.py"]),
     Extension("resources.apps", ["resources/apps.py"]),
-    Extension("resources.assistant", ["resources/assistant.py"]),
     Extension("resources.models", ["resources/models.py"]),
     Extension("resources.serializers", ["resources/serializers.py"]),
     Extension("resources.services", ["resources/services.py"]),

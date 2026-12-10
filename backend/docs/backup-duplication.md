@@ -4,6 +4,11 @@ A map for prompt 06 (the backup refactor). **Nothing in this survey was changed*
 touched `views.py`, `tools.py`, `utils.py`, `assistant.py` and the dependency manifests only.
 Every number below was read from the working tree on 2026-12-08.
 
+**Status: prompt 06 has since been carried out.** The three `assistant.py` modules are gone
+and the implementation lives in `shared/backup.py`; `docs/backup-subsystem.md` describes what
+exists now. This file is kept as the survey and as the provenance for the numbers below - the
+`assistant.py` line references in it point at deleted code on purpose.
+
 ## 1. Where the duplication lives
 
 Only three apps implement a backup flow — `scheduling/` contains no backup code at all
