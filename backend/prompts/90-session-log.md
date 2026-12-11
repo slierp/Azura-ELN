@@ -905,3 +905,95 @@ throughout.
 - **Scratch-database rules still hold** (prompts/07 §1–§2 entry): one pytest session at a time on
   `azura_scratch_test`; never run the suite and a targeted file in parallel.
 
+
+### 2026-12-11 — Prompt 09 (Phase 4b): category access control — the grandchild leak (C1) closed
+
+`prompts/09-sub-resources-access.md`, the other half of Phase 4 (`resources/views.py`).
+
+- **Reproduced before touching anything** (`tests/test_resources_access.py` written first, run
+  against the untouched mixin): **19 failed, 11 passed**, and the failures are the evidence
+  prompt 09 §9 asks for —
+  `AssertionError: the grandchild of an excluded root stayed visible: ['Grandchild', 'Other', 'OtherChild']`;
+  `{'categories': 3, 'recipes': 1, 'qualifications': 2, 'tools': 2, ...}` (the hidden category still
+  shipping its recipe and its qualification); `assert {'KidOfInactive'} == set()` (a filtered queryset
+  hiding an inactive-but-restricting parent from the walk); the cycle test's
+  `getRestrictedCategories did not return within 5s - the pre-fix walk spins forever on a parent cycle`
+  (a `SIGALRM` watchdog, not a hang); and
+  `{173: '        print(excluded_categories | excluded_children)'}` for the `print()` guard.
+  The `runsheets` door was measured the same way, after the mixin was already fixed:
+  `POST /api/add-step` from `rec-Root` answered **200** with `"process_category":"Root"` in the body.
+- **The fix** (`resources/views.py`, `RestrictedCategoriesMixin`): visibility iff the row **and every
+  ancestor** grant the session's mask; the mark is the row asked about, not the ancestor the loop
+  happened to test (that was C1); the tree shape comes from **one**
+  `.values('id','parent_id_id','restrict_access','runsheet_access')` query, with each unresolved ancestor
+  level costing one more; the result is **pk text** (`category_id_text`) so the guards holding a `str`,
+  a `uuid` or a `ProcessCategory` instance compare like for like; masks compare as bit arithmetic
+  (`(category_mask & ~user_mask) == 0`) inside a declared `ACCESS_MASK_BITS = 32` domain, out-of-domain
+  masks never granted and logged (`access_mask_out_of_domain`,
+  `logging.getLogger("azura.resources")`); the self-FK walk is cycle-guarded; `get_prefix_list` validates
+  the mask against type, sign, domain and `PREFIX_ALPHABET` before mapping it (C32's `alphabet[26]`
+  `IndexError` → diagnosed `ValueError`); the `print()` is gone; the response querysets carry
+  `select_related('parent_id')`.
+- **The eight §5 write guards went live**, all refused with the envelope the routes already use for a
+  prevented condition — HTTP 500, `{"detail": "<the view's own message>"}` — with **nothing written**;
+  the same calls still succeed for the unrestricted `controller` session, so the fix narrows access
+- **Decisions, as §4 requires them stated.** (1) A filtered queryset: ancestors are **resolved from the
+  DB** first, so an inactive-but-restricting parent is honoured, and an ancestor that cannot be resolved
+  at all is **excluded** — fail closed. (2) Mask width: the domain is declared and guarded. Today
+  `PositiveIntegerField` maxes at 2³¹−1, so no *column* can exceed 32 bits — but `payload['acc']` is a
+  **claim**, and a 33-bit claim does reach the comparison: pre-fix it shifted every bit position and
+  **granted** a category requiring bit 30 to a session holding bits 32 and 31. Post-fix the whole scope
+  is hidden for an unusable claim mask (`test_an_oversized_session_mask_cannot_shift_a_bit_position`),
+  the stricter of the two fail-closed readings; widening the fields means widening `ACCESS_MASK_BITS`
+  deliberately, together with the tests.
+- **Refused, and why (§9 item 4).** `POST get-processrecipes` for a hidden category still answers the JSON
+  **list** `[]`. Its guard now resolves, which makes the `return Response({}, 200)` branch reachable —
+  but that branch answers a JSON **object**, a response-shape change the frozen frontend was never asked
+  for, so it was left unreachable with a comment in place (`resources/views.py:486-493`) and written up
+  in `docs/api/resources.md` §6.1 as decision D2.
+- **The one line outside `resources/`.** `runsheets/views.py:782` is the §5 "same leak through a different
+  door": it already called the mixin and already raised `'No access to category that the recipe belongs to!'`,
+  and only its comparison was dead, so the fix is the same `category_id_text(...)` normalisation the
+  other guards use (`runsheets/views.py:20` already imported from `resources.views`, no new dependency).
+  Flagged for the operator because **prompt 13 owns the rest of that app**. No other `runsheets` path
+  changed; `get-runsheet-data`'s scan (`:1237`, `:1245`) needed no edit and became transitive on its own.
+- **`payload['acc']` staleness — reported, not implemented (§6's second ask).** The claims are minted at
+  login in `shared/views.py:252-260` (`'res': user.restrict_access`, `'acc': user.runsheet_access`) and read
+  back out of the cookie on every request by `check_authentication` (`shared/views.py:30-48`): the JWT
+  carries the value **as of token issue**, so revoking a user's prefix access has no effect until the token
+  expires — 8 hours by default (`AUTH_LOGIN_COOKIE_MAX_AGE`). The intended design is still visible in the
+  file: `check_authentication_staff` / `check_authentication_superuser` carry the comment
+  "check database every time; do not allow wait for jwt to expire" with the database re-read **commented
+  out** (`shared/views.py:55-61`, `:67-…`), i.e. `stf`/`spr` are claim-trusted too. Proposal for whichever
+  prompt owns auth: re-read `restrict_access`/`runsheet_access` from the row inside `check_authentication`
+  (or in the mixin, which already has the `id` claim); if a per-request SELECT is unacceptable, bind a
+  session epoch/version claim and invalidate it on any access change, or shorten token lifetime for
+  restricted users. Same defect class as **S14** (`00-CONTEXT.md` §6.2) — fix it once, in `shared`, not per
+  app.
+
+  instead of blocking the endpoints. Two prompt-08 pins that froze the leak were re-pinned
+  (`test_category_visibility_of_the_three_users`, `test_hiding_a_category_hides_its_recipes_and_qualifications`),
+  one renamed and inverted (`test_a_restricted_controller_writes_through_…` →
+  `…_cannot_write_through_…`), and two cost pins re-measured (scan 6 → 2, `user_b`'s
+  `get-active-resources` 12 → 7).
+
+- **Query budget, before/after (§9 item 5).** Measured with `django.test.utils.CaptureQueriesContext`: a
+  10-category tree cost **11** queries and a 100-category tree **200** — the `2 + #rows_with_a_parent`
+  shape prompt 08 §8 predicted — and after, **both cost the same 2** (1 scan + 1 response), with an
+  unrestricted session still paying **1**.
+  `test_the_query_budget_of_a_100_category_tree_does_not_grow_with_the_rows` pins the flatness. The
+  qualification-per-row cost (`ToolQualification.object_type`, a property over a FK) is untouched: prompt
+  10's.
+- **Gates.** `manage.py check` → *no issues, 0 silenced*; `pytest tests/test_resources_access.py -q` →
+  **32 passed**; `pytest -q` → **738 passed**; `grep -rnE '^\s*print\(' --include='*.py' resources` →
+  **no matches** (exit 1). Pitfall re-confirmed the hard way: launching `pytest -q` and
+  `pytest tests/test_resources_access.py -q` in the same tool batch collided on the scratch database and
+  produced a run of collection `E`s; re-run sequentially.
+- **Contract surface documented.** `docs/api/resources.md` §6 re-titled "Phase 4a: measured, then fixed
+  by prompt 09" with the leak row marked, new **§6.1 "The corrected contract"** carrying the fixed truth
+  table (`user_b` → `Other, OtherChild`; `get-active-resources` 2/0/1), the eight refusals, the fail-closed
+  decisions, the mask-domain guard, the runsheets door and the refused D2 shape change; §7's `print()` bullet
+  and §8's counts now carry Phase-4a and post-09 numbers side by side; §10 maps the re-pinned and renamed
+  tests. `00-CONTEXT.md` §6.3: **C1 closed**, **C2 partly closed** (the `alphabet[i]` overflow; duplicate-prefix
+  races stay prompt 10's), **C20** annotated for the one `print()` removed.
+

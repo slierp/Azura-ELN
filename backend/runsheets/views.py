@@ -17,7 +17,7 @@ from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 
 from .utils import UtilizationWorker, GroupsWorker
 
-from resources.views import RestrictedCategoriesMixin
+from resources.views import RestrictedCategoriesMixin, category_id_text
 from django.db.models import Max
 
 import re
@@ -779,7 +779,7 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
         if payload['res']: # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.order_by('id')
             excluded_categories = self.getRestrictedCategories(categories,payload)
-            if recipe.category_id in excluded_categories:
+            if category_id_text(recipe.category_id) in excluded_categories: # normalised: an FK instance is never pk text
                 raise APIException('No access to category that the recipe belongs to!')
 
         serializer = ProcessRecipeSerializer(recipe)

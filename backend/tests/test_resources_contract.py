@@ -680,23 +680,29 @@ def visible(client, body=False):
 
 @pytest.mark.django_db
 def test_category_visibility_of_the_three_users(client_for, resource_users, resource_rows):
-    """The cascade hides a direct child but not a grandchild (views.py:161-174)."""
+    """Prompt 08 measured the cascade as hiding a direct child **but not a grandchild**
+    (`views.py:161-174`: the second loop reaches exactly one level). That measurement froze
+    defect C1, so prompt 09 corrected the pin: `user_b` loses `Grandchild` as well, and
+    `tests/test_resources_access.py` carries the leak reproduction that proves the
+    old shape."""
     assert visible(client_for(resource_users["user_open"])) == [
         "Child", "Grandchild", "Locked", "Other", "OtherChild", "Root"]
     assert visible(client_for(resource_users["user_a"])) == [
         "Child", "Grandchild", "Other", "OtherChild", "Root"]
-    # `user_b` (bit 1 only) loses `Root` **and** `Child`, yet keeps `Grandchild`: the second
-    # loop compares `instance.parent_id.id` only against `excluded_categories`, never against
-    # the `excluded_children` set it is building, so one level of cascade is all it reaches.
+    # `user_b` (bit 1 only) loses `Root` and therefore its **whole** subtree; the
+    # unrestricted `Other` branch stays.
     assert visible(client_for(resource_users["user_b"])) == [
-        "Grandchild", "Other", "OtherChild"]
+        "Other", "OtherChild"]
 
 
 @pytest.mark.django_db
 def test_hiding_a_category_hides_its_recipes_and_qualifications(client_for, resource_users,
                                                                 resource_rows):
-    """Only the queryset-level `.exclude(category_id__in=...)` works — and it does work."""
-    for user, counts in (("user_open", (6, 3, 4)), ("user_a", (5, 3, 4)), ("user_b", (3, 1, 2))):
+    """The queryset-level `.exclude(category_id__in=...)` always worked; prompt 09 made
+    the set it filters on transitively closed, so `user_b` now loses the recipes and
+    the qualification hanging off the hidden subtree too (its own count drops from the
+    prompt-08 pin (3, 1, 2) to (2, 0, 1))."""
+    for user, counts in (("user_open", (6, 3, 4)), ("user_a", (5, 3, 4)), ("user_b", (2, 0, 1))):
         body = json.loads(body_of(
             client_for(resource_users[user]).get(API + "get-active-resources")))
         assert list(body) == ACTIVE_RESOURCES_KEYS
@@ -706,9 +712,12 @@ def test_hiding_a_category_hides_its_recipes_and_qualifications(client_for, reso
         assert [len(body[key]) for key in ("tools", "operators")] == [2, 1], user
 
     # `POST get-processrecipes` for a category the user may not see: the queryset filter
-    # empties the list, and the `return Response({}, 200)` branch at views.py:344-345 is
-    # unreachable (its guard compares a **str** to a set of **UUIDs**) — so the body is the
-    # JSON list `[]`, never the object `{}`.
+    # empties the list. Prompt 09 fixed the shape of that guard's comparison (a **str**
+    # against a set of **UUIDs** was always False), which makes the
+    # `return Response({}, 200)` branch at `views.py:486-488` *reachable* — and prompt 09
+    # deliberately left it out: turning a JSON list `[]` into the object `{}` is a
+    # response-shape change the frozen frontend was never asked for (`docs/api/resources.md`
+    # §6, decision D2). The observable body stays the list.
     hidden = client_for(resource_users["user_b"]).post(
         API + "get-processrecipes",
         data=json.dumps({"category_id": str(resource_rows["categories"]["Root"].id)}),
@@ -807,70 +816,72 @@ def test_a_request_with_no_body_at_all(route, verb, status, kind, client_for, re
 
 
 @pytest.mark.django_db
-def test_a_restricted_controller_writes_through_its_own_category_filter(client_for, resource_users,
-                                                                       resource_rows):
-    """Reads hide `Root`/`Child`/`Locked` from `user_b`; writes to them are all accepted."""
+def test_a_restricted_controller_cannot_write_through_its_own_category_filter(client_for,
+                                                                            resource_users,
+                                                                            resource_rows):
+    """Prompt 08 measured the eight category-scoped write guards as **dead code** —
+    `str`/model instances compared to a set of `uuid.UUID` objects — and pinned every
+    write below as accepted (`test_a_restricted_controller_writes_through_its_own_category_filter`).
+    That was the leak prompt 09 §5 closes: the same calls are now refused with the
+    envelope those routes already use for a prevented condition, HTTP 500 and
+    `{"detail": "<the view's own message>"}`, and nothing is written.
+
+    `tests/test_resources_access.py` carries the same matrix plus the proof that an
+    unrestricted session still performs all of it."""
     from resources.models import ProcessCategory, ProcessRecipe, ToolQualification
 
     client = client_for(resource_users["user_b"], stf=True)
     categories = resource_rows["categories"]
+    recipes = resource_rows["recipes"]
 
-    # (1) create a recipe on `Locked`, a category this session cannot see: views.py:291-292.
-    created = client.post(API + "create-processrecipe",
-                          data=json.dumps({"selected_category": str(categories["Locked"].id),
-                                           "name": "on-locked"}),
-                          content_type="application/json")
-    assert created.status_code == 200, body_of(created)[:160]
-    assert [row["name"] for row in json.loads(body_of(created))] == ["on-locked"]
+    def refusal(route, verb, payload, message):
+        response = getattr(client, verb)(API + route, data=json.dumps(payload),
+                                        content_type="application/json")
+        assert response.status_code == 500, (route, body_of(response)[:160])
+        assert json.loads(body_of(response)) == {"detail": message}, (route, body_of(response)[:160])
 
-    # (2) qualify `Locked` with a tool: views.py:649-650.
-    qualified = client.post(API + "add-qualification",
-                            data=json.dumps({"category_id": str(categories["Locked"].id),
-                                             "object_id": str(resource_rows["tools"]["tool_one"].id)}),
-                            content_type="application/json")
-    assert qualified.status_code == 200, body_of(qualified)[:160]
+    # (1) create a recipe on `Locked`, a category this session cannot see: views.py:433-435.
+    refusal("create-processrecipe", "post",
+            {"selected_category": str(categories["Locked"].id), "name": "on-locked"},
+            "No access to category selected for recipe!")
 
-    # (3) edit a recipe whose category is hidden, single and plural: views.py:398-399.
-    single = client.put(API + "edit-processrecipe",
-                        data=json.dumps({"id": str(resource_rows["recipes"]["Child"].id),
-                                         "active": False}),
-                        content_type="application/json")
-    assert single.status_code == 200, body_of(single)[:160]
-    many = client.put(API + "edit-processrecipes",
-                      data=json.dumps([{"id": str(resource_rows["recipes"]["Root"].id),
-                                        "active": False},
-                                       str(categories["Root"].id)]),
-                      content_type="application/json")
-    assert many.status_code == 200, body_of(many)[:160]
-    assert [row["name"] for row in json.loads(body_of(many))] == ["rec-Root"]
+    # (2) qualify `Locked` with a tool: views.py:788-793.
+    refusal("add-qualification", "post",
+            {"category_id": str(categories["Locked"].id),
+             "object_id": str(resource_rows["tools"]["tool_one"].id)},
+            "No access to category selected for the qualification!")
 
-    # (4) edit the hidden `Root` category itself: views.py:219-220.
-    edited = client.put(API + "edit-processcategories",
-                        data=json.dumps([{"id": str(categories["Root"].id), "active": False}]),
-                        content_type="application/json")
-    assert edited.status_code == 200, body_of(edited)[:160]
-    assert "Root" not in body_of(edited), "the read filter still applies to the response"
+    # (3) edit a recipe whose category is hidden, single and plural: views.py:540-546, 509-511.
+    refusal("edit-processrecipe", "put",
+            {"id": str(recipes["Child"].id), "active": False},
+            "No access to category that the recipe belongs to!")
+    refusal("edit-processrecipes", "put",
+            [{"id": str(recipes["Root"].id), "active": False}, str(categories["Root"].id)],
+            "No access to category that the recipe belongs to!")
 
-    # (5) delete a recipe and a qualification on hidden categories: views.py:429-430, 683-684.
-    deleted_recipe = client.put(API + "delete-processrecipe",
-                                data=json.dumps(str(resource_rows["recipes"]["Root"].id)),
-                                content_type="application/json")
-    assert deleted_recipe.status_code == 200, body_of(deleted_recipe)[:160]
-    assert not ProcessRecipe.objects.filter(name="rec-Root").exists()
-    deleted_qual = client.post(API + "delete-qualification",
-                               data=json.dumps(str(resource_rows["qualifications"]["Child"].id)),
-                               content_type="application/json")
-    assert deleted_qual.status_code == 200, body_of(deleted_qual)[:160]
-    assert not ToolQualification.objects.filter(
-        category_id=categories["Child"]).exists()
+    # (4) edit the hidden `Root` category itself: views.py:357-361.
+    refusal("edit-processcategories", "put",
+            [{"id": str(categories["Root"].id), "active": False}],
+            "No access to one or more categories!")
 
-    # (6) delete the hidden `Locked` category outright: views.py:262-263 — a str compared to
-    # a set of UUIDs, so the guard is dead and `Locked` disappears.
-    deleted_category = client.put(API + "delete-processcategory",
-                                  data=json.dumps({"category_id": str(categories["Locked"].id)}),
-                                  content_type="application/json")
-    assert deleted_category.status_code == 200, body_of(deleted_category)[:160]
-    assert not ProcessCategory.objects.filter(name="Locked").exists()
+    # (5) delete a recipe and a qualification on hidden categories: views.py:571-577, 825-831.
+    refusal("delete-processrecipe", "put", str(recipes["Root"].id),
+            "No access to category that the recipe belongs to!")
+    refusal("delete-qualification", "post",
+            str(resource_rows["qualifications"]["Child"].id),
+            "No access to category that the qualification belongs to!")
+
+    # (6) delete the hidden `Locked` category outright: views.py:395-406 — a str compared to
+    # a set of UUIDs pre-fix, so the guard was dead and `Locked` disappeared.
+    refusal("delete-processcategory", "put", {"category_id": str(categories["Locked"].id)},
+            "No access to category selected for deletion!")
+
+    # Nothing was written: the tables still hold exactly the fixture rows.
+    assert ProcessCategory.objects.count() == 6, ProcessCategory.objects.values_list("name", flat=True)
+    assert ProcessRecipe.objects.count() == 3
+    assert ToolQualification.objects.count() == 4
+    assert ProcessCategory.objects.get(name="Root").active is True
+    assert not ProcessRecipe.objects.filter(name="on-locked").exists()
 
 
 # ----------------------------------------------------------------------------------
@@ -879,10 +890,15 @@ def test_a_restricted_controller_writes_through_its_own_category_filter(client_f
 
 
 @pytest.mark.django_db
-def test_the_restricted_category_scan_re_evaluates_its_queryset_and_walks_fks(
+def test_the_restricted_category_scan_costs_one_query_per_level_not_one_per_row(
         client_for, resource_users, resource_rows, django_assert_num_queries):
-    """`getRestrictedCategories` iterates the same queryset twice (views.py:147 and 162) and
-    then dereferences `instance.parent_id` per row (views.py:166) with no `select_related`."""
+    """Prompt 08 pinned the scan as `1 + 1 + 3 + 1 = 6` queries for the 6-row fixture tree
+    (the queryset iterated twice at `views.py:147`/`:162`, then one SELECT per FK hop at
+    `:166` with no `select_related`). That N+1 shape was part of defect C1's cost, and
+    prompt 09 §7 removed it: the shape of the tree is read with a single `.values()`
+    query and the parent is joined, so the budget is flat in the number of rows.
+    `tests/test_resources_access.py::test_the_query_budget_of_a_100_category_tree_...`
+    pins the flat budget for a 100-row tree (was 200, now the same 2)."""
     client = client_for(resource_users["user_a"])
     open_client = client_for(resource_users["user_open"])
 
@@ -890,9 +906,8 @@ def test_the_restricted_category_scan_re_evaluates_its_queryset_and_walks_fks(
         open_client.put(API + "get-processcategories", data=json.dumps(False),
                         content_type="application/json")
 
-    # The fixture tree: 6 rows, 3 of which have a parent -> 1 (loop 1) + 1 (loop 2, re-iterated
-    # by `.exclude(...)`) + 3 (one SELECT per FK hop) + 1 (the response queryset) = 6.
-    with django_assert_num_queries(6):
+    # 1 (the tree: id, parent, masks in one query) + 1 (the response queryset).
+    with django_assert_num_queries(2):
         client.put(API + "get-processcategories", data=json.dumps(False),
                    content_type="application/json")
 
@@ -901,15 +916,17 @@ def test_the_restricted_category_scan_re_evaluates_its_queryset_and_walks_fks(
 def test_qualification_object_type_costs_one_query_per_row(client_for, resource_users,
                                                           resource_rows, django_assert_num_queries):
     """`ToolQualification.object_type` is a property over a FK (`resources/models.py:59-61`),
-    so serialising N qualifications issues N extra SELECTs inside `resources/views.py:721`."""
+    so serialising N qualifications issues N extra SELECTs inside `resources/views.py:847`.
+    That N+1 is prompt 10's subject and is unchanged here; only the category scan's share
+    of the total drops (prompt 09 §7): `user_b` goes from the prompt-08 pin of 12 to 7
+    (5 response querysets + 1 scan + 1 remaining `object_type` hop)."""
     # An unrestricted session: 5 querysets (categories, recipes, qualifications, tools,
     # operators) + 4 rows of `object_type` = 9.
     with django_assert_num_queries(9):
         client_for(resource_users["user_open"]).get(API + "get-active-resources")
 
-    # `user_b` keeps 2 qualifications after the category filter but still pays the 5-row
-    # `getRestrictedCategories` walk (1 + 1 + 3 FK hops) -> 5 + 5 + 2 = 12.
-    with django_assert_num_queries(12):
+    # `user_b` keeps 1 qualification after the transitive category filter -> 5 + 1 + 1 = 7.
+    with django_assert_num_queries(7):
         client_for(resource_users["user_b"]).get(API + "get-active-resources")
 
 

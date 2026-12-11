@@ -40,12 +40,12 @@ Two consequences that are part of the contract:
 | `edit-sampletypes` | PUT | auth+staff | list of `{"id", <any writable field>}` (`partial=True`) | the whole table, `order_by('name')` | `id` key missing → HTML 500; unknown **uuid** → **404** `{"detail":"Not found."}` (`get_object_or_404`) |
 | `delete-sampletype` | PUT | auth+staff | `{"sampletype_id": "<uuid>"}` | the whole table minus the row | unknown id → **404** `{"detail":"Material type not found!"}` (`views.py:107`) |
 | `create-processcategory` | POST | auth+staff | `{"name","operator","tool","groups","dependency","time","chain","restrict_access","runsheet_access","parent_id"}` | the whole `ProcessCategory` table, `order_by('name')` | duplicate `name` → 500 repr'd error; new rows are top-level (`parent_id` null) |
-| `get-processcategories` | **PUT** | auth | JSON boolean (`active` filter) | every category, **minus** `getRestrictedCategories()` when the `res` claim is true | the cascade defect of §6 lives here (`views.py:142-174`) |
+| `get-processcategories` | **PUT** | auth | JSON boolean (`active` filter) | every category, **minus** `getRestrictedCategories()` when the `res` claim is true | C1's one-level cascade lived here (`views.py:142-174`); prompt 09 rewrote the mixin — the corrected contract is §6.1 |
 | `edit-processcategories` | PUT | auth+staff | list of `{"id", <field>}` | every category the session is allowed to see | the per-request access check at `views.py:219-220` never fires (§6) |
 | `delete-processcategory` | PUT | auth+staff | `{"category_id": "<uuid>"}` | the pre-delete `objects` queryset, re-evaluated lazily → the row is gone | `parent_id` is `on_delete=CASCADE`: one call deletes the **whole subtree**, their recipes and qualifications (`views.py:266`) |
 | `create-processrecipe` | POST | auth+staff | `{"selected_category": "<uuid>", "name", "protocol", "custom_settings", …}`; the key is renamed to `category_id` at `views.py:294` | **only that category's** recipes, `order_by('name')` | missing `selected_category` → HTML 500 (`KeyError` outside any `try:`) |
 | `get-processrecipes` | GET | auth | (no body) | **all active** recipes, `order_by('name')`, category-filtered | `views.py:317` |
-| `get-processrecipes` | POST | auth | `{"category_id": "<uuid>"}` | that category's recipes, **including inactive** ones | a hidden category returns the JSON list `[]`; the `Response({}, 200)` branch at `views.py:344-345` is unreachable (§6) |
+| `get-processrecipes` | POST | auth | `{"category_id": "<uuid>"}` | that category's recipes, **including inactive** ones | a hidden category answers the JSON list `[]`; the `return Response({}, 200)` branch (Phase 4a `views.py:344-345`) was unreachable because of C2's type mismatch, and prompt 09 **left it unreachable on purpose** — enabling it would answer the object `{}` instead of the list (`docs/api/resources.md` §6.1, decision D2) |
 | `edit-processrecipes` | PUT | auth+staff | `[ {"id", <field>}, …, "<category uuid>" ]` — the **last** element is the category (`views.py:361`) | that category's recipes | empty list → HTML 500 (`forms[-1]` → `IndexError`) |
 | `edit-processrecipe` | PUT | auth+staff | `{"id": "<int pk>", <field>}` | **bare 200**: empty body, **no `Content-Type` header** (`Response(status=…)` at `views.py:408`) | `ProcessRecipe.pk` is an **integer** `AutoField`, unlike the UUID pks of the other four models |
 | `delete-processrecipe` | PUT | auth+staff | a bare JSON string holding the integer id (`request.data` **is** the id, `views.py:422`) | bare 200 (empty body, no content type) | unknown id → **404** `{"detail":"Recipe not found!"}` |
@@ -144,15 +144,17 @@ Hanging off that tree: a recipe **and** a qualification on each of `Root`, `Chil
 `tool-two`) and one `object_type=1` operator (`oper-one`). `tool-two` is the object of the
 `Other` qualification, so deleting it exercises the `object_id` cascade.
 
-## 6. Access-control findings — for prompt 09, pinned not fixed
+## 6. Access-control findings — Phase 4a (prompt 08): measured, then fixed by prompt 09
 
-Measured with the fixture set above. The **visible** rows per session:
+Measured with the fixture set above. The **visible** rows per session **as Phase 4a
+shipped them** (`user_b`'s row is the C1 leak; prompt 09 corrected it — the fixed
+truth table is §6.1):
 
 | Session | `get-processcategories` (body `false`) | `get-active-resources` (categories, recipes, qualifications) |
 |---|---|---|
 | `user_open` (`res=false`) | `Child, Grandchild, Locked, Other, OtherChild, Root` | 6, 3, 4 |
 | `user_a` (`acc=0b001`) | `Child, Grandchild, Other, OtherChild, Root` | 5, 3, 4 |
-| `user_b` (`acc=0b010`) | `Grandchild, Other, OtherChild` | 3, 1, 2 |
+| `user_b` (`acc=0b010`) | `Grandchild, Other, OtherChild` — **`Grandchild` is the leak** | 3, 1, 2 |
 
 **C1 — the cascade reaches exactly one level.**
 `RestrictedCategoriesMixin.getRestrictedCategories` (`views.py:142-174`) builds
@@ -176,7 +178,8 @@ incompatible types:
 | `views.py:398-399`, `views.py:429-430` (`edit/delete-processrecipe`) | `instance.category_id` (a **`ProcessCategory` instance**: the FK attribute is `category_id`, its column `category_id_id`) `in` UUID set | always false |
 | `views.py:649-650`, `views.py:683-684` (`add/delete-qualification`) | the same two mismatches | always false |
 
-Consequence, pinned by `test_a_restricted_controller_writes_through_its_own_category_filter`:
+Consequence, pinned by `test_a_restricted_controller_writes_through_its_own_category_filter`
+(Phase 4a name — prompt 09 renamed it to `…_cannot_write_through_…` and inverted its assertions):
 a session holding `res=true, acc=0b010` and a staff claim can create a recipe and a
 qualification on `Locked`, edit and delete the recipe of `Root`, edit the hidden `Root`
 category itself, delete `Locked` outright, and delete the qualification of `Child` —
@@ -188,6 +191,60 @@ the hidden-category `POST get-processrecipes` still answers `[]`.
 inside `ProcessCategorySerializer`'s `fields = '__all__'` set, so
 `edit-processcategories` can lower a category's `restrict_access` or set
 `runsheet_access` to `0` (admitting every prefix) with no check of any kind.
+
+### 6.1 The corrected contract (prompt 09 / Phase 4b, `tests/test_resources_access.py`)
+
+The rule the mixin now implements, and the only one the tests assert: **a category is
+visible iff it and every one of its ancestors grant the session's mask**.
+
+| Session | `get-processcategories` (body `false`) | `get-active-resources` (categories, recipes, qualifications) |
+|---|---|---|
+| `user_open` (`res=false`) | `Child, Grandchild, Locked, Other, OtherChild, Root` | 6, 3, 4 |
+| `user_a` (`acc=0b001`) | `Child, Grandchild, Other, OtherChild, Root` | 5, 3, 4 |
+| `user_b` (`acc=0b010`) | `Other, OtherChild` | 2, 0, 1 |
+
+What changed, and where the decision lives:
+
+* **The cascade is transitive, at any depth, and marks the row it was asked about**
+  (`resources/views.py`, `RestrictedCategoriesMixin._category_excluded`). C1's second loop
+  recorded the *ancestor* it happened to test, so one level was all it reached.
+* **The returned set is pk *text*** (`category_id_text`), so the eight per-request
+  guards of C2 compare like for like: `str` from a request body, a `uuid`, or a
+  `ProcessCategory` instance read off an FK all normalise to the same key. All eight
+  now fire, and each refused write is HTTP 500 with `{"detail": "<the view's own message>"}`
+  — the envelope those routes already use for a prevented condition (Phase 4a §4) —
+  with **nothing written**.
+* **A filtered queryset no longer breaks the walk** (prompt 09 §4.1): the tree shape is read
+  with one `.values('id','parent_id_id',…)` query, and any ancestor missing from the
+  (possibly `active=True`-filtered) queryset is resolved from the database one level per
+  query, so an **inactive but restricting** parent still hides its children. An ancestor
+  that cannot be resolved at all is treated as restricted — **fail closed**.
+* **A cycle in the self-FK fails closed** (prompt 09 §3): `A → B → A` is legal for this
+  FK, and the old `while True:` loop spun forever on it. Both rows are hidden for every
+  session; the test wraps the call in a `SIGALRM` watchdog so a hang is a failure.
+* **The mask domain is declared and guarded**: `ACCESS_MASK_BITS = 32`, and a value
+  outside it — on either side of the comparison — is **never granted** and logs
+  `access_mask_out_of_domain` (`logger = logging.getLogger("azura.resources")`).
+  `PositiveIntegerField` can only store up to bit 30, but `payload['acc']` is a **claim**:
+  a 33-bit claim used to shift every bit position of the `'{:032b}'` comparison and silently
+  grant a category the session does not hold (`tests/test_resources_access.py::test_an_oversized_session_mask_cannot_shift_a_bit_position`). An unusable session mask hides the whole scope in the tests' fixture set — fail closed, decision D1.
+* **`get_prefix_list` (`resources/views.py:31-64`) validates before it maps**: bit 26 no
+  longer raises `IndexError` (C32's 500); it raises `ValueError` naming the bit and the
+  `A`–`Z` alphabet (`PREFIX_ALPHABET`).
+* **`runsheets/views.py:782` was the same leak through another door** — its guard compared
+  an FK instance to the excluded set, so a restricted controller could `add-step` from a
+  recipe of a hidden category and receive `process_category`, `tool`, `operator` and the
+  recipe's `protocol` text. Prompt 09 closed it with the one normalising call the other
+  guards use (`runsheets/views.py:20` already imported from `resources.views`); **prompt 13
+  owns the rest of that app**, so this is the single line touched outside `resources`,
+  flagged here for the operator.
+* **Contract decision D2, refused**: `POST get-processrecipes` for a hidden category still
+  answers the JSON list `[]`. Its guard now *resolves*, which makes the
+  `return Response({}, 200)` branch reachable — but turning a list into the object `{}`
+  is a response-shape change the frozen frontend was never asked for, so prompt 09 §5
+  stopped there and flagged it (`resources/views.py:487-493` carries the comment).
+* `Tool` rows still carry no category FK: `get-tools` / `get-operators` are never
+  category-filtered, and `get-active-resources` still returns all tools and operators.
 
 ## 7. Robustness findings — for prompt 10
 
@@ -210,9 +267,12 @@ inside `ProcessCategorySerializer`'s `fields = '__all__'` set, so
   `create-processrecipe` (`views.py:296-305`) and `add-qualification`
   (`views.py:652-657`) race their "does it already exist?" check against their own insert,
   and `ProcessRecipe.name` has no unique constraint to fall back on.
-* **`print()` in production code**: exactly one, `views.py:173`
-  (`print(excluded_categories | excluded_children)`) — it fires on **every** restricted-user
+* **`print()` in production code**: exactly one, `views.py:173` (Phase 4a)
+  (`print(excluded_categories | excluded_children)`) — it fired on **every** restricted-user
   read of `get-processcategories`, `get-processrecipes` and `get-active-resources`.
+  Removed by prompt 09 together with the rewritten mixin; `grep -rnE '^\s*print\('
+  --include='*.py' resources` now finds nothing, and
+  `test_no_print_survives_in_resources_views` keeps it that way.
 * **`custom_settings` is a `JSONField(blank=True, null=True)`** (`models.py:38`, comment
   "empty list does not work in angular"). Nothing in `resources` inspects it: the serializers
   use `fields = '__all__'`, so it is a passthrough and `null` round-trips freely through
@@ -232,15 +292,18 @@ Counts taken against the fixture set (6 categories, 3 recipes, 4 qualifications,
 | Session | Route | Queries | Breakdown |
 |---|---|---|---|
 | `user_open` | `get-processcategories` / `get-processrecipes` / `get-tools` | 1 | the response queryset only |
-| `user_a` or `user_b` | the same three | **6** | `getRestrictedCategories` iterates the same queryset **twice** (`views.py:147`, then again at `views.py:162`, where `.exclude(...)` has built a new queryset), and dereferences `instance.parent_id` per row (`views.py:166`) with no `select_related` → 3 extra SELECTs for the 3 child rows; plus the response queryset: 1 + 1 + 3 + 1 |
-| `user_open` | `get-active-resources` | **9** | five querysets (`views.py:701, 709, 716, 723, 726`) + one `SELECT` **per qualification row**, because `ToolQualification.object_type` is a property over a FK (`models.py:59-61`) read by the serializer at `views.py:721` |
-| `user_b` | `get-active-resources` | **12** | 5 + the 5-query category scan + 2 surviving qualification rows |
-| `user_a` | `get-active-resources` | **14** | 5 + 5 + 4 qualification rows |
+| `user_a` or `user_b` | the same three | **6** *(Phase 4a)* → **2** after prompt 09 | `getRestrictedCategories` iterated the same queryset **twice** (Phase 4a `views.py:147`, then again at `views.py:162`, where `.exclude(...)` has built a new queryset), and dereferenced `instance.parent_id` per row (`:166`) with no `select_related` → 3 extra SELECTs for the 3 child rows; plus the response queryset: 1 + 1 + 3 + 1. The rewritten mixin reads the tree shape in **one** `.values()` query and joins the parent (`select_related('parent_id')` on the response querysets), so the count is **1 scan + 1 response** |
+| `user_open` | `get-active-resources` | **9** | five querysets + one `SELECT` **per qualification row**, because `ToolQualification.object_type` is a property over a FK (`models.py:59-61`) read by the serializer — prompt 10's subject, unchanged here |
+| `user_b` | `get-active-resources` | **12** *(Phase 4a)* → **7** | 5 response querysets + 1 scan + the rows that survive the now-transitive category filter (1 qualification) |
+| `user_a` | `get-active-resources` | **14** *(Phase 4a)* → **10** | 5 + 1 + 4 qualification rows |
 
-Both costs grow with table size: the category scan is `2 + #rows_with_a_parent`, the
-qualification cost is exactly `#rows`. Prompt 10's fix is `select_related("parent_id")` plus a
-single Python-side pass in the mixin, and `select_related("object_id")` (or reading the
-already-loaded FK) for the qualification list.
+Both costs grew with table size in Phase 4a: the category scan was `2 + #rows_with_a_parent`
+— measured **11 queries for a 10-category tree and 200 for a 100-category tree** — and the
+qualification cost was exactly `#rows`. Prompt 09 made the scan flat: the same request costs
+**2 queries for 10 categories and 2 for 100**
+(`test_the_query_budget_of_a_100_category_tree_does_not_grow_with_the_rows`); the
+qualification-per-row cost is **prompt 10's**, together with `select_related("object_id")`
+for the qualification list.
 
 ## 9. Response key order (part of the frozen shape)
 
@@ -279,9 +342,10 @@ creates; `docs/previous-id.md` §3 records why it is never maintained.
 | cascade deletes | `test_deleting_a_category_cascades_through_the_tree`, `test_tool_writes_and_the_qualification_cascade` |
 | off-by-one equipment caps | `test_the_equipment_cap_is_off_by_one`, `test_the_operator_cap_uses_a_different_message` |
 | §4 error envelopes | `test_a_request_with_no_body_at_all` (`NO_BODY_ROWS`, 25 rows) |
-| §6 visibility matrix | `test_category_visibility_of_the_three_users`, `test_hiding_a_category_hides_its_recipes_and_qualifications` |
-| §6 dead per-request guards | `test_a_restricted_controller_writes_through_its_own_category_filter` |
-| §8 query counts | `test_the_restricted_category_scan_re_evaluates_its_queryset_and_walks_fks`, `test_qualification_object_type_costs_one_query_per_row` |
+| §6 visibility matrix | `test_category_visibility_of_the_three_users`, `test_hiding_a_category_hides_its_recipes_and_qualifications` — both **re-pinned by prompt 09** to the transitive rule (see §6.1); the leak they used to freeze is reproduced in `tests/test_resources_access.py` |
+| §6 dead per-request guards | `test_a_restricted_controller_cannot_write_through_its_own_category_filter` (Phase 4a it was `…writes_through_…` and pinned the eight writes as accepted; prompt 09 re-pinned them as 500 refusals that write nothing) |
+| §8 query counts | `test_the_restricted_category_scan_costs_one_query_per_level_not_one_per_row` (was `…re_evaluates_its_queryset_and_walks_fks`, pinned 6; prompt 09 re-pinned it to 2), `test_qualification_object_type_costs_one_query_per_row` (9 unchanged; `user_b` re-pinned 12 → 7) |
+| §6.1 the corrected contract | `tests/test_resources_access.py` — 32 tests: the leak, the truth table, arbitrary-depth cascade, cycle watchdog, mask-domain guards, `get_prefix_list` overflow, the eight write refusals, the `runsheets` `add-step` door, the flat query budget, no `print()` |
 | backup routes refuse anonymous, ordinary and staff alike | `test_backup_routes_refuse_user_and_staff_alike` |
 | `spr` claim, backup read routes | `test_a_superuser_claim_reaches_the_backup_views` |
 
