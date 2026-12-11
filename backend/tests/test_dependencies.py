@@ -48,6 +48,12 @@ IMPORT_TO_DISTRIBUTION = {
     "rest_framework": "djangorestframework",
     "jwt": "pyjwt",
     "corsheaders": "django-cors-headers",
+    # prompts/07 §1: `shared/utils.py` now imports Pillow directly, to read image
+    # magic bytes for `files/profile_pictures/<str:path>`. Until this phase Pillow
+    # was invisible to an import sweep (B10: it entered only through
+    # `models.ImageField`), while the distribution declared in requirements.txt is
+    # `Pillow`, not `PIL`.
+    "PIL": "Pillow",
 }
 
 
@@ -350,7 +356,10 @@ def test_database_engine_driver_is_declared():
 def test_imagefield_use_declares_pillow():
     """`models.ImageField` needs Pillow at runtime (Django's forms.ImageField
     does `from PIL import Image`, and DRF defers image validation to it) even though
-    no module imports PIL. Guard added after the Phase 0 audit found the omission."""
+    v1.34 imports PIL nowhere. Guard added after the Phase 0 audit found the omission.
+    Since prompts/07 §1 `shared/utils.py` does import it directly, to read image
+    magic bytes for `files/profile_pictures/<str:path>` — which is why the mapping
+    table above carries `"PIL": "Pillow"`."""
     uses = []
     for path, tree in _first_party_trees():
         for node in ast.walk(tree):

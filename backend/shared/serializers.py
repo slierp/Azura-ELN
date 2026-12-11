@@ -4,12 +4,16 @@ from rest_framework.exceptions import APIException
 from .models import User, Globals, Message, BackupInternal, BackupExternal, BackupEventLog
 from django.db.models.functions import Lower
 
+from django.core.files.uploadedfile import InMemoryUploadedFile
+from io import BytesIO
+
 from django.core.mail import EmailMessage
 from django.db import transaction
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from .utils import email_token_generator, logger, token_generator
+from .utils import profile_picture_upload_name, reencode_profile_picture
 
 from django.conf import settings
 
@@ -226,17 +230,62 @@ class ProfilePictureSerializer(serializers.ModelSerializer[User]):
         fields = ['profile_picture']
 
   def validate_profile_picture(self,value):
+    """The three things an upload must not be trusted for (prompts/07 §2).
 
-    if value.size > 64 * 1024:
-        raise serializers.ValidationError("File size is too large! Max 64 kb!")
+    Measured before this phase (prompts/07 §2.1), the method was the whole
+    enforcement: `if value.size > 64 * 1024`, then a name rebuilt from the email
+    plus **the client's own extension** (`value.name.rsplit('.', maxsplit=1)[1]`).
+    DRF's `ImageField` check - whose extension list is Pillow's *registered format*
+    list - was therefore the only thing between a client and `MEDIA_ROOT`, and it
+    admits `tif, tiff, ps, eps, avif, blp, cur, dds, fits, ...`. Measured
+    2026-12-10: `x.ps`, `x.eps` and `x.tif` uploads were accepted and written; a
+    PNG with an appended `<html>` payload was stored verbatim (113 bytes, tail
+    intact); a JPEG was stored byte-for-byte (699 bytes) with its EXIF intact
+    (tag `0x0131 = 'Azura-ELN camera'`); only SVG, HTML and an extension-less
+    upload were refused, and that was DRF, not this code.
 
-    # replace filename for user email, but keep same extension
-    #print(self.__dict__)
-    #print(value.__dict__)
-    filename = str(self.instance).replace('@','-at-')
-    value.name = filename + '.' + value.name.rsplit('.', maxsplit=1)[1]
+    What is enforced now, in this order:
 
-    return value
+    1. `settings.PROFILE_PICTURE_MAX_UPLOAD_BYTES` (default 64 kb, the value the
+       serializer has always used, with the frozen error wording kept, because
+       `edit-profile-picture` answers those errors as `500 str(str(serializer.errors))`
+       and the frontend parses that string);
+    2. `reencode_profile_picture` - Pillow magic-byte sniff, the §1 format allow-list,
+       a pixel budget, a full decode and a re-encode with `info` cleared, so the
+       bytes that get written cannot be a polyglot, cannot carry EXIF/GPS and
+       cannot be a PostScript document;
+    3. `profile_picture_upload_name` - the stored name comes from the row plus the
+       extension of the *sniffed* format. The client filename never reaches a path,
+       and the email is scrubbed on top of it.
+
+    A string body value (`{"profile_picture": "backups/int_bu_users.json"}`) is still
+    refused by DRF before this validator runs - measured, and it is the reason no
+    upload path can read a file out of storage by name; the only file read in `shared`
+    is `FieldFile.open()` on the row's own name.
+    """
+    if getattr(value, "size", None) is None or not hasattr(value, "read"):
+        raise serializers.ValidationError("The submitted data was not a file!")
+
+    if value.size > settings.PROFILE_PICTURE_MAX_UPLOAD_BYTES:
+        raise serializers.ValidationError(
+            "File size is too large! Max %s kb!"
+            % (settings.PROFILE_PICTURE_MAX_UPLOAD_BYTES // 1024))
+
+    value.seek(0)
+    payload = value.read(settings.PROFILE_PICTURE_MAX_UPLOAD_BYTES + 1)
+    value.seek(0)
+
+    reencoded = reencode_profile_picture(payload)
+    if reencoded is None:
+        raise serializers.ValidationError(
+            "Only a BMP, GIF, JPEG, PNG or WEBP picture can be uploaded!")
+
+    data, extension, content_type = reencoded
+    return InMemoryUploadedFile(
+        BytesIO(data), None,
+        profile_picture_upload_name(self.instance, extension),
+        content_type, len(data), None)
+
 
 class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
   last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M") 

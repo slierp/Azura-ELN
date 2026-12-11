@@ -53,6 +53,29 @@ BACKUP_ENCRYPTION_KEY = 0
 # checked that the frontend tolerates the extra key. env: AZURA_BACKUP_STATUS_INCLUDES_STATE
 # BACKUP_STATUS_INCLUDES_STATE = False
 
+# prompts/07 §1: what files/profile_pictures/<str:path> may serve. MAX_SERVE_BYTES is a
+# hard byte cap on the served file (keep it above the 64 kb the upload serializer accepts
+# or existing pictures stop displaying); CACHE_MAX_AGE is the `Cache-Control: private,
+# max-age=…` lifetime. env: AZURA_PROFILE_PICTURE_MAX_SERVE_BYTES /
+# AZURA_PROFILE_PICTURE_CACHE_MAX_AGE
+# PROFILE_PICTURE_MAX_SERVE_BYTES = 1024 * 1024
+# PROFILE_PICTURE_CACHE_MAX_AGE = 3600
+
+# prompts/07 §2: the upload side of the same file. MAX_UPLOAD_BYTES is what
+# `PUT edit-profile-picture` accepts (64 kb is the value the serializer has always
+# enforced; the picture is re-encoded with Pillow before it is written, so what lands
+# in MEDIA_ROOT is never bigger than this either). MAX_IMAGE_PIXELS is the decode budget
+# of that re-encode: a small file can expand into a huge bitmap. The two request-body
+# ceilings below were never set in this project (Django's 2 621 440 default governed),
+# which is why they are named here. env: AZURA_FILE_UPLOAD_MAX_MEMORY_SIZE /
+# AZURA_DATA_UPLOAD_MAX_MEMORY_SIZE / AZURA_PROFILE_PICTURE_MAX_UPLOAD_BYTES /
+# AZURA_PROFILE_PICTURE_MAX_IMAGE_PIXELS
+# FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+# DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+# PROFILE_PICTURE_MAX_UPLOAD_BYTES = 64 * 1024
+# PROFILE_PICTURE_MAX_IMAGE_PIXELS = 4 * 1000 * 1000
+
+
 # Development database. The dev server for this project is 192.168.2.25:5432
 # (PostgreSQL 18.6) - see prompts/00-CONTEXT.md §2/§9; `localhostdb` exists there with
 # no migrations applied. env: AZURA_DB_NAME / _USER / _PASSWORD / _HOST / _PORT / _ENGINE

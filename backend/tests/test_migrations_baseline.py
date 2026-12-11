@@ -115,7 +115,15 @@ def baseline():
     user = add(User.objects.create_user(
         email="baseline@example.com", name="base", username="baseline", password="x"
     ))
-    add(Globals.objects.create())
+    # Phase 3d (prompt 07 §4) seeds this singleton at pk=1 inside
+    # `shared/migrations/0002_globals_singleton.py`, so in every migrated database
+    # (this fixture runs after `migrate`) the row already exists and a second
+    # `create()` collides with it: measured `UniqueViolation … shared_globals_pkey
+    # Key (id)=(1) already exists`. The baseline therefore claims the row the
+    # migration created — which also proves the seeding really is applied at
+    # `migrate` time, and the app's own idiom is `pk=1`, so that is the row the
+    # application code reads (`Globals.objects.get(pk=1)`).
+    add(Globals.objects.get(pk=1))
     add(Message.objects.create(from_user="base", to_user_id=user, message="baseline row"))
     add(SharedInternal.objects.create())
     add(SharedExternal.objects.create())

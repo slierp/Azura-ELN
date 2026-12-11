@@ -582,3 +582,326 @@ outlive the phase:
   what rotation does *not* fix). `docs/backup-duplication.md` keeps its survey numbers as provenance with a
   status note that prompt 06 has been carried out.
 
+### 2026-12-10 — Phase 3d, task 1 only (prompt 07 §1): the profile-picture read is contained
+
+**Scope of this entry: `prompts/07-sub-shared-files.md` §1 (Task 1).** §2-§5 of that prompt
+(upload hardening, serializer field exposure, `Globals`, `MessageView`) are **not** done here.
+`tests/test_shared_files.py` was created for §1 and is where §2-§5 will extend it.
+
+- **The route does authenticate**, and the report's first line is that fact, not the traversal:
+  `GetProfilePictureView.get` opens with `check_authentication(request)` in a `try:` whose handler
+  returns `authentication_failed(request)` (401 + the frozen body + cookie wipe). What it lacked
+  was containment, not authentication.
+- **The ledger's S15 claim needed measuring, and the measurement changed the fix.** With
+  `files/profile_pictures/<str:path>` the supplied value is one segment, so: `%2e%2e` **does**
+  arrive decoded as `..` and reaches `os.path.join` (v1.34 answered **500 HTML**, an uncaught
+  `IsADirectoryError`), while every `%2f` spelling decodes **before the URL match** and was refused
+  by the matcher (`404`), never by the view. The escape that actually disclosed data was
+  **one segment naming a symlink**: `profile_pictures/link.png -> ../backups/int_bu_users.json`
+  answered **200 with the internal user backup in the body**. The containment check is written to
+  be independent of which of those facts is true on a given host: `realpath` +
+  `os.path.commonpath`, NUL/absolute/drive/UNC/separator rejected outright, plus a type sniff and a
+  byte cap.
+- **One refusal shape.** Every rejection — traversal, NUL, missing, non-image, oversized — is the
+  same `404 {"detail":"Not found."}`; the reason goes to the `azura` logger and never to the body,
+  which is what makes "must not disclose whether a file exists outside the base" testable
+  (`test_no_refusal_shape_reveals_what_exists_outside_the_base`). Consequence recorded in
+  `docs/api/shared.md` §3/§8/§9: the route's authenticated **500 HTML on a missing file**, which §8
+  had pinned as frozen behaviour, is now 404 — the 350 anonymous cells of §5 are unaffected
+  (all 10 `files/profile_pictures/x.png` rows still pass: 401 for GET, 405 for the other verbs).
+- **Content type from the bytes.** `FileResponse(open(...))` had taken the type from the filename
+  and answered `image/png` for an SVG; Pillow's header read now gates the response to
+  BMP/GIF/JPEG/PNG/WEBP, and the response carries `Content-Disposition: inline` with a sanitised
+  name, `X-Content-Type-Options: nosniff` and `Cache-Control: private, max-age=…`. A polyglot
+  PNG-with-HTML is served as `image/png` (measured, pinned) rather than refused: the header *is*
+  PNG and no browser will execute it under that type with `nosniff` set.
+- **Two new settings, documented like every other knob**: `PROFILE_PICTURE_MAX_SERVE_BYTES`
+  (1 MiB default; the upload path only ever accepts 64 kb) and `PROFILE_PICTURE_CACHE_MAX_AGE`
+  (3600), each with an `AZURA_*` environment name added to `ENV_VAR_DOC` in `tests/test_settings.py`
+  and to `backend/settings_local.example.py` — the drift guard in `test_env_var_documentation_does_not_drift`
+  fails otherwise. `shared/utils.py` now imports Pillow at module scope (it previously entered only
+  through `models.ImageField`, invisible to an import sweep), so `tests/test_dependencies.py` gained one
+  mapping entry, `"PIL": "Pillow"` in `IMPORT_TO_DISTRIBUTION` — the table's documented extension point
+  for import-name ≠ distribution-name; without it both dependency guards reported PIL as undeclared.
+- **§1.5 is recorded as a proposal.** The route stays mounted and GET-only; per-user ownership
+  enforcement is *impossible* without a contract change because `get-active-profiles` hands
+  every active user's `profile_picture` URL to any authenticated user, so the enforcement made
+  real is containment + type + size. Static `MEDIA_URL` serving and signed URLs are written up in
+  `docs/api/shared.md` §9 for the frontend/deploy owner to decide.
+- **Gate numbers.** `manage.py check` 0 issues; `makemigrations --check --dry-run` clean (no model
+  touched); `ruff check shared/tools.py shared/utils.py tests/` → **8 findings before, 8 after**
+  (the bare-except `B904`s in `shared/tools.py` and `shared/utils.py` are untouched prompt-03 frozen
+  shapes), and `ruff check tests/test_shared_files.py` is clean; `pytest tests/test_shared_files.py` →
+  **19 passed**; against v1.34 the same file gives **10 failed, 9 passed** (`git stash -u` of the fix,
+  run, `git stash pop`) — the failures include the symlink 200, the SVG 200, `image/jpeg` for a PNG,
+  the missing `Cache-Control`, the oversized file, and the `os.path.join` grep guard. Whole suite →
+  **521 passed, 1 failed** (baseline at v1.34 was 502 + 1): that one failure is **pre-existing at
+  HEAD**, not from this work — `test_settings.py::test_legacy_secret_literals_are_not_in_tracked_source`
+  trips on the literal `670019062215440` used as a fixture inside `tests/test_backup.py` (prompt 06's
+  own key-rotation test). One-line remedy for whoever owns it: reuse `test_settings.LEGACY_BACKUP_ENCRYPTION_KEY`
+  instead of the literal, or scope the scan to exclude that fixture — **not done here**, it is
+  prompt 06's file and rule 2 of `prompts/README.md` forbids borrowing another prompt's scope.
+  **(Superseded: repaired in the entry below, on the user's request, and by a different remedy than
+  the two proposed here — read that entry, not this sentence.)**
+- **Dev-server trap, twice in this session.** The suite owns one scratch database
+  (`azura_scratch_test`, pinned by `tests/conftest.py`), so **two pytest sessions must never run
+  concurrently** — the second one's `CREATE DATABASE` loses the race and every test in it errors at
+  setup with `psycopg.errors.UniqueViolation … Key (datname)=(azura_scratch_test) already exists`,
+  which looks like a code regression and is not. Run the whole suite alone. (`tests/conftest.py` is
+  what keeps the blast radius small: its `pytest_configure` pins `azura_scratch_test` and refuses an
+  `AZURA_TEST_DB_NAME` that names a database holding real data — `localhostdb`, `azura_scratch`,
+  `azura_prodcopy`.)
+
+### 2026-12-10 — prompt 02's secret-literal guard repaired, so the suite is now fully green
+
+Asked for directly by the user, after the Phase 3d entry above recorded the failure as pre-existing.
+Rule 2 of `prompts/README.md` forbids borrowing another prompt's scope *unasked*; a guard the owner
+reports as failing is a repair, not a detour — and it is one file, `tests/test_backup.py`.
+
+**Suite state after this entry: 522 passed, 0 failed** (it was 521 + 1, and 502 + 1 at v1.34).
+
+- **Measured first.** The retired backup key is a **50-bit** integer, and
+  `base64.b64encode(k.to_bytes(32, "big"))` coincides with `urlsafe_b64encode` for it — that is
+  exactly the claim `tests/test_backup.py::test_a_full_32_byte_key_still_produces_a_usable_fernet_key`
+  pins (§1.3 trap 1: a *full* 32-byte rotated key is where the two alphabets can diverge and where
+  `Fernet()` used to raise).
+- **The remedy is deletion of the dependency, not an exemption and not a second copy.** Both sites
+  (`historical` in the encoding test, `v1` in
+  `test_an_archive_written_with_a_previous_key_version_still_decrypts`) needed the **shape** of a
+  retired key, never its digits: the rotation test only needs "a key other than the current one",
+  and the encoding test only needs a value whose base64 carries no 62/63 group. Both now use
+  `int.from_bytes(b"\x2a" * 6, "big")` — 46 bits, measured free of `+` and `/` because its 6-bit
+  groups can only be 10 and 42 — next to the existing full 32-byte `b"\x11" * 32` value.
+- **Why not the `from test_settings import LEGACY_BACKUP_ENCRYPTION_KEY` remedy proposed above**: no
+  test module in this repo imports another (`tests/` has no `__init__.py`), so it would either
+  instantiate `test_settings.py` a second time under a second module name or lean on pytest's own
+  `sys.path` insertion; and it would leave a *second* copy of the retired secret in tracked source,
+  which is the thing the guard exists to keep out. Exempting the file was rejected for the same
+  reason in the opposite direction: the guard's docstring in `tests/test_settings.py` says the base64
+  table is there because "a guard that carries the plaintext of what it hunts for would add a fresh
+  tracked copy of all five secrets to the very commit whose job is to remove them".
+- **Net effect on the tree: the digits appear in zero tracked `.py` files** (`git grep 670019062215440
+  -- '*.py'` is empty). They stay where they are supposed to be: `backend/settings_local.py`
+  (git-ignored, the live value), `prompts/` (excluded by `SECRET_SCAN_SKIP_DIRS` — it is the record of
+  what was carried across) and `docs/backup-rotation.md` (not a scanned suffix).
+- **Nothing about the real key got weaker.** `tests/test_settings.py::test_backup_encryption_key_is_never_rotated_by_accident`
+  still reads it out of `backend/settings_local.py` and returns early on a fresh clone (the convention
+  that file's own docstring states), and the §1.3 test now re-runs the coincidence claim against
+  `settings.BACKUP_ENCRYPTION_KEY` when a v1-shaped key is configured: `if 0 < retired < 2 ** 64`.
+  `backend/settings/base.py` defaults that setting to `0`, so a fresh clone skips it exactly like the
+  settings guard does — and on this machine (settings_local present) it runs and passes, measured.
+- **Gates for this repair:** the two §1.3 tests + all of `tests/test_settings.py` → **38 passed**;
+  `ruff check tests/test_backup.py` → clean; `git grep` for the literal over tracked `.py` → empty;
+  whole suite → **522 passed, 0 failed**. Still not committed.
+
+
+
+### 2026-12-10 — Phase 3d §2 (prompts/07-sub-shared-files.md §2): the profile-picture **upload**
+
+Same file as §1, same route family, opposite direction: `PUT edit-profile-picture`
+decides what lands in `MEDIA_ROOT`. Nothing about the frozen contract moved — path,
+verb, `{}` body, `401`, `405`, and the `500 str(str(serializer.errors))` error family
+(`docs/api/shared.md` §3 row 15, §6 row 207 now upgraded from *not measured* to
+*measured*; the write side is written up in `docs/api/shared.md` §10).
+
+**Suite state after this entry: 545 passed, 0 failed** (522 before it; §1's file went
+from 19 to 42 cells).
+
+- **Measured first, on a correctly encoded multipart body** (see the trap below, which is
+  why this route had never been exercised): `x.ps` (PostScript), `x.eps` (EPS carrying
+  `(/evil-run { (exec) 12 eval } def)`) and `x.tif` were **accepted and written** into
+  `profile_pictures/` — DRF's `ImageField` extension list is Pillow's *registered format*
+  list, so `tif tiff ps eps avif blp bufr cur pcx dds fits …` are all admitted, and the
+  serializer then used the client's own extension verbatim (`value.name.rsplit('.', 1)[1]`).
+  A PNG with an appended `<html>` tail was stored **verbatim** (113 bytes, `<html` still
+  inside); a JPEG with EXIF was stored **byte for byte** (699 in, 699 out) with tag
+  `0x0131 = 'Azura-ELN camera'` readable back — i.e. the file §1's route serves to any
+  authenticated user. `evil.svg`, `page.html` and `noext` *were* refused, by DRF.
+  `FILE_UPLOAD_MAX_MEMORY_SIZE` / `DATA_UPLOAD_MAX_MEMORY_SIZE` appear in **zero**
+  settings modules, so Django's 2 621 440 default governed every body.
+- **The name source was the email, and `EmailField` allows a quoted local part with
+  slashes in it**: the email `"../backups/x"@example.com` made the serializer build a
+  name starting with a path into `backups`, and Django's storage collapsed it to
+  `profile_pictures/x-at-example.com.png` — contained by accident, unguessable by design.
+  4 of the 5 hostile emails in the new test happened to collapse to safe names at HEAD;
+  only `..@evil".example.com` failed. The new name helper is provably safe instead.
+- **The write side now does, in this order**: byte cap from
+  `settings.PROFILE_PICTURE_MAX_UPLOAD_BYTES` (64 kb, frozen wording kept) → Pillow magic-byte
+  sniff against `PROFILE_PICTURE_UPLOAD_EXTENSIONS` (the same five formats §1 serves) →
+  pixel budget `PROFILE_PICTURE_MAX_IMAGE_PIXELS` (a solid 4000×4000 PNG is 24 354 bytes
+  on disk and 16 Mb of pixels; Pillow only *warns* below 22 369 621) → full `load()` +
+  re-`save()` with `image.info.clear()`, which is what drops the polyglot tail and the
+  EXIF/GPS → the stored name from `profile_picture_upload_name()`, scrubbed to
+  `[A-Za-z0-9._-]` → and `finalize_profile_picture_write()` retiring the replaced file
+  **after** the new one is on disk. `EditProfilePictureView` deleted the old picture
+  *before* `serializer.save()` — the delete-before-save class prompts/06 §3.1 fixed for
+  backups; reversing it forced the promotion helper, because with the old file still
+  in place Django's `get_available_name` invents `boss-at-example_jUY28BD.com.png`
+  (measured), which would churn the frontend's picture URL on every upload.
+- **One extra hardening the prompt's ordering bullet implies**: an `OSError` from the
+  storage layer used to escape DRF's dispatch (`Internal Server Error`, HTML body,
+  traceback in a DEBUG deployment). It is now caught in the view, answered with the
+  route's own envelope `500 {"detail":"The picture could not be saved!"}` and logged;
+  the previous file, its bytes and the column pointing at it are measured intact, and
+  §1's read route still serves them afterwards.
+- **`DATA_UPLOAD_MAX_MEMORY_SIZE` was lowered to 2 Mb** (Django default 2 621 440). Every
+  test still passes; the number is documented in `backend/settings_local.example.py` with
+  its `AZURA_*` name, alongside `AZURA_PROFILE_PICTURE_MAX_UPLOAD_BYTES` /
+  `AZURA_PROFILE_PICTURE_MAX_IMAGE_PIXELS` / `AZURA_FILE_UPLOAD_MAX_MEMORY_SIZE` /
+  `AZURA_DATA_UPLOAD_MAX_MEMORY_SIZE` in `tests/test_settings.py::ENV_VAR_DOC` — the drift
+  guard `test_env_var_documentation_does_not_drift` fails if either list is short.
+
+- **The test trap that kept this route untested**: for a **PUT**,
+  `Client.put(route, data={"profile_picture": <file>}, content_type=MULTIPART_CONTENT)`
+  parses the body and delivers **no file** — Django only builds `POST`/`FILES` for
+  `POST` (`HttpRequest._load_post_and_files` returns empty dicts for other verbs), and
+  Django's `encode()` identity-checks the `_encode` sentinel, so the dict is
+  *stringified* into the body. Measured: 67-byte body, `request.data == {}`, HTTP
+  **200**, nothing written — a test written that way passes vacuously. `tests/` had this
+  exact bug in its own throwaway probe and it took three runs to see it. Every §10 upload
+  is `encode_multipart(BOUNDARY, {...})` handed over as bytes (219 bytes for the same
+  picture, and the file then arrives as an `InMemoryUploadedFile`). The same reason
+  `content_type="application/json"` + a JSON body is a *valid* way to test the non-file
+  refusal path.
+- **`@pytest.mark.django_db(transaction=True)` for the failing-write test**, because its
+  subject is a rolled-back write: the plain `django_db` block keeps an aborted test-level
+  transaction open and Django then refuses the follow-up query with
+  `TransactionManagementError` — the harness, not the app. Worth remembering for any
+  future test that provokes a storage or database failure.
+- **Pillow gotcha in the tests**: `Image.open(bytes_like)` treats a `bytes` value as a
+  *filename* (`is_path()`), which raised `ValueError: embedded null byte` on picture
+  bytes; everything opened from memory is wrapped in `io.BytesIO`.
+- **Gates.** `manage.py check` 0 issues; `makemigrations --check --dry-run` → *No changes
+  detected* (no model touched: `profile_picture` stays
+  `ImageField(blank=True, null=True, upload_to='profile_pictures')`);
+  `ruff check` over `shared/tools.py shared/serializers.py shared/utils.py
+  tests/test_shared_files.py tests/test_settings.py backend/settings/base.py` → **2 findings,
+  both pre-existing** in `shared/serializers.py` (F401 unused `Lower`, F811 duplicate
+  `urlsafe_base64_encode`; measured 2 at HEAD too, none introduced);
+  `pytest tests/test_shared_files.py` → **42 passed**; whole suite → **545 passed**.
+- **Before/after evidence** (`git stash push` of the production files only, so the new
+  test file stayed put, run, `git stash pop`): `tests/test_shared_files.py` at the pre-§2
+  state → **24 failed, 18 passed**, and the failures are exactly the findings above —
+  all four `x.ps / x.eps / x.tif / x.TIF` cells, the size-cap/settings cell, EXIF +
+  polyglot, the re-upload churn cell, the hostile-email cell that was not saved by luck,
+  the client-filename cell, the failing-write cell, both grep guards, the helper allow-list
+  and the settings-invariant cell. (§1's own 10 cells fail in the same run because that
+  stash also reverted §1's read hardening; the whole §1 file is green after the pop.)
+- **Not done, and recorded as proposals** (`docs/api/shared.md` §10): `413`/`415` for
+  oversized/non-picture uploads (this route's frozen error family is the 500 envelope
+  whose text the frontend parses); refusing a polyglot outright rather than sanitising it
+  (JPEGs legitimately carry trailing bytes, so the check would reject real pictures);
+  turning the silent `PUT {}` no-op 200 into a 400; and an opaque stored name
+  (`profile_pictures/<user-id>.png`) that would decouple the URL from the email. Rule 2
+  of `prompts/README.md`: proposals here, implementation belongs to the owner of the
+  contract.
+
+
+### 2026-12-10 — Prompt 07 §3–§5: field exposure (verify-only), the `Globals` row, `MessageView`
+
+Closes prompts/07 §3, §4, §5 on top of §1–§2. `tests/test_shared_files.py` is one file for all
+of prompt 07 and now holds **71 cells** (19 §1 + 23 §2 + 29 new); the §1 and §2 cells stayed green
+throughout.
+
+- **§3 was a verify task, and the prompt's premise did not survive it.** `fields = "__all__"` on
+  five `User` serializers is real, and `UserBackupSerializer` really does carry `otp_base32` and
+  `password` with no `extra_kwargs` — so the claim is **literally true and diagnostically wrong**:
+  an AST scan of all four apps finds that class instantiated only in `shared/backup.py` and
+  `shared/services.py`, never behind a route, so no client ever receives those fields; making them
+  `write_only` would break the 2FA restore path, because the backup payload is the *only* channel
+  for the seeds. The danger there is prompt 06's (where the key and the dump sit), not this one.
+  Per-route serializer field table + verdict in `docs/api/shared.md` §13; pinned by the 9 §3 cells
+  (`test_the_route_that_returns_every_user_returns_no_secret`,
+  `test_the_two_public_profile_routes_expose_the_frozen_five_and_nine`,
+  `test_edit_profile_success_body_is_the_same_14_keys`,
+  `test_no_put_body_can_write_a_secret_through_edit_profile`,
+  `test_the_message_list_carries_the_recipient_uuid_and_nothing_more`, two `Meta`-literal backup cells
+  read out of the source with `ast`, and the route sweep
+  `test_no_message_or_profile_route_returns_a_user_secret`). Consequence for §7's gate: **"the
+  field-exposure tests must fail against the original code" does not apply to §3** — 8 of the 9 §3
+  cells pass at HEAD, because there was nothing to fix there.
+- **§4 — created the row instead of relaxing the read.** New file
+  `shared/migrations/0002_globals_singleton.py` (46 lines, `RunPython` only, no `AlterField`:
+  `makemigrations --check --dry-run` still says *No changes detected*) inserts `Globals(pk=1)`;
+  its reverse deletes nothing, so rolling `shared` back to `0001` cannot eat a live configuration row
+  — `test_the_seed_is_a_data_migration_whose_reverse_deletes_nothing` pins both halves by reading the
+  migration module.
+  - **Refused** the prompt's "call `ensure_globals_row()` at every read site". Every existing read
+    site is a *measured contract answer* — the `Europe/Amsterdam` fallback, the fail-closed 2FA
+    behaviour and the empty-body 200 on `get-globals` are what the frontend sees today, and silently
+    creating a row would change all three at once. `get_globals()` keeps raising; `ensure_globals_row()`
+    exists for explicit repair callers only, and
+    `test_no_handler_on_the_read_path_silently_creates_the_row` (AST over the four apps) fails the
+    moment a handler starts calling it.
+  - **Trap for the next session:** that `RunPython` means `Globals.objects.create()` now raises
+    `UniqueViolation` everywhere. Every fixture and management command must use `get_or_create` /
+    `get(pk=1)`; this is why `tests/test_migrations_baseline.py`'s `baseline` fixture changed from
+    `Globals.objects.create()` to `Globals.objects.get(pk=1)` — it was creating a second row *because*
+    it had to work before the seed existed.
+  - **`fileserver_path` premise disproven**: there is no attribute *read* of it anywhere in the four
+    apps — the value is a display string the API round-trips verbatim
+    (`test_fileserver_path_travels_verbatim_from_the_body_to_every_authenticated_user`), and
+    `test_nothing_in_the_tree_consumes_fileserver_path_yet` fails if future code wires it into a path
+    operation before a decision has been written down. The 6 parametrised cells pin `?spr=1` as the only
+    gate on each writable field, and
+    `test_write_only_means_response_side_the_feed_credential_is_still_writable` pins that `write_only`
+    here means *response-side only*: `ical_password` stays writable over the same PUT, which is why
+    `docs/api/shared.md` §13's verdict is about the response, not the field.
+
+- **§5 — `MessageView` is one class on three routes** (`shared/urls.py:28-30`: `send-message`,
+  `get-messages`, `delete-message`) that implements `post` (send), `get` (list) and `put` (delete).
+  Measured authenticated: **all nine route×verb cells are live** — only `DELETE` and `PATCH` are 405 —
+  so **6 of the 9 run the wrong job** (`POST delete-message` *sends*, `GET send-message` *lists*, …):
+  the verb, not the path, decides. "Restrict the verb" from the prompt is therefore not available; the
+  matrix is pinned by `test_the_three_message_routes_are_the_same_class_and_only_two_verbs_are_405`
+  and recorded as a proposal in `docs/api/shared.md` §11, not implemented — that is a contract change.
+  The three real findings, each pinned: **read** is scoped
+  (`to_user_id__exact=payload['id']`, and the read-marking reuses that same queryset rather than the
+  whole table), **delete** compares the recipient *after* fetching by the bare id in the body (hence
+  500 `Not recipient of message to be deleted!` and a surviving row — folding the check into the lookup is
+  proposed, not done), and **sender** is a `CharField(max_length=4)` overwritten with `payload['tag']`,
+  so unspoofable over the API but not bound to a row either (FK conversion proposed, not done).
+- **The only §5 production change was untested, and this audit caught that.** The superuser broadcast
+  in `shared/tools.py` (`to_user` empty → one row per active user) read `form_copy = form` — one dict
+  aliased into every iteration — and ran outside any transaction, so a recipient rejected part-way left
+  the earlier ones holding a copy while the response said 500. It is now `dict(form)` inside
+  `transaction.atomic()`; both response shapes are unchanged. New cell
+  `test_a_broadcast_rejected_halfway_writes_no_rows` injects the rejection into
+  `MessageSerializer.save` on the **second** recipient — the same failure-injection style §2 used for
+  `FileSystemStorage._save` — and asserts the row count afterwards. Against the original code it fails
+  with `AssertionError: [('boss', 'broadcast')]`; after, it passes.
+- **The migration changed a document that had already been signed off.** `docs/migration-runbook.md`
+  §0/§5 re-measured 2026-12-10 against the Phase-2 rehearsal database `azura_scratch` (read-only only):
+  `migrate shared --plan` → exactly one planned operation; `migrate --check` → **exit 1** (it was 0);
+  `showmigrations shared` → `[X] 0001_initial` + `[ ] 0002_globals_singleton`;
+  `scripts/schema_diff.py --a azura_scratch --b azura_prodcopy` → **exit 0, 0 structural differences**
+  (the migration is data-only, so the drift figure is untouched). So on the deployed database `migrate`
+  is no longer a total no-op: it applies exactly this one data-only migration, `--check` exits 1 until it
+  is applied, and `--fake-initial` is still neither needed nor allowed. New trap recorded: a *stale*
+  recorded `shared 0002_backupeventlog` and a *live* `shared 0002_globals_singleton` share the number
+  `0002` — Django matches by **name**, so they do not collide, but the §4 cleanup must keep deleting
+  explicit `(app, name)` pairs; `like '0002%'` would delete a live migration's row.
+- **Housekeeping.** Deleted `tests/test_zz_probe.py` — a throwaway measurement probe from §1–§2, never
+  committed, mutates no settings, and every number it produced is already in a docstring. Removed the
+  unused `User` import and three unused bindings ruff found in the test file. Added `raise ... from None`
+  at `shared/tools.py:475` to restore B904 parity in that module (4→5→4).
+- **Gates (all re-run 2026-12-10).** `manage.py check` → no issues, 0 silenced;
+  `makemigrations --check --dry-run` → *No changes detected*; `ruff check shared/tools.py
+  shared/utils.py shared/serializers.py shared/models.py` → **9 findings, identical at HEAD** (F401
+  unused `Lower` + F811 duplicate `urlsafe_base64_encode` in `serializers.py`, 7× B904) — none introduced;
+  the §2 entry's "2 findings" came from a narrower file set, so read that number as scoped;
+  `ruff check tests/test_shared_files.py` → clean, `ruff format` applied to **that file only** (the four
+  shared modules are unformatted at HEAD and stay that way, so the diff stays reviewable);
+  `pytest tests/test_shared_files.py` → **71 passed**; whole suite → **574 passed**; `Pillow 12.3.0`.
+- **Before/after, as §7 asks** (`git stash push -u` of the seven production paths *including* the
+  untracked migration, test file left in place, run, `git stash pop`): the pre-§3 state → **36 failed,
+  34 passed**; after → **71 passed**. The 36 are §1's read cells, §2's write cells, and the §4/§5 cells
+  that need a singleton row. The one §3-named failure is `test_the_globals_response_never_carries_the_feed_password`:
+  at HEAD the response is the frozen empty 200 (`sorted(json_of(response)) == []`), so the feed password
+  is not leaked — but nothing is served either. Two AST guards
+  (`test_no_handler_on_the_read_path_silently_creates_the_row`,
+  `test_nothing_in_the_tree_consumes_fileserver_path_yet`) **pass vacuously at HEAD**: they are decision
+  guards against future edits, not before/after evidence — do not count them as proof.
+- **Scratch-database rules still hold** (prompts/07 §1–§2 entry): one pytest session at a time on
+  `azura_scratch_test`; never run the suite and a targeted file in parallel.
+

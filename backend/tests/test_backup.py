@@ -590,8 +590,22 @@ def test_a_full_32_byte_key_still_produces_a_usable_fernet_key():
     # A historical key is a ~50-bit integer (prompts/00-CONTEXT.md S11): both encodings
     # coincide for values small enough that their base64 carries no `+` or `/`, which is
     # why switching to url-safe invalidates no archive that exists today.
-    historical = 670019062215440
+    #
+    # The value below is **synthetic** and only its *shape* matters: 0x2a bytes make the
+    # 6-bit groups 10 and 42, so neither `+` nor `/` can appear. The digits of the real
+    # retired key are deliberately not carried in any tracked file -
+    # `tests/test_settings.py::test_legacy_secret_literals_are_not_in_tracked_source`
+    # fails for a file that holds them, and the guard's own file keeps its copy base64-encoded
+    # for the same reason (see `_LEGACY_SECRETS_B64`). Where the real value IS pinned:
+    # `tests/test_settings.py::test_backup_encryption_key_is_never_rotated_by_accident` reads
+    # it out of the untracked `backend/settings_local.py`. Whenever such a v1-shaped key is
+    # configured on this machine, the same claim is re-checked against it here.
+    historical = int.from_bytes(b"\x2a" * 6, "big")  # 46 bits: the width class v1's 50 sits in
     assert _fernet_key_bytes(historical) == base64.b64encode(historical.to_bytes(32, "big"))
+
+    retired = int(getattr(settings, "BACKUP_ENCRYPTION_KEY", 0) or 0)
+    if 0 < retired < 2 ** 64:  # a v1-shaped key from settings_local.py / the env var
+        assert _fernet_key_bytes(retired) == base64.b64encode(retired.to_bytes(32, "big"))
 
 
 def test_an_archive_written_with_a_previous_key_version_still_decrypts(tmp_path, settings):
@@ -605,7 +619,12 @@ def test_an_archive_written_with_a_previous_key_version_still_decrypts(tmp_path,
     from shared.backup import (BackupArchiveError, _fernet_key_bytes, decrypt_file,
                                encrypt_file, fernet_keys)
 
-    v1 = 670019062215440
+    # Neither key here is the production one: the retired key's digits may not sit in a
+    # tracked file (see test_legacy_secret_literals_are_not_in_tracked_source in
+    # tests/test_settings.py), and the rotation mechanics below depend only on the *shapes* -
+    # a v1 in the width class archives written today fall in (46 bits here, v1's was 50,
+    # prompts/00-CONTEXT.md S11), and a full 32-byte v2 as a rotated key would be.
+    v1 = int.from_bytes(b"\x2a" * 6, "big")
     v2 = int.from_bytes(b"\x11" * 32, "big")
 
     settings.BACKUP_ENCRYPTION_KEY = v1

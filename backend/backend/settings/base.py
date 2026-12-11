@@ -122,6 +122,41 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # ------------------------------------------------------------------------------------
+# Profile-picture serving (prompts/07 §1, S15/S5). `files/profile_pictures/<str:path>`
+# in shared/urls.py is a file read gated by the session cookie, so the two limits below
+# are the ones that read obeys: a hard byte cap on what may be served, and the
+# `Cache-Control: private, max-age=…` lifetime. Keep MAX_SERVE_BYTES above the 64 kb
+# the upload serializer accepts, or existing pictures stop displaying.
+# ------------------------------------------------------------------------------------
+
+PROFILE_PICTURE_MAX_SERVE_BYTES = int(env("AZURA_PROFILE_PICTURE_MAX_SERVE_BYTES", 1024 * 1024))
+PROFILE_PICTURE_CACHE_MAX_AGE = int(env("AZURA_PROFILE_PICTURE_CACHE_MAX_AGE", 3600))
+
+# ------------------------------------------------------------------------------------
+# Upload limits (prompts/07 §2). Measured 2026-12-10: neither `FILE_UPLOAD_MAX_MEMORY_SIZE`
+# nor `DATA_UPLOAD_MAX_MEMORY_SIZE` was assigned anywhere in this project, so Django's
+# 2 621 440 default silently governed every request body; both are pinned now so the
+# ceiling is a deployment fact instead of a framework default nobody chose.
+#
+# `PROFILE_PICTURE_MAX_UPLOAD_BYTES` replaces the literal `64 * 1024` measured in
+# `ProfilePictureSerializer.validate_profile_picture` (`shared/serializers.py:230` before
+# this phase) and keeps its error wording; `PROFILE_PICTURE_MAX_IMAGE_PIXELS` is the
+# decode budget of the re-encode - a file inside the byte cap can still expand to
+# millions of pixels, and the re-encode is what refuses it (Pillow's own
+# `MAX_IMAGE_PIXELS` default is 89 478 485, far above any plausible avatar).
+#
+# Keep `PROFILE_PICTURE_MAX_SERVE_BYTES` (serving, §1) >= the upload cap, and the
+# upload cap >= what your users already uploaded, or existing pictures stop
+# displaying or stop being replaceable.
+# ------------------------------------------------------------------------------------
+
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(env("AZURA_FILE_UPLOAD_MAX_MEMORY_SIZE", 1024 * 1024))
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(env("AZURA_DATA_UPLOAD_MAX_MEMORY_SIZE", 2 * 1024 * 1024))
+PROFILE_PICTURE_MAX_UPLOAD_BYTES = int(env("AZURA_PROFILE_PICTURE_MAX_UPLOAD_BYTES", 64 * 1024))
+PROFILE_PICTURE_MAX_IMAGE_PIXELS = int(env("AZURA_PROFILE_PICTURE_MAX_IMAGE_PIXELS", 4 * 1000 * 1000))
+
+
+# ------------------------------------------------------------------------------------
 # Scheduling knobs. DELAY_SEED is read by scheduling/mule.py:103 (random.seed());
 # NODE_ID has ZERO readers in the app code (measured 2026-12-07, grep across all four
 # apps) but is still exported because it is part of the deployment surface today.

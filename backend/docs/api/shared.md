@@ -113,9 +113,10 @@ against the scratch DB; untagged ones are derived from the serializer and labell
 | `get-messages` | POST, GET, PUT | cookie only | GET: none | GET list of `{"id","date","from_user","message","new_message","to_user_id"}` *(measured — `date` is `%Y-%m-%dT%H:%M`, `to_user_id` is the UUID string)*; the GET also **marks every message of the requesting user read** and sets the `new_message` cookie | 200; 401; 405 |
 | `delete-message` | POST, GET, PUT | cookie only | PUT: the body **is** the message id — a bare JSON value, not a key (`message_id = request.data` at `tools.py:337`) | `{}` | 200; 401; 404; 500 `Invalid input!` / `Not recipient of message to be deleted!`; 405 |
 | `get-time` | GET | **none** | none | `{"time":"<ISO-UTC with Z>"}` *(measured with and without a cookie)* | 200; 405 |
-| `edit-profile-picture` | PUT | cookie only, no privilege check | `profile_picture` (multipart upload; ≤64 kb; filename rewritten from the email) | `{}` | 200; 401; 500 `str(str(serializer.errors))`; 405 |
+| `edit-profile-picture` | PUT | cookie only, no privilege check | `profile_picture` (multipart upload; ≤ `PROFILE_PICTURE_MAX_UPLOAD_BYTES`, 64 kb by default; the stored name is generated from the email plus the extension the **sniffed** format earns — Phase 3d §2, prompt 07) | `{}` | 200; 401; 500 `str(str(serializer.errors))` for a rejected upload; 500 `{"detail":"The picture could not be saved!"}` for a storage failure *(Phase 3d §2: before, a storage failure escaped DRF and answered Django's HTML 500)*; 405. See §10 |
 | `delete-profile-picture` | **DELETE** only | cookie only | none | `{}` | 200; 401; 405 — the only `shared` route served by `delete()`, so GET/PUT/POST are all 405 |
-| `files/profile_pictures/<str:path>` | GET | cookie only, no privilege check | path converter `str` = `[^/]+`, so `..` **is** admitted (S15) | `FileResponse` — the raw bytes under `MEDIA_ROOT/profile_pictures/<path>`; **this is a file-serving route, not an API route** | 200; 401; **500 HTML when the file does not exist** *(measured — `FileResponse(open(joined_request_path,'rb'))` at `tools.py:410` raises `FileNotFoundError`)*; 405 |
+| `files/profile_pictures/<str:path>` | GET | cookie only, no privilege check | path converter `str` = `[^/]+`, so `..` **is** admitted (S15) | `FileResponse` — the raw bytes of a file contained inside `MEDIA_ROOT/profile_pictures`, with `Content-Type` from the bytes, `Content-Disposition: inline`, `Cache-Control: private, max-age=…`, `X-Content-Type-Options: nosniff`; **this is a file-serving route, not an API route** | 200; 401; **404 `{"detail":"Not found."}` for every refusal** *(Phase 3d / prompt 07 §1 — measured: before it was 500 HTML for `..`, `.` `%2e%2e`, a NUL byte or any missing name, and 200 for a symlink pointing at `MEDIA_ROOT/backups/`)*; 405. See §9 |
+
 
 ## 4. One view, several routes — the verb is **not** tied to the path
 
@@ -203,7 +204,7 @@ needs a state change:
 | `auto-login` success body/cookies | the Django test client refuses to replay `secure=True` cookies, so the auto-login cookie was **minted directly** with claims `{'oid','exp'}` | **measured** |
 | `get-messages`, `get-profiles`, `get-active-profiles`, `get-globals`, `get-time`, `get-profiles-backup-status`, `get-profiles-backup-event-log-data`, `user_profile` | seeded rows + a minted cookie | **measured** |
 | `get-globals` when the `pk=1` row is missing | deleting the `Globals` row | **not measured** — code says `except:` → `Response(status=200)` at `tools.py:177-178`, i.e. a **second 200 with an empty body**; flagged because the frontend must tolerate "200 with no body" |
-| `edit-profile-picture` / `delete-profile-picture` success | a real multipart upload plus a file under `MEDIA_ROOT` | **not measured** — the `{}` body is read from `Response(status=…)`; the ≤64 kb limit and the filename rewrite are code-derived |
+| `edit-profile-picture` / `delete-profile-picture` success | a real multipart upload plus a file under `MEDIA_ROOT` | **`edit-profile-picture`: measured in Phase 3d §2** (200, empty body, one file under `MEDIA_ROOT/profile_pictures`, see §10 and the multipart-PUT trap that made this cell unmeasurable before: `Client.put(..., data={...}, content_type=MULTIPART_CONTENT)` stringifies the dict, `request.data == {}`, and the route answers **200 without writing anything**). **`delete-profile-picture`: still not measured** — its `{}` body is read from `Response(status=…)` at `tools.py` |
 | `create-profiles-internal-backup`, `create-profiles-external-backup`, `restore-profiles-backup` success | pickle archives, a spawned `multiprocessing` child that **restores a database** | **not measured** — deliberately not run: those paths write files into the CWD and can drop tables in the database they point at |
 | `upload-profiles-external-backup` success | an uploaded archive | **partly measured** — `PUT {"junk":1}` → 200 `{"last_update":"…"}` was captured, which also proves the archive deletion described in §3 |
 | `download-profiles-external-backup` success | an existing external backup file | **not measured** — measured path is the failure: 500 `No existing backup found!` |
@@ -332,7 +333,7 @@ cannot move any response in §3 or the 350 cells of §5. Every applied site was 
 | `PasswordResetView` missing `password1`/`password2` | uncaught `KeyError` → **500 HTML** *(measured)* |
 | `tools.TestEmailView` `return ParseError(...)` (returned, never raised) | **500 HTML** *(measured, `tools.py:224`)*; "fixing" it to `raise` answers 500 JSON instead |
 | `tools.DeleteProfileView` `user_id = request.data['id']` with no `try:` | **500 HTML** *(measured, `tools.py:148`)* |
-| `tools.ProfilePicturesView` `FileResponse(open(...))` | **500 HTML** on a missing file *(measured, `tools.py:410`)* |
+| `tools.ProfilePicturesView` `FileResponse(open(...))` | **500 HTML** on a missing file *(measured, `tools.py:410`)* — **superseded by prompts/07 §1**: the 500s became one 404 refusal, see §9 |
 | re-verbing the writing GETs, or trimming `MessageView` / `ExternalBackupView` verbs | §4: the verb **is** the contract; only an explicit prompt-05/06/07 decision may change it |
 | relative template paths in `html_body`, `tempNN.pickle` in the CWD, `MEDIA_ROOT` joins | deployment-coupled behaviour, not mechanical — see `docs/backup-duplication.md` |
 | token field choices (§7.3), `PASSWORD_RESET_TIMEOUT`, `stf` never checked in `shared` | behavioural; prompt 05 owns them |
@@ -358,5 +359,338 @@ Prompt 04 §5.2 asks for a report per site. Measured in this working tree: **74*
 | **cookie decode** | `views.py:39` (inside `check_authentication`) | `jwt.PyJWTError` variants | `raise AuthenticationFailed(...)` → 401 | **refused** here; prompt 05 owns the JWT error taxonomy |
 | **backup services** | `services` 41, 48, 73, 124, 129, 185, 206 (object lookups), 248, 253 (`backuprestoreworker.__init__` / `.start`) | `DoesNotExist`, `multiprocessing` errors, serializer failures | 500 `No existing backup found…!` / pk=1 creation | **untouched** — `services.py` is prompt 06's file (`docs/backup-duplication.md` §7) |
 | **worker internals** | `assistant` 149, 206, 221, 251 · `assistant.py:183` `except Exception as error_message:` | restore/decrypt/`multiprocessing` failures | the message is written into `BackupEventLog` as `Error: <str(error_message)>` and shown by `get-*-backup-event-log-data` | **refused** — narrowing changes what the event log, and therefore the frontend, can see |
+
+## 9. Phase 3d (prompt 07 §1) — the profile-picture read
+
+`shared/urls.py:34` mounts `GetProfilePictureView` on `files/profile_pictures/<str:path>`.
+It **does** authenticate: the first statement of the handler is
+`check_authentication(request)` (a `try:` whose handler returns
+`authentication_failed(request)` — HTTP 401, the frozen body of §5, all cookies deleted
+except the auto-login one). What it did not have was any **containment**: the supplied
+segment went straight into `os.path.join(settings.MEDIA_ROOT, 'profile_pictures')` and
+then into `open()`.
+
+Measured against v1.34, authenticated, with a `MEDIA_ROOT` holding
+`backups/int_bu_users.json` and a symlink `profile_pictures/link.png` aimed at it:
+
+| supplied | v1.34 answer | now |
+|---|---|---|
+| `..`, `.`, `%2e%2e`, `...`, `..;` | **500 HTML** — uncaught `IsADirectoryError` / `FileNotFoundError` | 404 `{"detail":"Not found."}` |
+| `x%00.png` (NUL byte) | **500** — uncaught `ValueError` | 404, same body |
+| `..\backups\int_bu_users.json`, `..%252f…` | **500** | 404, same body |
+| `link.png` (symlink inside the base) | **200**, body = the internal user backup | 404, same body |
+| `svg-as-png.png` (SVG bytes), `page.png` | **200 `image/png`** — type taken from the name | 404 (the sniff rejects it) |
+| `big.png` (2 Mb) | 200, no cap, no `Cache-Control` | 404 (over `PROFILE_PICTURE_MAX_SERVE_BYTES`) |
+| `..%2f…`, `/etc/passwd`, `....//…` | 404 — **by the URL matcher**, not the view | 404 |
+| no cookie at all, any name | 401 | 401, byte-identical body |
+
+So the escape that actually read data needed no `..` at all: one segment naming a
+symlink. Percent-decoded `..` arrives at the view (`%2e%2e` → `..`), while percent-encoded
+slashes decode **before** the URL match, which is why `<str:path>` — not the view — was
+the only thing standing between a client and `MEDIA_ROOT/backups/`.
+
+The three belts now (`shared/utils.py`, used by `tools.GetProfilePictureView`):
+
+1. `resolve_profile_picture_path()` — rejects NUL bytes, absolute/drive/UNC paths and any
+   separator outright, then compares `os.path.realpath` results with
+   `os.path.commonpath([base, target]) != base`, requires a regular file and applies
+   `settings.PROFILE_PICTURE_MAX_SERVE_BYTES`.
+2. `profile_picture_content_type()` — Pillow reads the magic bytes; only BMP/GIF/JPEG/PNG/WEBP
+   are servable, so SVG, HTML and unknown types are refused instead of rendered in-origin.
+3. `inline_content_disposition()`, plus `Cache-Control: private, max-age=N` where
+   `N` is `settings.PROFILE_PICTURE_CACHE_MAX_AGE`, plus
+   `X-Content-Type-Options: nosniff`.
+
+Every refusal is the **same** HTTP 404 with the same body, so the route cannot be used
+as an oracle for what exists outside `profile_pictures/`. Guards: `tests/test_shared_files.py`
+(19 tests of §9's own; the file now also holds prompt 07 **§2**'s 23 — see §10; 10 of the 19 fail
+against v1.34, including the symlink and the 200-for-SVG cells).
+
+**Proposed, not done** (prompts/07 §1.5, and a contract change per §0/§4 — the frontend
+is frozen and `00-CONTEXT.md` §4 freezes paths, verbs and status codes):
+
+* serve `MEDIA_ROOT` statically (uwsgi `--static-maps` / nginx) and drop the route, or
+* keep the route but make it answer a **signed** URL (`django.core.signing`) that
+  carries the user id, so the URL itself is the authorisation;
+* per-user enforcement is **not** available without a contract change either:
+  `get-active-profiles` returns `profile_picture` for every active user to any
+  authenticated user (§3), so the client must be able to fetch any user's picture.
+  The enforcement that was made real is therefore containment, type and size —
+  not ownership.
+
+
+
+
+## 10. Phase 3d (prompt 07 §2) — the profile-picture **write**
+
+`shared/urls.py` mounts `EditProfilePictureView` on `PUT edit-profile-picture` and
+`DeleteProfilePictureView` on `DELETE delete-profile-picture`. Nothing about their
+paths, verbs, status codes or bodies changed; what changed is what a request is
+allowed to make the server write.
+
+**Before** (`shared/serializers.py:228-239`, `shared/tools.py:373-376`, measured
+2026-12-10 with a correctly encoded multipart body):
+
+```python
+if value.size > 64 * 1024:
+    raise serializers.ValidationError("File size is too large! Max 64 kb!")
+filename = str(self.instance).replace('@', '-at-')
+value.name = filename + '.' + value.name.rsplit('.', maxsplit=1)[1]   # ← the client's extension
+```
+```python
+if serializer.is_valid():
+    user.profile_picture.delete()      # the picture is gone from here on
+    serializer.save()
+```
+
+Measured acceptance of that code: `x.ps` (PostScript), `x.eps` (EPS with an `exec`
+payload) and `x.tif` were **accepted and written** — DRF's `ImageField` admits every
+extension Pillow has a decoder for, and the serializer then used the client's own
+extension verbatim. A PNG with an appended `<html>…</html>` payload was stored **verbatim**
+(113 bytes, `<html` still inside it). A JPEG with EXIF was stored **byte for byte**
+(699 in, 699 out) and tag `0x0131 = 'Azura-ELN camera'` read back out of `MEDIA_ROOT`
+— the same file the §9 route can serve to any authenticated user. Only `evil.svg`,
+`page.html` and an extension-less name were refused, and that was DRF's own check,
+not this project's. `FILE_UPLOAD_MAX_MEMORY_SIZE` / `DATA_UPLOAD_MAX_MEMORY_SIZE`
+appeared in **no** settings module, so Django's `2 621 440` default governed every
+request body. A storage failure (`OSError`) escaped DRF's dispatch → Django's HTML 500,
+after the old picture had already been deleted.
+
+**The multipart trap that made this whole route hard to test**: a PUT with
+`data={"profile_picture": <file>}, content_type=MULTIPART_CONTENT` is parsed, the
+body is parsed, and *no file is in `request.data`* — Django builds `POST`/`FILES`
+only for `POST` (`HttpRequest._load_post_and_files` returns empty dicts for other
+verbs), and the test client identity-checks the sentinel so the dict is stringified.
+Measured: a 67-byte body, `request.data == {}`, HTTP **200**, nothing written. Every
+upload in `tests/test_shared_files.py` §10 is therefore encoded with
+`encode_multipart(BOUNDARY, {...})` and passed as bytes (219 bytes for the same picture).
+
+**What is enforced now** (`shared/utils.py`, `ProfilePictureSerializer.validate_profile_picture`,
+`EditProfilePictureView.put`), in this order:
+
+1. **Bytes before pixels.** `settings.PROFILE_PICTURE_MAX_UPLOAD_BYTES` (64 kb by
+   default; the wording of the frozen message is kept) before anything is decoded, and
+   `settings.PROFILE_PICTURE_MAX_IMAGE_PIXELS` (4 Mb of pixels) before the full decode —
+   a solid `4000×4000` PNG is 24 354 bytes on disk and 16 million pixels, and Pillow's
+   own bomb detection only *warns* below 22 369 621 pixels. The re-encoded bytes are
+   capped again, so what sits in `MEDIA_ROOT` can be smaller than the upload but never
+   bigger than the ceiling.
+2. **Format from the bytes.** `reencode_profile_picture()` opens the upload with Pillow
+   and requires the sniffed format to be one of `PROFILE_PICTURE_UPLOAD_EXTENSIONS`
+   (BMP/GIF/JPEG/PNG/WEBP) — the same key set `PROFILE_PICTURE_MIME_TYPES` in §9 serves,
+   so upload and serving agree for the first time. `x.ps`, `x.eps`, `x.tif`, `evil.svg`,
+   `page.html` and a truncated header all land in one refusal. **The extension is not
+   part of the trust decision at all**: nothing in the write path reads it, so DRF's
+   Pillow-wide extension list can neither admit a format the sniff refuses nor block
+   one it accepts — a `.bmp` name carrying PNG bytes is stored as `.png`, and a `.tif`
+   name carrying TIFF bytes is refused.
+3. **Re-encoded, not copied.** `image.load()` decodes fully, so an appended payload
+   is never read; the `save()` is what drops it, and `image.info.clear()` before the
+   save is what leaves EXIF — including the GPS sub-IFD — out of the file. Measured
+   after: the stored JPEG carries no `Azura-ELN camera`, `getexif()` is empty, and the
+   polyglot PNG has no `<html` in it. A polyglot is *sanitised* rather than refused:
+   its header is a genuine PNG, §9 already chose to serve such a file as
+   `image/png` + `nosniff`, and after this step the artefact is strictly smaller than
+   the upload. Multi-frame GIF/WEBP keep only their first frame.
+4. **The name is generated, never read.** `profile_picture_upload_name()` derives it
+   from the row (`boss@example.com` → `boss-at-example.com`, the measured convention §9's
+   tests and the rows already on disk use), scrubbed to `[A-Za-z0-9._-]`, no leading
+   dot, cut below the `ImageField`'s 100-character column, plus the extension the sniffed
+   format earns. The upload's own filename reaches **no** path: `../../escape.png`,
+   `a/b/c.png`, `x.png.png`, `C:\x.png` all collapse onto the one generated name, and a
+   hostile email (`"../backups/x"@example.com`, `"a/b"@example.com`, `..@evil".example.com`,
+   a 120-character local part) cannot steer it out of `profile_pictures/`. §9's read
+   route serves exactly those generated names, which is the proof they are single
+   segments.
+5. **Replacement, not deletion.** `previous_name` is captured, `serializer.save()` runs
+   first, then `finalize_profile_picture_write()` retires the file that was replaced:
+   same format → one atomic `os.replace` into the deterministic name, so Django's
+   `get_available_name` random suffix (`boss-at-example_jUY28BD.com.png`, measured before)
+   never reaches the frontend and exactly one file per user exists throughout;
+   format change → the name moves with the extension and the old file is deleted.
+   `(OSError, SuspiciousFileOperation, ValueError)` from the save is answered with
+   `500 {"detail":"The picture could not be saved!"}` and logged to the `azura` logger;
+   the previous picture, its file and the column pointing at it are untouched.
+   `delete-profile-picture` is unchanged: it has no replacement to protect, and it
+   takes no body at all.
+6. **Request-body ceilings pinned**: `FILE_UPLOAD_MAX_MEMORY_SIZE` (1 Mb) and
+   `DATA_UPLOAD_MAX_MEMORY_SIZE` (2 Mb), each with an `AZURA_*` name in
+   `tests/test_settings.py`'s `ENV_VAR_DOC` and in `backend/settings_local.example.py`.
+
+A **JSON body carrying a storage path instead of an upload** is refused by DRF
+(`The submitted data was not a file. Check the encoding type on the form.`) inside
+the frozen `500 str(str(serializer.errors))` envelope, for `backups/int_bu_users.json`,
+`../backups/int_bu_users.json`, a real stored picture name and `/etc/passwd` alike, and
+nothing is written. Combined with the §9 audit, the file reads in `shared` remain
+exactly two: `FieldFile.open()` on the row's own name, and the contained
+`files/profile_pictures/<str:path>` route — no upload path reads storage by name, and
+`os.path.join` never receives a value out of `request.data` (pinned by
+`test_the_upload_path_never_builds_a_path_from_the_client`).
+
+**Proposed, not done** (each is a contract change per §0/§4):
+
+* `PUT {}` — an empty or key-missing body — is a silent **no-op 200** today (measured
+  before and after); returning 400 would add a status the 350-row matrix does not hold.
+* `413`/`415` would be the honest status pair for an oversized or non-picture upload,
+  but this route's frozen error family is `500 str(str(serializer.errors))` and the
+  frontend parses that string, so only the *wording* inside it changed.
+* Refusing a polyglot outright (comparing the decoder's consumed length with the upload
+  length) is available for PNG/GIF, but JPEGs legitimately carry trailing bytes, so it
+  would reject real pictures; sanitising was chosen instead.
+* Making the stored name opaque (`profile_pictures/<user-id>.png`) would decouple the
+  URL from the email entirely; §9's contract rows and the rows already on disk use the
+  email-derived convention, so that decision belongs to the frontend owner.
+* Narrowing DRF's own extension gate — declaring
+  `profile_picture = serializers.ImageField(required=False, allow_null=True,
+  allowed_extensions=('.bmp', '.gif', '.jpg', '.jpeg', '.png', '.webp'))` on
+  `ProfilePictureSerializer` — would only change the *wording* of a refusal that the
+  magic-byte sniff already makes, and it re-derives the field's `required`/`allow_null`
+  semantics by hand (the model field is `blank=True, null=True`), which is a way to
+  introduce a contract change while pretending to harden. Not done; the sniff is
+  load-bearing, the extension is not.
+
+## 11. Phase 3d (prompt 07 §5) — `MessageView`: one class, three routes
+
+`shared/urls.py:28-30` mounts **the same class** on `send-message`, `get-messages` and
+`delete-message`, and `MessageView` implements `post` (send), `get` (list) and `put`
+(delete). The verb decides the job, not the path — which is why "restrict the verb"
+is not a lever here, and why prompts/07 §5.1's "what happens when the wrong verb
+arrives" question has an uncomfortable answer: **the right job runs**.
+
+### The verb × route matrix (authenticated; measured 2026-12-10)
+
+| | `send-message` | `get-messages` | `delete-message` |
+|---|---|---|---|
+| `POST` | **sends** (the intended job) | sends | **sends** — a message, not a delete |
+| `GET` | **lists** the caller's messages | **lists** (the intended job) | lists |
+| `PUT` | **deletes** the message whose bare id is the body | deletes | **deletes** (the intended job) |
+| `PATCH` / `DELETE` | 405 `Method "…" not allowed.` | 405 | 405 |
+
+Six of the nine live cells are the wrong job for the path they arrived on. Fixing that
+would add or remove a status on a route the frontend calls, so it is recorded here and
+left alone — `tests/test_shared_files.py::test_the_three_message_routes_are_the_same_class_and_only_two_verbs_are_405`
+pins the matrix so a later "clean up the verbs" cannot pass unnoticed. Anonymous
+requests are 401 on all three (the §5 matrix).
+
+### Where the ownership scoping actually sits
+
+| Action | Enforcement | Can user A touch user B's rows? |
+|---|---|---|
+| read (`get`) | `Message.objects.filter(to_user_id__exact=payload['id'])` (`tools.py:392`) | **No** — and the read-marking `messages.update(new_message=False)` (`:398`) is *that same filtered queryset*, so listing your own messages cannot clear another user's unread flag |
+| delete (`put`) | `get_object_or_404(Message, id=message_id)` (`:426`) **then** `if not str(message.to_user_id.id) == payload['id']: raise APIException('Not recipient of message to be deleted!')` (`:428-429`) | **No** — but the check runs *after* the fetch, so a cross-user delete answers **500** with that detail and the row survives, where an honest answer would be 404. Being a superuser does not reach the check. |
+| send — recipient | `to_user` is a 4-character **name**, resolved with `User.objects.get(name=…)` (`:343`); the FK is then written from that row | **No** — an injected `to_user_id` in the body is ignored; the name match is exact, so `"BOSS"` is 404 `User not found!` |
+| send — sender | `form['from_user'] = payload['tag']` (`:338`), i.e. the sender's own signed-cookie claim | **No over the API** — a body carrying `"from_user": "<someone else>"` stores the sender's own name. The column's real weakness is that it is not *bound to a row* at all. |
+
+### Proposed, not done
+
+* **Fold the delete's recipient check into the lookup** (`filter(id=…, to_user_id=payload['id'])`)
+  — it would remove the fetch-before-check and turn the 500 into a 404, but §3 row 114 records
+  the 500 as measured behaviour.
+* **Make `from_user` a second `ForeignKey` to `User`.** It is `CharField(max_length=4)`
+  today (prompts/07 §5.3), so a deleted user's 4-character name can be reused by a later
+  account and a historical message then points at the wrong human. The conversion is a model
+  change: a second FK needs a `related_name`, existing rows need a name lookup that may no
+  longer resolve, and an `on_delete` would start deleting messages that today survive.
+  The same argument is in the `Message` model docstring.
+* **Paginate `get-messages`** if it is ever expected to grow (§5.5): the response is a bare
+  JSON array plus the `new_message` cookie, so any envelope would change the shape.
+* **Validate `message` before stripping HTML tags.** Order at `:334-355` is empty check →
+  `re.sub(CLEANHTML, '', …)` → serializer → the model's `max_length=255`. Because stripping
+  happens first, a tag-wrapped 280-character message is accepted and stored stripped: tags
+  are a way to smuggle content past the cap, and the user's text is silently rewritten.
+
+### What did change
+
+The broadcast branch (`to_user` empty → superuser only → one row per active user) used to
+alias the same dict into every iteration (`form_copy = form`) and to leave the rows it had
+already inserted behind when a later recipient was rejected — a partial write of the same
+class prompt 06 §3.1 fixed for backups. It is now `dict(form)` inside
+`transaction.atomic()`; the response of both paths is unchanged (200, or the same 500).
+
+## 12. Phase 3d (prompt 07 §4) — the `Globals` singleton
+
+`Globals` (`shared/models.py`) is one row, `pk=1`. Nothing in the project used to
+insert it — not `0001_initial`, not `createsuperuser`, not a fixture — and **every**
+read of it is wrapped in a handler, so on an install where the row was never created
+the failure is silent: the timezone helpers fall back to `Europe/Amsterdam`, the iCal
+feed answers as if it had an empty credential, and `globals_enforce_2fa()` decides 2FA
+by whichever handler happens to run. A fresh deployment therefore had a database whose
+global settings did not exist, and `GET get-globals` answered **HTTP 200 with an empty
+body** (§3 row 109; §6 lists it as the one shape the frontend has to tolerate).
+
+| prompts/07 §4 | Done | Why, or why not |
+|---|---|---|
+| "create the singleton if missing" | ✅ `shared/migrations/0002_globals_singleton.py` — a `RunPython` `get_or_create(pk=1)` on the historical model (`apps.get_model`), reverse `RunPython.noop` | Creating it at `migrate` fixes every deployment this project migrates into, with no contract in the loop. `noop` in reverse because `unmigrate` must not delete a row an operator configured since (it holds `ical_password` and `enforce_2fa`) — that would take the feed down. The model's defaults are the fail-closed ones: `enforce_2fa = True`, empty credential. |
+| "add `get_or_create(pk=1)` to `shared/utils.py`" | ✅ `ensure_globals_row()` | The helper exists for a caller that **wants** the row — a management command, a test, a repair script. |
+| "**use it everywhere**" | ❌ refused for the read path | Every read site's existing handler is itself a measured answer of the frozen contract: `get-globals`'s empty 200 (§3 row 109), `globals_enforce_2fa()`'s fail-closed answer pinned by `tests/test_shared_auth.py::test_missing_Globals_row_enforces_2FA_instead_of_opening_the_gate`, and the `Europe/Amsterdam` fallbacks at `scheduling/utils.py:157` / `runsheets/utils.py:133`. A row created on first read is indistinguishable from a row an operator configured — worse than the bug for 2FA. `get_globals()` therefore keeps raising `Globals.DoesNotExist`, and `test_no_handler_on_the_read_path_silently_creates_the_row` counts the four strict `Globals.objects.get(pk=1)` idioms and asserts zero helper calls from application code. |
+| "confirm `EditGlobalsView` is superuser-guarded" | ✅ confirmed | All six writable fields answer 403 `Current account is not superuser!` and change nothing. The token that decides is the **`spr` claim in the signed cookie** (`views.py:66`); its database re-read is commented out (`views.py:71-77`), so a demoted account keeps its privileged cookie until it expires — that staleness is prompt 05's, recorded here only. |
+| "confirm `ical_password` is write-only" | ✅ confirmed, with the sharp edge | `write_only` is **response-side only**: `PUT {"ical_password": "written"}` as a superuser → 200 and *is stored* (that is how the credential is set at all), while `get-globals` never returns it. A superuser who forgets it can only reset it. |
+| "`ical_password` arrives as a query parameter" | ✅ reported, not changed | `scheduling/views.py::get_feed_password()` reads and caches it, and `EventFeed` compares it **with `==`** against `urlparse(request.get_full_path()).query` — a shared static secret in a URL, so it lands in access logs and `Referer` headers. Prompt 18 owns that contract. |
+| "`fileserver_path` is joined into a path" | ❌ the premise does not hold, and it is now a guard test | An AST scan of the four apps finds **no attribute read of `fileserver_path` anywhere**: the value is a display string. What *is* live — a superuser may store any string (`"../../etc/aliases"` accepted verbatim) and **every authenticated user reads it back** from `get-globals`. So the traversal/UNC risk is latent, not live; `test_nothing_in_the_tree_consumes_fileserver_path_yet` fails if a future feature wires the value into `os.path.join` / `open()` / an SMB client without a decision written down, and the containment helper to copy is `shared/utils.py::resolve_profile_picture_path`. A write-time validator would turn this 200 into the route's 500 envelope → proposed, not done. |
+| "unknown keys / wrong-typed values" | ✅ measured | `PUT {"zzz": 1}` → **200**, nothing changes (`partial=True`), so a typo in an operator script is silent; a wrong-typed value for a real field is the route's own family, `500 str(serializer.errors)` (§3 row 113). Refusing unknown keys would add a status the route has never answered → proposed, not done. |
+
+**Side effect worth knowing.** The seeding row is a **write** in a data migration, so
+anything that inserts a `Globals` row itself now collides: `tests/test_migrations_baseline.py`'s
+`baseline` fixture used `Globals.objects.create()` and the `BigAutoField` sequence also
+yields pk 1 — measured as `UniqueViolation … shared_globals_pkey Key (id)=(1) already
+exists`. It now claims the row the migration created, which additionally proves the
+seeding is applied at `migrate` time. Same trap for any fixture or management command:
+use `get_or_create`.
+
+## 13. Phase 3d (prompt 07 §3) — serializer field exposure, per route
+
+Prompts/07 §3 is a *verify, do not assume* task, and the reason it is per route is
+mechanical: `shared/serializers.py` declares **six** `User` serializers
+(`UserSerializer`, `UserBackupSerializer`, `ActiveUserSerializer`,
+`SingleUserSerializer`, `ProfilePictureSerializer` — plus the three backup-model
+serializers) and only one of them carries the `write_only` markers. "The override is
+there" is meaningless unless the route is named. Measured key sets, authenticated,
+2026-12-10:
+
+| Route | Serializer | Keys |
+|---|---|---|
+| `get-profiles` (superuser-guarded) | `UserSerializer` | 14 — `date_joined, email, email_verified, first_name, id, is_active, is_staff, is_superuser, last_login, last_name, name, restrict_access, runsheet_access, username` |
+| `edit-profile` (success body) | `UserSerializer(partial=True)` | the same 14 (the matrix left this body unmeasured; §6 row 212 now measured) |
+| `user_profile` | `SingleUserSerializer` | 9 — adds `profile_picture`, drops `email`, `username`, `email_verified` |
+| `get-active-profiles` | `ActiveUserSerializer` | 5 — `date_joined, first_name, last_name, name, profile_picture` |
+| `get-messages` | `MessageSerializer` | 6 — `date, from_user, id, message, new_message, to_user_id` (the recipient's **UUID**) |
+| `get-globals` | `GlobalsSerializer` | 6 + `time`, `ical_password` absent |
+| `edit-profile-picture` / `delete-profile-picture` | `ProfilePictureSerializer` | `profile_picture` only |
+
+**None of them returns `password`, `otp_base32`, `openid` or `openid_2fa`.** On the
+*write* side the enforcement is not `write_only` either: `edit-profile` copies nine
+named keys out of `request.data` (`tools.py:111-115`), so a body carrying
+`otp_base32` / `password` / `openid` cannot write them (measured: the row is unchanged).
+
+### The `UserBackupSerializer` verdict (prompt 07 §3.1)
+
+The prompt's hypothesis is **literally true and diagnostically wrong**:
+
+* **Found.** `UserBackupSerializer` (`shared/serializers.py:185-189`) is a different
+  class from `UserSerializer`, declared `fields = '__all__'` with **no `extra_kwargs`**,
+  so the two `write_only` markers (`'password'` `:32`, `'otp_base32'` `:44`, both inside
+  `UserSerializer.Meta`) do not apply to it. `fields='__all__'` also drags in
+  `AbstractUser`'s two M2M relations: its payload has 22 keys including
+  `otp_base32`, `password`, `openid`, `openid_2fa`, `groups`, `user_permissions`.
+* **No route leaks it.** It is reached only from `shared/services.py:36` (the backup
+  descriptor) and `shared/backup.py:516`; no view serialises it, so no HTTP response
+  can carry a seed. The seeds sit in the **backup files** — plaintext in the internal
+  archive, Fernet-encrypted in the external one — deliberately: `shared/backup.py:654`
+  feeds `payload[index]['otp_base32']` back through the same serializer on restore, so
+  making the field `write_only` would silently un-enrol every user's 2FA at the moment
+  of restore. `test_the_backup_payload_is_the_only_channel_and_a_restore_needs_it` pins
+  both halves, including that the restore's integrity check needs its documented
+  `integrity_ignore=("name","email","username")` because re-validating those uniqueness
+  constraints against existing rows always errors.
+* **What makes that payload dangerous is prompt 06's finding, not this one**: the seed
+  is only as safe as `BACKUP_ENCRYPTION_KEY` (S11) and the archive's location under
+  `MEDIA_ROOT/backups/`, which §9's containment check is what keeps unreadable. Mitigation
+  is key rotation and file placement, documented in `docs/backup-rotation.md` and
+  `docs/backup-subsystem.md`.
+
+Proposed, not done: omit `otp_base32` from the **external** archive while the internal
+one keeps it, so an operator's export does not carry seeds — that changes the archive
+format (prompt 06's contract) and would need its own format version.
+
 
 

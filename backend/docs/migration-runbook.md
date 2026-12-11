@@ -13,6 +13,7 @@ from `azura_prodcopy` (a scratch restore of `prompts/developmentdb_backup.sql`).
 | Fact | Value | How it was measured |
 |---|---|---|
 | Migration files in the repo | 4, one per app: `shared`, `resources`, `runsheets`, `scheduling` (`0001_initial.py`, 101 / 115 / 124 / 103 lines) | `wc -l */migrations/0001_initial.py` |
+| Since this was written | A **fifth** file exists now: `shared/migrations/0002_globals_singleton.py` (46 lines, prompt 07 §4, added 2026-12-10). It is **data-only** — one `RunPython` `get_or_create(pk=1)`, reverse `noop` — so every schema figure in this table is unchanged: still 34 tables, 304 constraints, 75 indexes, 0 drift | `wc -l shared/migrations/0002_globals_singleton.py`, `scripts/schema_diff.py` still exits 0 |
 | Tables in the generated schema | 34 (26 application + 8 Django/auth/session/content-type) | `information_schema.tables` |
 | Drift, generated vs deployed | **0** — 34/34 tables, 0 columns only-in-one, 0 type/length differences, 0 nullability differences, 0 default differences, 304/304 constraints, 75/75 indexes | `python scripts/schema_diff.py --a azura_scratch --b azura_prodcopy`, exit 0 |
 | Primary-key type mismatches | **0.** Auto PKs `bigint` on both sides; declared PKs `uuid` on both sides: `resources_processcategory`, `resources_sampletype`, `resources_tool`, `runsheets_header`, `shared_user` | section 3 of `.tmp/schema-diff.log` |
@@ -33,11 +34,34 @@ reproduced on a database whose tables came from the new migrations,
     python manage.py migrate --fake-initial --plan → nothing to fake
     python manage.py showmigrations shared         → " [X] 0001_initial"
 
-So on the deployed database `migrate` is expected to be a **no-op**, and `--fake-initial`
+So on the deployed database `migrate` was expected to be a **no-op**, and `--fake-initial`
 is **not needed**. Every one of those commands silently ignores the 9 stale rows — they
 do not crash anything, but `showmigrations` hides them, so nobody should read
 `[X] 0001_initial` as "the history is complete". It is not: 13 names were applied in 2023
 and only 4 exist on disk.
+
+> **Re-measured 2026-12-10, because the repo gained a fifth file.** The same four
+> commands, against the same `azura_scratch`, now say:
+>
+>     python manage.py migrate --plan                → "Planned operations: shared.0002_globals_singleton"
+>     python manage.py migrate --check               → exit 1   (was 0)
+>     python manage.py showmigrations shared         → " [X] 0001_initial" + " [ ] 0002_globals_singleton"
+>     python scripts/schema_diff.py --a azura_scratch --b azura_prodcopy → exit 0, 0 structural differences
+>
+> So the expectation for the deployed database is now: `migrate` applies **exactly one**
+> migration — `shared 0002_globals_singleton`, a `RunPython` that inserts the `Globals(pk=1)`
+> row (`docs/api/shared.md` §12) — and plans nothing else. It is data-only: the drift figure
+> stays **0**, which is why the table above is otherwise untouched. `migrate --check` exits 1
+> until that one row is applied and 0 after; `--fake-initial` is still not needed, and still
+> must not be used unless the diff is clean.
+>
+> One naming trap this creates: the deployed history records a **stale**
+> `shared 0002_backupeventlog`, and the repo now carries a **live** `shared 0002_globals
+> _singleton` — the same number, different names. Django records and matches migrations
+> **by name**, so the two do not interfere, but never delete stale rows by name *pattern*
+> (`like '0002%'` would eat the live one): the statement in §4 deletes explicit `(app, name)`
+> pairs, and that is deliberate.
+
 
 > The no-op result is safe **only because the drift check is clean**. Django matches
 > migrations by name, not by content: if the repo's `0001_initial` ever stops matching the
@@ -123,9 +147,15 @@ is reversible only from the step 1 dump, so take the dump first:
     python manage.py migrate --check; echo "migrate_check_exit=$?"          # must be 0
     python manage.py makemigrations --check --dry-run; echo "drift_exit=$?" # must be 0
 
-Expected on a database in the measured state: `migrate` reports nothing to apply,
-`showmigrations` shows `[X] 0001_initial` for all four apps, and both `--check` commands
-exit 0. **Do not sign this off on `--check` alone** (`prompts/03` §1): `migrate` exits 0
+Expected on a database in the measured state (as of 2026-12-10, five files on disk):
+`migrate` applies **exactly one** migration and logs
+`Applying shared.0002_globals_singleton ... OK` — that is the data-only row insert of §0's
+note, and it is the *only* thing that should appear in the log —
+`showmigrations` shows `[X] 0001_initial` and `[X] 0002_globals_singleton` for `shared`,
+`[X] 0001_initial` for the other three apps, and both `--check` commands exit 0 (before
+that single `migrate`, `migrate --check` exits 1 by design: the runbook's step 1 dump must
+be taken first, not skipped because "there is nothing to apply"). **Do not sign this off on
+`--check` alone** (`prompts/03` §1): `migrate` exits 0
 while silently skipping apps that have no `migrations/` package — which is exactly how this
 project shipped for years. Confirm the 28 application-prefixed tables are physically present:
 

@@ -101,6 +101,14 @@ ENV_VAR_DOC = {
     # optional job-state key in the status response.
     "AZURA_BACKUP_ALLOW_LEGACY_PICKLE", "AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS",
     "AZURA_BACKUP_MAX_UNCOMPENDED_BYTES", "AZURA_BACKUP_STATUS_INCLUDES_STATE",
+    # Phase 3d (prompts/07 §1): the byte cap and the Cache-Control lifetime that
+    # `files/profile_pictures/<str:path>` obeys.
+    "AZURA_PROFILE_PICTURE_MAX_SERVE_BYTES", "AZURA_PROFILE_PICTURE_CACHE_MAX_AGE",
+    # Phase 3d (prompts/07 §2): the upload caps the picture serializer obeys, and the
+    # two request-body ceilings Django used to supply from its own defaults (measured:
+    # both were absent from every settings module, so 2 621 440 governed).
+    "AZURA_PROFILE_PICTURE_MAX_UPLOAD_BYTES", "AZURA_PROFILE_PICTURE_MAX_IMAGE_PIXELS",
+    "AZURA_FILE_UPLOAD_MAX_MEMORY_SIZE", "AZURA_DATA_UPLOAD_MAX_MEMORY_SIZE",
 }
 
 
