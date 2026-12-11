@@ -79,6 +79,10 @@ prompt 06's to do, which is why the guards below are guards rather than verbs.
 each against the frozen 401 body, then the verb set read back out of each mounted class
 (`test_the_three_apps_mount_the_same_view_set_and_verb_set`).
 
+The `resources` domain of that table is written out route-by-route — guard, request body and
+response shape, with the verbs actually mounted — in `docs/api/resources.md` §2; the
+`resources`-specific superuser guard is `check_authentication_superuser` (§1 there).
+
 ## 3. What a restore destroys, per app, in order
 
 Prompt 06 §3.4 asked for the full inventory. `BackupService.destructive_steps()`
