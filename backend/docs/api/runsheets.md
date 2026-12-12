@@ -199,6 +199,49 @@ which `add-step` never writes, so a step without notes has `notes IS NULL`, not 
 * Serializers emit `"%Y-%m-%dT%H:%M"` for the five `Header` dates and for `Step.start`/`stop`, so
   the wire format silently drops seconds; the raw column keeps them.
 
+### 6.1 Schema proposal for the seven date fields (prompt 11 §4.3) — **awaiting approval**
+
+What §4.2 assumed is not true of this schema: there is **no `0001-01-01` and no `datetime.min`
+anywhere** (proven by `test_the_only_sentinel_in_this_app_is_1990_on_the_step_dates`), so the
+"data migration that normalises sentinel values to NULL" has exactly one candidate — the 1990
+marker on `Step.start`/`Step.stop` — and that marker is not a forgotten blank, it is the value
+three apps compare against:
+
+| Site | What it does with the sentinel |
+|---|---|
+| `views.py:153-154` (`create-header` copy), `:293-295` (`create-random-headers`), `:814-815` (`add-step`) | writes `'1990-01-01T00:00:00'` as a **string into the serializer form**, which is how a blank-looking `blank=True` column gets a value at all |
+| `get-runsheet-data` (`StepSerializer`) | reports it verbatim as `"1990-01-01T00:00"` — the frontend's "not started yet" test today |
+| `views.py:886-927` (`startstop-step`) | decides start/stop from `operator_start`/`operator_stop`, **never** from the dates, so it is the one consumer a NULL would not break |
+| `runsheets/utils.py:72-82` (`get-utilization-data`) | filters `start__gte` / `stop__lte` over finished steps; a NULL silently drops the row from the report |
+| `scheduling/utils.py:639-640` | `items['start'].fillna(pd.Timestamp("19900101"))` — the worker **re-creates the sentinel** when a join produces NaN |
+
+Recommendation, per field:
+
+* `Header.created`, `Header.last_update` — **keep `NOT NULL`, drop the lie.** `blank=True` only
+  hides them from form validation; every route computes them itself, and no consumer can render a
+  missing one. Do **not** switch to `auto_now_add`/`auto_now`: `create-header` truncates to the
+  minute and `update-header` writes microseconds, and the sheet list orders/filters on `created` —
+  those two precisions are visible today (F19) and changing them changes
+  the response bodies. Instead: remove `blank=True`, keep the views authoritative, and let DRF
+  reject an omitted value with a proper 400 rather than an `IntegrityError`.
+* `Header.earliest_date`, `completion_date` — **keep `NOT NULL`.** They are always derived
+  (nearest hour + 1 h, + 1 day) and the scheduler compares `earliest_date <= interval`; a NULL
+  would make a sheet permanently unschedulable rather than immediately schedulable, which is the
+  opposite of the §4.2 worry and needs its own decision.
+* `Header.activation_date` — the only genuine candidate for `null=True`: it duplicates `created`
+  while the sheet is a draft and is stamped only on the way into `state == 1` (`views.py:456-457`).
+  NULL would be honest ("never activated"), but it reaches `HeaderSerializer` and therefore the
+  sheet editor, so it is a frontend-visible contract change.
+* `Step.start`, `Step.stop` — the sentinel belongs to the scheduler as much as to `runsheets`
+  (`scheduling/utils.py:639-640`), so normalising it to NULL cannot be a `runsheets`-only change.
+
+Proposed migration, **not written and not applied** (prompt 11 §4.3 says wait; prompts 13 and 16
+own the two apps involved): one reversible data migration `UPDATE runsheets_step SET start=NULL,
+stop=NULL WHERE start='1990-01-01 00:00:00+00'` shipped **in the same release** as the
+`get-utilization-data` window rewrite (prompt 14), the `StepSerializer` null handling (prompt 13),
+and the removal of the `fillna(19900101)` fallback (prompt 16). Reversibility is only nominal —
+re-writing the sentinel cannot recover which rows were genuinely never started.
+
 
 ## 7. `get-runsheet-data` — the payload the whole editor is built on
 
@@ -265,6 +308,16 @@ which `add-step` never writes, so a step without notes has `notes IS NULL`, not 
 | `edit-groups` | **one `UPDATE runsheets_group` per row in the body** | `views.py:620-678` |
 | `delete-group` | 1 bulk `UPDATE` (clears selections) + 1 `DELETE` + the response list | `views.py:711` |
 
+## 10. Which other apps' data each route returns
+
+| Route | Foreign data in the response |
+|---|---|
+| `get-runsheet-data` | `resources.ProcessCategory`, `resources.ProcessRecipe`, `resources.SampleType` (active-only, category-restricted by `RestrictedCategoriesMixin`) |
+| `add-step` | a `ProcessRecipe` row and its `ProcessCategory` — **copied into the step**, never referenced afterwards |
+| `reassign-header` | `shared.User` (looked up by `name`) |
+| `get-utilization-data` | `resources` names via the step rows themselves; produces a CSV, not JSON |
+| the 8 backup routes | `scheduling.SchedulingPriorityItem`, `ToolItem`, `WaitItem` are **deleted** before a restore (`services.py:43`) |
+
 ## 11. Findings (prompt 11 §6) — reported, not fixed
 
 One line each, with `file:line`. This is the input for prompts 12/13/14.
@@ -294,6 +347,9 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | F14 | `create-runsheets-internal-backup` **crashes (HTML 500) as soon as a `Group` or `Step` row exists**: `write_payload` `json.dump`s `serializer.data` and `header_id` from `GroupBackupSerializer`/`StepBackupSerializer` (`fields = "__all__"`) is a raw `UUID` | `shared/backup.py::write_payload`, `serializers.py:39` |
 | F15 | `ExternalBackupView` is mounted on two paths carrying both verbs, so upload is GET-able and download PUT-able | `services.py:59-61` |
 | F16 | Two different bodies for the same refusal: `Not owner of experiment sheet!` (13 routes) vs `Not owner of runsheet!` (`delete-header`) | `views.py:547` |
+| F17 | `delete-group` silently clears `selection_method`/`selected_groups` on every **unfinished** step instead of refusing a referenced group | `views.py:711` |
+| F18 | `startstop-step`, `cancelstart-step` and `add-note` have **no ownership check**; `delete-note` substitutes author-or-owner. Any session whose prefix claim admits the sheet can start, stop, undo and annotate a colleague's run | `views.py:886, 929, 962, 1014` |
+| F19 | One `last_update` column, **two precisions**: `create-header` truncates `created`/`last_update`/`activation_date` to the minute (`now.replace(second=0, microsecond=0)`), while `HeaderMixin.update` assigns `datetime.now(...).astimezone().isoformat()` — a **string**, microseconds and offset included — so a sheet pinged by the editor no longer compares equal to its own `created` | `views.py:97-98` vs `views.py:47-49` |
 
 ## 12. Where each promise is pinned
 
@@ -316,18 +372,4 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | 8 utilization | §13 CSV wrapping, always-zero amount, month window, missing flags, bad month |
 | backup routes | §14 status + descriptor, empty-domain archives, **F14 crash**, event-log round trip and 41-row trim |
 | 6 dates, `Step.name` verdict | §15 date columns, IntegrityError, 1990 sentinel, precision split, `test_step_has_no_stray_name_column_defect_c22_is_false` |
-
-| F17 | `delete-group` silently clears `selection_method`/`selected_groups` on every **unfinished** step instead of refusing a referenced group | `views.py:711` |
-| F18 | `startstop-step`, `cancelstart-step` and `add-note` have **no ownership check**; `delete-note` substitutes author-or-owner. Any session whose prefix claim admits the sheet can start, stop, undo and annotate a colleague's run | `views.py:886, 929, 962, 1014` |
-
-
-## 10. Which other apps' data each route returns
-
-| Route | Foreign data in the response |
-|---|---|
-| `get-runsheet-data` | `resources.ProcessCategory`, `resources.ProcessRecipe`, `resources.SampleType` (active-only, category-restricted by `RestrictedCategoriesMixin`) |
-| `add-step` | a `ProcessRecipe` row and its `ProcessCategory` — **copied into the step**, never referenced afterwards |
-| `reassign-header` | `shared.User` (looked up by `name`) |
-| `get-utilization-data` | `resources` names via the step rows themselves; produces a CSV, not JSON |
-| the 8 backup routes | `scheduling.SchedulingPriorityItem`, `ToolItem`, `WaitItem` are **deleted** before a restore (`services.py:43`) |
 

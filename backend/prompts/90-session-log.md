@@ -1048,6 +1048,14 @@ throughout.
   (`scheduling/models.py:2`, `views.py:6-7`, `services.py:20`, `utils.py:40`). The hidden cost of
   the split is **`cython/setup.py`**, which lists every compiled module explicitly — each new
   `views/*.py` needs an `Extension(...)` in the same commit, and no test catches it.
+- **Prompt 11 §4.3's schema proposal is written but deliberately not applied**
+  (`docs/api/runsheets.md` §6.1): the seven date columns stay `NOT NULL` except
+  `Header.activation_date`, which is the only honest `null=True` candidate; the 1990 sentinel on
+  `Step.start`/`stop` is load-bearing in **two** apps (`runsheets/utils.py:72-82` filters the
+  report window on it, `scheduling/utils.py:639-640` re-creates it with `fillna(pd.Timestamp
+  ("19900101"))`), so a normalise-to-NULL migration must ship together with the prompt-13
+  serializer change, the prompt-14 window rewrite and the prompt-16 fallback removal. **Waiting for
+  approval** — it changes what the API returns for every unstarted step.
 - **`docs/api/runsheets.md`, `docs/runsheets-split-plan.md`, `docs/step-name-column.md` written.**
   The plan keeps prompt 11 §5's prescribed target layout (a `runsheets/views/` package with
   `__init__.py` re-exports, so `urls.py` is never edited), adds `_base.py` for the shared mixin and
