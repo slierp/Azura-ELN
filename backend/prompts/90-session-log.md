@@ -997,3 +997,67 @@ throughout.
   tests. `00-CONTEXT.md` §6.3: **C1 closed**, **C2 partly closed** (the `alphabet[i]` overflow; duplicate-prefix
   races stay prompt 10's), **C20** annotated for the one `print()` removed.
 
+
+### 2026-12-12 — Phase 5a (prompt 11): `runsheets` contract frozen, 140 pins, `Step.name` verdict
+
+- **`tests/test_runsheets_contract.py` added: 140 tests.** Suite **767 → 906 passed**;
+  `manage.py check` clean; `ruff check` clean on the new file. No application file touched.
+  Surface pinned: **28 paths / 30 route-verb rows**, 49 bare `except:` in `views.py` (+1 commented
+  at `:796`) and 2 in `utils.py`, **zero `print()`**, **zero `transaction` usage in the whole app**.
+- **Prompt 11 §6's N+1 prediction is false.** `get-runsheet-data` costs **6 queries at 5 steps and
+  at 200 steps**: `StepSerializer.header_id` resolves to the `header_id_id` attname, so the FK is
+  never dereferenced. The linear ones are elsewhere: `delete-step` = 1 DELETE + **one UPDATE per
+  later row** (12 steps → 11 UPDATEs), `move-step` = **one UPDATE per row of the sheet**
+  (`views.py:1118-1119, 1193-1195`). Both costs are pinned so prompt 13 batches them knowingly.
+- **"Finished" is `operator_stop != ""`, never `stop != sentinel`.** A step with a real `stop` date
+  and an empty `operator_stop` stays editable, movable and deletable (`views.py:866, 1089, 1144`).
+  Any prompt that keys on the date instead changes what users may delete.
+- **`create-runsheets-internal-backup` is broken on any non-trivial database (new defect, F14).**
+  `shared/backup.py::write_payload` `json.dump`s `serializer.data`; with `fields = "__all__"` the
+  `header_id` of `GroupBackupSerializer` / `StepBackupSerializer` is a **raw `UUID`**, so the route
+  answers Django's HTML 500 the moment a `Group` or `Step` row exists. Prompt 06's pickle codec
+  never noticed, and `tests/test_backup.py` only ever round-tripped domains without a UUID FK.
+  Pinned by `test_internal_backup_crashes_as_soon_as_a_group_or_step_row_exists`; the fix belongs
+  to whichever prompt owns `shared/backup.py` (a `UUID`-aware encoder, or `str(...)` in the two
+  serializers).
+- **`get-utilization-data` is a CSV in a JSON costume.** `Response.data` is set to
+  `to_csv(index=False)`, so the renderer quotes it: `json.loads` must run before parsing. An empty
+  month is **200 with an empty body and no `Content-Type` header at all** — the only signal that
+  distinguishes "no rows" from "one empty row". `Sample amount` is **always 0** (`utils.py:80`
+  assigns through `.iat[...]` into a copy, `:81` swallows the reason), and the ten report flags are
+  validated only when rows exist (same body: 200 empty / HTML 500 with rows).
+- **`update-header` writes microseconds, `create-header` writes whole minutes** — same `last_update`
+  column, two precisions, so a pinged sheet no longer compares equal to its own `created`.
+- **C22 re-confirmed false on this checkout** (`docs/step-name-column.md`): `runsheets_step` has
+  **34 columns and no `name`** (`Field.set_attributes_from_name` keeps the first binding of the
+  `process_category = name = …` chain at `models.py:52`). Phase 2 already closed it from the
+  migration and a schema dump (`tests/test_migrations_baseline.py::
+  test_step_has_no_stray_name_column_c22_is_false`, `00-CONTEXT.md` §6.3); what is new here is the
+  live-schema half prompt 11 §3 asks to keep —
+  `tests/test_runsheets_contract.py::test_step_has_no_stray_name_column_defect_c22_is_false`
+  introspects `runsheets_step` and asserts `FieldDoesNotExist`. Nothing reads `Step.name`; the
+  `header['name']` hits in `scheduling/utils.py` are the header's owner tag. No migration is needed —
+  only the chained assignment should ever be cleaned up.
+- **`models.CharField.register_lookup(Length, 'length')` (`models.py:6`) cannot be deleted:** its
+  only user is **another app**, `scheduling/views.py:91` (`operator_stop__length__lt=1`). Same
+  warning applies to `get_prefix_list`, a verbatim copy of `resources/views.py:84` with 17 call
+  sites, whose `alphabet[i]` overflow (C2) is reachable from `runsheets` too
+  (`test_prefix_mask_overflow_answers_html_500`).
+- **No app imports `runsheets.views`** (verified repo-wide), so the split layout of prompt 11 §5 is
+  unconstrained; the coupling is to `runsheets.models` / `runsheets.serializers`
+  (`scheduling/models.py:2`, `views.py:6-7`, `services.py:20`, `utils.py:40`). The hidden cost of
+  the split is **`cython/setup.py`**, which lists every compiled module explicitly — each new
+  `views/*.py` needs an `Extension(...)` in the same commit, and no test catches it.
+- **`docs/api/runsheets.md`, `docs/runsheets-split-plan.md`, `docs/step-name-column.md` written.**
+  The plan keeps prompt 11 §5's prescribed target layout (a `runsheets/views/` package with
+  `__init__.py` re-exports, so `urls.py` is never edited), adds `_base.py` for the shared mixin and
+  `runsheets/prefixes.py` for the duplicated prefix helper, and lists the ten contract invariants a
+  split must not move plus the per-prompt test mapping (12 → headers, 13 → steps/groups/notes/data,
+  14 → utilization).
+- **Django 6.1 introspection pitfall (re-confirmed, cost two failed runs):** `Options.db` and
+  `DatabaseIntrospection.get_columns` are **gone**; read a live schema with
+  `connection.introspection.get_table_description(cursor, Model._meta.db_table)`.
+- `00-CONTEXT.md` §6.3: **C22 already closed (Phase 2)** — re-verified here, no ledger change.
+  §6.2 **S14 re-confirmed for a third app** — the `runsheets` guards trust `stf`/`spr`/`res`/`acc`
+  claims, and `reassign-header` is the only route that reads the caller's `User` row instead.
+

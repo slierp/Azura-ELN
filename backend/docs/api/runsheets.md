@@ -1,0 +1,333 @@
+# `runsheets` — endpoint contract (Phase 5a / prompt 11)
+
+Frozen reference for every route declared in `runsheets/urls.py`: **28 paths** — 20 API routes
+plus the 8 backup routes of the `runsheets` domain — all hanging off the flat `/api/` prefix
+(`backend/urls.py:22` → `path('api/', include('runsheets.urls'))`).
+
+Every row below was **measured against the scratch test database** created by
+`tests/conftest.py` (`AZURA_TEST_DB_NAME=azura_scratch_test`, never `localhostdb`) and is pinned
+by `tests/test_runsheets_contract.py` (140 tests):
+
+    cd ~/git/Azura-ELN/backend && .venv/bin/python -m pytest tests/test_runsheets_contract.py -q
+
+This file records what the code does **today**, defects included. Prompt 11 changes no
+application behaviour; prompts 12 (headers), 13 (steps) and 14 (utilization) own the fixes, and
+each of them must re-pin here whatever it deliberately changes.
+
+## 1. The four guard levels
+
+| Level | How it is reached | Decision | Failure body |
+|---|---|---|---|
+| anonymous | any route, any implemented verb | `check_authentication` cannot decode `HTTP_ONLY_COOKIE`; the view's bare `except:` catches the bare `raise` and calls `authentication_failed()` (`shared/views.py:30-48`) | **401** `{"detail":["Login credentials expired or not accepted! Please log out and in again!"]}` — the value is a **list**, and the response is hand-built, not a DRF exception |
+| ordinary user | cookie valid, claims `id, tag, exp, stf, spr, res, acc` all present | passes `check_authentication`; **403** `{"detail":"Current account is not controller!"}` on `get-utilization-data`; **403** `{"detail":"Current account is not superuser!"}` on the 8 backup routes and `create-random-headers`; everything else reaches the handler | `AuthenticationFailed` raised inside the view's `try:` |
+| staff (`stf=True`) | `check_authentication_staff` reads the **claim**; the database re-read is commented out (`shared/views.py:55-61`) | passes the controller guard; **still 403** on the 9 superuser routes | as above |
+| superuser (`spr=True`) | `check_authentication_superuser` reads the **`spr` claim** | passes; `create-random-headers` then answers **500** `{"detail":"Not in debug mode!"}` because `settings.DEBUG` is False (`views.py:197-212`) | — |
+
+Three consequences that are part of the contract:
+
+* An **unimplemented verb never reaches a guard**: DRF's `dispatch` resolves the handler first,
+  so `PATCH` (and `DELETE` on every route, and the mismatched verb of §2) answers **405**
+  `{"detail":"Method \"PATCH\" not allowed."}` for anonymous *and* authenticated sessions.
+* Over-privilege is a **claim** question, not a row question: minting a cookie with `stf=True`
+  for a non-staff user passes the staff guard, `spr=True` passes the backup guard. The same is
+  true of `res`/`acc`, the prefix claims (§10) — a session whose `acc` bit is set reads and writes
+
+## 2. Verb table (28 paths, 30 route/verb rows)
+
+`views` = `runsheets/views.py`; `services` = `runsheets/services.py`. The `POST`-only mutation
+routes are not a REST oversight the frontend can switch over: they are the contract.
+
+| Path | Verb(s) | Class | Where | Guard |
+|---|---|---|---|---|
+| `create-header` | **PUT** | `CreateHeaderView` | `views.py:52` | auth + prefix claim |
+| `create-random-headers` | **PUT** | `CreateRandomHeadersView` | `views.py:197` | auth + **superuser** + `settings.DEBUG` |
+| `get-headers` | **PUT** | `GetHeadersView` | `views.py:317` | auth + prefix claim |
+| `update-header` | **PUT** | `UpdateSingleHeader` | `views.py:379` | auth + ownership |
+| `edit-header` | **POST** | `EditHeader` | `views.py:408` | auth + ownership; state 0 → stamps `activation_date` |
+| `delete-header` | **POST** | `DeleteHeader` | `views.py:521` | auth + ownership (staff may override) |
+| `add-group` | POST | `AddGroupView` | `views.py:566` | auth + ownership + draft + prefix |
+| `edit-groups` | **PUT** | `EditGroupsView` | `views.py:620` | auth + ownership + draft + prefix |
+| `delete-group` | POST | `DeleteGroupView` | `views.py:679` | auth + ownership + draft + prefix |
+| `add-step` | POST | `AddStepView` | `views.py:725` | auth + ownership + draft + prefix (+ `RestrictedCategoriesMixin`) |
+| `edit-step` | POST | `EditStepView` | `views.py:832` | auth + ownership + prefix; refused for finished steps |
+| `startstop-step` | POST | `StartStopStepView` | `views.py:886` | auth + prefix **only** — no ownership check |
+| `cancelstart-step` | POST | `CancelStartView` | `views.py:929` | auth + prefix **only** — no ownership check |
+| `add-note` | POST | `AddNoteView` | `views.py:962` | auth + prefix **only**, works on active sheets |
+| `delete-note` | POST | `DeleteNoteView` | `views.py:1014` | auth + prefix; author **or** sheet owner |
+| `delete-step` | POST | `DeleteStep` | `views.py:1073` | auth + ownership + prefix; refused for finished steps |
+| `move-step` | POST | `MoveStepView` | `views.py:1127` | auth + ownership + prefix; refused if the move touches a finished step |
+| `get-runsheet-data` | **PUT** | `GetRunsheetData` | `views.py:1204` | auth + prefix claim (+ `RestrictedCategoriesMixin`) |
+| `reassign-header` | POST | `ReassignHeader` | `views.py:469` | auth; **staff** may reassign anybody's sheet |
+| `get-utilization-data` | **PUT** | `GetUtilizationData` | `views.py:1265` | auth + **controller** (`stf`) |
+| `get-runsheets-backup-status` | GET | `BackupStatusView` | `services.py:47` | auth + superuser |
+| `create-runsheets-internal-backup` | **GET** | `CreateInternalBackupView` | `services.py:51` | auth + superuser |
+| `create-runsheets-external-backup` | **GET** | `CreateExternalBackupView` | `services.py:55` | auth + superuser |
+| `download-runsheets-external-backup` | GET, **PUT** | `ExternalBackupView` | `services.py:59` | auth + superuser |
+| `upload-runsheets-external-backup` | GET, **PUT** | `ExternalBackupView` | `services.py:59` | auth + superuser |
+| `restore-runsheets-backup` | PUT | `RestoreBackupView` | `services.py:64` | auth + superuser |
+| `get-runsheets-backup-event-log-data` | GET | `GetBackupEventLog` | `services.py:68` | auth + superuser |
+| `clear-runsheets-backup-event-log-data` | GET | `ClearBackupEventLog` | `services.py:72` | auth + superuser |
+
+Oddities preserved deliberately:
+
+* 7 API routes are served by **PUT** (`create-header`, `create-random-headers`, `get-headers`,
+  `update-header`, `edit-groups`, `get-runsheet-data`, `get-utilization-data`), while `edit-header`
+  is a **POST** sitting right next to the PUT `update-header`.
+* `ExternalBackupView` is mounted on **two paths** and carries both `get` and `put` on each, so
+  `download-…` accepts `PUT` and `upload-…` accepts `GET`; each side then fails on its own missing
+  input, not on the verb.
+* There is **no `DELETE` verb anywhere**: `delete-header`, `delete-group`, `delete-step` and
+
+## 3. Route-by-route contract
+
+`{"detail":…}` bodies are exact. "Response" is the body on success.
+
+### 3.1 Headers
+
+| Route | Request body | Response | Behaviour measured |
+|---|---|---|---|
+| `create-header` (PUT) | `{"code_copy": int, "copy_notes": bool, "title": str, "prefix": str}` — **plus nothing that matters**: `code`, `name`, `state`, every date and `filenames` in the body are ignored | the **new `code` as a bare JSON number**, e.g. `8` | `code = max(code)+1`; `name` = the session `tag`; `state=0`, `priority=1`, `budget_code/involved/description=""`, `filenames={}`; `created = last_update = activation_date` = now **truncated to the minute**; `earliest_date` = now rounded down to the hour **+1 h**; `completion_date = earliest_date + 1 day` (`views.py:97-98, 180-184`) |
+| `create-header` (copy) | same, `code_copy` = the code to duplicate | the new code | duplicates every `Group` and `Step` in order; the copy is always **unstarted** (sentinel `start`/`stop`, empty `operator_start`/`operator_stop`), `state` forced to 0; `copy_notes: false` empties `notes`, `true` copies them **without re-keying them to the copying user**; unknown source → **404** `{"detail":"Object to be copied not found!"}` |
+| `create-random-headers` (PUT) | ignored | — | superuser **and** `settings.DEBUG`; with `DEBUG=False` it answers **500** `{"detail":"Not in debug mode!"}`. It mass-creates headers, groups and steps with random data (§11 F1) |
+| `get-headers` (PUT) | **all six**: `{"page_number","page_size","search","filter_state","filter_age","filter_user"}` | `{"data": [row], "num_pages": int}`; `row` keys exactly `prefix, title, code, name, state, last_update` | `order_by('-code')`; page numbers outside the range **clamp** (too big → last page), non-integer page → first page (`PageNotAnInteger`/`EmptyPage`, `views.py:364-369`); `filter_state` → `state__lte=1`; `filter_age` → `created >= now-1y` (a `ValueError` guard exists for 29 February, `views.py:336`); `filter_user` → rows owned by the session tag; `search` is a substring filter; prefix claim filters rows, and an empty page still reports `num_pages: 1` |
+| `update-header` (PUT) | the **header UUID as a raw JSON string** | **200 with an empty body** | writes **only** `last_update` = now, at **microsecond precision** (§6); unknown id → **404** `{"detail":"Object not found!"}`; non-owner → **403** `{"detail":"Not owner of experiment sheet!"}`. This is the "somebody changed your sheet" ping the editor uses |
+| `edit-header` (POST) | **all nine or a 500**: `{"id","title","budget_code","description","involved","earliest_date","completion_date","priority","state","filenames"}` | the whole `Header` through `HeaderSerializer` (16 keys, §7.1) | `form[key] = request.data[key]` with **no membership guard** (`views.py:438-439`) → dropping any key is an uncaught `KeyError` = **HTML 500**; `description` is HTML-stripped (`re.sub(CLEANHTML,'',…)`); `state` 0 → non-0 stamps `activation_date` = now, further edits leave it; `prefix`/`code`/`name`/`created` are `read_only_fields`; non-owner → 403 `Not owner of experiment sheet!` |
+| `delete-header` (POST) | `{"header_id": "<uuid>"}` | **200 with an empty body** | order: sheet lookup → **404** `{"detail":"Experiment sheet object not found!"}`; prefix claim of the **sheet row**; then owner check, whose body is the *different* string **`{"detail":"Not owner of runsheet!"}`** (`views.py:521-563`); a step with `operator_stop != ""` blocks deletion → **400** `{"detail":"Experiment sheet deletion is disallowed with finished steps!"}`; `is_staff` skips both the owner and the finished-step refusal; success cascades to `Group` and `Step` |
+| `reassign-header` (POST) | `{"header_id": "<uuid>", "to_user": "<4-char tag>"}` | **200 with an empty body** | order (`views.py:478-517`): sheet → **404** `{"detail":"Experiment sheet not found!"}`; the **caller's `User` row** (not the claims!) for `restrict_access`/`runsheet_access`; caller prefix check → 403 `Access denied because of experiment sheet prefix!`; staff are exempt from the owner check; the new owner is looked up by `name` → **404** `{"detail":"User account of new owner not found!"}`; the **target** must admit the sheet's prefix → 403 prefix |
+
+### 3.2 Sample groups
+
+| Route | Request body | Response | Behaviour measured |
+|---|---|---|---|
+| `add-group` (POST) | `{"header_id": "<uuid>", "label": str, "size": int}` (`description`, `sample_type` optional) | **all** groups of the sheet, `order_by('id')`; row keys `id, label, header_id, description, sample_type, size, prefix` | `header_id` serialises to the FK **UUID string**; `prefix` is copied from the header; 52 rows is the cap → the 53rd answers **500** `{"detail":"Maximum number of groups reached!"}` (an `APIException`, whose default status is 500, `views.py:599`) |
+| `edit-groups` (PUT) | a **list** of `{"id", "header_id", …}` | the edited groups | one `serializer.save()` per row → **one `UPDATE runsheets_group` per row** (pinned at exactly 2 for 2 rows); a `header_id` in a row that is not the sheet the row belongs to → **400** `{"detail":"Inconsistent data!"}` |
+| `delete-group` (POST) | the **group id as a raw JSON number** | the remaining groups of the sheet | does **not** refuse a group that a step selected: it first clears `selection_method=0, selected_groups=0` on **every unfinished step** of the sheet (`views.py:711`), then deletes; missing id → **404** `{"detail":"Group object not found!"}` |
+
+
+### 3.3 Process steps and notes
+
+| Route | Request body | Response | Behaviour measured |
+|---|---|---|---|
+| `add-step` (POST) | `{"header_id": "<uuid>", "selected_recipe_id": "<uuid>"}` (`previous_id` in the body is ignored) | **all** steps of the sheet, in `previous_id` order | the step is a **snapshot**: `process_recipe`, `protocol`, `time_fixed`, `time_per_batch`, `batch_size`, `custom_settings` copied from the `ProcessRecipe`; `process_category`, `tool`, `operator`, `groups`, `dependency`, `time`, `chain` copied from the `ProcessCategory`, with the `*_needed` twins initialised to the same capability (`views.py:785-789, 810-816`); `previous_id` = append at end; `prefix` from the header; `start`/`stop` = the **1990 sentinel** (§6); 128 steps is the cap → **400** `{"detail":"Maximum number of steps reached!"}` (a `ParseError`, `views.py:764` — the two caps answer with different statuses); a recipe in a category the caller may not see → **500** containing `No access to category` |
+| `edit-step` (POST) | `{"id": <int>, …}` plus any of the **12 whitelisted keys**: `tool_needed, operator_needed, selection_method, selected_groups, customization_needed, custom_settings, dependency_needed, chain_needed, time_fixed, time_per_batch, time_delta, time_delta_sign` (plus `protocol`/`customization`/`same_day_needed` handling, `views.py:840-847`) | **the single edited step** (not the sheet's list) | keys outside the whitelist are **silently dropped** — `notes`, `previous_id`, `header_id`, `operator_stop`, `process_recipe` cannot be written here; `dependency_needed` **and** `chain_needed` both true → **400** `{"detail":"Dependency and chain functions cannot both be active!"}`; a finished step (§"finished") → **400** `{"detail":"Edit not permitted for finished step!"}` |
+| `startstop-step` (POST) | the **step id as a raw JSON number** | `[step]` — a one-element list | a **three-state toggle**: no `operator_start` → set it to the session tag + `start=now`; else no `operator_stop` → set it + `stop=now` + freeze the group selection into `stop_groups`; else **nothing happens** (a third call changes neither operator nor dates). **No ownership check** — any session whose prefix claim admits the step drives it, and the sheet may be active |
+| `cancelstart-step` (POST) | the **step id as a raw JSON number** | **all** steps of the sheet | clears `operator_start` **only** when the step is started and not stopped; the `start` **date is left untouched**; already-finished and never-started steps are no-ops; unknown id → **404** `{"detail":"Object not found!"}` |
+| `delete-step` (POST) | the **step id as a raw JSON number** | the remaining steps | finished step → **400** `{"detail":"Deletion not allowed when step has already finished!"}`; otherwise the row is deleted and every later `previous_id` is **rewritten one UPDATE per row** (§9); unknown id → **404** `{"detail":"Step object not found!"}` |
+| `move-step` (POST) | `[step_id, offset]` (a two-element JSON array) | **all** steps of the sheet, in the new order | positions are **renumbered from 0 across the whole sheet** after every move (`views.py:1193-1195`), so a 3-row swap costs 3 `UPDATE`s; touching or jumping over a finished step → **400** `{"detail":"Step movement affecting finished step not allowed!"}`; `previous_id + offset` outside the range → **400** `{"detail":"Step movement is out of range!"}` |
+| `add-note` (POST) | `{"id": "<step uuid-ish id>", "note_text": str}` | the **whole stored `notes` value** — a JSON *string* containing a JSON array, so the client decodes twice (§5) | appends `{"name": tag, "user_id": "<user uuid>", "text": note_text}`; the author is stamped **from the session**, whatever the body claims; **no ownership check and no draft-state check** (an active sheet can be annotated); HTML stripped (`views.py:978`); empty text → **400** `{"detail":"Empty note not permitted!"}`; finished step → **400** `Edit not permitted for finished step!`; unknown step → **404** `{"detail":"Object not found!"}` |
+| `delete-note` (POST) | `{"id": <step id>, "note_index": int}` | the whole remaining `notes` value (double-encoded, §5) | allowed for the **author of that note or the sheet owner**, else **403** `{"detail":"Not author or owner of experiment sheet!"}`; `note_index` out of range → **400** `{"detail":"Note to be deleted not found!"}`; a step with **no notes stored at all** → **400** `{"detail":"JSON storage error!"}` (the `json.loads(None)` path); finished step → 400 `Edit not permitted for finished step!` |
+
+**"Finished" means `operator_stop != ""` — not `stop != SENTINEL`.** A step with a real `stop`
+date but an empty `operator_stop` is still editable, movable and deletable
+(`views.py:866, 1089, 1144`); a step whose `operator_stop` is set is finished even if `stop` is
+still the sentinel. Pinned by `test_finished_means_operator_stop_not_the_stop_date`.
+
+### 3.4 The three guards every layout route runs, in this order
+
+| Order | Refusal | Body |
+|---|---|---|
+| 1. sheet owner (`header.name` == session tag) | 403 | `{"detail":"Not owner of experiment sheet!"}` |
+| 2. draft state (`header.state == 0`) | 400 | `{"detail":"Experiment sheet is not in draft mode!"}` |
+| 3. prefix claim (`res` false → allowed; else `header.prefix in get_prefix_list(acc)`) | 403 | `{"detail":"Access denied because of experiment sheet prefix!"}` |
+
+Measured for all seven routes `add-group`, `edit-groups`, `delete-group`, `add-step`,
+`edit-step`, `delete-step`, `move-step` (`LAYOUT_ROUTES`). Routes that skip a guard are the
+interesting ones: `startstop-step`, `cancelstart-step`, `add-note` (no owner, no state),
+`delete-note` (owner replaced by author-or-owner), `update-header` (owner only),
+`edit-header` (owner only, no state), `reassign-header` (prefix from the **row**, staff exempt).
+
+All three run the owner → draft-state → prefix guard chain of §3.4.
+
+  `delete-note` are `POST` with the id inside the body.
+* The three backup "create" routes are **GET** — a read verb that writes to disk.
+* `test_anonymous_wall` walks all 30 route/verb rows; `test_verb_table_is_pinned` re-derives the
+  table from the URLconf, so renaming a handler method fails the build.
+
+  sheets it cannot own. This is defect **S14** (`00-CONTEXT.md` §6.2): fix it once in `shared`.
+* A missing, expired or wrongly-signed cookie is the **401 with a list body**; so is a `KeyError`
+  inside a guard, because the whole guard sits inside the view's `except:`.
+
+## 4. What a well-formed but empty body `{}` does today
+
+Twelve routes answer **Django's HTML 500 error page** — not JSON — because the missing-key
+`KeyError` is raised *outside* the view's `try:` block (only the auth guard sits inside it).
+`Client(raise_request_exception=False)` is required to observe them, and a client gets HTML where
+it expects `{"detail":…}`.
+
+| Route | user | staff | superuser |
+|---|---|---|---|
+| `add-group`, `add-note`, `add-step`, `create-header`, `delete-header`, `delete-note`, `edit-groups`, `edit-header`, `edit-step`, `get-headers`, `move-step`, `reassign-header` | **HTML 500** | **HTML 500** | **HTML 500** |
+| `cancelstart-step`, `delete-step`, `get-runsheet-data`, `update-header` | 404 | 404 | 404 |
+| `delete-group` | 404 `{"detail":"Group object not found!"}` | 404 | 404 |
+| `startstop-step` | 404 `{"detail":"Object not found!"}` | 404 | 404 |
+| `get-utilization-data` | 403 (not controller) | **404** `{"detail":"Insufficient input information!"}` | 404 |
+| `create-random-headers` | 403 (not superuser) | 403 | **500** `{"detail":"Not in debug mode!"}` |
+
+`edit-step` is in the first group for a different reason than `edit-header`: `edit-step` does
+guard its keys, but `request.data["id"]` is read before the guard. Both are pinned per route by
+`test_empty_json_body_answers_todays_missing_key_behaviour`.
+
+## 5. JSON columns: two of the four are double-encoded
+
+| Column | Written by | What the row actually holds | What the API returns |
+|---|---|---|---|
+| `Header.filenames` | `create-header` (`{}`), `edit-header` | real JSON object | the object |
+| `Step.custom_settings` | `add-step` (copied from the recipe), `edit-step` | real JSON array | the array |
+| `Step.notes` | `add-note`, `delete-note`, `create-header` (copy) | `json.dumps(list)` → a JSON **string**, i.e. `jsonb_typeof(notes) = 'string'` (`views.py:1007, 1066`) | the stored **string**, itself re-encoded by the renderer → the client must `json.loads` **twice** |
+| `Step.stop_groups` | `startstop-step` when stopping (`views.py:921`) | same, a JSON string | same, double-encoded |
+
+Reading is symmetric damage: `json.loads(step_instance.notes)` on a value the ORM has already
+decoded (`views.py:998, 1042`). Both note routes therefore crash into
+`{"detail":"JSON storage error!"}` (400) rather than reporting a 500 when `notes` is `None` —
+which `add-step` never writes, so a step without notes has `notes IS NULL`, not `""`.
+
+## 6. Dates: no defaults, no nulls, one sentinel, two precisions
+
+* `Header.created, last_update, earliest_date, completion_date, activation_date` and
+  `Step.start, stop` are `DateTimeField(blank=True)` — **`null=False`, no default**, and the
+  `auto_now*` / `auto_now_add` arguments are commented out in `models.py:17-24, 63-64`.
+  Creating a `Header` or `Step` without them raises `IntegrityError`
+  (`test_creating_a_header_or_step_without_dates_raises_at_the_database`).
+* **No `datetime.min`, no `0001-01-01`, no year-1 sentinel exists anywhere in this app.** The
+  only sentinel is `Step.start = Step.stop = 1990-01-01T00:00:00Z` (rendered
+  `"1990-01-01T00:00"`), written by `add-step`, by the `create-header` copy path and by
+  `create-random-headers`. It is what makes a fresh step "schedulable long ago" for the scheduler,
+  and it is the value `get-runsheet-data` reports for an unstarted step.
+* Two precisions for the same column: `create-header` truncates `created`/`last_update`/
+  `activation_date` to the **minute**; `update-header` writes **microseconds**. A sheet that has
+  been pinged through `update-header` compares unequal to its own `created`.
+* Serializers emit `"%Y-%m-%dT%H:%M"` for the five `Header` dates and for `Step.start`/`stop`, so
+  the wire format silently drops seconds; the raw column keeps them.
+
+
+## 7. `get-runsheet-data` — the payload the whole editor is built on
+
+`PUT /api/get-runsheet-data`, body = the **header code as a bare JSON number**.
+
+```jsonc
+{
+  "header":      { /* HeaderSerializer, 16 keys, exact order */ },
+  "groups":      [ /* GroupSerializer, 7 keys, order_by('id') */ ],
+  "steps":       [ /* StepSerializer, order_by('previous_id') */ ],
+  "categories":  [ /* resources.ProcessCategory, active=True only */ ],
+  "recipes":     [ /* resources.ProcessRecipe, active=True only */ ],
+  "sampletypes": [ /* resources.SampleType,   active=True only */ ]
+}
+```
+
+* **Top-level key order is part of the contract**: `header, groups, steps, categories, recipes,
+  sampletypes`.
+* `header` key order: `prefix, title, id, code, name, created, activation_date, last_update,
+  earliest_date, completion_date, budget_code, involved, state, priority, description, filenames`.
+* `groups` key order: `id, label, header_id, description, sample_type, size, prefix`.
+* `steps[i]["header_id"]` is the header's **UUID string**, taken from the `header_id_id` attname —
+  the FK is never dereferenced, which is why there is no N+1 (§9).
+* **`groups` are in insertion order (`order_by('id')`), not label order.** `runsheets/utils.py:156`
+  (`GroupsWorker.process_groups_data`) turns the group rows into a positional list, and
+  `Step.selected_groups` is a **bitmask keyed on that position** (`utils.py:169`). Re-ordering this
+  list by label silently re-interprets every stored selection. Same bit positions are re-used by
+  `scheduling/utils.py:925-936`.
+* **`steps` are in `previous_id` order** (`views.py:1231`), which `move-step` renumbers from 0.
+* The three resource lists are **`active=True` only**, and `RestrictedCategoriesMixin`
+  (`resources/views.py`) hides categories the caller's claims exclude.
+* Prefix claim failure → **403** `{"detail":"Access denied because of experiment sheet prefix!"}`;
+  unknown code → **404** `{"detail":"Object not found!"}`.
+* **6 SQL queries whatever the sheet size** — measured at 5 steps and at 200 steps.
+
+## 8. `get-utilization-data` — a CSV handed to the JSON renderer
+
+`PUT /api/get-utilization-data`, controller-only. Body keys (12): `month`, `year`, `include_all`,
+`category`, `recipe`, `code`, `author`, `title`, `amount`, `duration`, `tool`, `operator`.
+
+* Non-empty result: **200**, `Content-Type: application/json`, body = the **JSON-encoded CSV
+  string** — `Response.data` is set to `all_steps.to_csv(index=False)` (`views.py:1282-1287`), so
+  `json.loads(response.content)` must run before the CSV is parsed.
+  Header line: `Experiment sheet,Category,Recipe,Equipment utilization,Operator utilization,Duration,Title,Owner,Budget code,Sample amount`.
+* Empty result: **200 with a completely empty body and no `Content-Type` header at all** — that
+  absence is the only way a client can tell "no rows" from "one empty row".
+* The window is the calendar month in the frontend timezone and uses `start__gte` / `stop__lte`, so
+  a step spanning the month boundary is reported in **neither** month.
+* Only rows with both `operator_start` and `operator_stop` set (finished steps) are collected.
+* `Sample amount` is **always `0`**: `utils.py:80` assigns through `.iat[...]` into a copy and the
+  bare `except: pass` at `utils.py:81` swallows the reason (§11 F5).
+* `month`/`year` are validated (**404** `{"detail":"Insufficient input information!"}`); the other
+  ten flags are **not** — the same body is a clean 200 on an empty month and **HTML 500** on a month
+  with rows, because the worker only reads the flags once rows exist. `month=13` → **HTML 500**
+  (`datetime(year, month, 15)` sits outside the `try`).
+
+## 9. Query cost as measured today
+
+| Route | Cost | Note |
+|---|---|---|
+| `get-runsheet-data` | **6 queries at 5 steps and at 200 steps** | no N+1; prompt 11 §6 predicted one and the prediction is **false** |
+| `delete-step` | **1 DELETE + one single-row `UPDATE runsheets_step` per later step** (12 steps → ≥ 11 UPDATEs) | `views.py:1118-1119`; batch it in prompt 13 **and re-pin this** |
+| `move-step` | **one `UPDATE` per row of the sheet**, whatever the distance | `views.py:1193-1195` |
+| `edit-groups` | **one `UPDATE runsheets_group` per row in the body** | `views.py:620-678` |
+| `delete-group` | 1 bulk `UPDATE` (clears selections) + 1 `DELETE` + the response list | `views.py:711` |
+
+## 11. Findings (prompt 11 §6) — reported, not fixed
+
+One line each, with `file:line`. This is the input for prompts 12/13/14.
+
+**First line, as requested:** `create-random-headers` **is** authenticated — it needs a valid
+cookie, then `check_authentication_superuser` (the `spr` **claim**), then `settings.DEBUG`;
+with `DEBUG=False` (every real deployment) it answers 500 `Not in debug mode!`. If it ever runs it
+mass-creates headers (codes from `max+1`), groups and steps with random data across **all**
+prefixes, bypassing the prefix-claim checks the normal create path applies (`views.py:197-315`).
+Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
+
+| # | Finding | Where |
+|---|---|---|
+| F1 | `create-random-headers`: superuser **claim** + `DEBUG`; generates headers/groups/steps for arbitrary prefixes | `views.py:197-315` |
+| F2 | **49 bare `except:`** in `views.py` (plus one commented out at `:796`) and 2 in `utils.py` | `views.py:57,202,212,322,384,392,413,421,474,482,487,504,527,535,540,572,580,625,638,684,691,716,730,746,776,837,857,891,898,934,941,967,984,999,1009,1019,1029,1043,1056,1068,1078,1085,1098,1133,1141,1151,1210,1215,1271`; `utils.py:81,134` |
+| F3 | **No `transaction` import anywhere in the app** — every multi-write view is non-atomic: `create-header` copy (header + N groups + N steps), `add-step`, `delete-step`, `move-step` (1 DELETE + N UPDATEs), `startstop-step`, `delete-group` (bulk UPDATE + DELETE), `edit-groups` (N saves), `delete-header` (cascade), `add-note`/`delete-note` | `views.py:52-195, 668-739, 1014-1072, 1127-1201, 886-927, 679-721, 620-678, 521-563, 962-1012` |
+| F4 | **No `print()` anywhere** in `runsheets` (`grep -rnE '^\\s*print\\(' runsheets` → exit 1) | — |
+| F5 | `json.loads` applied to values that are already `JSONField`s: `notes` is decoded by the ORM and re-parsed; the double `json.dumps` write leaves the column holding a JSON **string** | `views.py:998, 1042` (reads), `views.py:1007, 1066` (writes), `utils.py:200`, `views.py:921` (`stop_groups`) |
+| F6 | N+1 **predicted but not present** in `get-runsheet-data` (6 queries at 5 and at 200 steps). The linear writers are `delete-step` and `move-step` | `views.py:1118-1119, 1193-1195` |
+| F7 | `Step.batch_size` is `null=True` (`models.py:71`); `add-step` copies whatever the recipe holds through a `ProcessRecipeSerializer` dump with keys deleted (`views.py:785-789`), so `None` flows in, and the scheduler divides by it | `scheduling/utils.py:969-974` (`.where(>=1, other=1)` then still `NaN`) |
+| F8 | `state` compared to **bare integers, no named constant anywhere**: `state: 0`, `state = 0`, `priority = 1` on create; `state__lte=1` in the list filter; `form['state'] == 1 and old_state != 1` for the activation stamp; `getattr(header_instance,'state') != 0` in seven guards | `views.py:109,177-178,246-247,341,344,457,586,644,700,752,866,1105,1158` |
+| F9 | `selection_method` magic numbers `0..5` (`views.py:711` resets to `0`; `utils.py:159-171` interprets `1/2/3` and `>3`), duplicated in the scheduler | `runsheets/utils.py:159-171`, `scheduling/utils.py:901-936` |
+| F10 | `get_prefix_list` is a **copy-paste** of `resources/views.py:84` and indexes `alphabet[i]` by bit position, so `acc >= 2**26` raises `IndexError` outside any handler → HTML 500 | `views.py:29-43` |
+| F11 | `models.CharField.register_lookup(Length, 'length')` is a **global** monkeypatch whose only user is **another app** | `models.py:6`, `scheduling/views.py:91` |
+| F12 | `edit-header` indexes nine body keys without a guard → HTML 500 | `views.py:438-439` |
+| F13 | `HeaderSerializer` lists `created` in `read_only_fields` **and** declares it explicitly; the declaration wins, so the serializer accepts a client `created` | `serializers.py:8,14` |
+| F14 | `create-runsheets-internal-backup` **crashes (HTML 500) as soon as a `Group` or `Step` row exists**: `write_payload` `json.dump`s `serializer.data` and `header_id` from `GroupBackupSerializer`/`StepBackupSerializer` (`fields = "__all__"`) is a raw `UUID` | `shared/backup.py::write_payload`, `serializers.py:39` |
+| F15 | `ExternalBackupView` is mounted on two paths carrying both verbs, so upload is GET-able and download PUT-able | `services.py:59-61` |
+| F16 | Two different bodies for the same refusal: `Not owner of experiment sheet!` (13 routes) vs `Not owner of runsheet!` (`delete-header`) | `views.py:547` |
+
+## 12. Where each promise is pinned
+
+`tests/test_runsheets_contract.py` sections map 1:1 to this file:
+
+| § of this doc | Test section |
+|---|---|
+| 2 verb table, 405-before-auth | §1 `test_urlconf_mounts_exactly_the_28_measured_paths`, `test_verb_table_is_pinned`, `test_no_route_responds_to_delete`, `test_one_class_answers_both_backup_download_and_upload_paths`, `test_unimplemented_verb_answers_405_before_authentication` |
+| 1 guard levels | §2 `test_anonymous_wall` (30 rows), `test_backup_routes_are_superuser_only`, `test_create_random_headers_is_superuser_only_and_debug_gated`, `test_get_utilization_data_needs_the_controller_claim_not_superuser`, `test_expired_or_foreign_cookie_fails_closed` |
+| 4 missing keys | §3 `test_empty_json_body_answers_todays_missing_key_behaviour` |
+| 7 `get-runsheet-data` | §4 shape/key order/orderings, inactive-resource filter, prefix claim, constant query cost |
+| 5 JSON columns | §5 `test_notes_round_trip_is_double_encoded`, `test_stop_groups_is_stored_as_a_json_string` |
+| 3.1 headers | §6 create path, copy path, prefix claim, `test_get_headers_needs_all_six_keys_and_paginates_by_code_desc` |
+| 3.4 three guards | §7 parametrised over `LAYOUT_ROUTES` (draft, ownership, prefix) |
+| 3.3 `add-step` | §8 recipe snapshot, restricted category, 128/52 caps |
+| 9 query cost, "finished" | §9 move/delete, `edit-step` whitelist, dependency conflict, group routes |
+| 3.3 running a step | §10 `test_startstop_step_is_a_three_state_toggle_without_ownership_check`, `test_cancelstart_step_only_undoes_a_started_but_unstopped_step` |
+| 3.3 notes | §11 add-note, refusals, author-or-owner |
+| 3.1 header routes | §12 `edit-header` nine keys, activation stamp, `update-header`, `reassign-header`, `delete-header` |
+| 8 utilization | §13 CSV wrapping, always-zero amount, month window, missing flags, bad month |
+| backup routes | §14 status + descriptor, empty-domain archives, **F14 crash**, event-log round trip and 41-row trim |
+| 6 dates, `Step.name` verdict | §15 date columns, IntegrityError, 1990 sentinel, precision split, `test_step_has_no_stray_name_column_defect_c22_is_false` |
+
+| F17 | `delete-group` silently clears `selection_method`/`selected_groups` on every **unfinished** step instead of refusing a referenced group | `views.py:711` |
+| F18 | `startstop-step`, `cancelstart-step` and `add-note` have **no ownership check**; `delete-note` substitutes author-or-owner. Any session whose prefix claim admits the sheet can start, stop, undo and annotate a colleague's run | `views.py:886, 929, 962, 1014` |
+
+
+## 10. Which other apps' data each route returns
+
+| Route | Foreign data in the response |
+|---|---|
+| `get-runsheet-data` | `resources.ProcessCategory`, `resources.ProcessRecipe`, `resources.SampleType` (active-only, category-restricted by `RestrictedCategoriesMixin`) |
+| `add-step` | a `ProcessRecipe` row and its `ProcessCategory` — **copied into the step**, never referenced afterwards |
+| `reassign-header` | `shared.User` (looked up by `name`) |
+| `get-utilization-data` | `resources` names via the step rows themselves; produces a CSV, not JSON |
+| the 8 backup routes | `scheduling.SchedulingPriorityItem`, `ToolItem`, `WaitItem` are **deleted** before a restore (`services.py:43`) |
+
