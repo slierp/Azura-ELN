@@ -964,6 +964,13 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             
             # add column duration and set to zero by default (meaning infinite)
             steps['duration'] = timedelta(minutes=0)
+            # Prompt 10 §4 (defect C9's defensive half, to be coordinated with prompt 17):
+            # `amount / 0` is `inf` and not `NaN`, so the `fillna(0)` on the next line never
+            # catches a `batch_size = 0` row, and the step duration becomes nonsense
+            # without a trace. `MinValueValidator(1)` in `resources/models.py` stops such
+            # a row at write time and `resources/migrations/0002_integrity_repairs.py`
+            # repairs the stored ones; a value that still cannot divide is read as 1 here.
+            steps['batch_size'] = steps['batch_size'].where(steps['batch_size'] >= 1, other=1)
             steps['no_batches'] = steps['amount'] / steps['batch_size'] # can be NaN
             steps['no_batches'] = steps['no_batches'].fillna(0) # replace NaN for 0
             steps['no_batches'] = steps['no_batches'].map(np.ceil) # apply ceil
@@ -1646,5 +1653,16 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
     #@typechecked
     def convert_weekdays(self,week_days: int) -> str:
 
-        binary_list = bin(week_days)
+        # Prompt 10 §4: `Tool.week_days` is nullable and **NULL means "no weekday
+        # restriction"** - the reading prompt 10 chose (`week_days = 0` would mean "no
+        # day selected", i.e. never available, and the serializer now refuses that value).
+        # `bin(None)` raised `TypeError` and killed the whole scheduling run; a nullable
+        # column reaches pandas as `NaN`/`None`, so the missing mask is mapped to the
+        # all-days mask (`0b1111111`, bit 0 = Monday) instead of failing.
+        # `int()` covers the same shape a float column produces (pandas widens a column
+        # holding `NaN` to float, and `bin(3.0)` is a `TypeError` too).
+        if week_days is None or (isinstance(week_days, float) and np.isnan(week_days)):
+            week_days = 0b1111111
+
+        binary_list = bin(int(week_days))
         return binary_list[-1:1:-1]

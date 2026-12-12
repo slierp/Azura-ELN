@@ -2,11 +2,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.exceptions import APIException, NotFound
 from rest_framework import status
+from django.core.exceptions import ValidationError
+from django.db import transaction, IntegrityError
 from .serializers import SampleTypeSerializer, ProcessCategorySerializer, ProcessRecipeSerializer, ToolSerializer, ToolQualificationSerializer
 from .models import SampleType, ProcessCategory, ProcessRecipe, Tool, ToolQualification
 from django.shortcuts import get_object_or_404
 from shared.views import check_authentication, check_authentication_staff, authentication_failed
+from .integrity import (category_dependencies, is_own_ancestor, qualification_loss,
+                        renumber_previous_ids, renumber_touched)
 
+import jwt
 import logging
 import uuid
 
@@ -14,6 +19,54 @@ import uuid
 # `print(excluded_categories | excluded_children)` that ran in every restricted
 # category request, defect C20).
 logger = logging.getLogger("azura.resources")
+
+# ------------------------------------------------------------------------------------
+# Prompt 10 §5: the bare `except:` guards, narrowed
+# ------------------------------------------------------------------------------------
+
+# `check_authentication` re-raises with a bare `raise`, so a session with no cookie
+# reaches the view as `RuntimeError('No active exception to re-raise')` (pinned by
+# `docs/api/resources.md` §4/§5), and a session whose token cannot be decoded reaches
+# it as a `jwt.InvalidTokenError` subclass. Those two families are the whole set the
+# guard can produce, so narrowing to them keeps the frozen 401 for every anonymous and
+# expired session while a database error or a typo in the `try` block is no longer
+# reported as "log in again".
+AUTH_ERRORS = (jwt.PyJWTError, RuntimeError)
+
+# An id lookup: only "this value cannot name a row" becomes the pinned 404. A
+# `DoesNotExist` is that, and so is the `ValidationError`/`ValueError`/`TypeError`
+# Django raises when the value is not even a valid pk (the empty `QueryDict` a bodyless
+# request leaves behind, or `"12345"` against a UUID column) - all of which the
+# contract pins as 404. Anything else - a connection error, a failed DELETE - is
+# **not** a missing row and propagates instead of answering `'Category object not
+# found!'`; that is the one status-code-adjacent change of the narrowing (the client
+# saw 500 either way, only the body differs) and is listed as a contract decision in
+# the report rather than silently kept.
+LOOKUP_ERRORS = (ValidationError, ValueError, TypeError)
+
+
+def row_or_not_found(model, message, **lookups):
+    """Fetch the one row the request names, or answer the route's own 404 wording."""
+    try:
+        return model.objects.get(**lookups)
+    except model.DoesNotExist:
+        raise NotFound(message)
+    except LOOKUP_ERRORS:
+        raise NotFound(message)
+
+
+def body_flag(request, key):
+    """True when the request body asks for the optional behaviour `key`.
+
+    A missing key is not an error, and a JSON boolean is what the frozen frontend
+    already sends for flags elsewhere (`restore-resources-backup` reads a bare boolean
+    the same way); anything false-ish keeps the safe default.
+    """
+    data = request.data
+    if not hasattr(data, "get"):
+        return False
+
+    return bool(data.get(key, False))
 
 # The access mask (`User.runsheet_access`, `ProcessCategory.runsheet_access`) is a
 # **32-bit** integer, one bit per run-sheet prefix: bit 0 is prefix 'A'. Values
@@ -89,7 +142,7 @@ class CreateSampleTypeView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -99,7 +152,11 @@ class CreateSampleTypeView(APIView):
         serializer = SampleTypeSerializer(data=form_data)
 
         if serializer.is_valid():
-            serializer.save()
+            # Prompt 10 §3: the insert and the renumbering of the ordering group commit
+            # together, under the row locks `select_for_update()` takes.
+            with transaction.atomic():
+                serializer.save()
+                renumber_previous_ids(SampleType)
         else:
             raise APIException(str(serializer.errors))
 
@@ -113,7 +170,7 @@ class GetSampleTypesView(APIView):
 
         try:
             check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         objects = SampleType.objects.order_by('name') 
@@ -129,21 +186,27 @@ class EditSampleTypesView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
-        for sampletype in request.data:
-            # get type based on id in request; only updates if type already exists
-            type_instance = get_object_or_404(SampleType, id=sampletype['id'])
+        # Prompt 10 §5: the loop used to `save()` per item outside any transaction, so a
+        # validation failure at item *n* left items 1..n-1 committed while the client got
+        # a 500 that said nothing about which item survived. One transaction now.
+        with transaction.atomic():
+            for sampletype in request.data:
+                # get type based on id in request; only updates if type already exists
+                type_instance = get_object_or_404(SampleType, id=sampletype['id'])
 
-            serializer = SampleTypeSerializer(type_instance, data=sampletype, partial=True)
+                serializer = SampleTypeSerializer(type_instance, data=sampletype, partial=True)
 
-            if serializer.is_valid():
-                serializer.save()
-            else:
-                raise APIException(str(serializer.errors))
+                if serializer.is_valid():
+                    serializer.save()
+                else:
+                    raise APIException(str(serializer.errors))
+
+            renumber_previous_ids(SampleType)
 
         objects = SampleType.objects.order_by('name') 
         serializer = SampleTypeSerializer(objects, many=True)
@@ -155,22 +218,26 @@ class DeleteSampleTypeView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
         sampletype_id = request.data['sampletype_id']
 
-        try:
-            instance = SampleType.objects.get(id=sampletype_id)
-        except:
-            raise NotFound('Material type not found!')
+        instance = row_or_not_found(SampleType, 'Material type not found!',
+                                    id=sampletype_id)
 
-        try:
+        # The `except: raise APIException('Material type could not be deleted!')` guard
+        # is gone: inside the transaction a failing DELETE rolls the whole request back
+        # either way, and a database error is not something the client can act on with a
+        # message that reads "could not be deleted".
+        #
+        # Prompt 10 §3: nothing else in the app keeps `previous_id` free of a gap, so
+        # the renumbering belongs here - in the same transaction as the delete.
+        with transaction.atomic():
             instance.delete()
-        except:
-            raise APIException('Material type could not be deleted!')
+            renumber_previous_ids(SampleType)
 
         objects = SampleType.objects.order_by('name') 
         serializer = SampleTypeSerializer(objects, many=True)
@@ -182,7 +249,7 @@ class CreateProcessCategoryView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -191,7 +258,20 @@ class CreateProcessCategoryView(APIView):
         serializer = ProcessCategorySerializer(data=form_data)
 
         if serializer.is_valid():
-            serializer.save()
+            with transaction.atomic():
+                instance = serializer.save()
+
+                # Prompt 10 §3: `parent_id` is a self-FK with no shape rule, so a
+                # category can be made its own ancestor - the condition prompt 09 §3
+                # had to make the read-time tree walk fail closed. Refusing it here
+                # means the cycle never reaches the database; the rollback undoes the
+                # insert, so the answer is the app's own error envelope.
+                if is_own_ancestor(instance):
+                    logger.warning("integrity event=self_fk_cycle_rejected category=%s",
+                                   instance.id)
+                    raise APIException('Category cannot be its own ancestor!')
+
+                renumber_previous_ids(ProcessCategory)
         else:
             raise APIException(str(serializer.errors))
 
@@ -323,7 +403,7 @@ class GetProcessCategoriesView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         objects = ProcessCategory.objects.order_by('name').select_related('parent_id')
@@ -345,7 +425,7 @@ class EditProcessCategoriesView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -363,15 +443,27 @@ class EditProcessCategoriesView(APIView,RestrictedCategoriesMixin):
             if len(category_ids.intersection(excluded_categories)):
                 raise APIException('No access to one or more categories!')
 
-        for category in request.data:
-            instance = objects.get(id=category['id'])
-            
-            serializer = ProcessCategorySerializer(instance,data=category,partial=True)
+        # Prompt 10 §5 + §3: one transaction for the whole body, and a `parent_id`
+        # that would make a category its own ancestor is refused before it commits
+        # (`edit-processcategories` is the route through which the self-FK cycle of
+        # prompt 09 §3 is reachable at all: `A -> B -> A`).
+        with transaction.atomic():
+            for category in request.data:
+                instance = objects.get(id=category['id'])
 
-            if serializer.is_valid():
-                serializer.save()
-            else:
-                raise APIException(str(serializer.errors))
+                serializer = ProcessCategorySerializer(instance,data=category,partial=True)
+
+                if serializer.is_valid():
+                    saved = serializer.save()
+
+                    if is_own_ancestor(saved):
+                        logger.warning("integrity event=self_fk_cycle_rejected category=%s",
+                                       saved.id)
+                        raise APIException('Category cannot be its own ancestor!')
+                else:
+                    raise APIException(str(serializer.errors))
+
+            renumber_previous_ids(ProcessCategory)
 
         if payload['res']: # if user has prefix restrictions, exclude restricted categories
             objects = objects.exclude(id__in=excluded_categories)
@@ -385,19 +477,18 @@ class DeleteProcessCategoryView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
+        cascade = body_flag(request, 'cascade')
         category_id = request.data['category_id']
 
         objects = ProcessCategory.objects.order_by('name').select_related('parent_id')
 
-        try:
-            instance = objects.get(id=category_id)
-        except:
-            raise NotFound('Category object not found!')
+        instance = row_or_not_found(ProcessCategory, 'Category object not found!',
+                                    id=category_id)
 
         if payload['res']:
             # stop if user has prefix restrictions and no access to one of the categories
@@ -405,11 +496,36 @@ class DeleteProcessCategoryView(APIView,RestrictedCategoriesMixin):
 
             if category_id in excluded_categories:
                 raise APIException('No access to category selected for deletion!')
-               
-        try:
+
+        # Prompt 10 §1: `parent_id`, `category_id` and `object_id` are all
+        # `on_delete=CASCADE` (`resources/models.py:16, 30, 56`), so one call deletes
+        # the whole subtree with its recipes and qualifications, and the route used
+        # never to look. It is refused unless the body asks for the cascade
+        # explicitly; the refusal is the envelope this route already uses for a
+        # prevented condition (`No access to category selected for deletion!`):
+        # HTTP 500 JSON `{"detail": "…"}`, which is what the frontend parses.
+        with transaction.atomic():
+            if not cascade:
+                dependencies = category_dependencies(instance)
+
+                if any(dependencies.values()):
+                    logger.warning("integrity event=category_delete_refused category=%s "
+                                   "children=%s recipes=%s qualifications=%s",
+                                   instance.id, dependencies["children"],
+                                   dependencies["recipes"],
+                                   dependencies["qualifications"])
+                    raise APIException(
+                        'Category object is not empty! '
+                        f'{dependencies["children"]} children, '
+                        f'{dependencies["recipes"]} recipes and '
+                        f'{dependencies["qualifications"]} qualifications would be '
+                        'deleted with it. Send "cascade" to delete the whole subtree.')
+
             instance.delete()
-        except:
-            raise APIException('Category object could not be deleted!')
+
+            # The subtree is gone; the rows that are left of the table are renumbered
+            # in the same transaction, so no `previous_id` gap survives the delete.
+            renumber_previous_ids(ProcessCategory)
 
         serializer = ProcessCategorySerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -420,7 +536,7 @@ class CreateProcessRecipeView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -440,7 +556,13 @@ class CreateProcessRecipeView(APIView,RestrictedCategoriesMixin):
         serializer = ProcessRecipeSerializer(data=form_data, partial=True)
 
         if serializer.is_valid():
-            serializer.save()
+            # Prompt 10 §3: `ProcessRecipe.previous_id` is ordered **within a category**
+            # (`docs/previous-id.md` §3: the int pk of these rows is the only stable
+            # handle a client has across a restore), so the group that changed is
+            # renumbered in the same transaction as the insert.
+            with transaction.atomic():
+                saved = serializer.save()
+                renumber_previous_ids(ProcessRecipe, instance=saved)
         else:
             raise APIException(str(serializer.errors))
 
@@ -455,7 +577,7 @@ class GetProcessRecipesView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         items = ProcessRecipe.objects.filter(active=True).order_by('name') 
@@ -473,7 +595,7 @@ class GetProcessRecipesView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         category_id = request.data['category_id']
@@ -500,7 +622,7 @@ class EditProcessRecipesView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -515,14 +637,21 @@ class EditProcessRecipesView(APIView,RestrictedCategoriesMixin):
             if category_id in excluded_categories:
                 raise APIException('No access to category that the recipe belongs to!')
 
-        for item in forms:
-            # get instance based on id in request; only updates if instance already exists
-            instance = get_object_or_404(ProcessRecipe, id=item['id'])
-            serializer = ProcessRecipeSerializer(instance, data=item, partial=True)
-            if serializer.is_valid():
-                serializer.save()
-            else:
-                raise APIException(str(serializer.errors))
+        # Prompt 10 §5: the body is one request, so it is one transaction: a validation
+        # failure at item *n* used to leave items 1..n-1 committed behind a 500.
+        # Prompt 10 §3: the response list is the category's own, ordered by `name`, and
+        # that is exactly the ordering group `previous_id` follows inside it.
+        with transaction.atomic():
+            for item in forms:
+                # get instance based on id in request; only updates if instance already exists
+                instance = get_object_or_404(ProcessRecipe, id=item['id'])
+                serializer = ProcessRecipeSerializer(instance, data=item, partial=True)
+                if serializer.is_valid():
+                    serializer.save()
+                else:
+                    raise APIException(str(serializer.errors))
+
+            renumber_previous_ids(ProcessRecipe, group={'category_id': category_id})
 
         objects = ProcessRecipe.objects.filter(category_id=category_id).order_by('name') 
         serializer = ProcessRecipeSerializer(objects, many=True)
@@ -533,7 +662,7 @@ class EditProcessRecipeView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -548,10 +677,15 @@ class EditProcessRecipeView(APIView,RestrictedCategoriesMixin):
 
         serializer = ProcessRecipeSerializer(instance, data=request.data, partial=True)
 
-        if serializer.is_valid():
-            serializer.save()
-        else:
-            raise APIException(str(serializer.errors))
+        # Prompt 10 §3: the recipe's position inside its category is renumbered with the
+        # write, so an edit that changes `name` - the order `previous_id` follows - cannot
+        # leave two rows at one position or a gap behind.
+        with transaction.atomic():
+            if serializer.is_valid():
+                serializer.save()
+                renumber_previous_ids(ProcessRecipe, instance=instance)
+            else:
+                raise APIException(str(serializer.errors))
 
         return Response(status=status.HTTP_200_OK)
 
@@ -561,15 +695,12 @@ class DeleteProcessRecipeView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
-        try:
-            instance = ProcessRecipe.objects.get(id=request.data)
-        except:
-            raise NotFound('Recipe not found!')
+        instance = row_or_not_found(ProcessRecipe, 'Recipe not found!', id=request.data)
 
         if payload['res']: # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
@@ -577,10 +708,13 @@ class DeleteProcessRecipeView(APIView,RestrictedCategoriesMixin):
             if category_id_text(instance.category_id) in excluded_categories:  # normalised: the guard used to compare an instance to pk text
                 raise APIException('No access to category that the recipe belongs to!')
 
-        try:
+        # The category has to be named **before** the row is gone, because that is the
+        # ordering group the delete leaves a gap in (prompt 10 §3).
+        category_pk = instance.category_id_id
+
+        with transaction.atomic():
             instance.delete()
-        except:
-            raise APIException('Recipe could not be deleted!')
+            renumber_previous_ids(ProcessRecipe, group={'category_id': category_pk})
 
         return Response(status=status.HTTP_200_OK)
 
@@ -591,7 +725,7 @@ class GetToolsView(APIView):
 
         try:
             check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         objects = Tool.objects.filter(object_type=0).order_by('name')
@@ -607,7 +741,7 @@ class CreateToolView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -622,7 +756,11 @@ class CreateToolView(APIView):
         serializer = ToolSerializer(data=form_data, partial=True)
 
         if serializer.is_valid():
-            serializer.save()
+            with transaction.atomic():
+                saved = serializer.save()
+                # Prompt 10 §3: `Tool.previous_id` is ordered inside its `object_type`
+                # group - the two groups the `get-tools`/`get-operators` responses list.
+                renumber_previous_ids(Tool, instance=saved)
         else:
             raise APIException(str(serializer.errors))
 
@@ -635,20 +773,29 @@ class EditToolsView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
-        for item in request.data:
-            # get instance based on id in request; only updates if instance already exists
-            instance = get_object_or_404(Tool, id=item['id'])
-            serializer = ToolSerializer(instance, data=item, partial=True)
+        # Prompt 10 §5 + §3: one transaction for the whole body. The ids of an
+        # `edit-tools` body are looked up in `Tool` without an `object_type` filter, so
+        # one request can touch rows of **both** ordering groups (pinned by
+        # `tests/test_resources_contract.py`); `renumber_touched` renumbers every group
+        # the written rows belong to, once per group.
+        saved_rows = []
+        with transaction.atomic():
+            for item in request.data:
+                # get instance based on id in request; only updates if instance already exists
+                instance = get_object_or_404(Tool, id=item['id'])
+                serializer = ToolSerializer(instance, data=item, partial=True)
 
-            if serializer.is_valid():
-                serializer.save()
-            else:
-                raise APIException(str(serializer.errors))
+                if serializer.is_valid():
+                    saved_rows.append(serializer.save())
+                else:
+                    raise APIException(str(serializer.errors))
+
+            renumber_touched(Tool, saved_rows)
 
         objects = Tool.objects.filter(object_type=0).order_by('name')
         serializer = ToolSerializer(objects, many=True)
@@ -659,19 +806,32 @@ class DeleteToolView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
         tool_id = request.data['tool_id']
 
-        try:
-            instance = Tool.objects.get(id=tool_id)
-        except:
-            raise NotFound('Object not found!')
+        instance = row_or_not_found(Tool, 'Object not found!', id=tool_id)
 
-        instance.delete()
+        # Prompt 10 §1 (3): `ToolQualification.object_id` is `on_delete=CASCADE`
+        # (`resources/models.py:57`), so deleting a tool takes the qualifications that
+        # point at it with it - silently. The delete itself stays (it is the only way
+        # the frontend can retire a piece of equipment, and refusing it would be a
+        # response-shape change), but the damage is counted and logged **before** it
+        # happens, so the loss is attributable afterwards instead of inferred from an
+        # empty qualification table.
+        object_type = instance.object_type
+        lost = qualification_loss(instance)
+
+        if lost:
+            logger.warning("integrity event=tool_delete_loses_qualifications tool=%s "
+                           "qualifications=%s", instance.id, lost)
+
+        with transaction.atomic():
+            instance.delete()
+            renumber_previous_ids(Tool, group={'object_type': object_type})
 
         objects = Tool.objects.filter(object_type=0).order_by('name')
         serializer = ToolSerializer(objects, many=True)
@@ -684,7 +844,7 @@ class GetOperatorsView(APIView):
 
         try:
             check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         objects = Tool.objects.filter(object_type=1).order_by('name')
@@ -700,7 +860,7 @@ class CreateOperatorView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -715,7 +875,11 @@ class CreateOperatorView(APIView):
         serializer = ToolSerializer(data=form_data, partial=True)
 
         if serializer.is_valid():
-            serializer.save()
+            with transaction.atomic():
+                saved = serializer.save()
+                # Prompt 10 §3: the operator group (`object_type = 1`) is its own
+                # ordering sequence; `get-operators` lists it separately from the tools.
+                renumber_previous_ids(Tool, instance=saved)
         else:
             raise APIException(str(serializer.errors))
 
@@ -728,20 +892,27 @@ class EditOperatorsView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
-        for item in request.data:
-            # get instance based on id in request; only updates if instance already exists
-            instance = get_object_or_404(Tool, id=item['id'])
-            serializer = ToolSerializer(instance, data=item, partial=True)
+        # Prompt 10 §5 + §3: one transaction, and every ordering group the body touched
+        # renumbered once (`edit-operators` looks ids up in `Tool` unfiltered, so a
+        # tool row can be edited through it as well).
+        saved_rows = []
+        with transaction.atomic():
+            for item in request.data:
+                # get instance based on id in request; only updates if instance already exists
+                instance = get_object_or_404(Tool, id=item['id'])
+                serializer = ToolSerializer(instance, data=item, partial=True)
 
-            if serializer.is_valid():
-                serializer.save()
-            else:
-                raise APIException(str(serializer.errors))
+                if serializer.is_valid():
+                    saved_rows.append(serializer.save())
+                else:
+                    raise APIException(str(serializer.errors))
+
+            renumber_touched(Tool, saved_rows)
 
         objects = Tool.objects.filter(object_type=1).order_by('name')
         serializer = ToolSerializer(objects, many=True)
@@ -752,19 +923,27 @@ class DeleteOperatorView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
         operator_id = request.data['operator_id']
 
-        try:
-            instance = Tool.objects.get(id=operator_id)
-        except:
-            raise NotFound('Object not found!')
+        instance = row_or_not_found(Tool, 'Object not found!', id=operator_id)
 
-        instance.delete()
+        # Prompt 10 §1 (3): the same `object_id` cascade as `delete-tool`, counted
+        # and logged before the rows go.
+        object_type = instance.object_type
+        lost = qualification_loss(instance)
+
+        if lost:
+            logger.warning("integrity event=operator_delete_loses_qualifications tool=%s "
+                           "qualifications=%s", instance.id, lost)
+
+        with transaction.atomic():
+            instance.delete()
+            renumber_previous_ids(Tool, group={'object_type': object_type})
 
         objects = Tool.objects.filter(object_type=1).order_by('name')
         serializer = ToolSerializer(objects, many=True)
@@ -775,7 +954,7 @@ class CreateQualificationView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -786,11 +965,6 @@ class CreateQualificationView(APIView,RestrictedCategoriesMixin):
         category_id = form_data['category_id']
         object_id = form_data['object_id']
 
-        found_items = ToolQualification.objects.filter(category_id=category_id).filter(object_id=object_id)
-
-        if len(found_items):
-            raise APIException('Duplicate items found!')
-
         if payload['res']: # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
             excluded_categories = self.getRestrictedCategories(categories,payload)
@@ -799,12 +973,32 @@ class CreateQualificationView(APIView,RestrictedCategoriesMixin):
 
         serializer = ToolQualificationSerializer(data=form_data)
 
+        # Prompt 10 §2 (3) + §5: the read-then-write duplicate check of this route
+        # (`found_items = … ; if len(found_items): raise`) is a race: two concurrent
+        # requests both read "no rows" and both insert, which is how the table gained
+        # `(category_id, object_id)` pairs pointing at the same qualification (C6).
+        # The check is therefore removed from the request path: the insert goes first
+        # and the `UniqueConstraint` on the pair (`resources/models.py`, added by
+        # `resources/migrations/0003_integrity_constraints.py`) is what refuses the
+        # second writer. The insert is one `transaction.atomic()` unit, so the failed
+        # statement cannot leave a half-written row behind, and the answer the client
+        # gets stays an HTTP 500 JSON `{"detail": "…"}` - the envelope this route
+        # already answers for the duplicate case.
         if serializer.is_valid():
-            serializer.save()
+            try:
+                with transaction.atomic():
+                    serializer.save()
+            except IntegrityError:
+                logger.warning("integrity event=qualification_duplicate_rejected "
+                               "category=%s object=%s", category_id, object_id)
+                raise APIException('Duplicate items found!')
         else:
             raise APIException(str(serializer.errors))
 
-        objects = ToolQualification.objects.all()
+        # Prompt 10 §5: `ToolQualification.object_type` is a property over the `object_id`
+        # FK (`resources/models.py:104-106`), so serialising N rows used to issue N extra
+        # SELECTs. The join is declared instead: one query, regardless of the row count.
+        objects = ToolQualification.objects.select_related('object_id')
         serializer = ToolQualificationSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -813,17 +1007,14 @@ class DeleteQualificationView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
         instance_id = request.data
 
-        try:
-            instance = ToolQualification.objects.get(id=instance_id)
-        except:
-            raise NotFound('Object not found!')
+        instance = row_or_not_found(ToolQualification, 'Object not found!', id=instance_id)
 
         if payload['res']: # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
@@ -833,7 +1024,8 @@ class DeleteQualificationView(APIView,RestrictedCategoriesMixin):
 
         instance.delete()
 
-        objects = ToolQualification.objects.all()
+        # The same `object_type` join as `add-qualification` (prompt 10 §5).
+        objects = ToolQualification.objects.select_related('object_id')
         serializer = ToolQualificationSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -843,7 +1035,7 @@ class GetActiveResourcesView(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         categories = ProcessCategory.objects.filter(active=True).order_by('name').select_related('parent_id')
@@ -861,7 +1053,7 @@ class GetActiveResourcesView(APIView,RestrictedCategoriesMixin):
 
         recipe_serializer = ProcessRecipeSerializer(recipes, many=True)
 
-        qualifications = ToolQualification.objects.order_by('id') 
+        qualifications = ToolQualification.objects.select_related('object_id').order_by('id')
 
         if payload['res']: # if user has prefix restrictions, exclude restricted qualifications
             qualifications = qualifications.exclude(category_id__in=excluded_categories)

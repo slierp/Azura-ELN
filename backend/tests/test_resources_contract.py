@@ -383,10 +383,16 @@ def test_response_keys_and_order_are_pinned(client_for, resource_users, resource
 
 
 @pytest.mark.django_db
-def test_previous_id_is_exposed_but_never_maintained(client_for, resource_users, resource_rows,
-                                                     sampletypes):
-    """`previous_id` is a plain column: read back as 0, writable by the client, ignored for
-    ordering — which is `order_by('name')` everywhere in `resources/views.py`."""
+def test_previous_id_is_exposed_and_now_renumbered(client_for, resource_users, resource_rows,
+                                                   sampletypes):
+    """Prompt 10 §3 **changes this pin**: `previous_id` is still serialised (a `read_only`
+    declaration would reset a restored table's order to 0, because the backup restore
+    path writes rows through these same serializers, `shared/backup.py:645-676`), but it
+    is now **maintained by the server**: every write route renumbers its ordering group
+    to contiguous `0..n-1` under `select_for_update()` row locks inside
+    `transaction.atomic()` (`resources/integrity.py::renumber_previous_ids`), following
+    the order the endpoints already return rows in (`order_by('name')`). A client-supplied
+    value is written and immediately renumbered away, so it cannot survive a request."""
     from resources.models import SampleType
 
     client = client_for(resource_users["controller"])
@@ -402,15 +408,24 @@ def test_previous_id_is_exposed_but_never_maintained(client_for, resource_users,
                                             content_type="application/json")))]
     assert ordered == ["alpha", "beta"]
 
-    # (3) an edit body carrying `previous_id` **is** persisted: `previous_id` is a writable
-    # serializer field, so a client may set it to anything, and no endpoint ever renumbers.
+    # (3) a create renumbers the table: `gamma` sorts last, so the positions are 0,1,2.
+    created = client.post(API + "create-sampletype",
+                          data=json.dumps({"name": "gamma"}),
+                          content_type="application/json")
+    assert created.status_code == 200, body_of(created)[:160]
+    assert [row["previous_id"] for row in json.loads(body_of(created))] == [0, 1, 2]
+
+    # (4) a body trying to pin `previous_id: 7` is accepted (the field is writable, for
+    # the backup restore path) and renumbered away in the same transaction.
     response = client.put(API + "edit-sampletypes",
                           data=json.dumps([{"id": str(sampletypes["alpha"].id),
                                            "previous_id": 7}]),
                           content_type="application/json")
     assert response.status_code == 200, body_of(response)[:160]
-    assert json.loads(body_of(response))[0]["previous_id"] == 7, "writable through the serializer"
-    assert SampleType.objects.get(id=sampletypes["alpha"].id).previous_id == 7
+    assert json.loads(body_of(response))[0]["previous_id"] == 0, "server-maintained"
+    assert SampleType.objects.get(id=sampletypes["alpha"].id).previous_id == 0
+    assert list(SampleType.objects.order_by("name").values_list("previous_id",
+                                                               flat=True)) == [0, 1, 2]
 
 
 # ----------------------------------------------------------------------------------
@@ -481,15 +496,36 @@ def test_process_category_writes(client_for, resource_users, category_tree):
 
 @pytest.mark.django_db
 def test_deleting_a_category_cascades_through_the_tree(client_for, resource_users, resource_rows):
-    """The self-FK is `on_delete=CASCADE`, so one `delete-processcategory` of `Root` removes
-    the whole subtree, its recipes and the qualifications that point at it."""
+    """The self-FK is `on_delete=CASCADE`, so one `delete-processcategory` of `Root` would
+    remove the whole subtree, its recipes and the qualifications that point at it — which
+    is exactly what prompt 08 measured and pinned. Prompt 10 §1 turned that into a
+    refused request unless the body asks for the cascade: `parent_id`, `category_id` and
+    `object_id` are all `CASCADE` (`resources/models.py:33, 57, 104-105`), so a "leaf" is
+    only a leaf by accident of the current data. The refusal is the envelope this route
+    already uses for a prevented condition (`No access to category selected for deletion!`):
+    HTTP 500 JSON `{"detail": "…"}`, which is what the frozen frontend already displays."""
     from resources.models import ProcessCategory, ProcessRecipe, ToolQualification
 
     client = client_for(resource_users["controller"])
     root = resource_rows["categories"]["Root"]
 
+    # (1) refused: `Root` holds 1 child, 1 recipe and 1 qualification, and nothing is
+    # written. `resources/integrity.py::category_dependencies` counts what the delete
+    # would take with it.
+    refusal = client.put(API + "delete-processcategory",
+                         data=json.dumps({"category_id": str(root.id)}),
+                         content_type="application/json")
+    assert refusal.status_code == 500, body_of(refusal)[:200]
+    detail = json.loads(body_of(refusal))["detail"]
+    assert detail.startswith("Category object is not empty!"), detail
+    assert "1 children, 1 recipes and 1 qualifications" in detail, detail
+    assert ProcessCategory.objects.count() == 6
+    assert ProcessRecipe.objects.count() == 3
+    assert ToolQualification.objects.count() == 4
+
+    # (2) with the explicit flag it is the cascade prompt 08 measured.
     response = client.put(API + "delete-processcategory",
-                          data=json.dumps({"category_id": str(root.id)}),
+                          data=json.dumps({"category_id": str(root.id), "cascade": True}),
                           content_type="application/json")
     assert response.status_code == 200, body_of(response)[:160]
 
@@ -500,6 +536,11 @@ def test_deleting_a_category_cascades_through_the_tree(client_for, resource_user
                                                       "rec-Grandchild")).exists()
     assert ToolQualification.objects.count() == 1
     assert list(ToolQualification.objects.values_list("category_id__name", flat=True)) == ["Other"]
+
+    # (3) the surviving rows are renumbered in the same transaction: `previous_id` stays
+    # contiguous `0..n-1` after the subtree is gone (prompt 10 §3).
+    assert list(ProcessCategory.objects.order_by("name").values_list("previous_id",
+                                                                   flat=True)) == [0, 1, 2]
 
 
 @pytest.mark.django_db
@@ -596,11 +637,18 @@ def test_qualification_pair_writes_answer_with_every_row(client_for, resource_us
     assert all(isinstance(row["id"], int) for row in rows), rows[0]
     assert ToolQualification.objects.count() == 5
 
-    # The duplicate guard runs **before** the serializer, and its rejection is HTTP 500 too.
+    # Prompt 10 §2: the duplicate guard is no longer a read-then-write `if len(found_items)`
+    # in front of the serializer (that raced: two sessions both read "no rows" and both
+    # inserted, which is how the table gained duplicate pairs). The insert goes first and
+    # the `UniqueConstraint` on `(category_id, object_id)` refuses the second writer —
+    # reached here through DRF's own constraint validation, so the answer is the same
+    # HTTP 500 envelope every other uniqueness violation in this app uses: the
+    # **repr of the serializer error dict** in `detail`, and no row is added.
     duplicate = client.post(API + "add-qualification", data=json.dumps(payload),
                             content_type="application/json")
     assert duplicate.status_code == 500
-    assert body_of(duplicate) == '{"detail":"Duplicate items found!"}'
+    detail = json.loads(body_of(duplicate))["detail"]
+    assert "non_field_errors" in detail and "unique" in detail, detail
     assert ToolQualification.objects.count() == 5
 
     created_id = max(row["id"] for row in rows)
@@ -913,20 +961,22 @@ def test_the_restricted_category_scan_costs_one_query_per_level_not_one_per_row(
 
 
 @pytest.mark.django_db
-def test_qualification_object_type_costs_one_query_per_row(client_for, resource_users,
-                                                          resource_rows, django_assert_num_queries):
-    """`ToolQualification.object_type` is a property over a FK (`resources/models.py:59-61`),
-    so serialising N qualifications issues N extra SELECTs inside `resources/views.py:847`.
-    That N+1 is prompt 10's subject and is unchanged here; only the category scan's share
-    of the total drops (prompt 09 §7): `user_b` goes from the prompt-08 pin of 12 to 7
-    (5 response querysets + 1 scan + 1 remaining `object_type` hop)."""
+def test_qualification_object_type_costs_no_extra_query(client_for, resource_users,
+                                                       resource_rows, django_assert_num_queries):
+    """`ToolQualification.object_type` is a property over the `object_id` FK
+    (`resources/models.py:104-106`), so serialising N qualifications used to issue N extra
+    SELECTs. That N+1 was prompt 10 §5's, and the join is declared now
+    (`.select_related('object_id')` in every queryset that serialises them), so the cost
+    is one query per response **section**, flat in the number of rows: the unrestricted
+    session goes from the prompt-08 pin of 9 (5 response querysets + 4 `object_type` hops)
+    to 5, and `user_b` from 7 (5 + 1 scan + 1 hop) to 6 (5 + 1 scan)."""
     # An unrestricted session: 5 querysets (categories, recipes, qualifications, tools,
-    # operators) + 4 rows of `object_type` = 9.
-    with django_assert_num_queries(9):
+    # operators); the `object_type` property resolves from the join.
+    with django_assert_num_queries(5):
         client_for(resource_users["user_open"]).get(API + "get-active-resources")
 
-    # `user_b` keeps 1 qualification after the transitive category filter -> 5 + 1 + 1 = 7.
-    with django_assert_num_queries(7):
+    # `user_b` keeps 1 qualification after the transitive category filter -> 5 + 1 scan.
+    with django_assert_num_queries(6):
         client_for(resource_users["user_b"]).get(API + "get-active-resources")
 
 

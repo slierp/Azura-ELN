@@ -4,6 +4,9 @@ Measured on the current checkout, **before any behaviour change**: prompt 10 dec
 do, this file only maps what exists. Re-verify the pinned facts with
 `python -m pytest tests/test_resources_contract.py -q -k previous_id`.
 
+**§1–§6 are that pre-fix measurement and are kept as written. §7 describes what the
+checkout does now** — the invariant prompt 10 §3 installed, and how to re-verify it.
+
 ## 1. Where the column exists
 
 | Model | Declaration | Null? | Unique/index? | Comment in the model |
@@ -132,3 +135,46 @@ reads or writes it, so the intent cannot be established from code.
    `docs/api/resources.md` and the pins in `tests/test_resources_contract.py` must be
    updated in the same commit, and `docs/previous-id.md` rewritten to describe the new
    invariant rather than its absence.
+
+## 7. The invariant prompt 10 installed (post-fix)
+
+Every element above is now maintained rather than passed through. The mechanism is one
+helper, `resources/integrity.py::renumber_previous_ids`, called from inside the
+`transaction.atomic()` of every write route of the four models. Pinned by
+`tests/test_resources_crud.py` (§3 section); re-verify with
+`python -m pytest tests/test_resources_crud.py -q -k "renumber or previous or concurrent or lock or cycle"`.
+
+| What | Where | Pinned by |
+|---|---|---|
+| Routes that renumber | `create/edit/delete-sampletype`, `create/edit/delete-processcategory`, `create/edit/delete-processrecipe` (both `edit-processrecipe` shapes), `create/edit/delete-tool`, `create/edit/delete-operator` (`resources/views.py:159, 209, 240, 274, 466, 528, 565, 654, 686, 717, 763, 834, 882, 946`) | the §3 tests of `tests/test_resources_crud.py` |
+| The ordering group | `ORDERING_GROUPS` (`integrity.py:44`): `SampleType` and `ProcessCategory` are one group (the whole table), `Tool` is per `object_type` (tools and operators are listed apart), `ProcessRecipe` per `category_id`. A grouped model **refuses** a renumber that does not name its group instead of locking the table. | `test_renumbering_is_per_ordering_group_and_writes_only_what_moved` |
+| The order inside a group | `ORDERING_TIES`: `('name',)`, plus `id` for `ProcessRecipe` (its name is not unique) — the numbering follows what the `get-*` responses return | `test_write_routes_number_the_rows_the_response_lists` |
+| What a renumber writes | only the rows whose position actually moved (`bulk_update` over that subset): a contiguous group is one locking read and zero UPDATEs | same test |
+| The locks | a **per-group advisory lock** `pg_advisory_xact_lock(hashtextextended('<table>:<key=value,…>', 0))` (`_group_lock`), then `select_for_update()` on the group's rows | `test_renumbering_locks_its_group_and_holds_a_row_lock_on_the_rows_it_numbers`, `test_concurrent_creates_cannot_both_take_one_position` |
+| The boundary | `PREVIOUS_ID_LIMIT = 32767`: a group larger than the `PositiveSmallIntegerField` can name raises instead of wrapping the sequence | `test_an_ordering_group_cannot_walk_past_the_smallint_it_is_stored_in` |
+| Client-supplied `previous_id` | still accepted, still echoed — and overwritten by the renumbering in the same request. Deliberately **not** `read_only`: `shared/backup.py:645-676` restores rows through these same serializers, and a read-only field would reset a restored table to all-zero positions (`resources/serializers.py:11-15`) | `tests/test_resources_contract.py` |
+| Deletes | renumber in the same transaction as the delete, so no gap survives (`views.py:240, 528, 834, 946`); the cascade a `delete-tool` takes down is counted and logged first | `test_delete_renumbers_the_group_it_just_left_a_hole_in`, `test_a_cascade_category_delete_keeps_the_numbering_contiguous`, `test_deleting_a_tool_reports_the_qualifications_it_takes_with_it` |
+| The self-FK | a `ProcessCategory` that would become its own ancestor is refused at write time (`is_own_ancestor`, `views.py` `create/edit-processcategory`); a cycle already in the data is walked **without hanging** and logged as `self_fk_cycle / pre_existing_cycle`, which is what prompt 09's fail-closed read rule then hides | `test_a_category_cannot_be_made_its_own_ancestor`, `test_an_already_broken_cycle_is_reported_and_not_followed` |
+
+**Why a row lock was not enough** — the reason §3's fix is two locks and not one. A
+locking `SELECT` can only lock the rows its own snapshot sees. Two sessions that each
+insert a row and then renumber therefore interleave as
+
+```text
+A: insert race-00          B: insert race-01
+A: lock + read -> 3 rows   B: lock + read -> 3 rows     (B waits, still cannot see race-00)
+A: race-00 -> 2            B: race-01 -> 2              two rows, one position
+```
+
+a row another session commits **while** the statement waits is outside that statement's
+snapshot. `test_concurrent_creates_cannot_both_take_one_position` reproduced exactly that
+(`[0, 1, 2, 2, 3, 4, …]`) before `_group_lock` was added; the advisory lock, taken over
+the group before the read and released at commit, makes the second session read a
+snapshot that already holds the first session's row. Row locks are kept on top because
+they still guard the rows against a write that never calls the helper.
+`renumber_touched` renumbers the groups of one bulk body in sorted order, since advisory
+locks are held to the end of the transaction and two bodies that touch the same two
+groups in opposite order would otherwise deadlock.
+
+Still **not** touched: `runsheets.Step.previous_id` (§5's contrast, and the
+`runsheets` renumbering loops, remain prompt 13's).

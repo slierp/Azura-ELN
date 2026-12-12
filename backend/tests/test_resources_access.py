@@ -596,8 +596,12 @@ def test_an_unrestricted_controller_still_performs_those_writes(client_for, reso
                             content_type="application/json")
     assert qualified.status_code == 200, body_of(qualified)[:160]
 
+    # Prompt 10 §1: `Locked` carries a recipe and a qualification, so the delete needs
+    # the explicit `cascade` flag - this test is about the **access** guards, not about
+    # the cascade guard, so the flag is set and the access conclusion is unchanged.
     deleted = client.put(API + "delete-processcategory",
-                         data=json.dumps({"category_id": str(categories["Locked"].id)}),
+                         data=json.dumps({"category_id": str(categories["Locked"].id),
+                                          "cascade": True}),
                          content_type="application/json")
     assert deleted.status_code == 200, body_of(deleted)[:160]
     assert not ProcessCategory.objects.filter(name="Locked").exists()
