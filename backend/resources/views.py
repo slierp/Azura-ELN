@@ -68,52 +68,15 @@ def body_flag(request, key):
 
     return bool(data.get(key, False))
 
-# The access mask (`User.runsheet_access`, `ProcessCategory.runsheet_access`) is a
-# **32-bit** integer, one bit per run-sheet prefix: bit 0 is prefix 'A'. Values
-# outside that domain are **rejected** (access denied, warning logged) instead of
-# being compared digit-by-digit, which is what silently shifted every bit position
-# in the old `'{:032b}'.format(...)` scan (prompt 09 §4.2, defect class of C32).
-# Widening the fields means widening this constant deliberately, together with the
-# tests in `tests/test_resources_access.py`.
-ACCESS_MASK_BITS = 32
+# ------------------------------------------------------------------------------------
+# The access-mask → prefix-letters helper lives in `shared/utils.py` since prompt 12 §3.2:
+# it was duplicated verbatim in `runsheets/views.py`, which is how the pre-09 body (and
+# its `alphabet[i]` `IndexError` → HTML 500, defect C32) survived in a second app. Both
+# apps now import the one hardened implementation; the names stay importable from this
+# module because `tests/test_resources_access.py` and the `resources` guards use them.
+# ------------------------------------------------------------------------------------
 
-# The prefixes a mask can name: 'A'..'Z', i.e. the first 26 of the 32 bits.
-PREFIX_ALPHABET = tuple(map(chr, range(65, 91)))
-
-
-def get_prefix_list(runsheet_access):
-    """Map an access mask to the prefix letters it selects, bit 0 -> 'A'.
-
-    The old implementation reversed the `bin()` string and indexed `alphabet[i]`,
-    which raised `IndexError` — an opaque HTTP 500 — as soon as bit 26 was set,
-    while `PositiveIntegerField` allows bits up to 30 (defect C32). The mask is now
-    validated against its type, the sign, the 32-bit domain and the prefix alphabet
-    before anything is mapped, and a mask the alphabet cannot name is a diagnosed
-    input error rather than an index error.
-    """
-    if isinstance(runsheet_access, bool) or not isinstance(runsheet_access, int):
-        raise ValueError(f'invalid access mask: {runsheet_access!r} is not an integer')
-
-    if runsheet_access < 0:
-        raise ValueError(f'invalid access mask: {runsheet_access} is negative')
-
-    if runsheet_access >> ACCESS_MASK_BITS:
-        raise ValueError(
-            f'invalid access mask: {runsheet_access} exceeds the '
-            f'{ACCESS_MASK_BITS}-bit domain the access fields define')
-
-    prefix_list = []
-    for bit in range(runsheet_access.bit_length()):
-
-        if (runsheet_access >> bit) & 1:
-            if bit >= len(PREFIX_ALPHABET):
-                raise ValueError(
-                    f'invalid access mask: bit {bit} selects no prefix; only '
-                    f'{PREFIX_ALPHABET[0]}..{PREFIX_ALPHABET[-1]} '
-                    f'({len(PREFIX_ALPHABET)} bits) are defined')
-            prefix_list.append(PREFIX_ALPHABET[bit])
-
-    return prefix_list
+from shared.utils import ACCESS_MASK_BITS, PREFIX_ALPHABET, get_prefix_list
 
 
 def category_id_text(value):

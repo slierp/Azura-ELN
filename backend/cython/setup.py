@@ -32,7 +32,16 @@ ext_modules=[
     Extension("runsheets.tests", ["runsheets/tests.py"]),
     Extension("runsheets.urls", ["runsheets/urls.py"]),  
     Extension("runsheets.utils", ["runsheets/utils.py"]),
-    Extension("runsheets.views", ["runsheets/views.py"]),
+    # Prompt 12 §6: runsheets/views.py became the `runsheets/views/` package. Each new
+    # module needs its own Extension or a Cython deployment ships it as plain source
+    # (docs/runsheets-split-plan.md §6); no test pins this list, so it is manual.
+    # `runsheets.views._legacy` is temporary - prompts 13/14 replace it with steps.py,
+    # notes.py, data.py and utilization.py and must update this block in the same commit.
+    Extension("runsheets.views", ["runsheets/views/__init__.py"]),
+    Extension("runsheets.views._base", ["runsheets/views/_base.py"]),
+    Extension("runsheets.views._legacy", ["runsheets/views/_legacy.py"]),
+    Extension("runsheets.views.groups", ["runsheets/views/groups.py"]),
+    Extension("runsheets.views.headers", ["runsheets/views/headers.py"]),
     Extension("resources.apps", ["resources/apps.py"]),
     Extension("resources.models", ["resources/models.py"]),
     Extension("resources.serializers", ["resources/serializers.py"]),

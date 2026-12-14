@@ -59,6 +59,62 @@ email_token_generator = EmailTokenGenerator()
 password_token_generator = PasswordTokenGenerator()
 
 
+# ----------------------------------------------------------------------------------
+# Phase 5b (prompt 12 §3.2): the prefix-mask helper. It lived twice — `resources/views.py`
+# (hardened by prompt 09) and `runsheets/views.py` (a verbatim copy of the pre-09 body,
+# whose `alphabet[i]` indexing raised `IndexError` → HTML 500 as soon as bit 26 was set,
+# defects C32 / F10). One implementation lives here now; both apps import it, so the
+# >32-bit domain guard and the alphabet guard can never drift apart again.
+#
+# The access mask (`User.runsheet_access`, `ProcessCategory.runsheet_access`) is a
+# **32-bit** integer, one bit per run-sheet prefix: bit 0 is prefix 'A'. Values outside
+# that domain are **rejected** (access denied, diagnosed) instead of being compared
+# digit-by-digit, which is what silently shifted every bit position in the old
+# `bin()`-reversal scan. Widening the fields means widening `ACCESS_MASK_BITS`
+# deliberately, together with the tests in `tests/test_resources_access.py`.
+# ----------------------------------------------------------------------------------
+
+ACCESS_MASK_BITS = 32
+
+# The prefixes a mask can name: 'A'..'Z', i.e. the first 26 of the 32 bits.
+PREFIX_ALPHABET = tuple(map(chr, range(65, 91)))
+
+
+def get_prefix_list(runsheet_access):
+    """Map an access mask to the prefix letters it selects, bit 0 -> 'A'.
+
+    The old implementation reversed the `bin()` string and indexed `alphabet[i]`,
+    which raised `IndexError` — an opaque HTTP 500 — as soon as bit 26 was set,
+    while `PositiveIntegerField` allows bits up to 30 (defect C32). The mask is now
+    validated against its type, the sign, the 32-bit domain and the prefix alphabet
+    before anything is mapped, and a mask the alphabet cannot name is a diagnosed
+    input error rather than an index error.
+    """
+    if isinstance(runsheet_access, bool) or not isinstance(runsheet_access, int):
+        raise ValueError(f'invalid access mask: {runsheet_access!r} is not an integer')
+
+    if runsheet_access < 0:
+        raise ValueError(f'invalid access mask: {runsheet_access} is negative')
+
+    if runsheet_access >> ACCESS_MASK_BITS:
+        raise ValueError(
+            f'invalid access mask: {runsheet_access} exceeds the '
+            f'{ACCESS_MASK_BITS}-bit domain the access fields define')
+
+    prefix_list = []
+    for bit in range(runsheet_access.bit_length()):
+
+        if (runsheet_access >> bit) & 1:
+            if bit >= len(PREFIX_ALPHABET):
+                raise ValueError(
+                    f'invalid access mask: bit {bit} selects no prefix; only '
+                    f'{PREFIX_ALPHABET[0]}..{PREFIX_ALPHABET[-1]} '
+                    f'({len(PREFIX_ALPHABET)} bits) are defined')
+            prefix_list.append(PREFIX_ALPHABET[bit])
+
+    return prefix_list
+
+
 def ensure_globals_row():
     """`Globals.objects.get_or_create(pk=1)` — the singleton, created if absent.
 
