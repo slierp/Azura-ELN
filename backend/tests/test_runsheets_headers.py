@@ -612,3 +612,87 @@ def test_the_anonymous_wall_survives_the_narrowed_except(resource_users, setting
                          settings.SECRET_KEY, algorithm="HS256")
     response = call({"Cookie": f"{settings.HTTP_ONLY_COOKIE}=" + expired})
     assert (response.status_code, body_of(response)) == (401, AUTH_FAILED_BODY)
+
+
+# --------------------------------------------------------------------------------------
+# §7 of the prompt: prefix filtering per user, the prefix-change escape, 200-row ordering.
+# --------------------------------------------------------------------------------------
+
+@pytest.mark.django_db
+def test_get_headers_filters_by_prefix_for_each_of_the_three_users(resource_users, client_for):
+    """The prompt-08 fixture users, read through the one `get_prefix_list` in `shared`."""
+    for code, prefix in ((1, "A"), (2, "B"), (3, "C")):
+        make_header(code=code, owner="opn", prefix=prefix)
+    list_body = {"page_number": 1, "page_size": 10, "search": "", "filter_state": False,
+                 "filter_age": False, "filter_user": False}
+
+    def codes_of(user, **claims):
+        response = put_json(client_for(user, **claims), "get-headers", list_body)
+        assert response.status_code == 200, body_of(response)[:300]
+        return sorted(row["code"] for row in json.loads(body_of(response))["data"])
+
+    # `res` false in the row and in the claims: no restriction, sees everything
+    assert codes_of(resource_users["user_open"]) == [1, 2, 3]
+    # restricted to bit 0 -> prefix 'A' only
+    assert codes_of(resource_users["user_a"], res=True, acc=0b001) == [1]
+    # restricted to bit 1 -> prefix 'B' only
+    assert codes_of(resource_users["user_b"], res=True, acc=0b010) == [2]
+    # and a claim the row does not carry is still honoured, because the guard reads claims
+    assert codes_of(resource_users["user_a"], res=True, acc=0b101) == [1, 3]
+
+
+@pytest.mark.django_db
+def test_edit_header_cannot_change_the_prefix_of_a_sheet(resource_users, client_for):
+    """§9 question 1, the second half: `prefix` is not one of the nine editable keys.
+
+    So a sheet cannot be walked into a prefix its owner may not use, and a caller whose
+    claim has lost a prefix cannot edit the sheet at all (the guard is on the *stored*
+    prefix, not on anything the body claims).
+    """
+    from runsheets.models import Header
+
+    header = make_header(code=120, owner="opn", prefix="A", state=0)
+    client = client_for(resource_users["user_open"])
+
+    response = post_json(client, "edit-header", dict(edit_body(header), prefix="C"))
+
+    assert response.status_code == 200, body_of(response)[:300]
+    header.refresh_from_db()
+    assert header.prefix == "A", "the prefix followed the body"
+    assert json.loads(body_of(response))["prefix"] == "A"
+
+    # and the guard refuses a sheet whose stored prefix the caller may not read
+    restricted = client_for(resource_users["user_open"], res=True, acc=0b010)  # B only
+    refused = post_json(restricted, "edit-header", edit_body(header))
+    assert (refused.status_code, body_of(refused)) == (403, PREFIX_BODY)
+
+    # `update-header` writes `last_update` and nothing else, so it cannot move the prefix
+    assert put_json(client, "update-header", str(header.id)).status_code == 200
+    header.refresh_from_db()
+    assert header.prefix == "A" and Header.objects.get(id=header.id).prefix == "A"
+
+
+@pytest.mark.django_db
+def test_group_ordering_is_stable_over_200_rows(resource_users, client_for):
+    """§7: the ordering the bitmask depends on, at a size where an accident shows up.
+
+    200 rows is past the route's 52-group cap, so the rows are made directly on the model -
+    the cap is a view rule, and the ordering rule is a model rule.
+    """
+    from runsheets.models import Group
+
+    header = make_header(code=130, owner="opn", state=0)
+    made = [Group.objects.create(header_id=header, label="%03d" % index, size=1)
+            for index in range(200)]
+
+    # a query that does not ask for an order still gets one
+    assert [group.id for group in Group.objects.filter(header_id=header)] == [
+        group.id for group in made]
+    # and so does the response the editor is built on
+    response = put_json(client_for(resource_users["user_open"]), "edit-groups",
+                        [{"id": group.id, "header_id": str(header.id), "label": "x"}
+                         for group in made[:52]])
+    assert response.status_code == 200, body_of(response)[:300]
+    # `GroupSerializer` answers `id` as an int (unlike `header_id`, which is a UUID string)
+    ids = [row["id"] for row in json.loads(body_of(response))]
+    assert ids == [group.id for group in made], "the response reordered the groups"
