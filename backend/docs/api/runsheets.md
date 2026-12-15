@@ -377,6 +377,17 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
   commits A–E: every step and note writer is atomic now, and the writers that
   read-modify-write a `Step` row hold its row lock (§14). `runsheets/views/_legacy.py`,
   now only `GetUtilizationData` (prompt 14), has no `transaction` at all.
+* **F7 (half)** — prompt 13 commit F: `Step.batch_size` carries
+  `MinValueValidator(1)` (`models.py`, migration `0005`), the mirror of the
+  `resources` C9 fix; `add-step` can no longer store a 0 through the serializer, and
+  migration `0006` repairs the existing 0 step rows (`normalise_step_batch_size`; the
+  recipe side was repaired by `resources/0002`). The NULL half stays by design — NULL
+  is the "no batching" marker the scheduler's `fillna(0)` catches — and
+  `report_step_values` counts it (§14.2).
+* **F9 (half)** — prompt 13 commit F: `edit-step` refuses a `selection_method` outside
+  0..5 with **400** `Selection method is out of range!` (§14.2), so the scheduler's
+  fall-through to "all groups" is unreachable from the write path; the magic numbers
+  themselves stay in `runsheets/utils.py` and `scheduling/utils.py`.
 * **F1 (partly)** — the code race is fixed (§13); the route is still superuser-claim +
   `DEBUG` and still writes across all prefixes, and it now has a second defect (§13, empty
   `Step` table).
@@ -408,6 +419,7 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | 6 dates, `Step.name` verdict | §15 date columns, IntegrityError, 1990 sentinel, precision split, `test_step_has_no_stray_name_column_defect_c22_is_false` |
 | 13 prompt 12 changes | `tests/test_runsheets_headers.py` — one test per changed cell, named in §13 below |
 | 14 prompt 13 write race | `tests/test_runsheets_steps.py` — `test_a_note_written_mid_stop_cannot_unstop_the_step`, `test_two_concurrent_add_notes_preserve_both_notes` (both forced by `wait_for_blocked_step_writer`), plus the commit-D ordinal tests |
+| 14.2 prompt 13 write validations | `tests/test_runsheets_steps.py` — `test_add_step_validates_the_selected_recipe`, `test_add_step_refuses_a_recipe_whose_category_is_not_active`, `test_edit_step_refuses_a_selection_method_above_five`, the pair-rule tripwire, and the two `integrity.py` function tests (all named in §14.2 below) |
 
 ## 13. Prompt 12 (Phase 5b) — what changed, and what it answers now
 
@@ -459,9 +471,10 @@ Prompt 13 owned the step and note area, in eight commits (plan A–H). Landed so
 those modules, **C** `ac5c6ec` pinned the full `get-runsheet-data` response, **D**
 `89ece98` the step-ordinal invariant (§2: `previous_id` NOT NULL and unique per sheet,
 batched park-then-place renumbering under the header lock — the §3.3 and §9 cells above
-are its current state), and **E** (this section) the write-race locks of prompt 13
-§4/§5. F (pin-safe validation), G (the two frozen-pin rulings) and H (the phase report,
-`prompts/90-session-log.md`) are still open.
+are its current state), **E** `68bec70` the write-race locks of prompt 13 §4/§5
+(§14.1), and **F** (this section) the pin-safe §3 write validations (§14.2). G (the
+two frozen-pin rulings) and H (the phase report, `prompts/90-session-log.md`) are
+still open.
 
 ### 14.1 The lock order — header first, then step
 
@@ -503,4 +516,63 @@ locks — `operator_stop` in move/delete-step, the owner and draft guards — st
 pre-lock rows; commit E closes the clobber, not those reads. The scheduler's own
 stale snapshot (the worker half of §4) stays open: the worker never writes `Step`
 rows, and retracting items it already computed is prompt 16's gated territory.
+
+### 14.2 Write-time validation — commit F
+
+Prompt 13 §3 asked for the validations the scheduler silently assumes. Four of the
+six rules are now enforced at the write path; the fifth is blocked by a frozen pin
+and the sixth is a per-run condition no migration can see, so both are *reported*
+instead — the ruling is commit G's. The contract suite passed **unedited**: no
+pinned cell moved, and no query-cost pin counts a query on these routes, so no pin
+moved either.
+
+| §3 rule | Where it is enforced | Wire answer on refusal |
+|---|---|---|
+| `process_recipe` must exist | `views/steps.py::AddStepView`, right after the fetch | **404** `{"detail":"Recipe not found!"}` — the same body the unparseable-id branch already answered; before F a missing row crashed with `recipe.name` on `None` (HTML 500) |
+| its category must be one the caller may see | the restricted-category check (prompt 09), untouched | **500** `No access to category that the recipe belongs to!` (pinned) |
+| its category must be active | `views/steps.py::AddStepView`, placed *after* the restricted check so the pinned 500 cannot move; every fixture category is active by default, so no existing pin sees it | **400** `{"detail":"Category is not active!"}` |
+| `process_recipe` must belong to `process_category` | structural: `add-step` copies both from the same `ProcessRecipe` row, and neither name is writable through `edit-step`'s twelve keys | — |
+| `selection_method` in 0..5 | `views/steps.py::EditStepView`, before the row is fetched; non-int values are left to the serializer so today's answer for them does not move | **400** `{"detail":"Selection method is out of range!"}` — above 5 the scheduler falls through to "all groups" (F9) |
+| `batch_size >= 1` | `MinValueValidator(1)` on `Step.batch_size` (`models.py`, migration `0005`), the mirror of `resources`' C9 fix; NULL stays valid — it is the "no batching" marker | serializer error → **500** on the existing `APIException` path; a 0 is unreachable from `add-step` once the recipe side is validated (prompt 10) and repaired (`resources/0002`), and migration `0006` repairs the pre-existing step rows |
+
+**The two rules F does not enforce, and why:**
+
+* *A `*_needed` flag must be `False` whenever its capability twin is `False`* — the
+  frozen `test_edit_step_accepts_only_the_twelve_whitelisted_keys` (prompt 11,
+  `392f2b7`) requires `edit-step` to keep answering **200** for exactly that pair
+  (`{"id": …, "tool_needed": True}` on a `tool=False` step), so enforcing §3 here
+  would break a frozen pin: **commit G's ruling**. The scheduler collapses the pair
+  silently (`scheduling/utils.py` builds the resource frame from the capability
+  column), and §3's "both operands must be non-null booleans" premise is unreachable
+  on the current schema — all eight columns are `NOT NULL` with `default=False`, and
+  the dev dump holds no NULLs. Until the ruling, `report_step_values` measures the
+  gap (four per-pair counts).
+  `test_edit_step_still_stores_a_needed_flag_without_its_capability` is the tripwire:
+  when the ruling lands, that test is rewritten in the same commit, not deleted.
+* *`chain_needed` vs `strict_prioritization`* — `scheduling/utils_mixin.py` disables
+  chaining entirely unless the scheduling **run** has `strict_prioritization` on,
+  which is per-run config no migration can know: a step with `chain_needed=True`
+  gets nothing from a non-strict run and no error. The report counts that population
+  (`chain_needed`); whether the mismatch is reported, refused or auto-enabled is the
+  same product ruling.
+
+**The migration half** — `runsheets/migrations/0006_step_integrity_repairs.py` calls
+`normalise_step_batch_size()` (repairs `batch_size < 1` → 1, idempotent, the
+runsheets half of C9/F7) and `report_step_values()` (eight counts, rewrites
+nothing). Measured against the deployed dev dump (`prompts/developmentdb_backup.sql`,
+9 step rows over 2 sheets) **every count is zero** — batch_size 0 and NULL: 0 and 0;
+`selection_method > 5`: 0 (the values present are 0, 1, 2, 3, 5); all four
+`*_needed`-without-capability pairs: 0; unresolvable `(process_category,
+process_recipe)` name pairs: 0 — so on the deployed data the migration is a standing
+instrument, not a cleanup. (`notes` and `stop_groups` are NULL in all nine rows:
+§1's double-encoding ruling has no *data* to repair there either — it is purely a
+writer/wire question.)
+
+Pinned by, in `tests/test_runsheets_steps.py` — accept **and** reject per §7:
+`test_add_step_validates_the_selected_recipe`,
+`test_add_step_refuses_a_recipe_whose_category_is_not_active`,
+`test_edit_step_refuses_a_selection_method_above_five` (both boundaries 0 and 5
+accept), `test_edit_step_still_stores_a_needed_flag_without_its_capability` (the
+tripwire), `test_step_batch_size_validator_and_repair`,
+`test_step_values_report_counts_without_rewriting`.
 

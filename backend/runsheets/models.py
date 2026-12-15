@@ -1,5 +1,6 @@
 from django.db import models
 from datetime import timedelta
+from django.core.validators import MinValueValidator
 
 # enable filtering on charfield length
 from django.db.models.functions import Length
@@ -78,7 +79,7 @@ class AbstractStep(models.Model):
     time = models.BooleanField(default=False) # enable time delta function
     time_delta = models.DurationField(default=timedelta(minutes=0))
     time_delta_sign = models.BooleanField(default=True) # True = add/False = subtract
-    batch_size = models.PositiveSmallIntegerField(blank=True, null=True)
+    batch_size = models.PositiveSmallIntegerField(blank=True, null=True, validators=[MinValueValidator(1)]) # prompt 13 §3 (commit F): the scheduler computes amount / batch_size - 0 gives inf, which the fillna(0) guard does not catch, while NULL is the "no batching" marker. Mirror of resources' C9 fix (resources/models.py:63); migration 0006_step_integrity_repairs repairs existing 0s and reports NULLs.
     customization = models.BooleanField(default=False)
     customization_needed = models.BooleanField(default=False)
     custom_settings = models.JSONField(blank=True,null=True) # empty list does not work in angular

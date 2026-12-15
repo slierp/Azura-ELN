@@ -18,6 +18,15 @@ take this lock before their step-row locks, while the note routes and
 `cancelstart-step` lock step rows only and never ask for a header lock, so they cannot
 join a cycle.
 
+Commit F (prompt 13 §3) added this file's second pair: `normalise_step_batch_size`
+repairs the 0 batch sizes that predate the model's `MinValueValidator(1)` (the runsheets
+half of defect C9/F7 - `0` gives the scheduler `inf`, which its `fillna(0)` does not
+catch), and `report_step_values` measures - without rewriting - what the new write
+checks refuse and the two populations they cannot reach: NULL batch sizes (the schema's
+"no batching" marker) and the `*_needed`-without-capability pairs that the frozen
+twelve-key pin still requires `edit-step` to store (commit G's ruling). Both are called
+by migration `0006_step_integrity_repairs`.
+
 Why a row lock and not an advisory lock: `resources` (prompt 10 §3) needed
 `pg_advisory_xact_lock` because an ordering *group* there is a filter, not a row -
 there was nothing to lock, and row locks alone let two sessions answer the same
@@ -47,8 +56,11 @@ Two couplings this file does **not** fix, reported instead (C16 precedent):
   from the archive, so restoring a pre-D archive whose steps carry duplicate or NULL
   ordinals now fails loudly (IntegrityError, restore aborted and rolled back) instead
   of writing the corruption back;
-* the invariant says nothing about *which* recipe a step points at or whether its
-  `selection_method`/`batch_size` are valid - that is §3 (commit F).
+* the invariant says nothing about *which* recipe a step points at - §3 (commit F)
+  put the write validations for `selection_method`, `batch_size` and the recipe's
+  category in `views/steps.py` and on the model, and its migration half (the repair
+  of existing 0 batch sizes and the standing report of the rows the checks cannot
+  reach) in the two functions at the bottom of this file.
 
 All counts and repairs go through the `azura.runsheets` logger (the `azura` entry in
 `backend/settings/base.py` LOGGING), the same channel `resources/integrity.py` uses.
@@ -56,6 +68,7 @@ All counts and repairs go through the `azura.runsheets` logger (the `azura` entr
 
 import logging
 
+from django.db import connection
 from django.db.models import Count, F, Max, Min
 
 from runsheets.models import Header, Step
@@ -191,4 +204,112 @@ def renumber_broken_sheets():
                        "%d row(s) rewritten, %d NULL ordinal(s) found",
                        report["sheets_broken"], report["sheets_checked"],
                        report["rows_rewritten"], report["null_rows"])
+    return report
+
+
+# --------------------------------------------------------------------------------------
+# Write-validation data (prompt 13 §3, commit F): the repair and the standing report,
+# called by migration `0006_step_integrity_repairs` and exercised directly by
+# `tests/test_runsheets_steps.py` - the same split `resources/integrity.py` makes
+# between its ordering machinery and its data repairs.
+# --------------------------------------------------------------------------------------
+
+
+def normalise_step_batch_size():
+    """`batch_size < 1` -> 1: the runsheets half of defect C9/F7.
+
+    Mirrors `resources/integrity.py::normalise_recipe_batch_size` one app over: the
+    scheduler computes `amount / batch_size`, and a 0 yields `inf`, not `NaN`, so the
+    `fillna(0)` guard never fires and the step's duration is nonsense.
+    `MinValueValidator(1)` on `Step.batch_size` stops new rows through the serializer;
+    this repairs the old ones - rows written before prompt 10 validated the recipe
+    side, whose batch size `add-step` copies verbatim - and reports how many it had
+    to. NULL is *not* repaired: it is the schema's "no batching" marker (`None` ->
+    NaN -> the fillna(0) guard catches it), and `report_step_values` counts it
+    instead. Returns the number of rows repaired; idempotent, so a second run is a
+    no-op.
+    """
+    found = Step.objects.filter(batch_size__lt=1).count()
+    if found:
+        Step.objects.filter(batch_size__lt=1).update(batch_size=1)
+        logger.warning("integrity event=batch_size_normalised rows=%s detail=zero_set_to_one",
+                       found)
+    return found
+
+
+def report_step_values():
+    """Report - without rewriting - what §3's write checks now refuse, plus the two
+    populations they cannot reach.
+
+    Every count below is **zero** in the deployed dev dump (measured in
+    `prompts/developmentdb_backup.sql`: 9 step rows, batch_size 0 in 0 rows and NULL
+    in 0 rows, no selection_method above 5, all four `*_needed`-without-capability
+    pairs empty), so this is a standing instrument rather than a cleanup: a
+    deployment that runs the migration says what its data holds.
+
+    * the four `*_needed & !capability` counts - the scheduler collapses these
+      silently (`scheduling/utils.py` builds the resource frame from the capability
+      column), and prompt 13's frozen
+      `test_edit_step_accepts_only_the_twelve_whitelisted_keys` requires `edit-step`
+      to keep *storing* them, so commit F measures the gap between what users switch
+      on and what the category provides instead of closing it (commit G's ruling);
+    * `chain_needed` - the population the `strict_prioritization` mismatch affects:
+      `scheduling/utils_mixin.py` disables chaining entirely unless the scheduling
+      *run* has `strict_prioritization` on, which no migration can know, so the
+      count of steps that would silently get nothing from a non-strict run is
+      reported here;
+    * `selection_method_over_5` - the fall-through-to-all-groups value (F9);
+    * `batch_size_null` - the "no batching" marker, reported not repaired;
+    * `recipe_category_mismatch` - steps whose `(process_category, process_recipe)`
+      name pair no longer exists in `resources` (a renamed or deleted recipe or
+      category): rows the scheduler's category tree can never resolve to a qualified
+      recipe.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            select count(*) filter (where batch_size is null)         as batch_size_null,
+                   count(*) filter (where tool_needed and not tool)   as tool_needed_without_tool,
+                   count(*) filter (where operator_needed
+                                      and not operator)               as operator_needed_without_operator,
+                   count(*) filter (where dependency_needed
+                                      and not dependency)             as dependency_needed_without_dependency,
+                   count(*) filter (where chain_needed and not chain) as chain_needed_without_chain,
+                   count(*) filter (where chain_needed)               as chain_needed,
+                   count(*) filter (where selection_method > 5)       as selection_method_over_5
+            from runsheets_step
+        """)
+        (batch_size_null, tool_without_tool, operator_without_operator,
+         dependency_without_dependency, chain_without_chain, chain_needed,
+         selection_over_5) = cursor.fetchone()
+
+        cursor.execute("""
+            select count(*)
+            from runsheets_step s
+            where not exists (select 1
+                              from resources_processrecipe r
+                              join resources_processcategory c on c.id = r.category_id_id
+                              where r.name = s.process_recipe
+                                and c.name = s.process_category)
+        """)
+        recipe_category_mismatch = cursor.fetchone()[0]
+
+    report = {"batch_size_null": batch_size_null,
+              "tool_needed_without_tool": tool_without_tool,
+              "operator_needed_without_operator": operator_without_operator,
+              "dependency_needed_without_dependency": dependency_without_dependency,
+              "chain_needed_without_chain": chain_without_chain,
+              "chain_needed": chain_needed,
+              "selection_method_over_5": selection_over_5,
+              "recipe_category_mismatch": recipe_category_mismatch}
+    actionable = any(report[key] for key in ("tool_needed_without_tool",
+                                             "operator_needed_without_operator",
+                                             "dependency_needed_without_dependency",
+                                             "chain_needed_without_chain",
+                                             "selection_method_over_5",
+                                             "recipe_category_mismatch"))
+    if actionable:
+        logger.warning("integrity event=step_values_out_of_domain %s", report)
+    if batch_size_null:
+        logger.info("integrity event=batch_size_null rows=%s "
+                    "detail=null_is_the_no_batching_marker", batch_size_null)
     return report

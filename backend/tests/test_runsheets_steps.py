@@ -595,3 +595,175 @@ def test_two_concurrent_add_notes_preserve_both_notes(resource_users, client_for
     assert [note["text"] for note in json.loads(stored)] == ["first", "second"]
     # B's response is the whole stored value, as the contract pins
     assert [note["text"] for note in json.loads(json.loads(text))] == ["first", "second"]
+
+
+@pytest.mark.django_db
+def test_add_step_validates_the_selected_recipe(resource_users, client_for):
+    """§3 (commit F), both directions: `process_recipe` "must exist" now means a
+    404, not a crash. A well-formed but nonexistent id used to answer `None` from
+    the fetch, and everything below then blew up - `recipe.name` on None (HTML 500),
+    or `ProcessRecipeSerializer(None)` (also a 500); the unparseable-id branch above
+    the fetch already answered 404 for the other half of §6's narrowing. The accept
+    side is the recipe that does exist, which still answers 200 and appends at the
+    count.
+    """
+    from resources.models import ProcessCategory, ProcessRecipe
+
+    header = make_header(code=261, owner="opn")
+    make_step(header, previous_id=0)
+    category = ProcessCategory.objects.create(name="f-cat")
+    recipe = ProcessRecipe.objects.create(category_id=category, name="f-rec",
+                                          protocol="proto", custom_settings=[{"k": 1}])
+
+    missing = post_json(client_for(resource_users["user_open"]), "add-step",
+                        {"header_id": str(header.id), "selected_recipe_id": "999999"})
+    assert missing.status_code == 404, body_of(missing)[:300]
+    assert body_of(missing) == '{"detail":"Recipe not found!"}'
+
+    accepted = post_json(client_for(resource_users["user_open"]), "add-step",
+                         {"header_id": str(header.id),
+                          "selected_recipe_id": str(recipe.id)})
+    assert accepted.status_code == 200, body_of(accepted)[:300]
+    assert [row["previous_id"] for row in json.loads(body_of(accepted))] == [0, 1]
+
+
+@pytest.mark.django_db
+def test_add_step_refuses_a_recipe_whose_category_is_not_active(resource_users, client_for):
+    """§3 (commit F), both directions: the step copies its capability flags from the
+    recipe's category, so an inactive category must not keep handing them out. The
+    reject is a 400 - a clean validation answer, like the 128-cap and the
+    dependency+chain refusal; the accept side re-activates the same category and the
+    same recipe then adds. The check sits after the restricted-category 500 so that
+    pinned answer cannot move, and every fixture category is active by default, so
+    no existing pin sees it.
+    """
+    from resources.models import ProcessCategory, ProcessRecipe
+
+    header = make_header(code=271, owner="opn")
+    category = ProcessCategory.objects.create(name="f-dormant", active=False)
+    recipe = ProcessRecipe.objects.create(category_id=category, name="f-dormant-rec",
+                                          protocol="proto", custom_settings=[{"k": 1}])
+
+    refused = post_json(client_for(resource_users["user_open"]), "add-step",
+                        {"header_id": str(header.id),
+                         "selected_recipe_id": str(recipe.id)})
+    assert refused.status_code == 400, body_of(refused)[:300]
+    assert body_of(refused) == '{"detail":"Category is not active!"}'
+
+    category.active = True
+    category.save()
+    accepted = post_json(client_for(resource_users["user_open"]), "add-step",
+                         {"header_id": str(header.id),
+                          "selected_recipe_id": str(recipe.id)})
+    assert accepted.status_code == 200, body_of(accepted)[:300]
+    assert [row["previous_id"] for row in json.loads(body_of(accepted))] == [0]
+
+
+@pytest.mark.django_db
+def test_edit_step_refuses_a_selection_method_above_five(resource_users, client_for):
+    """§3 (commit F), both directions: `selection_method` is a 0..5 selector - the
+    scheduler reads 0-3 as row picks and 4-5 as bitmasks, and anything above 5 falls
+    through to "all groups" (F9), silently scheduling every sample. The reject is a
+    400 at the view, before the row is even fetched; both boundary accepts (0 and 5)
+    still answer 200. Non-int values are left to the serializer, so today's answer
+    for them does not move.
+    """
+    from runsheets.models import Step
+
+    header = make_header(code=281, owner="opn")
+    step = make_step(header, previous_id=0)
+
+    for bad in (6, 99):
+        refused = post_json(client_for(resource_users["user_open"]), "edit-step",
+                            {"id": step.id, "selection_method": bad})
+        assert refused.status_code == 400, body_of(refused)[:300]
+        assert body_of(refused) == '{"detail":"Selection method is out of range!"}'
+
+    for good in (0, 5):
+        accepted = post_json(client_for(resource_users["user_open"]), "edit-step",
+                             {"id": step.id, "selection_method": good})
+        assert accepted.status_code == 200, body_of(accepted)[:300]
+
+    assert Step.objects.get(id=step.id).selection_method == 5
+
+
+@pytest.mark.django_db
+def test_edit_step_still_stores_a_needed_flag_without_its_capability(resource_users, client_for):
+    """The one §3 validation commit F does **not** enforce, pinned while the ruling
+    is pending (commit G). §3 says a `*_needed` flag must be False whenever its
+    capability twin is False - and the frozen
+    `test_edit_step_accepts_only_the_twelve_whitelisted_keys` (prompt 11, 392f2b7)
+    requires `edit-step` to keep answering 200 for exactly that pair, so F enforces
+    the other §3 rules and *reports* this one (`integrity.py::report_step_values`,
+    migration 0006) until the user rules. This test is the tripwire: when the ruling
+    lands and the validation goes in, the 200 below becomes a refusal and this test
+    must be rewritten in that commit - not deleted quietly.
+    """
+    from runsheets.models import Step
+
+    header = make_header(code=291, owner="opn")
+    step = make_step(header, previous_id=0)  # tool=False, tool_needed=False
+
+    response = post_json(client_for(resource_users["user_open"]), "edit-step",
+                         {"id": step.id, "tool_needed": True})
+    assert response.status_code == 200, body_of(response)[:300]
+
+    row = Step.objects.get(id=step.id)
+    assert row.tool is False and row.tool_needed is True
+
+
+@pytest.mark.django_db
+def test_step_batch_size_validator_and_repair():
+    """§3 (commit F), the `batch_size` half: `MinValueValidator(1)` on the model -
+    the mirror of resources' C9 fix - makes the serializer refuse 0, while NULL (the
+    schema's "no batching" marker, which the scheduler turns into NaN and its
+    fillna(0) catches) stays valid. The migration's repair turns existing 0s into 1s
+    and leaves NULLs alone; both are exercised here directly, the way the ordinal
+    repair above is.
+    """
+    from runsheets.integrity import normalise_step_batch_size
+    from runsheets.serializers import StepSerializer
+
+    header = make_header(code=301)
+    zero = make_step(header, previous_id=0, batch_size=0)
+    nothing = make_step(header, previous_id=1, batch_size=None)
+
+    assert not StepSerializer(zero, data={"batch_size": 0}, partial=True).is_valid()
+    assert StepSerializer(zero, data={"batch_size": None}, partial=True).is_valid()
+    assert StepSerializer(zero, data={"batch_size": 1}, partial=True).is_valid()
+
+    assert normalise_step_batch_size() == 1
+    zero.refresh_from_db()
+    nothing.refresh_from_db()
+    assert zero.batch_size == 1
+    assert nothing.batch_size is None  # reported, not repaired
+    assert normalise_step_batch_size() == 0  # idempotent
+
+
+@pytest.mark.django_db
+def test_step_values_report_counts_without_rewriting():
+    """§3's migration half, exercised directly: the report counts what the write
+    checks now refuse plus the two populations they cannot reach, and rewrites
+    nothing. `make_step`'s placeholder names ("cat"/"rec") resolve to no recipe, so
+    both rows also land in `recipe_category_mismatch` - the exact counts are the
+    point: the report is a measurement instrument, not a cleanup.
+    """
+    from runsheets.integrity import report_step_values
+    from runsheets.models import Step
+
+    header = make_header(code=311)
+    # row 0 pins batch_size=1 so the NULL count below comes from row 1 alone
+    # (`make_step` leaves the nullable column at its NULL default)
+    make_step(header, previous_id=0, tool=False, tool_needed=True, batch_size=1)
+    make_step(header, previous_id=1, selection_method=7, batch_size=None)
+
+    report = report_step_values()
+    assert report["tool_needed_without_tool"] == 1
+    assert report["selection_method_over_5"] == 1
+    assert report["batch_size_null"] == 1
+    assert report["chain_needed"] == 0
+    assert report["recipe_category_mismatch"] == 2  # "cat"/"rec" resolve to nothing
+
+    rows = list(Step.objects.filter(header_id=header).order_by("previous_id"))
+    assert (rows[0].tool, rows[0].tool_needed) == (False, True)
+    assert (rows[1].selection_method, rows[1].batch_size) == (7, None)

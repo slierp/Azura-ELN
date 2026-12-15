@@ -7,8 +7,10 @@ to the `._base` vocabulary without moving an input-driven status code. Commit D 
 then put `add-step`, `delete-step` and `move-step` under the header-row lock and the
 batched renumbering of `runsheets/integrity.py`; commit E (§4/§5) put `startstop-step`,
 `cancelstart-step` and `edit-step` under that same lock plus a row lock on the step
-itself, so no writer can commit over another's read-modify-write; the validation work
-(§3) lands in the commit that follows.
+itself, so no writer can commit over another's read-modify-write; commit F (§3) then
+added the write validations: a missing recipe is a 404, a recipe whose category is
+inactive a 400, a `selection_method` outside 0..5 a 400, and `batch_size >= 1` is
+enforced by the model validator with a repair-and-report migration.
 
 `groups_worker` belongs to `StartStopStepView` (it freezes `stop_groups`), not to
 `views/groups.py`, so it travels with the step classes (plan §3 of
@@ -98,11 +100,30 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
                                             # a missing row answers None, which §3 (commit F) owns
                 raise NotFound('Recipe not found!')
 
+            # prompt 13 §3 (commit F): the other half of that comment - a well-formed
+            # but nonexistent id answers None, and everything below then crashed:
+            # `recipe.name` on None (HTML 500), or `ProcessRecipeSerializer(None)`
+            # (also a 500). The unparseable-id branch above already answered this;
+            # the missing row gets the same 404.
+            if recipe is None:
+                raise NotFound('Recipe not found!')
+
             if payload['res']: # if user has prefix restrictions, check for restricted categories
                 categories = ProcessCategory.objects.order_by('id')
                 excluded_categories = self.getRestrictedCategories(categories,payload)
                 if category_id_text(recipe.category_id) in excluded_categories: # normalised: an FK instance is never pk text
                     raise APIException('No access to category that the recipe belongs to!')
+
+            # prompt 13 §3 (commit F): the step copies its capability flags from the
+            # recipe's category, so a category deactivated after its recipes were
+            # written would keep handing them out - and the scheduler's resource tree
+            # never resolves an inactive category. Refuse with a clean 400. This sits
+            # *after* the restricted-category answer above so that pinned 500 cannot
+            # move; every fixture category is active by default, so no existing pin
+            # sees this check.
+            category = recipe.category_id
+            if not category.active:
+                raise ParseError('Category is not active!')
 
             serializer = ProcessRecipeSerializer(recipe)
             resource_data = serializer.data
@@ -110,8 +131,6 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
             del resource_data['id']
             del resource_data['name']
             del resource_data['active']
-
-            category = recipe.category_id
 
             #try:
             #    category = ProcessCategory.objects.filter(id=resource_data['category_id']).first()
@@ -171,6 +190,16 @@ class EditStepView(APIView,HeaderMixin):
         if 'dependency_needed' in form and 'chain_needed' in form:
             if form['dependency_needed'] and form['chain_needed']:
                 raise ParseError('Dependency and chain functions cannot both be active!')
+
+        # prompt 13 §3 (commit F): selection_method is a 0..5 selector - the scheduler
+        # reads 0-3 as row picks and 4-5 as bitmasks (scheduling/utils.py:901-936),
+        # and anything above 5 falls through to "all groups" (F9), silently
+        # scheduling every sample. Refuse at the door, before the row is fetched.
+        # Non-int values are left to the serializer so today's answer for them does
+        # not move.
+        selection_method = form.get('selection_method')
+        if isinstance(selection_method, int) and not 0 <= selection_method <= 5:
+            raise ParseError('Selection method is out of range!')
 
         step_id = form['id']
 
