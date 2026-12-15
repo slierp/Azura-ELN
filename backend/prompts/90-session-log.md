@@ -1452,3 +1452,145 @@ contract suite stayed at **140** (one pin rewritten by the ruling, none added or
     left untouched — they are not F401s, and `F842` in particular is a *Cython cfunc-local*
     annotation that a compiled build may act on, so it is not a safe drive-by.
 
+### 2026-12-15 — Phase 6a complete (prompt 15): the scheduler is fenced to one, the
+contract is pinned, and 538 lines of dead scheduler code are gone
+
+- **What landed.** Five commits. **A** (`scheduling/locks.py` + lifecycle): a Postgres
+  advisory-lock fence (id **741001**) on a dedicated psycopg connection, `run_scheduling()`
+  wrapping `_run_scheduling()` with a `SKIPPED_RUN_MESSAGE`, lazy `get_worker()`/`get_updater()`
+  singletons + `scheduler_run_in_progress()` view probes, and SIGTERM/SIGINT handlers in
+  `mule.py` — closing **C16/C17/C33**. **B** (`tests/test_scheduling_contract.py`, 14 tests + the
+  deterministic `scheduling_fixture` at `tests/conftest.py:249`). **C**
+  (`docs/scheduling-map.md`, 200 lines: the MRO proof, the dead→live table, the per-block
+  behavioural differences). **D** (`scheduling/utils.py` dead-string-literal removal,
+  **1694 → 1156**, 538 deletions / 0 insertions). **E** (this report, plus the ledger/§9/map
+  annotations).
+
+- **§8.1 the scheduler entry-point verdict.** Two entry points exist and both are real: the
+  **in-process** worker (a `multiprocessing.Process` subclass, now a lazy `get_worker()`
+  singleton) and the **uwsgi mule** (`mule.py`, a `BackgroundScheduler` running
+  `UpdateProcess`). Before prompt 15 each uwsgi worker built its own `WorkerProcess`/
+  `UpdateProcess` **at import** (C33), and the mule + the in-process singleton could run
+  **concurrently** (C17), double-scheduling. Now `run_scheduling()` must hold advisory lock
+  **741001** before it runs; a second contender gets `SKIPPED_RUN_MESSAGE` and writes nothing
+  (fail-closed for the run). The view probes are fail-open — a probe must never block a request
+  on a lock it does not hold. **Only one scheduler can run at a time**, whichever entry point
+  fires. Whether the mule or the in-process worker *should* be the production entry point is
+  still §8's open question; the lock makes either safe, but one should still be chosen
+  (prompt 16/17).
+
+- **§8.2 zero-query import proof.** `CaptureQueriesContext` around a fresh `importlib.reload`
+  of `scheduling.utils`/`services`/`views` → **`QUERIES_DURING_RELOAD=0`**; and a truly cold
+  import (the four modules popped from `sys.modules`, then `import scheduling.views` pulling
+  utils/services/locks transitively) → **`QUERIES_DURING_COLD_IMPORT=0`**. Importing the
+  scheduling app touches the database **zero** times.
+- **§8.3 the map.** `docs/scheduling-map.md` (200 lines): the MRO proof that the live
+  `utils_mixin.py` methods override the dead `utils.py` string-literal copies; the dead→live
+  mapping table; **§2.1–2.5 the behavioural difference between each dead block and its mixin
+  replacement** (the prompt's "most valuable part"); the non-method dead blocks; the live-method
+  inventory; and §5's dependency verdicts.
+
+- **§8.4 query counts.** **C26** (`models.py:83-97`): measured, `AbstractItem.save()` is **3
+  queries** (new *and* existing — the INSERT/UPDATE plus a `ScheduleCreationSettings` SELECT +
+  UPDATE) and `.delete()` is **3** (DELETE + the same SELECT + UPDATE). The settings SELECT+UPDATE
+  is the **2-query-per-item-row overhead** the ledger describes; a scheduling run writing N rows
+  issues **2N extra queries** on top of the N writes. **C4** (`get-schedule-data`,
+  `views.py:616-655`): the view serialises every ToolItem/WaitItem with **no
+  `select_related`/`prefetch_related`** while the serializers expose `@property` FK traversals
+  (`step_id.header_id`, `step_id.previous_id`, `object_id.*`). Measured on the fixture: **1 item
+  = 8 queries, 6 items = 23** → a slope of **3 queries per ToolItem** over a **base of 5** (each
+  item re-fetches Step, Header, Tool). WaitItems cost 2/item (their `object_type` is a stored
+  column, so no Tool fetch).
+
+- **§8.5 the `schedule_start` / `week_days` verdicts.** **`schedule_start`** (`models.py:16`) is
+  `auto_now_add=True` — it is pinned to the settings row's creation time and **cannot be set from
+  the API at creation**; `ScheduleCreationSerializer` lists it as writable but `auto_now_add`
+  discards the value, and the test fixture had to pin it with `.update()` (`conftest.py:307`,
+  "bypasses pre_save"). The worker uses it as `start_date` when `schedule_start_now=False`
+  (`utils.py:211-212`, rounded up to the next 15 min; when True it is now rounded,
+  `utils.py:209-210`). **Verdict: a user cannot choose a start date** — the "schedule start date
+  set by user" comment (`utils.py:187`) is aspirational. **`week_days`** is **31** in
+  `ScheduleCreationSettings` (`models.py:12`, all five weekdays) but **0** in
+  `RecurringAutomaticUpdate` (`models.py:24`, no days). The recurring update is therefore **off by
+  default twice over** — `enable=False` (`models.py:28`) *and* `week_days=0` — and the mule's
+  `if not enable: return` (`mule.py:85-86`) schedules nothing. **But `week_days=0` is a live
+  trap:** set `enable=True` and leave `week_days=0`, and `convert` builds an **empty**
+  `day_of_week` string (`mule.py:89-102`: `bin(0)='0b0'` has no `'1'` bits) and
+  `add_job(day_of_week='')` raises `ValueError` (`mule.py:110-111`), **killing the mule loop**. So
+  yes — it is disabled by default in a way that looks enabled, and enabling it naively crashes the
+  scheduler host.
+- **§8.6 typeguard.** **Not a real dependency.** It is in neither `requirements.txt` nor
+  `requirements-dev.txt`, and nothing imports it (only a commented-out import and `#@typechecked`
+  comments), so every `@typechecked` is dead. `line_profiler` is dead the same way. **`cython` is
+  the opposite** — pinned (`cython==3.3.2`, `requirements.txt:11`) and live (`utils_mixin.py:17`,
+  `@ct.cclass`/`@ct.ccall`/`@ct.cfunc`, with the `if ct.compiled:` fallback). Map §5.
+
+- **§8.7 the §6 findings list (file:line).**
+  - **C26** `models.py:83-97` — the per-row settings SELECT+UPDATE inside `try/except: pass`
+    (measured above: 3 queries per row write/delete, 2 of them overhead).
+  - **N+1 item serialisation** — the five `@property` on `AbstractItem` plus `object_type`/
+    `tool_name`/`area` on `ToolItem` traverse `step_id.header_id`/`object_id`;
+    `GetScheduleDataView` (`views.py:616-655`) adds no `select_related`. Measured base 5 + 3 per
+    ToolItem.
+  - **`schedule_start`** `models.py:16` — `auto_now_add`, unsettable from the API at creation
+    (verdict §8.5).
+  - **`SchedulingPriorityItem.order`** `models.py:51` — **no unique constraint**; consumed via
+    `order_by('order')` (`services.py:215`, `views.py:124`/`262`). Two headers *can* share an
+    order value, and then the tied headers come back in **non-deterministic, DB-dependent order
+    with no tiebreaker** — scheduling priority is ambiguous for tied rows.
+  - **`object_type`** — `WaitItem.object_type` is a **stored field defaulting to 2**
+    (`models.py:116`); `ToolItem.object_type` is a **property** over `object_id.object_type`
+    (`models.py:103-105`). The only cross-type comparison is the threshold `item.object_type < 2`
+    (`views.py:742` `item_title`, `views.py:763` `item_location` — both ical-feed helpers), which
+    correctly separates tool/operator (0/1) from wait (2) under the convention. **Nothing compares
+    them naively.** Caveat: the threshold *trusts* WaitItem's stored value — a WaitItem written
+    with `object_type != 2` would take the tool branch and raise `AttributeError` on `tool_name`.
+  - **`week_days`** `models.py:12` (31) vs `models.py:24` (0) — verdict §8.5.
+  - **bare `except:`** — `views.py` **33**, `mule.py` **6**, `utils.py` **3**, `services.py`
+    **0** → **42** in scheduling (Q2: no error taxonomy).
+  - **`print(`** — `utils.py` **15**, `services.py` **4** → **19** in scheduling (`views.py`/
+    `mule.py` none); the bulk of C20's remaining 27 repo-wide.
+  - **non-atomic multi-write views** — **zero** `transaction`/`atomic` references in
+    `scheduling/views.py`, `utils.py`, `services.py`. The clearest case: the priority-list
+    endpoint **deletes all** `SchedulingPriorityItem` rows then recreates them in a loop
+    (`views.py:189-203`) with no transaction — an `APIException` mid-loop (`views.py:203`) leaves
+    the priority list **partially populated**. This is C3's "scheduling item-write half remains."
+- **Report-only defects for prompt 16 (found, not fixed).**
+  - **`groups_query['header_id']` KeyError** — `utils.py:877` (was `908` before commit D's
+    removals; the `conftest.py:324` comment still cites the old number): `process_runsheets`
+    reads `groups_query['header_id']` *before* its "allow groups empty" guard, so a header with
+    **no Group rows** yields a column-less empty frame and the access raises `KeyError`.
+  - **pandas 3.x Copy-on-Write** — the scheduler has **never run against the pinned pandas
+    3.1.2**. Three live writes break under CoW: `utils.py:902-907` (`.values[:] =` on a
+    read-only array), `utils.py:974-975` (`.replace({...}, inplace = True)` is a silent no-op),
+    `utils_mixin.py:620` (`tool_load_np[...] = True` read-only). A run dies before a single item
+    exists — which is why §4's "assert the resulting schedule as data" is **deferred to prompt
+    16**, and the fixture-validation test (`test_scheduling_contract.py:336-340`) keeps the
+    fixture honest without running the scheduler.
+  - **ical-feed** — a bare `EventFeed()` callable, **not behind the cookie wall**, authenticating
+    with a single global **plaintext** password compared with `==` (S13). Matrix (contract
+    tests): missing password → **HTML 500**, wrong → **HTML 500**, correct → **calendar (200)**,
+    empty stored password → **500 "feed not enabled"** (fail-closed).
+
+- **§8.8 pytest + line counts.** Contract suite **14 passed** (4.15s); full suite **1037 passed,
+  11 warnings in 87.26s**. `scheduling/utils.py` **1694 → 1156** (commit D: 538 dead
+  string-literal lines removed, 0 insertions; MRO re-verified after). `scheduling/*.py` total
+  **3418** (utils 1156, views 772, utils_mixin 656, services 251, mule 188, locks 150, models
+  116, serializers 84, urls 22, data 12, apps 7, tests 4).
+
+- **DoD commands (§7) — run, with one pre-existing trap.** `manage.py check` → **exit 0**, "no
+  issues". `pytest tests/test_scheduling_contract.py -q` → **14 passed**. Full `pytest -q` →
+  **1037 passed**. `wc -l scheduling/*.py` → **3418** (utils 1156). The zero-query proof →
+  **0 / 0** (§8.2). **The trap:** the DoD's bare `python -c "import scheduling.views, …"` (line
+  156) **fails on a clean HEAD with `ImproperlyConfigured`** — a bare shell has no
+  `DJANGO_SETTINGS_MODULE` and never calls `django.setup()`, so DRF's `api_settings.UNICODE_JSON`
+  blows up on the first settings access. This is **pre-existing environment friction, not a
+  prompt-15 regression** (the modules import cleanly under the pytest harness, which sets
+  `backend.settings.test` + `pythonpath`, and via `import_proof.py`'s own `django.setup()`). The
+  DoD line should either set `DJANGO_SETTINGS_MODULE` + `django.setup()` or be run through pytest.
+
+- **For the next session:** prompt 16 owns the scheduler core — the three pandas-3 CoW writes,
+  the `groups_query['header_id']` KeyError, the `schedule_start`/`week_days` UX traps, the
+  non-atomic priority-list write, and §4's deferred "assert the schedule as data." Prompt 17 owns
+  the 42 bare `except:` + 19 `print(` and the error taxonomy (Q2/Q3). The mule-vs-in-process
+  entry point (§8 open question) should be settled so exactly one survives.

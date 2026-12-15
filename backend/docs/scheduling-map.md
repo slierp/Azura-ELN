@@ -195,7 +195,13 @@ cython usage is in the mixin.
 ## 7. Line-count bookkeeping (Commit D)
 
 - `scheduling/utils.py` **before** removal: **1694 lines**.
-- Dead string-literal blocks removed: 26-36, 38-44, 84-93, 1091-1283, 1305-1348,
-  1350-1454, 1456-1545, 1547-1616 (**~530 lines**).
-- `scheduling/utils.py` **after** removal: _to be confirmed in Commit D._
+- Dead string-literal blocks removed (contiguous ranges, bottom-to-top): **26-45, 84-94,
+  1091-1284, 1305-1617** — **538 lines deleted, 0 inserted**. These encompass the eight dead
+  string blocks itemised in §2/§4 plus the separator lines between them.
+- `scheduling/utils.py` **after** removal: **1156 lines** (1694 − 538). The MRO was re-verified
+  post-removal and the full suite is **1037 passed**.
+- **Line-number drift:** §6's `utils.py` citations are pre-removal numbering. Commit D shifted
+  everything below the old line 94 up by 31, so the three pandas-CoW writes are now at
+  **902-907** (`.values[:] =`) and **974-975** (`.replace(inplace = True)`); the
+  `groups_query['header_id']` KeyError is now at **877**. `utils_mixin.py:620` is unchanged.
 - `scheduling/utils_mixin.py` (656 lines) is **not** touched by Commit D.
