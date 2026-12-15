@@ -1,0 +1,201 @@
+# Scheduling subsystem — live/dead code map
+
+> Prompt 15 (Phase 6a), §5. This is the map that makes Commit D's dead-code removal
+> reviewable and revertible in isolation. Every line number was checked against the
+> checkout at Commit B (`7640c9e`); nothing here is assumed.
+
+## TL;DR
+
+`scheduling/utils.py` is **1694 lines**, of which **~530 lines (31%) are dead string
+literals**: five `WorkerProcess` methods that moved to `scheduling/utils_mixin.py` during
+the Cython migration, plus a dead `__slots__` block and two dead import blocks. They never
+execute — a `""" ... """` at class level is an expression statement, evaluated and discarded
+at import time, and it defines nothing. The live implementations are in the mixin, reached
+through the MRO. **Commit D deletes the dead blocks; no live code changes.**
+
+They are easy to miss because `ast` (and anything that imports the module) sees only the
+live methods, while `grep` sees the dead `def` lines too — the dead code is text inside a
+string.
+
+---
+
+## 1. Method resolution — the MRO proof
+
+`WorkerProcess` is declared `class WorkerProcess(mp.Process, WorkerProcessMixIn)`
+(`utils.py:82`; the mixin is imported at `utils.py:80`). `mp.Process` does not define the
+five scheduling methods, so Python resolves them through the MRO to `WorkerProcessMixIn`:
+
+```text
+WorkerProcess.__mro__ =
+    scheduling.utils.WorkerProcess
+  → multiprocessing.context.Process
+  → multiprocessing.process.BaseProcess
+  → scheduling.utils_mixin.WorkerProcessMixIn
+  → builtins.object
+```
+
+The five moved methods are **absent from `WorkerProcess.__dict__`** and resolve to the
+mixin. Verified by introspecting the live import (not the string literals):
+
+| method | `__module__` | `__qualname__` | in `WorkerProcess.__dict__`? |
+|---|---|---|---|
+| `process_step` | `scheduling.utils_mixin` | `WorkerProcessMixIn.process_step` | **False** |
+| `check_resource_availability` | `scheduling.utils_mixin` | `WorkerProcessMixIn.check_resource_availability` | **False** |
+| `check_chain_availability` | `scheduling.utils_mixin` | `WorkerProcessMixIn.check_chain_availability` | **False** |
+| `check_dependencies` | `scheduling.utils_mixin` | `WorkerProcessMixIn.check_dependencies` | **False** |
+| `schedule_interval_for_step` | `scheduling.utils_mixin` | `WorkerProcessMixIn.schedule_interval_for_step` | **False** |
+
+Control — `process_runsheets` was *not* moved and stays on `WorkerProcess`:
+
+| method | `__module__` | in `WorkerProcess.__dict__`? |
+|---|---|---|
+| `process_runsheets` | `scheduling.utils` | **True** |
+
+### Why tooling misses the dead code
+
+`grep -nE '^    def ' scheduling/utils.py` reports `def process_step` at **1094**,
+`def check_resource_availability` at **1307**, `def check_chain_availability` at **1352**,
+`def check_dependencies` at **1458**, `def schedule_interval_for_step` at **1549** — but
+those lines are *inside* `""" ... """` literals. `ast.parse` never yields them as methods.
+Refactor tools, linters, and IDEs that use the AST (or import the module) see only the live
+methods; the dead copies survive only as text. That is exactly why they rotted unnoticed.
+
+---
+
+## 2. Dead blocks → live replacements
+
+Each dead block in `utils.py` is a pre-Cython duplicate of a method that now lives in
+`utils_mixin.py` as a **public→private Cython pair**: a thin `@ct.ccall` wrapper that
+delegates to a `@ct.cfunc` implementation.
+
+| dead block (utils.py) | dead `def` line | live replacement (utils_mixin.py) |
+|---|---|---|
+| `process_step` | 1094 | `process_step` (41) → `_process_step` (47) |
+| `check_resource_availability` | 1307 | `check_resource_availability` (267) → `_check_resource_availability` (272) |
+| `check_chain_availability` | 1352 | `check_chain_availability` (315) → `_check_chain_availability` (320) |
+| `check_dependencies` | 1458 | `check_dependencies` (432) → `_check_dependencies` (437) |
+| `schedule_interval_for_step` | 1549 | `schedule_interval_for_step` (575) → `_schedule_interval_for_step` (580) |
+
+### 2.1 `process_step` — live-side behavioural differences
+
+- **C13 off-by-one (live side, already logged).** Live slices
+  `all_steps_np[step_index + 1 : last_step_in_sheet]` (`utils_mixin.py:229, 256`), which
+  **excludes** the sheet's final step. The dead copy sliced
+  `.iloc[start : last_step_in_sheet + 1]`, which **included** it. This is defect **C13**,
+  already documented at `00-CONTEXT.md:265`; the live behaviour is what ships.
+- **`strict_prioritization` branch.** Live has it (`utils_mixin.py:218-219, 249-250`); the
+  dead copy always used the sheet's last step index.
+- Iteration: dead `enumerate(self.all_steps.values)` → live `np.arange(len(...))` +
+  `all_steps_np[i]`. Pure pandas→numpy, no semantic change.
+- Timer placement: dead timed the whole method; live times per step. Instrumentation only.
+
+### 2.2 `check_resource_availability` — no logic difference
+
+Both are numpy-based; only annotations changed (`bool`/`int` → `ct.bint`/`ct.int`). Clean.
+
+### 2.3 `check_chain_availability` — no logic difference
+
+pandas `.iterrows()` / `chain_step['col']` → numpy `np.arange` /
+`chain_step[self.step_columns.index('col')]`. Both carry the same no-op `chain_index += 1`.
+
+### 2.4 `check_dependencies` — live-side behavioural differences
+
+- **No-first-step fallback.** Live returns `False` when the resource has no first step
+  (`utils_mixin.py:480-482`); the dead copy fell through to the rest of the body
+  (`utils.py:1492-1500`). The live `return False` is what ships.
+- **`strict_prioritization` branch.** Live has it (`utils_mixin.py:473-474`); dead does not.
+- The dead `else` branch has a no-op `previous_steps[::-1]` (`utils.py:1518`) — a reversal
+  computed and thrown away. Live does not have it.
+- pandas `.iat` / `.iloc` → numpy. Mechanical.
+
+### 2.5 `schedule_interval_for_step` — no logic difference
+
+pandas `.iat` → numpy `all_steps_np`. Mechanical. **Note:** the
+`tool_load_np[interval_index][index] = True` write exists in *both* copies (dead
+`utils.py:1583`, live `utils_mixin.py:620`). Under pandas 3.x Copy-on-Write that array is
+read-only and the assignment raises `ValueError` — a separate runtime defect, **not** fixed
+here (scheduler-core work is prompt 16).
+
+---
+
+## 3. Dead blocks that are *not* method duplicates
+
+| dead block (utils.py) | lines | what it is |
+|---|---|---|
+| typeguard import | 22 | `#from typeguard import typechecked` — commented out |
+| line_profiler + `profile` | 26-36 | string block; defines `profiler` and a `profile` decorator nothing uses |
+| cython imports | 38-44 | string block; the *live* cython usage is in `utils_mixin.py`, not here |
+| `__slots__` | 84-93 | string block; its own comment: "__slots__ does not work with cython mixin for some reason" |
+
+Scattered dead comments (verified by grep). Commit D removes the string blocks — and the
+`#@typechecked`/`#@profile` markers *inside* them (1092, 1093, 1306, 1351, 1457, 1548) —
+but deliberately leaves these standalone one-liners, which are harmless and sit directly
+beside live code (removing them adds review noise and edit risk for no behavioural gain):
+
+- commented-out typeguard calls in `__init__`: **165, 167**.
+- commented-out `#@typechecked` decorators above live methods: **359, 609, 641, 799, 863, 1285, 1619, 1656, 1679**.
+- commented-out `profiler.print_stats()` inside live `_run_scheduling`: **581**.
+- `#pd.set_option('use_inf_as_na', True)`: **73**.
+- `#from resources.serializers import ...`: **48**.
+
+`utils_mixin.py` also carries a small dead string block (**6-15**, a duplicate `profile`
+helper) — left in place; Commit D is scoped to `utils.py` only.
+
+---
+
+## 4. Live `WorkerProcess` methods (utils.py) — for completeness
+
+`__init__` (148), `obtain_timezone` (170), `read_schedule_settings` (201), `shutdown` (283),
+`run` (301), `run_scheduling` (324), `log_run_skipped_by_lock` (346), `_run_scheduling`
+(360), `create_intervals` (610), `process_resources` (642), `process_resource_availability`
+(800), `process_runsheets` (864), `process_strict_prioritization` (1286),
+`get_category_tree` (1620), `get_qualified_resources` (1657), `convert_weekdays` (1680).
+
+Note `process_strict_prioritization` (1286) is sandwiched between the dead `process_step`
+(1091-1283) and dead `check_resource_availability` (1305-1348) blocks — removal must not
+touch it.
+
+---
+
+## 5. typeguard / profiler / cython — dependency status
+
+| library | pinned? | live usage? | verdict |
+|---|---|---|---|
+| **typeguard** | **no** | none — only a commented-out import (utils.py:22, utils_mixin.py:4) + `#@typechecked` comments | **dead** |
+| **line_profiler** | **no** | none — only inside dead string blocks (utils.py:26-36, utils_mixin.py:6-15) | **dead** |
+| **cython** | **yes** (`cython==3.3.2`, requirements.txt:11) | yes — `utils_mixin.py:17` `import cython as ct`; `@ct.cclass`/`@ct.ccall`/`@ct.cfunc`; `ct.int`/`ct.bint`/`ct.void`/`ct.float` | **live, required** |
+
+**typeguard is dead, not a dependency.** It is in neither `requirements.txt` nor
+`requirements-dev.txt`, and nothing imports it. Every `@typechecked` decorator and call is
+commented out.
+
+**cython is a real, pinned dependency.** `utils_mixin.py` imports it at module level (line
+17) and uses it for the class decorator and type annotations. The `if ct.compiled:` guard
+(utils_mixin.py:19-21) falls back to plain `numpy`/`datetime` when the module is *not*
+compiled, so the code imports and runs as ordinary Python with cython merely installed. The
+`ct.*` import block inside `utils.py` (38-44) is a dead string-literal duplicate; all live
+cython usage is in the mixin.
+
+---
+
+## 6. Notes for prompt 16 (scheduler core) / 17
+
+- **C13** (process_step off-by-one) is a **live-side** defect, logged at
+  `00-CONTEXT.md:265`. Do not "fix" it by copying the dead block's behaviour.
+- **pandas 3.x Copy-on-Write** breaks three writes in the live scheduler path:
+  `utils.py:933-938` (in-place `.values[:] =`), `utils.py:1005-1006`
+  (`.replace({...}, inplace=True)`, a silent no-op under CoW), `utils_mixin.py:620`
+  (`tool_load_np[...] = True`). The scheduler has never run against the pinned pandas
+  3.1.2. Scheduler-core defects for prompt 16; out of scope here.
+- The `check_dependencies` no-first-step `return False` (live) vs fall-through (dead) is a
+  behavioural choice the live code made deliberately; preserve it.
+
+---
+
+## 7. Line-count bookkeeping (Commit D)
+
+- `scheduling/utils.py` **before** removal: **1694 lines**.
+- Dead string-literal blocks removed: 26-36, 38-44, 84-93, 1091-1283, 1305-1348,
+  1350-1454, 1456-1545, 1547-1616 (**~530 lines**).
+- `scheduling/utils.py` **after** removal: _to be confirmed in Commit D._
+- `scheduling/utils_mixin.py` (656 lines) is **not** touched by Commit D.
