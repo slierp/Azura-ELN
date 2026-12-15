@@ -307,11 +307,16 @@ re-writing the sentinel cannot recover which rows were genuinely never started.
 | Route | Cost | Note |
 |---|---|---|
 | `get-runsheet-data` | **6 queries at 5 steps and at 200 steps** | no N+1; prompt 11 §6 predicted one and the prediction is **false** |
-| `delete-step` | **1 DELETE + one single-row `UPDATE runsheets_step` per later step** (12 steps → ≥ 11 UPDATEs) | `views.py:1118-1119`; batch it in prompt 13 **and re-pin this** |
-| `move-step` | **one `UPDATE` per row of the sheet**, whatever the distance | `views.py:1193-1195` |
+| `delete-step` | **1 DELETE + two batched `UPDATE`s** (park-then-place) of the rows that moved — prompt 13 commit D; was 1 DELETE + one single-row `UPDATE runsheets_step` per later step (12 steps → ≥ 11 UPDATEs) | pinned by `test_delete_step_renumbers_the_whole_sheet_in_one_batched_update`; the renumber runs under the header lock (§14) |
+| `move-step` | **two batched `UPDATE`s** whatever the distance — prompt 13 commit D; was one `UPDATE` per row of the sheet | pinned by `test_move_step_is_positional_and_rewrites_every_row`; runs under the header lock (§14) |
 | `edit-groups` | **one `UPDATE runsheets_group` per row in the body** | `views.py:620-678`; prompt 12 wrapped the loop in one transaction, so the cost is unchanged but a failure no longer commits half of it (§13) |
 | `delete-group` | 1 bulk `UPDATE` (clears selections) + 1 `DELETE` + the response list | `views.py:711`; prompt 12 put all three in one transaction (§13) |
 | `delete-header` | **10 queries at 5 groups × 20 steps and at 2 groups × 5 steps** (measured by prompt 12, §13) | the cascade is `on_delete=CASCADE` in Postgres, not a loop in Python: no N+1, and the `scheduling` item rows go with the sheet |
+
+Commit E adds lock acquisitions inside the write routes' existing transactions (one or
+two `SELECT ... FOR UPDATE` per request — the §14.1 table). **No query-cost pin counts
+queries on those routes, so none moved:** `tests/test_runsheets_contract.py` passed
+unedited and the full suite is 945 (943 at commit D plus the two new race tests).
 
 ## 10. Which other apps' data each route returns
 
@@ -366,8 +371,12 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
   `resources/views.py` and `runsheets/views/*`; the `runsheets` copy is gone with `views.py`.
 * **F3 (partly)** — `runsheets` now imports `transaction`: `create-header` (both paths),
   `create-random-headers`, `edit-groups` and `delete-group` are atomic. The step routes
-  (`add-step`, `delete-step`, `move-step`, `startstop-step`) belong to prompt 13 and are
-  still non-atomic.
+  (`add-step`, `delete-step`, `move-step`, `startstop-step`) belonged to prompt 13 and
+  were still non-atomic at that point.
+* **F3 (closed for `views/steps.py`, `views/notes.py`, `views/groups.py`)** — prompt 13
+  commits A–E: every step and note writer is atomic now, and the writers that
+  read-modify-write a `Step` row hold its row lock (§14). `runsheets/views/_legacy.py`,
+  now only `GetUtilizationData` (prompt 14), has no `transaction` at all.
 * **F1 (partly)** — the code race is fixed (§13); the route is still superuser-claim +
   `DEBUG` and still writes across all prefixes, and it now has a second defect (§13, empty
   `Step` table).
@@ -398,6 +407,7 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | backup routes | §14 status + descriptor, empty-domain archives, **F14 crash**, event-log round trip and 41-row trim |
 | 6 dates, `Step.name` verdict | §15 date columns, IntegrityError, 1990 sentinel, precision split, `test_step_has_no_stray_name_column_defect_c22_is_false` |
 | 13 prompt 12 changes | `tests/test_runsheets_headers.py` — one test per changed cell, named in §13 below |
+| 14 prompt 13 write race | `tests/test_runsheets_steps.py` — `test_a_note_written_mid_stop_cannot_unstop_the_step`, `test_two_concurrent_add_notes_preserve_both_notes` (both forced by `wait_for_blocked_step_writer`), plus the commit-D ordinal tests |
 
 ## 13. Prompt 12 (Phase 5b) — what changed, and what it answers now
 
@@ -440,4 +450,57 @@ decision ("copy nothing" vs "copy only steps"), not a guard.
   code above the maximum: deleting the highest sheet frees that code for reuse, and
   2^31−1 exhaustion is a `PositiveIntegerField` limit nobody will reach. Documented, not
   designed around.
+
+## 14. Prompt 13 (Phase 5c) — steps, notes, and the write race
+
+Prompt 13 owned the step and note area, in eight commits (plan A–H). Landed so far:
+**A** `6fbc9bf` split `_legacy.py` into `views/steps.py`, `views/notes.py` and
+`views/data.py` (verbatim), **B** `a33cb3e` narrowed the bare-`except:` families in
+those modules, **C** `ac5c6ec` pinned the full `get-runsheet-data` response, **D**
+`89ece98` the step-ordinal invariant (§2: `previous_id` NOT NULL and unique per sheet,
+batched park-then-place renumbering under the header lock — the §3.3 and §9 cells above
+are its current state), and **E** (this section) the write-race locks of prompt 13
+§4/§5. F (pin-safe validation), G (the two frozen-pin rulings) and H (the phase report,
+`prompts/90-session-log.md`) are still open.
+
+### 14.1 The lock order — header first, then step
+
+Commit D put the renumbering writers under the header-row lock; commit E extended the
+same global order — **Header first, then Step**, stated once in
+`views/_base.py::locked_row_or_not_found` and mirrored in `runsheets/integrity.py` —
+to the writers that do not renumber. Two writers in opposite orders deadlock and
+PostgreSQL kills one: a 500 that looks random.
+
+| Route | Locks, in order | Why this and no more |
+|---|---|---|
+| `add-step` | header | D: assigns the next ordinal; nothing else is shared |
+| `move-step`, `delete-step` | header | D: the renumber UPDATEs rewrite later rows; the lock serialises them against every other sheet writer |
+| `edit-step` | header → step | E: `serializer.save()` is a full-object write — without the locks an edit that read the step before a concurrent stop lands the stale `operator_stop`/`start`/`stop` back over it |
+| `startstop-step` | header → step | E: the pre-lock fetch still answers the pinned 404 and resolves the sheet; the toggle itself runs under both locks — the header lock against the finished-step guards of move/delete (the edge D's move test deferred), the step lock against the note routes' saves |
+| `cancelstart-step` | step | E: writes no sheet-level state and never asks for a header lock, so it cannot join a cycle |
+| `add-note`, `delete-note` | step | E: the read-modify-write of `notes`; `delete-note`'s author-or-owner fallback reads the `Header` **unlocked**, so it cannot close a cycle either |
+| `delete-group` | header | E: its bulk step `UPDATE` takes step locks only after the header lock — in the old order it mirrored `add-step` and the two could deadlock |
+| `edit-groups` | none | writes `Group` rows only; prompt 12's transaction is the whole guarantee |
+
+A lock failure is **not** mapped to a 400/404: `delete-group` takes its header lock
+outside the `try` so a lock failure stays a 500 (commit B's precedent), and every
+pinned refusal body is untouched — no status code moves for any input.
+
+**What the locks close:** the clobber. A note written mid-stop can no longer land a
+stale full-object `save()` over the committed stop (`operator_stop` back to `''` is
+exactly what makes the scheduler re-run a finished step), and two concurrent
+`add-note`s can no longer drop one of the two notes. Both interleavings are forced
+deterministically in `tests/test_runsheets_steps.py`:
+`wait_for_blocked_step_writer` polls `pg_locks` until the other session is visibly
+blocked on the step row and only then commits — pre-E the blocked statement is B's
+stale `UPDATE` (its read already happened, which is the race under test), post-E it
+is B's `SELECT ... FOR UPDATE` (the fix). Measured against the pre-E code, both tests
+fail with the defect they name: *"the note clobbered the stop back open"* and
+`['second'] == ['first', 'second']`.
+
+**Reported, not fixed (C16 precedent):** the *guard reads* that happen before the
+locks — `operator_stop` in move/delete-step, the owner and draft guards — still read
+pre-lock rows; commit E closes the clobber, not those reads. The scheduler's own
+stale snapshot (the worker half of §4) stays open: the worker never writes `Step`
+rows, and retracting items it already computed is prompt 16's gated territory.
 

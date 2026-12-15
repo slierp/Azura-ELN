@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 from shared.utils import get_prefix_list
 from shared.views import authentication_failed, check_authentication
 
+from ..integrity import lock_header
 from ..models import Group, Header, Step
 from ..serializers import GroupSerializer
 from ._base import (AUTH_ERRORS, HeaderMixin, require_draft, require_prefix_allowed,
@@ -164,6 +165,14 @@ class DeleteGroupView(APIView,HeaderMixin):
         # that ever produced it and stops the handler from swallowing a programming
         # error into "Error during group deletion!".
         with transaction.atomic():
+            # prompt 13 §4 (commit E): the header lock is taken before the step rows -
+            # the global order every sheet writer follows (`_base.locked_row_or_not_found`).
+            # This route updates Step rows and then the Header row; in the old order that
+            # is the mirror of `add-step`'s (header lock, then step rows), and the two
+            # deadlock - PostgreSQL kills one, a 500 that looks random. The lock sits
+            # outside the `try` so a lock failure stays a 500 (commit B's precedent)
+            # while the pinned 400 mapping below is untouched.
+            header_instance = lock_header(header_instance)
             try:
                 # delete group selection for runsheets
                 Step.objects.filter(header_id=header_instance.id).filter(operator_stop__exact='').update(selection_method=0,selected_groups=0)

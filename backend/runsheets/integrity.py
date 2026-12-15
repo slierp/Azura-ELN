@@ -12,6 +12,12 @@ that a contract instead of a convention:
   read-compute-write, so two sessions can never number the same sheet from one stale
   snapshot.
 
+Commit E (prompt 13 §4/§5) extended the same order - **header first, then step** - to
+the writers that do not renumber: `edit-step`, `startstop-step` and `delete-group`
+take this lock before their step-row locks, while the note routes and
+`cancelstart-step` lock step rows only and never ask for a header lock, so they cannot
+join a cycle.
+
 Why a row lock and not an advisory lock: `resources` (prompt 10 §3) needed
 `pg_advisory_xact_lock` because an ordering *group* there is a filter, not a row -
 there was nothing to lock, and row locks alone let two sessions answer the same

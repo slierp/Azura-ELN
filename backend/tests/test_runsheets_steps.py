@@ -396,8 +396,8 @@ def test_concurrent_moves_keep_the_sheet_a_permutation(resource_users, client_fo
     PostgreSQL decides about the interleaving, both answer 200 and the sheet ends up a
     contiguous permutation of the same steps.
 
-    (Move-vs-start-stop, where the finished-step guard reads a pre-lock row, is §4's
-    remaining edge and commit E's; this test races two moves only.)
+    (Move-vs-start-stop was §4's remaining edge; commit E put the start-stop writers
+    under the same header lock, closing it. This test races two moves only.)
     """
     from concurrent.futures import ThreadPoolExecutor
 
@@ -456,3 +456,142 @@ def test_add_step_repairs_a_broken_sheet(resource_users, client_for):
     assert [row["previous_id"] for row in json.loads(body_of(response))] == [0, 1, 2]
     rows = list(Step.objects.filter(header_id=header).order_by("previous_id"))
     assert [row.process_recipe for row in rows] == ["b0", "b7", "repair-rec"]
+
+
+def wait_for_blocked_step_writer(timeout=10):
+    """Block until another backend is visibly waiting on a `runsheets_step` row lock.
+
+    The forcing mechanism of the two interleaving tests below, and why it is not a
+    sleep: pre-E, thread B's stale full-object UPDATE is the waiting statement - its
+    (stale) read already happened, which is exactly the interleaving under test;
+    post-E, B's `SELECT ... FOR UPDATE` is the waiting statement - the fix, which
+    keeps B from reading at all until the lock is released. Either way, once this
+    returns, the main thread knows B can no longer observe anything it is about to
+    commit, and the commit is the only thing left to do.
+    """
+    import time
+
+    from django.db import connection
+
+    deadline = time.monotonic() + timeout
+    with connection.cursor() as cursor:
+        while time.monotonic() < deadline:
+            cursor.execute(
+                "SELECT count(*) FROM pg_locks pl "
+                "JOIN pg_stat_activity pa ON pa.pid = pl.pid "
+                "WHERE NOT pl.granted AND pa.query ILIKE %s",
+                ["%runsheets_step%"])
+            if cursor.fetchone()[0]:
+                return
+            time.sleep(0.05)
+    raise AssertionError("thread B never reached the step row's lock")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_note_written_mid_stop_cannot_unstop_the_step(resource_users, client_for):
+    """§4's clobber, forced (§7's interleaving test): the main thread plays the user's
+    stop - it holds the step row's lock inside an open transaction - while thread B's
+    `add-note` is in flight. Before commit E the note view did an unlocked read and a
+    full-object `save()`, so B's stale snapshot landed *after* the stop committed and
+    silently re-opened the step: `operator_stop` back to `''` is exactly what the
+    scheduler reads to decide a step was never executed, so the stopped step gets
+    scheduled again - "the schedule is sometimes wrong and we cannot reproduce it".
+
+    Now B's view takes the row lock, waits for the stop to commit, re-reads
+    `operator_stop` under the lock and answers its pinned 400: a finished step takes no
+    notes. The forcing is deterministic, not a sleep: the main thread polls `pg_locks`
+    until B's session is visibly blocked on the step row - pre-E that is B's stale
+    UPDATE (its read already happened, which is the interleaving under test), post-E
+    that is B's `SELECT ... FOR UPDATE` - and only then writes and commits. (The
+    worker half of §4 - the scheduler's own stale snapshot - is reported, not fixed
+    here: the worker never writes `Step` rows, and retracting items it already
+    computed is prompt 16's gated territory.)
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import transaction
+
+    from runsheets.models import Step
+
+    header = make_header(code=251, owner="opn")
+    step = make_step(header, previous_id=0)
+
+    def add_a_note():
+        # `django.db.connection` is thread-local, so this is a real second session
+        # (the idiom `tests/test_resources_crud.py` established).
+        from django.db import connection as own
+
+        try:
+            response = post_json(client_for(resource_users["user_open"]), "add-note",
+                                 {"id": str(step.id), "note_text": "mid-stop"})
+            return response.status_code, response.content.decode("utf-8", "replace")
+        finally:
+            own.close()
+
+    with transaction.atomic():
+        locked = Step.objects.select_for_update().get(id=step.id)  # the stop, uncommitted
+        pool = ThreadPoolExecutor(max_workers=1)
+        future = pool.submit(add_a_note)
+        wait_for_blocked_step_writer()  # B is blocked on the row; its read (pre-E) or
+                                        # the lock wait (post-E) is as forced as it gets
+        locked.operator_stop = "opn"
+        locked.stop = datetime.now(timezone.utc)
+        locked.save()
+    # leaving the atomic block commits the stop; only then can B finish
+
+    status_code, text = future.result(timeout=10)
+    pool.shutdown()
+
+    refreshed = Step.objects.get(id=step.id)
+    assert refreshed.operator_stop == "opn", "the note clobbered the stop back open"
+    assert (status_code, text) == (400, '{"detail":"Edit not permitted for finished step!"}')
+    assert refreshed.notes is None, "a refused note writes nothing"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_concurrent_add_notes_preserve_both_notes(resource_users, client_for):
+    """§7's requirement, forced: the main thread plays user A's `add-note` mid-transaction
+    (row locked, note written, not committed) while thread B's `add-note` is in flight.
+    Before commit E both read `notes` unlocked and each full-object save landed on the
+    other's - B's snapshot had `notes=None`, so B's write dropped A's note. Now B waits
+    for A's lock, re-reads under it and appends: both notes survive, in arrival order,
+    still in the frozen double-encoded shape (§1's verdict, untouched by commit E).
+    The forcing is `wait_for_blocked_step_writer`, as in the test above: B is blocked
+    on the step row before note 1 commits, in either world.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import transaction
+
+    from runsheets.models import Step
+
+    header = make_header(code=252, owner="opn")
+    step = make_step(header, previous_id=0)
+
+    def add_a_note(text):
+        from django.db import connection as own
+
+        try:
+            response = post_json(client_for(resource_users["user_open"]), "add-note",
+                                 {"id": str(step.id), "note_text": text})
+            return response.status_code, response.content.decode("utf-8", "replace")
+        finally:
+            own.close()
+
+    with transaction.atomic():
+        locked = Step.objects.select_for_update().get(id=step.id)
+        locked.notes = json.dumps([{"name": "opn", "user_id": "x", "text": "first"}])
+        locked.save()
+        pool = ThreadPoolExecutor(max_workers=1)
+        future = pool.submit(add_a_note, "second")
+        wait_for_blocked_step_writer()  # B is blocked on the row; commit is next
+    # leaving the atomic block commits note 1; only then can B finish
+
+    status_code, text = future.result(timeout=10)
+    pool.shutdown()
+
+    assert status_code == 200, text[:300]
+    stored = Step.objects.get(id=step.id).notes
+    assert [note["text"] for note in json.loads(stored)] == ["first", "second"]
+    # B's response is the whole stored value, as the contract pins
+    assert [note["text"] for note in json.loads(json.loads(text))] == ["first", "second"]

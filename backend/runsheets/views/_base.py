@@ -57,6 +57,32 @@ def row_or_not_found(model, message, **lookups):
         raise NotFound(message)
 
 
+def locked_row_or_not_found(model, message, **lookups):
+    """Fetch the one row the request names **under a row lock**, with `row_or_not_found`'s
+    404 wording (prompt 13 §4/§5, commit E).
+
+    The caller must already be inside `transaction.atomic()` - PostgreSQL cannot hold a
+    row lock outside one, and Django raises rather than pretending. The lock is held
+    until the enclosing transaction commits, so the row cannot be committed over
+    between this read and the write that follows; that is the whole fix, and no status
+    code moves for any input.
+
+    Lock order is a global rule of the app, stated here because this is where the
+    writers meet: **Header first, then Step**. `add-step`, `delete-step`, `move-step`,
+    `edit-step`, `startstop-step` and `delete-group` take the header lock
+    (`runsheets.integrity.lock_header`) before any step-row lock; the note routes and
+    `cancelstart-step` lock step rows only and never ask for a header lock, so they
+    cannot join a cycle. Two writers in opposite orders deadlock, and PostgreSQL
+    resolves it by killing one - a 500 that looks random.
+    """
+    try:
+        return model.objects.select_for_update().get(**lookups)
+    except model.DoesNotExist:
+        raise NotFound(message)
+    except LOOKUP_ERRORS:
+        raise NotFound(message)
+
+
 def require_sheet_owner(payload, header_instance):
     """The layout guard chain, guard 1: the sheet's `name` is the owner's tag."""
     if payload['tag'] != header_instance.name:

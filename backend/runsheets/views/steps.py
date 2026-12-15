@@ -5,8 +5,10 @@ split commit - the contract suite is the proof that a broken re-export cannot hi
 behind a later functional change. Prompt 13 §6 then narrowed the bare `except:` families
 to the `._base` vocabulary without moving an input-driven status code. Commit D (§2)
 then put `add-step`, `delete-step` and `move-step` under the header-row lock and the
-batched renumbering of `runsheets/integrity.py`; the validation work (§3) lands in the
-commit that follows.
+batched renumbering of `runsheets/integrity.py`; commit E (§4/§5) put `startstop-step`,
+`cancelstart-step` and `edit-step` under that same lock plus a row lock on the step
+itself, so no writer can commit over another's read-modify-write; the validation work
+(§3) lands in the commit that follows.
 
 `groups_worker` belongs to `StartStopStepView` (it freezes `stop_groups`), not to
 `views/groups.py`, so it travels with the step classes (plan §3 of
@@ -32,8 +34,8 @@ from ..integrity import lock_header, renumber_sheet
 from ..models import Header, Step
 from ..serializers import StepSerializer
 from ..utils import GroupsWorker
-from ._base import (AUTH_ERRORS, HeaderMixin, require_draft, require_prefix_allowed,
-                    require_sheet_owner, row_or_not_found)
+from ._base import (AUTH_ERRORS, HeaderMixin, locked_row_or_not_found, require_draft,
+                    require_prefix_allowed, require_sheet_owner, row_or_not_found)
 
 groups_worker = GroupsWorker()
 
@@ -184,14 +186,25 @@ class EditStepView(APIView,HeaderMixin):
         if payload['res']:
             require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
 
-        serializer = StepSerializer(step_instance, data=form, partial=True)
+        # prompt 13 §4 (commit E): header lock first, then the step row - the global
+        # order `add-step`/`delete-group` follow, so a renumber waiting on this row can
+        # never meet an edit holding it while waiting on the sheet lock (AB-BA). The
+        # guards above read pre-lock rows (commit D's documented residual); what the
+        # lock closes is the clobber: `serializer.save()` is a full-object write, so
+        # without it an edit that read the step before a concurrent stop lands the
+        # stale `operator_stop`/`start`/`stop` back over the stop.
+        with transaction.atomic():
+            header_instance = lock_header(header_instance)
+            step_instance = locked_row_or_not_found(Step, 'Object not found!', id=step_id)
 
-        if serializer.is_valid():
-            serializer.save()
-        else:
-            raise APIException(str(serializer.errors))
+            serializer = StepSerializer(step_instance, data=form, partial=True)
 
-        self.update(header_instance)
+            if serializer.is_valid():
+                serializer.save()
+            else:
+                raise APIException(str(serializer.errors))
+
+            self.update(header_instance)
 
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -205,28 +218,39 @@ class StartStopStepView(APIView):
 
         step_id = request.data
 
+        # prompt 13 §4 (commit E): the pre-lock fetch answers the pinned 404 and
+        # resolves the sheet; the toggle then runs under the header-row lock *and* a
+        # row lock on the step itself. The header lock serialises this stop against
+        # the finished-step guards of `move-step`/`delete-step` (which read under it -
+        # the edge commit D's move test deferred here); the step lock serialises it
+        # against the note routes' full-object saves. Header first, then step: the
+        # global order (rule stated in `_base.locked_row_or_not_found`).
         step_instance = row_or_not_found(Step, 'Object not found!', id=step_id)
 
-        header_id = step_instance.header_id.id
+        with transaction.atomic():
+            header_instance = lock_header(step_instance.header_id)
+            step_instance = locked_row_or_not_found(Step, 'Object not found!', id=step_id)
 
-        operator_start = getattr(step_instance,'operator_start')
-        operator_stop = getattr(step_instance,'operator_stop')
+            header_id = header_instance.id
 
-        if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
-            require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
+            operator_start = getattr(step_instance,'operator_start')
+            operator_stop = getattr(step_instance,'operator_stop')
 
-        if not operator_start:
-            step_instance.start = datetime.now(timezone.utc)
-            step_instance.operator_start = payload['tag']
-            step_instance.save()
-        elif not operator_stop:
-            step_instance.stop = datetime.now(timezone.utc)
-            step_instance.operator_stop = payload['tag']
+            if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
+                require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
-            if step_instance.groups:
-                step_instance.stop_groups = groups_worker.process_groups_data(step_instance)
+            if not operator_start:
+                step_instance.start = datetime.now(timezone.utc)
+                step_instance.operator_start = payload['tag']
+                step_instance.save()
+            elif not operator_stop:
+                step_instance.stop = datetime.now(timezone.utc)
+                step_instance.operator_stop = payload['tag']
 
-            step_instance.save()
+                if step_instance.groups:
+                    step_instance.stop_groups = groups_worker.process_groups_data(step_instance)
+
+                step_instance.save()
 
         steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
         step_serializer = StepSerializer(steps, many=True)
@@ -242,17 +266,22 @@ class CancelStartView(APIView):
 
         step_id = request.data
 
-        step_instance = row_or_not_found(Step, 'Object not found!', id=step_id)
+        # prompt 13 §4 (commit E): the step row is locked for the whole read-modify-
+        # write, so a cancel can never commit over a concurrent start's snapshot. No
+        # header lock: this route writes no sheet-level state and never asks for one,
+        # so it cannot join a lock cycle (the rule lives in `_base`).
+        with transaction.atomic():
+            step_instance = locked_row_or_not_found(Step, 'Object not found!', id=step_id)
 
-        if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
-            require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
+            if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
+                require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
-        operator_start = getattr(step_instance,'operator_start')
-        operator_stop = getattr(step_instance,'operator_stop')
+            operator_start = getattr(step_instance,'operator_start')
+            operator_stop = getattr(step_instance,'operator_stop')
 
-        if operator_start and not operator_stop:
-            step_instance.operator_start = ''
-            step_instance.save()
+            if operator_start and not operator_stop:
+                step_instance.operator_start = ''
+                step_instance.save()
 
         header_id = step_instance.header_id.id
         steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
