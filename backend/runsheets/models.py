@@ -58,7 +58,7 @@ class Group(AbstractGroup):
 
 class AbstractStep(models.Model):
     header_id = models.ForeignKey(Header,on_delete=models.CASCADE) # multiple objects linked to unique header
-    previous_id = models.PositiveSmallIntegerField(blank=True, null=True)
+    previous_id = models.PositiveSmallIntegerField(blank=True, default=0) # position in the sheet; prompt 13 §2: NOT NULL with default 0 - a row can no longer exist without a position (was nullable, which the racy add-step and every reader had to work around)
     process_category = name = models.CharField(blank=True,max_length=16)
     process_recipe = models.CharField(blank=True,max_length=16)
     tool = models.BooleanField(default=False) # enable/disable tool function
@@ -96,7 +96,18 @@ class AbstractStep(models.Model):
         abstract = True
 
 class Step(AbstractStep):
-    pass
+
+    class Meta: # prompt 13 §2: `previous_id` is the step's position in the sheet, and the
+                # whole app reads sheets as `order_by('previous_id')` - the scheduler walks
+                # them in that order, `get-runsheet-data` answers in it. So one sheet must
+                # hold exactly the ordinals 0..n-1, once each. The constraint is the last
+                # line of defence behind `runsheets/integrity.py` (header-row lock plus
+                # batched renumbering); migrations 0003/0004 repair existing sheets first
+                # and build the constraint on repaired data.
+        constraints = [
+            models.UniqueConstraint(fields=['header_id', 'previous_id'],
+                                    name='unique_step_ordinal_per_sheet'),
+        ]
 
 class BackupInternal(models.Model): # always stays on server
     headers = models.FileField(blank=True, null=True,upload_to='backups') 

@@ -26,6 +26,7 @@ ext_modules=[
     Extension("scheduling.utils_mixin", ["scheduling/utils_mixin.py"],include_dirs=[np.get_include()],define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]),
     Extension("scheduling.views", ["scheduling/views.py"]),
     Extension("runsheets.apps", ["runsheets/apps.py"]),
+    Extension("runsheets.integrity", ["runsheets/integrity.py"]),
     Extension("runsheets.models", ["runsheets/models.py"]),
     Extension("runsheets.serializers", ["runsheets/serializers.py"]),
     Extension("runsheets.services", ["runsheets/services.py"]),

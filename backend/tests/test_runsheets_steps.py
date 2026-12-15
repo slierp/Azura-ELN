@@ -86,6 +86,10 @@ def put_json(client, route, body):
     return client.put(API + route, data=json.dumps(body), content_type="application/json")
 
 
+def post_json(client, route, body):
+    return client.post(API + route, data=json.dumps(body), content_type="application/json")
+
+
 def body_of(response):
     return response.content.decode("utf-8", "replace")
 
@@ -259,3 +263,196 @@ def test_get_runsheet_data_full_response_snapshot(resource_users, client_for):
                                  "sampletypes"]
     assert data == snapshot_payload(header, [group_a, group_b], steps, category, recipe,
                                     sampletype)
+
+
+# --------------------------------------------------------------------------------------
+# Prompt 13 commit D (§2): the ordinal invariant. `Step.previous_id` is NOT NULL with
+# default 0, one sheet holds each ordinal at most once
+# (`unique_step_ordinal_per_sheet`, migration 0004), and every sheet writer renumbers
+# under the header-row lock (`runsheets/integrity.py`).
+# --------------------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_step_ordinal_is_not_null_and_unique_per_sheet():
+    """§2's schema half, measured: a row created without an ordinal lands on 0, a NULL
+    ordinal is rejected by the column, and a second step at the same ordinal on the same
+    sheet is rejected by the constraint - while the same ordinal on another sheet is
+    fine (the constraint is per header; migration 0004).
+    """
+    from django.db import IntegrityError, transaction
+
+    from runsheets.models import Step
+
+    header = make_header(code=201, owner="opn")
+    other = make_header(code=202, owner="opn")
+
+    defaulted = Step.objects.create(header_id=header, process_category="cat",
+                                    process_recipe="rec", prefix="A",
+                                    start=SENTINEL, stop=SENTINEL)
+    assert defaulted.previous_id == 0
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Step.objects.create(header_id=header, previous_id=None, process_category="cat",
+                            process_recipe="rec", prefix="A", start=SENTINEL, stop=SENTINEL)
+
+    make_step(header, previous_id=1)
+    make_step(other, previous_id=1)  # same ordinal, other sheet: fine
+    with pytest.raises(IntegrityError), transaction.atomic():
+        make_step(header, previous_id=1)  # duplicate ordinal on the same sheet
+
+
+@pytest.mark.django_db
+def test_renumber_broken_sheets_repairs_only_what_is_broken():
+    """The repair half of migration 0003, exercised directly (the migration calls the
+    same function): a healthy sheet is not written, a gapped sheet collapses to 0..n-1
+    keeping the relative order, and the report counts exactly what was found.
+
+    NULL and duplicate rows cannot be created once migration 0004 has run - the NOT
+    NULL column and the constraint are what make those states unreachable, and the
+    repair's paths for them exist for the pre-0004 production data the migration meets
+    (0003 runs before 0004 builds the constraint). The gapped sheet below exercises the
+    same renumbering loop and report; the NULL placement policy (last, by id) is
+    documented in `runsheets/integrity.py`.
+    """
+    from runsheets.integrity import renumber_broken_sheets, sheet_ordinals
+    from runsheets.models import Step
+
+    healthy = make_header(code=211, owner="opn")
+    for index in range(3):
+        make_step(healthy, previous_id=index, process_recipe=f"h{index}")
+
+    gapped = make_header(code=212, owner="opn")
+    make_step(gapped, previous_id=0, process_recipe="g0")
+    make_step(gapped, previous_id=5, process_recipe="g5")
+    make_step(gapped, previous_id=9, process_recipe="g9")
+
+    report = renumber_broken_sheets()
+
+    assert report == {"sheets_checked": 2, "sheets_broken": 1, "null_rows": 0,
+                      "rows_rewritten": 2}
+    assert sheet_ordinals(healthy) == [0, 1, 2]
+    assert [step.process_recipe for step in
+            Step.objects.filter(header_id=gapped).order_by("previous_id")] == ["g0", "g5", "g9"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_add_steps_land_on_distinct_ordinals(resource_users, client_for):
+    """§2/§4's race, measured against PostgreSQL: two sessions add a step to the same
+    sheet at the same moment. Before commit D each computed its ordinal from an
+    unlocked `...order_by('previous_id').last()` read, so both could answer the same
+    number - the class of defect the resources suite caught with six sessions. Now the
+    header-row lock serialises them: whichever commits first, the second re-reads the
+    sheet under the lock and appends after it. Both must answer 200, and the sheet must
+    end up with exactly 0..n-1, once each.
+
+    `django_db(transaction=True)` plus a per-thread connection close is the idiom
+    `tests/test_resources_crud.py` established: locks are only visible across real
+    connections, and an ordinary `django_db` test would hide the other session's rows
+    behind its own transaction.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from resources.models import ProcessCategory, ProcessRecipe
+    from runsheets.models import Step
+
+    header = make_header(code=221, owner="opn", prefix="A")
+    make_step(header, previous_id=0)
+    category = ProcessCategory.objects.create(name="race-cat")
+    recipe = ProcessRecipe.objects.create(category_id=category, name="race-rec",
+                                          protocol="proto", custom_settings=[{"k": 1}])
+
+    def add_a_step(_index):
+        # `django.db.connection` is thread-local, so this is a real second session;
+        # `own.close()` keeps a later test from inheriting a left-over connection.
+        from django.db import connection as own
+
+        try:
+            response = post_json(client_for(resource_users["user_open"]), "add-step",
+                                 {"header_id": str(header.id),
+                                  "selected_recipe_id": str(recipe.id)})
+            return response.status_code, response.content.decode("utf-8", "replace")
+        finally:
+            own.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(add_a_step, range(2)))
+
+    for status_code, text in outcomes:
+        assert status_code == 200, text[:300]
+
+    ordinals = list(Step.objects.filter(header_id=header)
+                    .order_by("previous_id").values_list("previous_id", flat=True))
+    assert ordinals == [0, 1, 2], (ordinals, outcomes)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_moves_keep_the_sheet_a_permutation(resource_users, client_for):
+    """§4's second race, measured: two sessions move steps of the same sheet at the same
+    moment. Before commit D both read the sheet's order outside any lock, applied their
+    own permutation and wrote it row by row - the second writer silently dropped the
+    first's moves (a lost update). Now the header-row lock is taken before the sheet is
+    read, so the second move renumbers the order the first produced: whatever
+    PostgreSQL decides about the interleaving, both answer 200 and the sheet ends up a
+    contiguous permutation of the same steps.
+
+    (Move-vs-start-stop, where the finished-step guard reads a pre-lock row, is §4's
+    remaining edge and commit E's; this test races two moves only.)
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from runsheets.models import Step
+
+    header = make_header(code=231, owner="opn")
+    for index in range(4):
+        make_step(header, previous_id=index, process_recipe=f"m{index}")
+    ordered = list(Step.objects.filter(header_id=header).order_by("previous_id"))
+    first, last = ordered[0].id, ordered[3].id
+
+    def move(step_id, offset):
+        from django.db import connection as own
+
+        try:
+            response = post_json(client_for(resource_users["user_open"]), "move-step",
+                                 [step_id, offset])
+            return response.status_code, response.content.decode("utf-8", "replace")
+        finally:
+            own.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda pair: move(*pair), [(first, 2), (last, -2)]))
+
+    for status_code, text in outcomes:
+        assert status_code == 200, text[:300]
+
+    rows = list(Step.objects.filter(header_id=header).order_by("previous_id"))
+    assert [row.previous_id for row in rows] == [0, 1, 2, 3]
+    assert sorted(row.process_recipe for row in rows) == ["m0", "m1", "m2", "m3"]
+
+
+@pytest.mark.django_db
+def test_add_step_repairs_a_broken_sheet(resource_users, client_for):
+    """The repair is not dead code on the write path: a sheet whose ordinals were
+    broken before commit D (a gap, say - duplicates and NULLs are unreachable once
+    0004 has run) is renumbered by `add-step` itself, and the new step appends after
+    the repaired tail. The old `last_step.previous_id + 1` read would have appended
+    after the gap's last ordinal instead, keeping the sheet broken.
+    """
+    from resources.models import ProcessCategory, ProcessRecipe
+    from runsheets.models import Step
+
+    header = make_header(code=241, owner="opn")
+    make_step(header, previous_id=0, process_recipe="b0")
+    make_step(header, previous_id=7, process_recipe="b7")  # gap: 1..6 missing
+    category = ProcessCategory.objects.create(name="repair-cat")
+    recipe = ProcessRecipe.objects.create(category_id=category, name="repair-rec",
+                                          protocol="proto", custom_settings=[{"k": 1}])
+
+    response = post_json(client_for(resource_users["user_open"]), "add-step",
+                         {"header_id": str(header.id),
+                          "selected_recipe_id": str(recipe.id)})
+
+    assert response.status_code == 200, body_of(response)[:300]
+    assert [row["previous_id"] for row in json.loads(body_of(response))] == [0, 1, 2]
+    rows = list(Step.objects.filter(header_id=header).order_by("previous_id"))
+    assert [row.process_recipe for row in rows] == ["b0", "b7", "repair-rec"]

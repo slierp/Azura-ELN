@@ -60,8 +60,9 @@ Known defects pinned, not fixed (they belong to prompt 11 §6 and later phases):
 * `HeaderSerializer` lists `created` in `read_only_fields` but also declares it explicitly
   as `DateTimeField(format=...)`; the declaration wins, so at the serializer level
   `created` is writable (the two header routes happen not to copy that key).
-* `delete-step` and `move-step` rewrite `previous_id` **one UPDATE per remaining row**
-  (views.py:1118-1119, 1193-1195), so both cost linearly in the step count.
+* `delete-step` and `move-step` renumber `previous_id` in **two batched UPDATEs**
+  (park-then-place, `runsheets/integrity.py`) of the rows whose ordinal actually
+  changed, so the write cost is constant per sheet instead of one UPDATE per row.
   `get-runsheet-data` by contrast is constant-cost (6 queries at 5 and at 200 steps):
   `StepSerializer.header_id` resolves to the `header_id_id` attname, so the FK is never
   dereferenced and there is no N+1 there.
@@ -534,8 +535,8 @@ def test_get_runsheet_data_query_cost_is_constant(resource_users, client_for):
     """6 queries whatever the step count - `StepSerializer` never dereferences the FK.
 
     Measured at 5 and at 200 steps (6 queries each) to prove the absence of an N+1 here;
-    the two routes that *do* scale per row are pinned in
-    test_delete_step_rewrites_every_later_step_one_update_per_row and
+    the two renumbering routes are pinned in
+    test_delete_step_renumbers_the_whole_sheet_in_one_batched_update and
     test_move_step_is_positional_and_rewrites_every_row.
     """
     small = make_header(code=14, owner="opn")
@@ -983,7 +984,9 @@ def test_step_cap_is_128_and_group_cap_is_52(resource_users, client_for):
 
 # --------------------------------------------------------------------------------------
 # 9. Ordering and groups. `previous_id` is positional: every reorder renumbers the whole
-#    run, and the current implementation does that one `save()` per row.
+#    run. Prompt 13 commit D batches that renumbering into two UPDATEs per sheet
+#    (park-then-place, `runsheets/integrity.py`); the UPDATE-count pins below are
+#    re-pinned with it, as their own docstrings required.
 # --------------------------------------------------------------------------------------
 
 def _step_order(header):
@@ -994,8 +997,11 @@ def _step_order(header):
 def test_move_step_is_positional_and_rewrites_every_row(resource_users, client_for):
     """`move-step` takes `[step_id, offset]`; positions are renumbered from zero.
 
-    The renumbering loop rewrites *all* rows of the sheet (views.py:1193-1195), so a move
-    in a 3-step sheet costs 3 single-row UPDATEs even though two positions swapped.
+    Prompt 13 commit D: the renumbering is batched (`runsheets/integrity.py`), and a
+    3-step swap costs two UPDATEs however many rows the sheet holds - park the changed
+    rows above the range, then write the finals, because PostgreSQL checks the unique
+    index row by row inside a single statement and a one-statement permutation can
+    violate it mid-statement.
     """
     header = make_header(code=50, owner="opn")
     for index in range(3):
@@ -1008,7 +1014,7 @@ def test_move_step_is_positional_and_rewrites_every_row(resource_users, client_f
     assert [step.process_recipe for step in _step_order(header)] == ["r1", "r2", "r0"]
     assert [step.previous_id for step in _step_order(header)] == [0, 1, 2]
     assert len([q["sql"] for q in captured.captured_queries
-                if q["sql"].startswith('UPDATE "runsheets_step"')]) >= 3
+                if q["sql"].startswith('UPDATE "runsheets_step"')]) == 2
 
     # the response is the whole step list of the sheet, in the new order
     assert [row["process_recipe"] for row in json.loads(body_of(moved))] == ["r1", "r2", "r0"]
@@ -1052,11 +1058,12 @@ def test_finished_means_operator_stop_not_the_stop_date(resource_users, client_f
 
 
 @pytest.mark.django_db
-def test_delete_step_rewrites_every_later_step_one_update_per_row(resource_users, client_for):
-    """The renumbering is an N+1 write: pin the linear cost so 5c changes it knowingly.
-
-    12 steps => 11 single-row UPDATEs plus the DELETE. If Phase 5c batches this into one
-    `bulk_update`/`UPDATE ... WHERE`, this assertion must be updated in the same commit.
+def test_delete_step_renumbers_the_whole_sheet_in_one_batched_update(resource_users, client_for):
+    """The renumbering was an N+1 write; prompt 13 commit D batched it, exactly as this
+    pin's own docstring required: 12 steps => the DELETE plus **two** batched UPDATEs
+    of the 11 rows whose ordinal changed (park-then-place, `runsheets/integrity.py` -
+    PostgreSQL checks the unique index row by row inside one statement, so a permutation
+    written in a single UPDATE can violate it mid-statement).
     """
     header = make_header(code=52, owner="opn")
     for index in range(12):
@@ -1068,7 +1075,7 @@ def test_delete_step_rewrites_every_later_step_one_update_per_row(resource_users
     assert response.status_code == 200, body_of(response)[:200]
     updates = [q["sql"] for q in captured.captured_queries
                if q["sql"].startswith('UPDATE "runsheets_step"')]
-    assert len(updates) >= 11, f"expected one UPDATE per later step, got {len(updates)}"
+    assert len(updates) == 2, f"expected two batched UPDATEs (park, then place), got {len(updates)}"
     assert [step.previous_id for step in _step_order(header)] == list(range(11))
 
 @pytest.mark.django_db

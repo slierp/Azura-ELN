@@ -3,8 +3,10 @@
 Verbatim move of the six step classes out of `_legacy.py`: no behaviour changes in the
 split commit - the contract suite is the proof that a broken re-export cannot hide
 behind a later functional change. Prompt 13 §6 then narrowed the bare `except:` families
-to the `._base` vocabulary without moving an input-driven status code. The locking,
-validation and renumbering work lands in the commits that follow.
+to the `._base` vocabulary without moving an input-driven status code. Commit D (§2)
+then put `add-step`, `delete-step` and `move-step` under the header-row lock and the
+batched renumbering of `runsheets/integrity.py`; the validation work (§3) lands in the
+commit that follows.
 
 `groups_worker` belongs to `StartStopStepView` (it freezes `stop_groups`), not to
 `views/groups.py`, so it travels with the step classes (plan §3 of
@@ -12,6 +14,8 @@ validation and renumbering work lands in the commits that follow.
 """
 
 from datetime import datetime, timezone
+
+from django.db import transaction
 
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound, ParseError
@@ -24,6 +28,7 @@ from resources.views import RestrictedCategoriesMixin, category_id_text
 from shared.utils import get_prefix_list
 from shared.views import authentication_failed, check_authentication
 
+from ..integrity import lock_header, renumber_sheet
 from ..models import Header, Step
 from ..serializers import StepSerializer
 from ..utils import GroupsWorker
@@ -63,73 +68,82 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
         if payload['res']:
             require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
 
-        header_steps_count = Step.objects.filter(header_id=header_id).count()
+        with transaction.atomic():
+            # prompt 13 §2/§4: the header-row lock serialises every writer of this
+            # sheet (runsheets/integrity.py), so the count below cannot be answered
+            # from a stale snapshot and two concurrent adds cannot both take the
+            # same ordinal.
+            header_instance = lock_header(header_instance)
 
-        if header_steps_count >= 128:
-            raise ParseError('Maximum number of steps reached!')
+            header_steps_count = Step.objects.filter(header_id=header_id).count()
 
-        last_step = Step.objects.filter(header_id=header_id).order_by('previous_id').last()
+            if header_steps_count >= 128:
+                raise ParseError('Maximum number of steps reached!')
 
-        if last_step:
-            previous_id = int(last_step.previous_id or 0) + 1
-        else:
-            previous_id = 0
+            # repair anything an earlier racy add-step left behind; a healthy sheet
+            # costs one locking SELECT and zero writes.
+            renumber_sheet(header_id)
 
-        # copy step settings from selected recipe
-        try:
-            recipe = ProcessRecipe.objects.filter(id=selected_recipe_id).first()
-        except (TypeError, ValueError): # prompt 13 §6: only an unparseable id raises here;
-                                        # a missing row answers None, which §3 (commit F) owns
-            raise NotFound('Recipe not found!')
+            # after the renumber the ordinals are 0..n-1, so the new step's position
+            # is simply the count. The old `last_step.previous_id + 1` read answered
+            # a duplicate ordinal on a sheet that was already broken.
+            previous_id = header_steps_count
 
-        if payload['res']: # if user has prefix restrictions, check for restricted categories
-            categories = ProcessCategory.objects.order_by('id')
-            excluded_categories = self.getRestrictedCategories(categories,payload)
-            if category_id_text(recipe.category_id) in excluded_categories: # normalised: an FK instance is never pk text
-                raise APIException('No access to category that the recipe belongs to!')
+            # copy step settings from selected recipe
+            try:
+                recipe = ProcessRecipe.objects.filter(id=selected_recipe_id).first()
+            except (TypeError, ValueError): # prompt 13 §6: only an unparseable id raises here;
+                                            # a missing row answers None, which §3 (commit F) owns
+                raise NotFound('Recipe not found!')
 
-        serializer = ProcessRecipeSerializer(recipe)
-        resource_data = serializer.data
-        resource_data['process_recipe'] = recipe.name
-        del resource_data['id']
-        del resource_data['name']
-        del resource_data['active']
+            if payload['res']: # if user has prefix restrictions, check for restricted categories
+                categories = ProcessCategory.objects.order_by('id')
+                excluded_categories = self.getRestrictedCategories(categories,payload)
+                if category_id_text(recipe.category_id) in excluded_categories: # normalised: an FK instance is never pk text
+                    raise APIException('No access to category that the recipe belongs to!')
 
-        category = recipe.category_id
+            serializer = ProcessRecipeSerializer(recipe)
+            resource_data = serializer.data
+            resource_data['process_recipe'] = recipe.name
+            del resource_data['id']
+            del resource_data['name']
+            del resource_data['active']
 
-        #try:
-        #    category = ProcessCategory.objects.filter(id=resource_data['category_id']).first()
-        #except:
-        #    raise NotFound('Category not found!')
+            category = recipe.category_id
 
-        del resource_data['category_id']
-        resource_data['process_category'] = category.name
-        resource_data['tool'] = category.tool
-        resource_data['tool_needed'] = category.tool # turn on if function available
-        resource_data['operator'] = category.operator
-        resource_data['operator_needed'] = category.operator # turn on if function available
-        resource_data['groups'] = category.groups
-        resource_data['dependency'] = category.dependency
-        resource_data['time'] = category.time
-        resource_data['chain'] = category.chain
+            #try:
+            #    category = ProcessCategory.objects.filter(id=resource_data['category_id']).first()
+            #except:
+            #    raise NotFound('Category not found!')
 
-        form = dict()
-        form.update(resource_data)
-        form['header_id'] = header_id
-        form['previous_id'] = previous_id
-        form['start'] = '1990-01-01T00:00:00'
-        form['stop'] = '1990-01-01T00:00:00'
-        form['prefix'] = header_instance.prefix
+            del resource_data['category_id']
+            resource_data['process_category'] = category.name
+            resource_data['tool'] = category.tool
+            resource_data['tool_needed'] = category.tool # turn on if function available
+            resource_data['operator'] = category.operator
+            resource_data['operator_needed'] = category.operator # turn on if function available
+            resource_data['groups'] = category.groups
+            resource_data['dependency'] = category.dependency
+            resource_data['time'] = category.time
+            resource_data['chain'] = category.chain
 
-        # create new step
-        serializer = StepSerializer(data=form)
+            form = dict()
+            form.update(resource_data)
+            form['header_id'] = header_id
+            form['previous_id'] = previous_id
+            form['start'] = '1990-01-01T00:00:00'
+            form['stop'] = '1990-01-01T00:00:00'
+            form['prefix'] = header_instance.prefix
 
-        if serializer.is_valid():
-            serializer.save()
-        else:
-            raise APIException(str(serializer.errors))
+            # create new step
+            serializer = StepSerializer(data=form)
 
-        self.update(header_instance)
+            if serializer.is_valid():
+                serializer.save()
+            else:
+                raise APIException(str(serializer.errors))
+
+            self.update(header_instance)
 
         steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
         step_serializer = StepSerializer(steps, many=True)
@@ -275,14 +289,19 @@ class DeleteStep(APIView,HeaderMixin):
         if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
             require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
-        step_instance.delete()
+        with transaction.atomic():
+            # prompt 13 §2/§4: header-row lock first, so the delete and the renumber
+            # below run against the committed state of the sheet
+            # (runsheets/integrity.py).
+            header_instance = lock_header(header_instance)
 
-        # rewrite positions; previous_id needs to start at zero
-        steps = Step.objects.filter(header_id=header_id).order_by('previous_id')        
-        for index, step in enumerate(steps):      
-            Step.objects.filter(id = step.id).update(previous_id = index)
+            step_instance.delete()
 
-        self.update(header_instance)
+            # rewrite positions; previous_id needs to start at zero - the rows that
+            # actually moved are written as one batched UPDATE (prompt 13 commit D).
+            renumber_sheet(header_id)
+
+            self.update(header_instance)
 
         steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
         step_serializer = StepSerializer(steps, many=True)
@@ -317,38 +336,47 @@ class MoveStepView(APIView,HeaderMixin):
         if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
             require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
-        steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
-        step_serializer = StepSerializer(steps, many=True)
-        steps_list = step_serializer.data
+        with transaction.atomic():
+            # prompt 13 §2/§4: the header-row lock is taken before the sheet is
+            # read, so the order computed below is the committed order - two
+            # concurrent moves serialise instead of both applying to one stale
+            # snapshot (runsheets/integrity.py). The step's own `operator_stop`
+            # guard above still reads the pre-lock row; §4 (commit E) owns that
+            # side of the race.
+            header_instance = lock_header(header_instance)
 
-        # only keep selected fields; less writing to do later on
-        for index, step in enumerate(steps_list):          
-            step = { key: step[key] for key in ['id','previous_id','operator_stop'] }
-            steps_list[index] = step
+            steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
+            step_serializer = StepSerializer(steps, many=True)
+            steps_list = step_serializer.data
 
-        old_position = -1
+            # only keep selected fields; less writing to do later on
+            for index, step in enumerate(steps_list):
+                step = { key: step[key] for key in ['id','previous_id','operator_stop'] }
+                steps_list[index] = step
 
-        # check if moving id is in steps and find position
-        for index, step in enumerate(steps_list): 
-            if step['id'] == step_id:
-                old_position = index
+            old_position = -1
 
-        new_position = old_position + move_by
+            # check if moving id is in steps and find position
+            for index, step in enumerate(steps_list):
+                if step['id'] == step_id:
+                    old_position = index
 
-        if new_position < 0 or new_position >= len(steps_list):
-            raise ParseError('Step movement is out of range!')
+            new_position = old_position + move_by
 
-        # only allow move if step itself and step after has not finished
-        if steps_list[new_position]['operator_stop']:
-            raise ParseError('Step movement affecting finished step not allowed!')
+            if new_position < 0 or new_position >= len(steps_list):
+                raise ParseError('Step movement is out of range!')
 
-        steps_list.insert(new_position, steps_list.pop(old_position))
+            # only allow move if step itself and step after has not finished
+            if steps_list[new_position]['operator_stop']:
+                raise ParseError('Step movement affecting finished step not allowed!')
 
-        # rewrite positions; previous_id needs to start at zero
-        for index, step in enumerate(steps_list):
-            Step.objects.filter(id = step['id']).update(previous_id = index)
+            steps_list.insert(new_position, steps_list.pop(old_position))
 
-        self.update(header_instance)
+            # rewrite positions; previous_id needs to start at zero - the permuted
+            # id list is applied as one batched UPDATE of the rows that moved
+            renumber_sheet(header_id, order=[step['id'] for step in steps_list])
+
+            self.update(header_instance)
 
         steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
         step_serializer = StepSerializer(steps, many=True)
