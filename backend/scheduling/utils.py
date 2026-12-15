@@ -42,6 +42,10 @@ from runsheets.models import Header, Group, Step
 # Prompt 12 s2: the scheduler refuses a sheet that is not ACTIVE; naming the state is the
 # point, since `1` here and `state__lte=1` in runsheets are the same contract read twice.
 from runsheets.enums import HeaderState
+# Prompt 14 §5: the one group-selection implementation. The scheduler used to carry a
+# second copy of it here (lines 914-962) and the two had drifted on selection_method 0,
+# 2 and 3; `runsheets/group_selection.py` is now the only place the rules are written.
+from runsheets.group_selection import select_group_flags
 from scheduling.models import ScheduleCreationSettings, ToolItem, WaitItem
 from scheduling.serializers import ToolItemSchedulingSerializer, WaitItemSchedulingSerializer, ToolItemSerializer, WaitItemSerializer, SchedulingEventLogSerializer
 from scheduling.data import globe_areas, timezones
@@ -911,52 +915,26 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             groups.iloc[groups[method_odd].index,::2] = 0 # set even groups to zero for odd_method
             groups.iloc[groups[method_even].index,1::2] = 0 # set odd groups to zero for even_method
 
-            # deal with group selectors 4 and 5
-
-            # representing which groups are selected
-            flags_list: list[list[bool]] = [] 
-            for step_index in range(no_steps):
-                flags_list.append([])
-                
-                for group_index in range(no_groups):
-                    flags_list[step_index].append(False)
+            # deal with group selectors 4 and 5 - and ask every other method for its
+            # flags too, so that this scheduler and `runsheets` share one implementation
+            # (prompt 14 §5, defect C28).
+            #
+            # The rules live in `runsheets/group_selection.py::select_group_flags`, which
+            # `GroupsWorker` - the stop path that freezes `Step.stop_groups` - calls as
+            # well; the two had drifted apart on methods 0, 2 and 3. For *this* loop the
+            # result is unchanged: methods 0-3 were already applied by the column masking
+            # above, and asking for their flags only re-zeros columns that are already
+            # zero. One case does change, and it is a crash rather than a behaviour: a
+            # `selected_groups` bit at or beyond `no_groups` used to raise `IndexError`
+            # here and kill the whole scheduling run (group_selection.py §5.2).
+            flags_list: list[list[bool]] = [[] for _ in range(no_steps)]
 
             for i, row in steps.iterrows():
 
                 i = cast(int, i)
 
-                # do not change groups if other selection method was used
-                if row['selection_method'] != 4 and row['selection_method'] != 5:
-                    flags_list[i] = [True]*no_groups
-                    continue
-
-                binary_list = bin(row['selected_groups'])
-                reverse_list = binary_list[-1:1:-1] # 0b part cut out as well
-
-                for j,value in enumerate(reverse_list):
-                    if value == '1':
-                        flags_list[i][j] = True
-
-                if row['selection_method'] == 4:
-                    boolArray = flags_list[i]
-                    first_set = False
-                    first = 0
-                    last = 0
-
-                    # find first and last group of range
-                    for j,value in enumerate(boolArray):
-
-                        if value and not first_set:
-                            first = j
-                            first_set = True
-                        elif value:
-                            last = j
-
-                    if first == last:
-                        flags_list[i] = [False]*no_groups
-                    elif last < no_groups:
-                        for j in range(first,last):
-                            flags_list[i][j] = True
+                flags_list[i] = select_group_flags(row['selection_method'],
+                                                   row['selected_groups'], no_groups)
 
             flags_df = pd.DataFrame(flags_list)
             groups[~flags_df] = 0

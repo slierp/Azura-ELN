@@ -9,11 +9,10 @@ a wrong class is a verb-table failure).
 
 `views/headers.py` and `views/groups.py` are prompt 12; `views/steps.py`,
 `views/notes.py` and `views/data.py` are prompt 13 (verbatim moves out of `_legacy.py`);
-`_legacy.py` now holds only `GetUtilizationData`, which prompt 14 takes to
-`views/utilization.py` - the module must not exist after prompt 14.
+`views/utilization.py` is prompt 14, which took the last class out of `_legacy.py` - that
+module is gone.
 """
 
-from ._legacy import GetUtilizationData
 from .data import GetRunsheetData
 from .groups import AddGroupView, DeleteGroupView, EditGroupsView
 from .headers import (CreateHeaderView, CreateRandomHeadersView, DeleteHeader, EditHeader,
@@ -21,6 +20,7 @@ from .headers import (CreateHeaderView, CreateRandomHeadersView, DeleteHeader, E
 from .notes import AddNoteView, DeleteNoteView
 from .steps import (AddStepView, CancelStartView, DeleteStep, EditStepView, MoveStepView,
                     StartStopStepView)
+from .utilization import GetUtilizationData
 
 # Every name `runsheets/urls.py` imports from this module, so the split can be checked
 # without importing Django: `tests/test_runsheets_headers.py` asserts this set equals the

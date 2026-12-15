@@ -433,6 +433,18 @@ RESET = env("AZURA_RESET", "localhost:4200/reset")
 HOME = env("AZURA_HOME", "localhost:4200")
 
 # ------------------------------------------------------------------------------------
+# Reporting (prompt 14 §3.3). The zone the utilisation report falls back to when
+# `Globals.globe_area` / `Globals.timezone` cannot be resolved. It used to be the
+# literal 'Europe/Amsterdam' inside a bare `except:` in two copies of `obtain_timezone`
+# (`runsheets/utils.py`, `scheduling/utils.py`), so a report could silently move to a
+# different timezone with nothing in the log. The default is that same literal - the
+# value `Globals` resolves to anyway (`globe_area=6, timezone=0` -> Europe/Amsterdam) -
+# but it is now one named setting, and every use is logged.
+# ------------------------------------------------------------------------------------
+
+AZURA_DEFAULT_TIMEZONE = env("AZURA_DEFAULT_TIMEZONE", "Europe/Amsterdam")
+
+# ------------------------------------------------------------------------------------
 # Local overrides - imported LAST so they beat every value above.
 #
 # File: backend/settings_local.py (workspace path), i.e.

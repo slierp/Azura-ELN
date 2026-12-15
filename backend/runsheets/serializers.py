@@ -57,6 +57,43 @@ class StepBackupSerializer(serializers.ModelSerializer[Step]):
         model = Step
         fields = '__all__'
 
+class UtilizationRequestSerializer(serializers.Serializer):
+    """The body of `get-utilization-data` (prompt 14 §4).
+
+    Twelve keys, all read directly by `runsheets/utilization.py`. Before this serializer
+    every one of them was indexed without a guard: a missing flag was a `KeyError` and
+    `month=13` a `ValueError`, both raised **outside** the view's `try:` block, so the
+    answer was Django's HTML 500 - and only on a month that had rows, because the worker
+    returns before it reads the flags on an empty one. That inconsistency is the reason
+    this exists.
+
+    `month`/`year` are *not* `required` here: the view checks their presence first and
+    answers its pinned **404** `Insufficient input information!`, which is contract
+    (`tests/test_runsheets_contract.py::MISSING_KEY_TABLE`). When they are present they
+    are validated: a year outside `datetime`'s range or a month outside 1..12 would
+    otherwise raise inside `month_window`.
+
+    The ten flags are booleans and **all** required - a silently defaulted flag would drop
+    a column from the report without telling anyone, which is the same class of silent
+    loss as the sample-amount bug this prompt fixes. `include_all` decides whether the
+    flags are consulted at all, but it is read either way, so it is required too.
+    """
+
+    year = serializers.IntegerField(min_value=1, max_value=9999, required=False)
+    month = serializers.IntegerField(min_value=1, max_value=12, required=False)
+
+    include_all = serializers.BooleanField()
+    category = serializers.BooleanField()
+    recipe = serializers.BooleanField()
+    code = serializers.BooleanField()
+    author = serializers.BooleanField()
+    title = serializers.BooleanField()
+    amount = serializers.BooleanField()
+    duration = serializers.BooleanField()
+    tool = serializers.BooleanField()
+    operator = serializers.BooleanField()
+
+
 class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
   last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")   
 

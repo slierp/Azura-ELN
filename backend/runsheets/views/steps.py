@@ -35,10 +35,10 @@ from resources.views import RestrictedCategoriesMixin, category_id_text
 from shared.utils import get_prefix_list
 from shared.views import authentication_failed, check_authentication
 
+from ..group_selection import GroupsWorker
 from ..integrity import lock_header, renumber_sheet
 from ..models import Header, Step
 from ..serializers import StepSerializer
-from ..utils import GroupsWorker
 from ._base import (AUTH_ERRORS, HeaderMixin, locked_row_or_not_found, require_draft,
                     require_prefix_allowed, require_sheet_owner, row_or_not_found)
 

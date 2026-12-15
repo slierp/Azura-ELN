@@ -1240,3 +1240,155 @@ contract suite stayed at **140** (one pin rewritten by the ruling, none added or
   behaviour are prompt 16's; the date-sentinel schema proposal (§6.1) is still awaiting
   approval and must ship with prompts 13/14/16 together.
 
+### 2026-12-15 — Phase 5d complete (prompt 14): the utilisation report stops losing data, and group selection has one implementation
+
+- **What landed.** `runsheets/utilization.py` (the worker) and
+  `runsheets/views/utilization.py` (the view) replace `runsheets/utils.py` and
+  `views/_legacy.py`, **both deleted** — `_legacy.py`'s last class was
+  `GetUtilizationData`, so the module is gone rather than emptied.
+  `runsheets/group_selection.py` holds the one group-selection implementation,
+  `shared/data.py` takes the timezone tables out of `scheduling` (which is now a re-export
+  shim, so `scheduling/utils.py:47` and the Cython build keep resolving), and
+  `UtilizationRequestSerializer` validates the report body. `cython/setup.py` compiles the
+  four new modules and no longer the two deleted ones. `AZURA_DEFAULT_TIMEZONE` is a new
+  setting, documented in `settings_local.example.py` and in
+  `tests/test_settings.py::ENV_VAR_DOC` (the drift guard caught it, as designed).
+- **The suite: 951 → 1023 passed.** 73 new tests in
+  `tests/test_runsheets_utilization.py`; one contract test folded into another. Four pins
+  were **rewritten, not deleted**, because the prompt un-froze them: the three
+  `get-utilization-data` cells of `docs/api/runsheets.md` §8 and
+  `test_stop_groups_written_by_startstop_step_is_a_json_string` (the parity flip, §5 below).
+- **§1 the golden CSV — the definition of done could not be met literally, and here is why
+  (§8: "if it cannot be, stop and explain").** `tests/golden/utilization.csv` is the
+  fixture's bytes; `tests/golden/utilization.pre-prompt14.csv` is the same fixture through
+  the code *before* the prompt. **The §6 merge rewrite changed no bytes at all.** The only
+  other difference is a consequence of the §4 fix the prompt asked for: the half-open
+  window admits the step that stops at `23:59:59.500000`, that row is the fixture's only
+  fractional-second `Duration`, and **pandas renders a whole `timedelta64` column at the
+  resolution its widest value needs** — so every `Duration` in the report widens from
+  `0 days 01:00:00` to `0 days 01:00:00.000000`. Measured directly on pandas 3.1.2: an
+  all-whole column writes `0 days 01:00:00`; the same column with one `.000005` value
+  writes `.000000` on **every** row. In production `Step.stop` comes from `datetime.now()`,
+  so any month with a sub-second stop has always rendered this way.
+  `test_the_snapshot_difference_is_exactly_the_two_fixes` pins the argument: exactly one
+  row added, exactly one cell changed (`0` → `12`), `.000000` the only other difference.
+- **Line endings.** `to_csv` with no path uses `os.linesep`, so the old Windows host wrote
+  CRLF and this host writes LF — the same report was two byte streams. `lineterminator`
+  is now explicit (`CSV_LINE_TERMINATOR = "\n"`) and pinned **directly** rather than
+  through the golden file, so a golden committed on one host cannot hide a regression on
+  the other.
+- **The `:61` dtype claim is false.** "without `to_dict` 'name' is converted to int for
+  some godawful reason" does not reproduce on pandas 3.1.2: the numeric owner `1234`
+  renders `1234`. The rewrite dropped the `.squeeze().to_dict()` round-trip entirely; the
+  claim is **pinned rather than carried** (`test_a_numeric_owner_code_is_not_converted_to_an_integer`).
+- **§2 the silent zero — it was hiding the whole column, not one number.**
+  `pd.read_json(stop_groups)` treats its argument as a **path**, so it raised
+  `FileNotFoundError` on the *first* row that had a frozen group list; the bare
+  `except: pass` wrapped the whole loop, so every row after it — in every sheet — kept
+  `amount = 0`. The `Sample amount` column of the report was therefore **always 0** on any
+  month with a group-selected step. `Step.stop_groups` holds a JSON *string* (defect
+  **C21**, prompt 13 §1 — same bug class, same verdict), so the decoder is `json.loads`.
+  Now: one `try` **per row**, typed `except (TypeError, ValueError, KeyError)`, a
+  `logger.warning` naming the step id, and a once-per-run count of failed rows. A row that
+  cannot be decoded is zeroed **and named in the log**; the rows after it are still right.
+  pandas' missing marker is handled explicitly — `_is_absent` catches `None`, `""` **and**
+  `float('nan')`, which is *truthy* and is exactly how the old code reached
+  `pd.read_json(nan)`. `SettingWithCopyWarning` **does not exist in pandas 3.1.2**, so
+  §2's "escalate it to an error" became `warnings.simplefilter("error")` for the whole
+  module: no warning escapes the report.
+- **§3 timezone resolution — the two-slash bug was latent, not live.** Measured: all
+  **458** entries of the zone table are two-segment, so `split('/')[1]` never truncated
+  anything and no shipped configuration could reach the broken `America/Argentina`
+  reconstruction. The fix keeps the whole remainder after the area prefix anyway, and
+  `test_a_two_slash_zone_survives_the_round_trip` catches the day somebody appends
+  `America/Argentina/Buenos_Aires`; `test_every_shipped_entry_is_a_real_zone` checks the
+  table against the installed tzdata. Out-of-range `globe_area`/`timezone` indices now
+  raise `TimezoneResolutionError`, which the worker catches — the old bare `IndexError`
+  was uncaught → 500. Every fallback (missing `Globals` row, bad index, a resolved name
+  that is not a zone on this host) goes to `settings.AZURA_DEFAULT_TIMEZONE`
+  (default `Europe/Amsterdam`, which is what `globe_area=6, timezone=0` resolves to
+  anyway) **and is logged with its reason**. The old bare `except:` also caught a database
+  outage and answered as if the row simply did not exist; only `DoesNotExist` is caught
+  now. **The tables were deliberately not regenerated from `zoneinfo`:** the frontend
+  sends these values as *indices*, so the list ordering is wire contract (§3.4 asked for a
+  proposal — it is recorded in `docs/api/runsheets.md` §15.3 and not taken).
+- **§4 request validation.** All twelve keys go through
+  `UtilizationRequestSerializer`. An absent `month`/`year` keeps its pinned **404**
+  `Insufficient input information!` (checked first in the view, and in `MISSING_KEY_TABLE`);
+  a missing or non-boolean flag, `month=13`, `month=0`, `year=0` or `year=10000` are now
+  **400** `{"detail":"Invalid report input!"}` instead of Django's HTML 500. Both inputs
+  had no working behaviour to preserve, so nothing a client could rely on moves. The
+  refusal is a `ParseError`, **not** a DRF `ValidationError`: DRF wraps a bare string in a
+  list, which would render `["Invalid report input!"]` and break the app's
+  `{"detail": …}` envelope — the same reason `_base.py::require_draft` uses `ParseError`.
+  The window is half-open (`[month start, next month start)`), a strict superset of the old
+  `stop__lte=<23:59:59.000000>`, so no row that was reported before can disappear. Both
+  operator columns are `NOT NULL` CharFields, so `__exact=''` cannot miss a NULL row (§4
+  verified). The bare `except:` around `check_authentication` is `AUTH_ERRORS`, the same
+  tuple the rest of the package uses.
+- **§4 access control — disclosed, not fixed.** `get-utilization-data` is controller-only
+  and returns `Owner`, `Budget code` and `Title` for **every** finished step in the month;
+  a session whose `res`/`acc` claims admit only prefix `B` still reads prefix `A`'s budget
+  codes and owners. That is the reporting side door §4 asks about. Restricting the rows
+  changes the CSV for restricted users, so per §0 it is a **contract decision, deferred to
+  the owner**; `test_the_report_ignores_the_callers_prefix_restriction` pins the current
+  behaviour and fails the day it is enforced.
+- **§5 group selection — one implementation, and two of the prompt's three claims were
+  false.** `runsheets/group_selection.py::select_group_flags(method, mask, group_count)`
+  is called by `GroupsWorker` **and** by `scheduling/utils.py`, whose `:904-965` block is
+  now a call; the parity test carries a **line-for-line transcription of the scheduler's
+  block as it was before this prompt** and compares for every method 0-7 against five
+  masks, so "the two agree" is measured rather than asserted.
+  1. *"`selection_method == 0` is 'all groups' in the scheduler"* — **false.** That line
+     is `groups.iloc[method_none].index, :] = 0`: it **zeroes the whole row**, so the step
+     gets amount 0 and is **unschedulable**. The `# all groups` comment next to it is
+     wrong. The user ruled **the scheduler is authoritative**, so method 0 means "no
+     samples" in both copies and `GroupsWorker` is unchanged there; the unschedulable step
+     is **reported for prompt 16**, not fixed here.
+  2. *"Method 4 shares an off-by-one that drops the last selected group"* — **false as
+     stated.** Method 4 is the **union** of the bitmask and `range(first, last)`, and both
+     copies already agreed. Reported, not changed.
+  The one real behavioural difference is the **2/3 parity flip**: the deleted
+  `runsheets/utils.py` copy read 2 = even / 3 = odd positions, the scheduler reads
+  **2 = odd / 3 = even** (`iloc[::2]` / `iloc[1::2]` zeroing). The shared function adopts
+  the scheduler's reading. Note `create-random-headers` comments its `random.randint(1, 3)`
+  as "all, even or odd" (`views/headers.py:307`) — that comment carries the *old* reading
+  and is now wrong against the code that decides what gets scheduled.
+  Bits at or beyond the group count used to raise `IndexError` (a 500 on a legitimate
+  `startstop-step`, a dead scheduling run); they are ignored now, and a partly-out-of-range
+  mask keeps the bits that do name a group. There is no lazy reload to confirm (§5.4):
+  `Group._meta.ordering = ("id",)` already orders the queryset, and `GroupsWorker` now
+  costs **one query** whatever the group count.
+- **§6 cost, measured at 5,000 finished steps over 50 sheets:** wall clock **0.479 s →
+  0.231 s** median (0.443 s → 0.230 s min), **2.1×**; SQL queries **3 → 3**. The old
+  code's cost was pandas, not SQL — it re-filtered both frames once per sheet and
+  `pd.concat`-ed the result. The merge does it once and `_ordered_by_sheet` restores the
+  old row order explicitly (sheet order by first appearance, start order inside a sheet),
+  which is what makes the golden CSV comparable at all. A step whose sheet vanished between
+  the two queries is now logged instead of silently dropped. The no-op
+  `headers_query.rename(columns={'name': 'name'})` is gone with the module, and there is
+  no `print()` in `runsheets` to remove.
+- **Defect ledger.** **C27 closed** (per-row typed exception + logged, counted failures;
+  explicit `lineterminator`; 2.1× faster). **C28 consolidated** — one implementation, with
+  the two corrected claims above. **C29 closed** (`shared/data.py::resolve_timezone`,
+  bounds-checked, logged fallback, two-slash-safe; latent rather than live). **F9 closed**
+  (the `selection_method` numbers have one interpreter). **F5's `stop_groups` half
+  resolved** (the `notes` read paths stay deferred with the double-encoding ruling).
+  **F2** — `grep -rnE "^\s*except\s*:" runsheets/` now returns **nothing**: the app has no
+  live bare `except:` statement left.
+- **Docs.** `docs/api/runsheets.md` §8 rewritten for the current report, §7's group-ordering
+  bullet re-pointed at `group_selection.py`, §11's ledger annotated with the prompt-14
+  closures, §12's pin map updated, and a new **§15** carrying the golden-CSV verdict, the
+  sample-amount fix, the timezone verdicts, the **parity table**, the cost table and the
+  three deferred decisions. `00-CONTEXT.md` §6.3 rows C27/C28/C29 carry their verdicts.
+- **For the next session:** prompt 15/16 own the scheduler side — the unschedulable
+  `selection_method == 0` step (§5.1 above), the `chain_needed`/`strict_prioritization`
+  runtime mismatch, and the scheduler's stale-snapshot half of prompt 13 §4. The
+  utilisation **prefix restriction** and the **month-boundary apportionment** are contract
+  decisions still awaiting the owner. The date-sentinel schema proposal (§6.1 of the API
+  doc) is still awaiting approval and must ship with prompts 13/14/16 together.
+- **pytest.** `manage.py check` clean; `pytest tests/test_runsheets_contract.py
+  tests/test_runsheets_utilization.py -q` → **212 passed**; full suite → **1023 passed in
+  68.58s** (baseline 951). `ruff check` is clean on every file this prompt created or
+  edited; the repo-wide count is unchanged by this work (the remaining findings are all in
+  files prompt 14 does not touch).

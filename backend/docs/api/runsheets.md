@@ -269,11 +269,12 @@ re-writing the sentinel cannot recover which rows were genuinely never started.
 * `groups` key order: `id, label, header_id, description, sample_type, size, prefix`.
 * `steps[i]["header_id"]` is the header's **UUID string**, taken from the `header_id_id` attname —
   the FK is never dereferenced, which is why there is no N+1 (§9).
-* **`groups` are in insertion order (`order_by('id')`), not label order.** `runsheets/utils.py:156`
-  (`GroupsWorker.process_groups_data`) turns the group rows into a positional list, and
-  `Step.selected_groups` is a **bitmask keyed on that position** (`utils.py:169`). Re-ordering this
-  list by label silently re-interprets every stored selection. Same bit positions are re-used by
-  `scheduling/utils.py:925-936`.
+* **`groups` are in insertion order (`order_by('id')`), not label order.**
+  `runsheets/group_selection.py::select_group_flags` (prompt 14; was `runsheets/utils.py:156`)
+  turns the group rows into a positional list, and `Step.selected_groups` is a **bitmask keyed
+  on that position**. Re-ordering this list by label silently re-interprets every stored
+  selection. The same bit positions are read by `scheduling/utils.py`, which now calls the
+  **same function** instead of keeping its own copy (§15).
 * **`steps` are in `previous_id` order** (`views.py:1231`), which `move-step` renumbers from 0.
 * The three resource lists are **`active=True` only**, and `RestrictedCategoriesMixin`
   (`resources/views.py`) hides categories the caller's claims exclude.
@@ -286,21 +287,35 @@ re-writing the sentinel cannot recover which rows were genuinely never started.
 `PUT /api/get-utilization-data`, controller-only. Body keys (12): `month`, `year`, `include_all`,
 `category`, `recipe`, `code`, `author`, `title`, `amount`, `duration`, `tool`, `operator`.
 
+Served by `runsheets/views/utilization.py` over `runsheets/utilization.py::UtilizationWorker`
+(prompt 14; both were `views/_legacy.py` and `runsheets/utils.py`). The wire shape is unchanged;
+what changed is listed in §15.
+
 * Non-empty result: **200**, `Content-Type: application/json`, body = the **JSON-encoded CSV
-  string** — `Response.data` is set to `all_steps.to_csv(index=False)` (`views.py:1282-1287`), so
+  string** — `Response.data` is set to `report.to_csv(index=False, lineterminator="\n")`, so
   `json.loads(response.content)` must run before the CSV is parsed.
   Header line: `Experiment sheet,Category,Recipe,Equipment utilization,Operator utilization,Duration,Title,Owner,Budget code,Sample amount`.
+  Byte-for-byte pinned by `tests/golden/utilization.csv`.
 * Empty result: **200 with a completely empty body and no `Content-Type` header at all** — that
   absence is the only way a client can tell "no rows" from "one empty row".
-* The window is the calendar month in the frontend timezone and uses `start__gte` / `stop__lte`, so
-  a step spanning the month boundary is reported in **neither** month.
+* The window is the calendar month in the frontend timezone and is **half-open**:
+  `[first instant of the month, first instant of the next month)`. A step spanning the month
+  boundary is reported in **neither** month (apportionment would change every number; §15).
+  The old upper bound was the last day at `23:59:59.000000` with `stop__lte`, so a step ending
+  `23:59:59.500000` was dropped from the month it belonged to.
 * Only rows with both `operator_start` and `operator_stop` set (finished steps) are collected.
-* `Sample amount` is **always `0`**: `utils.py:80` assigns through `.iat[...]` into a copy and the
-  bare `except: pass` at `utils.py:81` swallows the reason (§11 F5).
-* `month`/`year` are validated (**404** `{"detail":"Insufficient input information!"}`); the other
-  ten flags are **not** — the same body is a clean 200 on an empty month and **HTML 500** on a month
-  with rows, because the worker only reads the flags once rows exist. `month=13` → **HTML 500**
-  (`datetime(year, month, 15)` sits outside the `try`).
+  Both columns are `NOT NULL` CharFields, so `__exact=''` cannot miss a NULL row (§4 verified).
+* `Sample amount` is the **sum of the sizes in the step's frozen `stop_groups`** (`json.loads`,
+  not `pd.read_json`), or `0` when the step has no frozen list. A row that cannot be decoded is
+  zeroed, **logged by step id and counted** — it no longer zeroes the rows after it (§15).
+* All twelve keys are validated by `UtilizationRequestSerializer`. An absent `month`/`year` is
+  still the route's **404** `{"detail":"Insufficient input information!"}` (checked first);
+  a missing or non-boolean flag, `month=13`, or an out-of-range year is now **400**
+  `{"detail":"Invalid report input!"}`. Both used to be Django's **HTML 500** — a `KeyError` /
+  `ValueError` raised outside the view's `try`, and only on a month that had rows (§15).
+* **Access control: the caller's prefix restriction is NOT applied.** A session limited to
+  prefix `B` still reads prefix `A`'s `Owner`, `Budget code` and `Title`. Disclosed, not fixed —
+  restricting the rows changes the CSV for restricted users, which is a contract decision (§15).
 
 ## 9. Query cost as measured today
 
@@ -396,6 +411,22 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 * **F17** — verdict: no dangling bitmask (§13). The silent-clear behaviour is kept and
   documented rather than changed into a refusal.
 
+**Closed by prompt 14 (Phase 5d), with the evidence in §15:**
+
+* **F5** — the `stop_groups` half is resolved: the report decodes the column with
+  `json.loads` (one decode of a JSON *string*, prompt 13's C21 verdict) instead of
+  `pd.read_json`, which treated the value as a **path**. The `notes` read paths are
+  untouched and stay deferred with the double-encoding ruling (§5).
+* **F9 (closed)** — the `selection_method` magic numbers now have **one** interpreter,
+  `runsheets/group_selection.py::select_group_flags`, called by both `GroupsWorker` and
+  `scheduling/utils.py`; the two copies cannot drift again. The numbers themselves stay
+  (the frontend sends them), but they are read in one place and tabulated in §15.
+* **F2 (closed for `runsheets/utils.py`)** — that module is gone; its two bare `except:`
+  are a per-row typed `except` in `runsheets/utilization.py` and an `AUTH_ERRORS` tuple in
+  `views/utilization.py`. `views/_legacy.py`, the last module that carried them, is gone
+  too: `grep -rnE "^\s*except\s*:" runsheets/` now returns **nothing** — the app has no
+  live bare `except:` statement left (the remaining matches are comments naming them).
+
 ## 12. Where each promise is pinned
 
 `tests/test_runsheets_contract.py` sections map 1:1 to this file:
@@ -414,7 +445,7 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | 3.3 running a step | §10 `test_startstop_step_is_a_three_state_toggle_without_ownership_check`, `test_cancelstart_step_only_undoes_a_started_but_unstopped_step` |
 | 3.3 notes | §11 add-note, refusals, author-or-owner |
 | 3.1 header routes | §12 `edit-header` nine keys, activation stamp, `update-header`, `reassign-header`, `delete-header` |
-| 8 utilization | §13 CSV wrapping, always-zero amount, month window, missing flags, bad month |
+| 8 utilization | §13 CSV wrapping, month window, empty result, unfinished steps — **rewritten by prompt 14**; the sample-amount, flag-validation and bad-month cells moved to `tests/test_runsheets_utilization.py` (§15) |
 | backup routes | §14 status + descriptor, empty-domain archives, **F14 crash**, event-log round trip and 41-row trim |
 | 6 dates, `Step.name` verdict | §15 date columns, IntegrityError, 1990 sentinel, precision split, `test_step_has_no_stray_name_column_defect_c22_is_false` |
 | 13 prompt 12 changes | `tests/test_runsheets_headers.py` — one test per changed cell, named in §13 below |
@@ -625,3 +656,157 @@ Pre-existing inconsistent rows are **not** rewritten: `report_step_values` (migr
 to write a new one. Turning a flag off clears a row; a bulk repair migration is a
 follow-up the ruling did not ask for.
 
+## 15. Prompt 14 (Phase 5d) — the utilisation report, pandas misuse, `GroupsWorker`
+
+Prompt 14 owned `runsheets/utils.py`, `GetUtilizationData` and `GroupsWorker`. Landed:
+`runsheets/utilization.py` and `runsheets/views/utilization.py` (the view module was
+`views/_legacy.py`, whose last class it now holds), `runsheets/group_selection.py`,
+`shared/data.py` (the timezone tables, out of `scheduling`), and
+`UtilizationRequestSerializer`. `runsheets/utils.py` and `views/_legacy.py` are **deleted**;
+`cython/setup.py` compiles the four new modules and no longer those two.
+
+The suite went **951 → 1023 passed** (73 new tests in `tests/test_runsheets_utilization.py`,
+plus one contract test folded into another). Four contract pins were **rewritten, not
+deleted**, because the prompt un-froze them: the three `get-utilization-data` cells of §8
+and `test_stop_groups_written_by_startstop_step_is_a_json_string` (the parity flip below).
+
+### 15.1 The golden CSV, and the one byte group that moved
+
+`tests/golden/utilization.csv` is the fixture's exact bytes;
+`tests/golden/utilization.pre-prompt14.csv` is the **same fixture through the code as it
+was before the prompt**. The §8 definition of done asks for byte equality and says to stop
+and explain if it cannot be had. It cannot, and the explanation is one sentence:
+
+> **The §6 merge rewrite changed no bytes. The §4 window fix added a row, and that row is
+> the only fractional-second `Duration` in the fixture — pandas renders a whole
+> `timedelta64` column at the resolution its widest value needs, so admitting it widens
+> every `Duration` in the report from `0 days 01:00:00` to `0 days 01:00:00.000000`.**
+
+Measured directly (`pandas 3.1.2`): an all-whole column writes `0 days 01:00:00`; the same
+column with one `…00.000005` value writes `.000000` on **every** row. So the widening is a
+consequence of the fix the prompt asked for, not of the rewrite, and in production — where
+`Step.stop` comes from `datetime.now()` — any month containing a sub-second stop has always
+rendered this way. `test_the_snapshot_difference_is_exactly_the_two_fixes` pins the whole
+argument: exactly one row is added, exactly one cell changes value (`0` → `12`), and the
+`.000000` is the only other difference.
+
+Line endings (§1): `to_csv` with no path uses `os.linesep`, so the old host wrote CRLF and
+this one writes LF. `lineterminator="\n"` is now explicit (`CSV_LINE_TERMINATOR`), pinned
+directly rather than through the golden file so a golden committed on one host cannot hide
+a regression on the other.
+
+The `:61` "without `to_dict` 'name' is converted to int for some godawful reason" claim
+is **false on pandas 3.1.2**: the numeric owner `1234` renders `1234`, and the rewrite
+dropped the `.squeeze().to_dict()` round-trip entirely. Pinned rather than carried.
+
+### 15.2 The sample amount, and what the bare `except:` was hiding
+
+`pd.read_json(stop_groups)` treats its argument as a **path**, so it raised
+`FileNotFoundError` on the first row that had a frozen group list — the bare `except: pass`
+around the whole loop swallowed it and the column stayed `0` for the rest of the sheet.
+Because the exception escaped the inner loop, **every** row of **every** sheet after the
+first non-empty one was zeroed: the report was not understating one number, it was
+understating the whole `Sample amount` column. `Step.stop_groups` holds a JSON *string*
+(defect **C21**, prompt 13 §1), so the decoder is `json.loads`.
+
+Now: one `try` **per row**, typed `except (TypeError, ValueError, KeyError)`, a
+`logger.warning` naming the step id, and a once-per-run count of failed rows. A row that
+cannot be decoded is zeroed **and named in the log**; the rows after it are still right.
+pandas' missing marker is handled explicitly (`_is_absent` catches `None`, `""` **and**
+`float('nan')`, which is truthy and is how the old code reached `pd.read_json(nan)`).
+`SettingWithCopyWarning` **does not exist in pandas 3.1.2**, so §2's "escalate it to an
+error" is `warnings.simplefilter("error")` for the whole module instead — no warning
+escapes the report (`test_no_warning_at_all_escapes_the_report`).
+
+### 15.3 Timezone resolution
+
+`shared/data.py` now owns `globe_areas`, `timezones`, `area_timezones`, `resolve_timezone`,
+`TimezoneResolutionError` and `FALLBACK_TIMEZONE`; `scheduling/data.py` is a re-export shim
+so its importers and the Cython build keep resolving. **The tables were deliberately not
+regenerated from `zoneinfo.available_timezones()`**: the frontend sends these values as
+*indices*, so the ordering is wire contract (§3.4 — proposal only, not taken).
+
+* **Two-slash zones (§3.1): latent, not live.** Measured — all **458** shipped entries are
+  two-segment, so `split('/')[1]` never truncated anything. The fix keeps the whole
+  remainder after the area prefix anyway, and `test_a_two_slash_zone_survives_the_round_trip`
+  catches the day somebody appends `America/Argentina/Buenos_Aires`.
+  `test_every_shipped_entry_is_a_real_zone` checks the table against the installed tzdata.
+* **Out-of-range indices (§3.2)** raise `TimezoneResolutionError`, which the worker catches;
+  the old bare `IndexError` was uncaught → 500.
+* **The fallback (§3.3)** is `settings.AZURA_DEFAULT_TIMEZONE` (default
+  `Europe/Amsterdam` — the value `globe_area=6, timezone=0` resolves to anyway), and every
+  fallback is **logged** with its reason. The old bare `except:` also caught a database
+  outage and answered as if the `Globals` row simply did not exist; only `DoesNotExist` is
+  caught now, so an outage is a 500 like any other.
+
+### 15.4 The group-selection parity table (§5, C28)
+
+One implementation now: `runsheets/group_selection.py::select_group_flags(method, mask,
+group_count)`, called by `GroupsWorker` **and** by `scheduling/utils.py` (whose block at
+`:904-965` is now a call). It reads the group rows once, `.order_by('id')`, and zips them
+against the flags with `strict=True`. The parity test carries a **line-for-line transcription
+of the scheduler's block as it was before this prompt** and compares for every method 0-7
+and five masks, so "the two agree" is measured, not asserted.
+
+| `selection_method` | What the scheduler does | Groups kept | Old `GroupsWorker` | Now |
+|---|---|---|---|---|
+| **0** | `groups.iloc[method_none].index, :] = 0` — the whole row is **zeroed** | **none** → amount 0 → **the step is unschedulable** | `[]` — same outcome | unchanged |
+| **1** | no zeroing applies; flags all `True` | **all** | all | unchanged |
+| **2** | `groups.iloc[odd, ::2] = 0` — even positions zeroed | **odd** positions (1, 3, 5…) | **even** positions | **the scheduler's reading** |
+| **3** | `groups.iloc[even, 1::2] = 0` — odd positions zeroed | **even** positions (0, 2, 4…) | **odd** positions | **the scheduler's reading** |
+| **4** | bitmask, **then unioned with** `range(first, last)` | bitmask ∪ that range | identical | unchanged |
+| **5** | bitmask only | the set bits | identical | unchanged |
+| **≥ 6** | falls through (`!= 4 and != 5` → all flags `True`) | **all** | unreachable — `edit-step` refuses > 5 (§14.2) | unchanged |
+
+**Two of the prompt's three defect claims measured false:**
+
+1. *"`selection_method == 0` is 'all groups' in the scheduler"* — **false.** The line's
+   `# all groups` comment is wrong: it zeroes the row, so the step gets amount 0 and is
+   unschedulable. The user ruled **the scheduler is authoritative**, so method 0 means "no
+   samples" in both copies and `GroupsWorker` is unchanged there. The unschedulable step is
+   **reported for prompt 16**, not fixed here.
+2. *"Method 4 shares an off-by-one that drops the last selected group"* — **false as
+   stated.** Method 4 is the **union** of the bitmask and `range(first, last)`, and both
+   copies already agreed. Reported, not changed.
+
+The one real behavioural difference is the **2/3 parity flip**: the deleted
+`runsheets/utils.py` copy read 2 = even / 3 = odd, the scheduler reads 2 = odd / 3 = even.
+The shared function adopts the scheduler's reading, which is what rewrites prompt 13's
+`test_stop_groups_written_by_startstop_step_is_a_json_string` pin (§12). Note that
+`create-random-headers` comments its `random.randint(1, 3)` as "all, even or odd"
+(`views/headers.py:307`) — that comment carries the *old* reading and is now wrong against
+the code that decides what gets scheduled.
+
+**Bits beyond the group count (§5.2)** used to raise `IndexError` — a 500 on a legitimate
+`startstop-step`, and a dead scheduling run. They are ignored now, and a mask that is
+*partly* out of range keeps the bits that do name a group.
+
+There is **no lazy reload** to confirm (§5.4): `Group._meta.ordering = ("id",)` (prompt 12)
+means the queryset is already ordered, and `GroupsWorker` now issues **one query** whatever
+the group count (`test_process_groups_data_costs_one_query_whatever_the_group_count`).
+
+### 15.5 Cost (§6)
+
+| | old (per-sheet loop) | new (one merge) |
+|---|---|---|
+| wall clock, 5,000 finished steps over 50 sheets | **0.479 s** median (0.443 s min) | **0.231 s** median (0.230 s min) — **2.1×** |
+| SQL queries | 3 (`Globals`, steps, headers) | **3** — the same |
+
+The old code's cost was **pandas, not SQL**: it re-filtered both frames once per sheet and
+`pd.concat`-ed the result, i.e. O(sheets × steps) in pandas. The merge does it once and
+`_ordered_by_sheet` restores the old row order explicitly (sheet order by first appearance,
+start order inside a sheet), which is what makes the golden CSV comparable at all. A step
+whose sheet vanished between the two queries is now **logged** instead of silently dropped.
+
+### 15.6 Contract decisions deferred to the owner
+
+* **Prefix restriction (§4) — disclosed, not fixed.** `get-utilization-data` is
+  controller-only and returns `Owner`, `Budget code` and `Title` for **every** finished step
+  in the month. A session whose `res`/`acc` claims admit only prefix `B` still reads prefix
+  `A`'s budget codes and owners: the reporting side door the prompt asks about. Restricting
+  the rows changes the CSV for restricted users, so it is a contract decision. Pinned as
+  *current* behaviour by `test_the_report_ignores_the_callers_prefix_restriction`, which
+  fails the day it is enforced — update §8 with it.
+* **Steps spanning the month boundary (§4)** are still reported in **neither** month.
+  Apportioning them would change every number in the report; unchanged by this prompt.
+* **The unschedulable `selection_method == 0` step (§5.1)** — reported for prompt 16.

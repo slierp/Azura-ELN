@@ -1,0 +1,7 @@
+Experiment sheet,Category,Recipe,Equipment utilization,Operator utilization,Duration,Title,Owner,Budget code,Sample amount
+A200,cat,rec,True,True,0 days 01:00:00,title200,opn,BUD-1,0
+A200,cat,rec,False,True,2 days 03:30:00,title200,opn,BUD-1,0
+B201,"a,""b,c",rec,True,True,0 days 01:00:00,title201,1234,,0
+B201,cat,rec,True,True,0 days 01:00:00,title201,1234,,0
+B201,cat,rec,True,True,0 days 01:00:00,title201,1234,,0
+B201,cat,rec,True,True,0 days 01:59:59,title201,1234,,0

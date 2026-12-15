@@ -40,10 +40,12 @@ Known defects pinned, not fixed (they belong to prompt 11 §6 and later phases):
 
 * `notes` / `stop_groups` are `JSONField`s written with `json.dumps(...)` — they hold a
   JSON **string**, so `jsonb_typeof(notes) = 'string'` and clients must decode twice
-  (views.py:1007, 1067, 921 + utils.py:200). The report path of `get-utilization-data`
-  never recovers the sample size from that string either: the assignment at utils.py:80
-  writes into a copy and the bare `except: pass` at utils.py:81 hides the reason, so the
-  `Sample amount` column of the CSV is always `0`.
+  (views.py:1007, 1067, 921 + utils.py:200).
+  **Prompt 14 fixed the report half of this**: `get-utilization-data` now decodes
+  `stop_groups` with `json.loads` (`runsheets/utilization.py::sample_amount`) and the
+  `Sample amount` column is the sum of the frozen group sizes again. It used to be `0` on
+  every row, because `pd.read_json()` treats its argument as a *path* and the bare
+  `except: pass` around the loop hid the `FileNotFoundError`.
 * `create-runsheets-internal-backup` answers **Django's HTML 500 whenever a `Group` or
   `Step` row exists**. `shared/backup.py::write_payload` does a plain `json.dump` of
   `serializer.data`, and the `header_id` that `GroupBackupSerializer` /
@@ -76,6 +78,8 @@ Known defects pinned, not fixed (they belong to prompt 11 §6 and later phases):
   path and `create-random-headers`.
 """
 
+import csv
+import io
 import json
 from datetime import datetime, timedelta, timezone
 import uuid
@@ -98,6 +102,8 @@ NOT_SUPERUSER_BODY = '{"detail":"Current account is not superuser!"}'
 OBJECT_NOT_FOUND_BODY = '{"detail":"Object not found!"}'
 NOT_IN_DEBUG_BODY = '{"detail":"Not in debug mode!"}'
 INSUFFICIENT_INPUT_BODY = '{"detail":"Insufficient input information!"}'
+# prompt 14: the one refusal `UtilizationRequestSerializer` can produce.
+INVALID_REPORT_BODY = '{"detail":"Invalid report input!"}'
 HTML500 = "HTML500"  # stands for Django's "Server Error (500)" page
 
 # The sentinel add-step / create-header(copy) / create-random-headers write into
@@ -613,13 +619,22 @@ def test_notes_round_trip_is_double_encoded(resource_users, client_for):
 
 @pytest.mark.django_db
 def test_stop_groups_written_by_startstop_step_is_a_json_string(resource_users, client_for):
-    """`GroupsWorker.process_groups_data` returns a string and it is stored verbatim."""
+    """`select_group_flags` returns a string and it is stored verbatim.
+
+    Prompt 14: the group selection is one shared implementation now
+    (`runsheets/group_selection.py`), and the shared one reads the **scheduler**, which
+    is authoritative. `selection_method == 2` therefore means the **odd** positions of
+    the id-ordered group list - `groups.iloc[1::2]`, `scheduling/utils.py` - and not the
+    even ones the deleted `runsheets/utils.py` copy used. Prompt 13's pin below recorded
+    that copy's reading; it is rewritten with it, and the parity table itself is pinned by
+    `tests/test_runsheets_utilization.py::test_group_selection_parity_matches_the_scheduler`.
+    """
     from runsheets.models import Group, Step
 
     header = make_header(code=17, owner="opn", state=1)  # active sheet: step start/stop allowed
     Group.objects.create(header_id=header, label="A", size=3)
     Group.objects.create(header_id=header, label="B", size=4)
-    step = make_step(header, previous_id=0, groups=True, selection_method=2)  # even groups only
+    step = make_step(header, previous_id=0, groups=True, selection_method=2)  # odd positions
 
     client = client_for(resource_users["user_open"])
     assert post_json(client, "startstop-step", str(step.id)).status_code == 200   # start
@@ -634,11 +649,12 @@ def test_stop_groups_written_by_startstop_step_is_a_json_string(resource_users, 
                        (step.id,))
         assert cursor.fetchone()[0] == "string"
 
-    # selection_method 2 = even rows of the id-ordered group list (utils.py:161-166).
-    # The ORM has already peeled the JSON document off the column, so one decode is enough
-    # here; through the API the same value arrives as a string and the client needs two.
-    assert json.loads(stored) == [{"label": "A", "description": "", "sample_type": "",
-                                   "size": 3}]
+    # selection_method 2 = odd positions of the id-ordered group list (the scheduler's
+    # reading; see the docstring). The ORM has already peeled the JSON document off the
+    # column, so one decode is enough here; through the API the same value arrives as a
+    # string and the client needs two.
+    assert json.loads(stored) == [{"label": "B", "description": "", "sample_type": "",
+                                   "size": 4}]
 
 
 @pytest.mark.django_db
@@ -1562,25 +1578,34 @@ def test_get_utilization_data_returns_a_json_encoded_csv(resource_users, client_
 
 
 @pytest.mark.django_db
-def test_get_utilization_data_sample_amount_is_always_zero(resource_users, client_for):
-    """The `stop_groups` sample size never reaches the report (`utils.py:72-82`).
+def test_get_utilization_data_sample_amount_is_the_frozen_group_sizes(resource_users, client_for):
+    """The `Sample amount` column is the sum of the step's frozen `stop_groups` sizes.
 
-    `steps['amount'].iat[index] = ...` writes into a copy and the surrounding
-    `try/except: pass` swallows whatever goes wrong, so the column is present and 0 -
-    pinned because a fix changes the CSV and every consumer of the column with it.
+    Prompt 14 §2. This used to be `"0"` on every row: `pd.read_json(stop_groups)` treats
+    its argument as a *path*, so it raised `FileNotFoundError` on the first non-empty row
+    and the bare `except: pass` around the whole loop zeroed the rest of the sheet. The
+    old pin recorded that zero and is rewritten with the fix - the column is contract, so
+    the change is announced here rather than left to the golden CSV.
     """
     header = make_header(code=201, owner="opn", prefix="A")
     make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
               operator_start="opn", operator_stop="opn", groups=True,
-              stop_groups=json.dumps([{"label": "A", "size": 5}]),
+              stop_groups=json.dumps([{"label": "A", "size": 5}, {"label": "B", "size": 7}]),
               start=datetime(2026, 2, 11, 8, 0, tzinfo=timezone.utc),
               stop=datetime(2026, 2, 11, 9, 30, tzinfo=timezone.utc))
+    make_step(header, previous_id=1, process_category="cat", process_recipe="rec",
+              operator_start="opn", operator_stop="opn",
+              start=datetime(2026, 2, 11, 10, 0, tzinfo=timezone.utc),
+              stop=datetime(2026, 2, 11, 11, 0, tzinfo=timezone.utc))
     body = {key: True for key in UTILIZATION_KEYS}
     body.update({"month": 2, "year": 2026})
 
     csv_text = json.loads(body_of(put_json(client_for(resource_users["controller"]),
                                           "get-utilization-data", body)))
-    assert csv_text.splitlines()[1].split(",")[-1] == "0"
+    rows = list(csv.DictReader(io.StringIO(csv_text)))
+    # the row with a frozen group list reports its sizes; the row without one reports 0,
+    # which is the second half of the pin - a missing list is not a failure
+    assert [row["Sample amount"] for row in rows] == ["12", "0"]
     assert "0 days 01:30:00" in csv_text
 
 
@@ -1614,13 +1639,19 @@ def test_get_utilization_data_month_window_and_empty_result(resource_users, clie
 
 
 @pytest.mark.django_db
-def test_get_utilization_data_missing_report_flags_only_bite_when_rows_exist(
+def test_get_utilization_data_validates_the_report_body_with_the_apps_envelope(
         resource_users, client_for):
-    """`month`/`year` are validated; the ten report flags are not (views.py:1276-1282).
+    """A missing flag or an out-of-range month is **400**, not an HTML 500 (prompt 14 §4).
 
-    With no finished step in the window the worker returns before it reads the flags, so
-    the same body that is a clean 200 on an empty month is Django's HTML 500 on a month
-    that has rows.
+    Before the `UtilizationRequestSerializer` the ten flags were indexed without a guard
+    and `datetime(year, month, 15)` was built outside the view's `try:` block, so the
+    answer was Django's HTML 500 - and only on a month that had rows, because the worker
+    returns before it reads the flags. Both inputs had no working behaviour to preserve,
+    so both move to the app's `{"detail": ...}` envelope at 400 (the precedent prompt 13
+    set for a validation refusal on this app).
+
+    What did **not** move: an absent `month`/`year` is still the route's 404
+    `Insufficient input information!`, pinned first in the view and in `MISSING_KEY_TABLE`.
     """
     header = make_header(code=203, owner="opn", prefix="A")
     make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
@@ -1628,23 +1659,33 @@ def test_get_utilization_data_missing_report_flags_only_bite_when_rows_exist(
               start=datetime(2026, 2, 10, 8, 0, tzinfo=timezone.utc),
               stop=datetime(2026, 2, 10, 9, 0, tzinfo=timezone.utc))
     staff = client_for(resource_users["controller"])
-
-    empty_month = put_json(staff, "get-utilization-data", {"month": 5, "year": 2026})
-    assert (empty_month.status_code, body_of(empty_month)) == (200, "")
-
-    with_rows = put_json(staff, "get-utilization-data", {"month": 2, "year": 2026})
-    assert (with_rows.status_code, marker_of(with_rows)) == (500, HTML500)
-
-
-@pytest.mark.django_db
-def test_get_utilization_data_rejects_a_bad_month(resource_users, client_for):
-    """`datetime(year, month, 15)` is outside the view's try block, so month 13 is a 500."""
-    staff = client_for(resource_users["controller"])
     body = {key: True for key in UTILIZATION_KEYS}
+    body.update({"month": 2, "year": 2026})
 
-    response = put_json(staff, "get-utilization-data", dict(body, month=13, year=2026))
+    refused = INVALID_REPORT_BODY
 
-    assert (response.status_code, marker_of(response)) == (500, HTML500)
+    # a missing flag: the same refusal on a month with rows *and* on an empty one, which
+    # is the inconsistency the serializer exists to remove
+    without_amount = {key: value for key, value in body.items() if key != "amount"}
+    for month in (2, 5):
+        response = put_json(staff, "get-utilization-data", dict(without_amount, month=month))
+        assert (response.status_code, body_of(response)) == (400, refused), month
+
+    # a month outside 1..12 and a year outside datetime's range
+    for field, value in (("month", 13), ("month", 0), ("year", 0), ("year", 10000)):
+        response = put_json(staff, "get-utilization-data", dict(body, **{field: value}))
+        assert (response.status_code, body_of(response)) == (400, refused), (field, value)
+
+    # a flag that is not a boolean
+    response = put_json(staff, "get-utilization-data", dict(body, tool="yes-please"))
+    assert (response.status_code, body_of(response)) == (400, refused)
+
+    # the month/year presence check still wins over the serializer, and still answers 404
+    for key in ("month", "year"):
+        partial = {name: value for name, value in body.items() if name != key}
+        response = put_json(staff, "get-utilization-data", partial)
+        assert (response.status_code, body_of(response)) == (404,
+                                                             INSUFFICIENT_INPUT_BODY), key
 
 
 

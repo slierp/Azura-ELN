@@ -109,6 +109,10 @@ ENV_VAR_DOC = {
     # both were absent from every settings module, so 2 621 440 governed).
     "AZURA_PROFILE_PICTURE_MAX_UPLOAD_BYTES", "AZURA_PROFILE_PICTURE_MAX_IMAGE_PIXELS",
     "AZURA_FILE_UPLOAD_MAX_MEMORY_SIZE", "AZURA_DATA_UPLOAD_MAX_MEMORY_SIZE",
+    # Phase 5 (prompts/14 §3.3): the timezone the utilisation report falls back to when
+    # `Globals` cannot resolve one. It used to be a literal repeated in two modules, and
+    # a report that could not resolve its zone silently moved to a different one.
+    "AZURA_DEFAULT_TIMEZONE",
 }
 
 

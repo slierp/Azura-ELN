@@ -126,3 +126,11 @@ DATABASES = {
 #   AZURA_AUTH_COOKIE_SECURE             "false" turns the Secure flag off (dev only)
 #   AZURA_AUTH_SINGLE_USE_RESET_TOKEN    "true" burns a reset link after one use (default false)
 
+
+# Report timezone (Phase 5, prompts/14 §3.3). Env-only, like the knobs above:
+# backend/settings/base.py reads it through env(). This is the zone the
+# `get-utilization-data` report computes its month window in when `Globals`
+# cannot resolve one - a missing row, an out-of-range table index, or a
+# resolved name that is not a zone on this host. Every fallback is logged.
+#
+#   AZURA_DEFAULT_TIMEZONE              fallback IANA zone (default "Europe/Amsterdam")
