@@ -240,3 +240,126 @@ def client_for(session_headers):
     return make
 
 
+# ----------------------------------------------------------------------------------
+# §4 of prompts/15-phase-6-scheduling.md - the deterministic scheduling fixture that
+# prompts 16 (algorithm) and 17 (jobs/transactions) both build on.
+# ----------------------------------------------------------------------------------
+
+@pytest.fixture
+def scheduling_fixture():
+    """Deterministic scheduling input: categories, qualified resources, two sheets.
+
+    Three categories (Beta is a child of Alpha, so the category-tree walk is exercised),
+    one tool and one operator each qualified for exactly one category, two ACTIVE
+    runsheets with known step graphs, a `ScheduleCreationSettings` row and a frozen start.
+    The scheduler core has no randomness (resource choice is `np.intersect1d`, sorted);
+    `random.seed`/`DELAY_SEED` are pinned anyway so 16/17 cannot add an un-pinned random
+    dependency by accident.
+
+    Two properties make the run reproducible: **every step resolves to exactly ONE
+    qualified resource** (Beta steps see only `tool_beta`, Alpha carries no qualification;
+    the Gamma operator step sees only `oper_gamma`), so the schedule does not depend on
+    which UUID `np.intersect1d` sorts first (defect C23); and **business hours are off**
+    (`start_time == end_time`), the frozen start is a Thursday inside `week_days=31`, and
+    every step is `groups=False` with the whole duration in `time_fixed`, so
+    `duration == time_fixed` exactly. `schedule_start` is `auto_now_add`, pinned with
+    `.update()` (bypasses `pre_save`) after creation.
+
+    The consuming run must be `@pytest.mark.django_db(transaction=True)`: `_run_scheduling`
+    calls `django.db.connections.close_all()`, and only committed rows survive that on the
+    scheduler's fresh connection.
+    """
+    import random
+    from datetime import datetime, time, timedelta, timezone
+
+    from django.conf import settings
+
+    from resources.models import ProcessCategory, Tool, ToolQualification
+    from runsheets.enums import HeaderState
+    from runsheets.models import Group, Header, Step
+    from scheduling.models import ScheduleCreationSettings
+    from shared.models import Globals
+    from shared.utils import ensure_globals_row
+
+    random.seed(settings.DELAY_SEED)  # the only randomness is mule.py's job delay
+
+    ensure_globals_row()
+    globals_row = Globals.objects.get(pk=1)
+    globals_row.globe_area = 6   # 'Europe'
+    globals_row.timezone = 0     # first sorted Europe zone = Europe/Amsterdam (UTC+1 in Jan)
+    globals_row.save()
+
+    cat_alpha = ProcessCategory.objects.create(name="Alpha")
+    cat_beta = ProcessCategory.objects.create(name="Beta", parent_id=cat_alpha)
+    cat_gamma = ProcessCategory.objects.create(name="Gamma")
+
+    tool_beta = Tool.objects.create(name="sched-tool-beta", object_type=0)
+    oper_gamma = Tool.objects.create(name="sched-oper-gamma", object_type=1)
+    ToolQualification.objects.create(category_id=cat_beta, object_id=tool_beta)
+    ToolQualification.objects.create(category_id=cat_gamma, object_id=oper_gamma)
+
+    frozen_start = datetime(2026, 1, 15, 8, 0, tzinfo=timezone.utc)  # a Thursday
+    schedule_settings = ScheduleCreationSettings.objects.create(
+        id=1, start_time=time(0, 0), end_time=time(0, 0), week_days=31,
+        schedule_duration=1, schedule_start_now=False, business_block=True,
+        strict_prioritization=False, replace_existing=True,
+    )
+    ScheduleCreationSettings.objects.filter(id=1).update(schedule_start=frozen_start)
+    schedule_settings.refresh_from_db()
+
+    def make_header(code, prefix):
+        return Header.objects.create(
+            code=code, prefix=prefix, name="opn", title=f"title-{code}",
+            created=frozen_start, last_update=frozen_start, earliest_date=frozen_start,
+            completion_date=frozen_start, activation_date=frozen_start,
+            state=HeaderState.ACTIVE,  # the scheduler refuses anything else
+        )
+
+    header_one = make_header(101, "A")
+    header_two = make_header(102, "B")
+
+    # Two sample groups per sheet. The steps below are `groups=False`, so these are
+    # inert for `amount` (it stays 0); they exist because `process_runsheets` reads
+    # `groups_query['header_id']` before its "allow groups.empty" guard, and a column-
+    # less empty frame raises KeyError (utils.py:908 - reported for prompt 16).
+    def make_groups(header):
+        return [Group.objects.create(header_id=header, label=lbl, size=1,
+                                     prefix=header.prefix) for lbl in ("G1", "G2")]
+
+    groups_one = make_groups(header_one)
+    groups_two = make_groups(header_two)
+
+    sentinel = datetime(1990, 1, 1, tzinfo=timezone.utc)  # the "not started" marker
+    half_hour = timedelta(minutes=30)
+
+    def make_step(header, previous_id, category, tool=False, tool_needed=False,
+                  operator=False, operator_needed=False):
+        return Step.objects.create(
+            header_id=header, previous_id=previous_id, process_category=category,
+            prefix=header.prefix, tool=tool, tool_needed=tool_needed,
+            operator=operator, operator_needed=operator_needed,
+            time_fixed=half_hour, start=sentinel, stop=sentinel,
+        )
+
+    steps = {
+        # sheet one: a Beta tool step, a Gamma operator step, an Alpha wait step
+        "s1_0": make_step(header_one, 0, "Beta", tool=True, tool_needed=True),
+        "s1_1": make_step(header_one, 1, "Gamma", operator=True, operator_needed=True),
+        "s1_2": make_step(header_one, 2, "Alpha"),
+        # sheet two: a Beta tool step and an Alpha wait step
+        "s2_0": make_step(header_two, 0, "Beta", tool=True, tool_needed=True),
+        "s2_1": make_step(header_two, 1, "Alpha"),
+    }
+
+    return {
+        "categories": {"alpha": cat_alpha, "beta": cat_beta, "gamma": cat_gamma},
+        "tools": {"beta": tool_beta},
+        "operators": {"gamma": oper_gamma},
+        "headers": {"one": header_one, "two": header_two},
+        "steps": steps,
+        "settings": schedule_settings,
+        "frozen_start": frozen_start,
+        "selected_ids": [header_one.id, header_two.id],
+    }
+
+
