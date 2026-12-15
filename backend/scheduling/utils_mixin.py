@@ -25,8 +25,10 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import numpy.typing as npt
 
-import pandas as pd
-#pd.set_option('use_inf_as_na', True)
+# pd.set_option('use_inf_as_na', True)  (prompt 14/lint sweep: `import pandas as pd`
+# dropped — its only two references in this file, here and line ~537 below, are both
+# commented out; pandas itself is imported live in `scheduling/services.py`, which is
+# what loads and drives this mixin, and `scheduling/utils.py`, which is its owner module.)
 
 #from typing import Hashable, cast
 

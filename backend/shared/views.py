@@ -17,7 +17,9 @@ from .utils import (get_globals, globals_enforce_2fa, isvalidEmail, send_html_em
                     token_generator, email_token_generator, password_token_generator)
 from datetime import datetime, timedelta, timezone
 #import urllib.request
-import json # JWT library used by default
+# `import json` dropped here (lint sweep): this module's one reference to the name `json`
+# is line 109, `json = {'otp_auth_url': otp_auth_url}` - a plain local dict that shadows
+# any module-level import, so the original import was never actually reading JSON.
 #from jose import jwt as jose_jwt # JWT library used by microsoft
 #import uuid
 

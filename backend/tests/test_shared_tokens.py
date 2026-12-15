@@ -29,7 +29,6 @@ they cannot drift unnoticed:
 import inspect
 from pathlib import Path
 
-from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.test import override_settings
 from django.utils.http import int_to_base36

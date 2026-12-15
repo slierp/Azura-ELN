@@ -1,7 +1,7 @@
 from django.db import models
 from datetime import timedelta
 from django.core.validators import MinValueValidator, MaxValueValidator
-from django.db.models import Max, UniqueConstraint
+from django.db.models import UniqueConstraint
 from django.db.models.functions import Lower
 import uuid
 

@@ -20,7 +20,7 @@ from resources.serializers import ToolSerializer
 from resources.models import Tool
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 from datetime import datetime, timezone
-import json, uuid
+import uuid
 
 # code for calendar feed
 from django_ical.views import ICalFeed

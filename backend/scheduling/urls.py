@@ -3,7 +3,6 @@ from .views import GetScheduleCreationView, EditPriorityListView
 from .views import CreateScheduleView, ClearScheduleView, StopSignalView, EditItemView
 from .views import DeleteItemView, AddItemView, GetRecurringUpdateView, EditRecurringUpdateView, UpdateScheduleView
 from .views import GetScheduleDataView, GetScheduleEventLog, ClearScheduleEventLog, EventFeed
-from django.conf import settings
 
 urlpatterns = [
     path('get-schedule-creation-settings', GetScheduleCreationView.as_view()),

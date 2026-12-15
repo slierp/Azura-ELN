@@ -1,5 +1,4 @@
 import numpy as np
-import os
 from setuptools import setup, Extension
 from Cython.Distutils import build_ext
 

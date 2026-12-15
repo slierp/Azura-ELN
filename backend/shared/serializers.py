@@ -2,7 +2,6 @@ from django.utils.http import urlsafe_base64_encode
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 from .models import User, Globals, Message, BackupInternal, BackupExternal, BackupEventLog
-from django.db.models.functions import Lower
 
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from io import BytesIO

@@ -589,7 +589,7 @@ def test_process_recipe_writes_and_the_bare_success_shape(client_for, resource_u
 def test_tool_writes_and_the_qualification_cascade(client_for, resource_users, resource_rows):
     """`Tool` rows are split by `object_type`; deleting a tool also deletes the qualifications
     that point at it (`object_id` is `on_delete=CASCADE`)."""
-    from resources.models import Tool, ToolQualification
+    from resources.models import ToolQualification
 
     client = client_for(resource_users["controller"])
     tools = resource_rows["tools"]

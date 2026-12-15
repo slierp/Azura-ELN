@@ -18,7 +18,9 @@ It needs a real database: `pytest -q` runs it against the scratch test database 
 by `tests/conftest.py`.
 """
 
-import uuid
+# `import uuid` dropped (lint sweep): this file's only references to the name are
+# string literals - "uuid" as the expected db_type() for a declared UUIDField (§6,
+# measured below), never the module itself.
 
 import pytest
 from django.apps import apps

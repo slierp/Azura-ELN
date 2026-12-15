@@ -1406,3 +1406,49 @@ contract suite stayed at **140** (one pin rewritten by the ruling, none added or
   check` clean; `pytest tests/test_runsheets_contract.py tests/test_runsheets_utilization.py
   -q` → **212 passed**; full suite → **1023 passed**; `ruff check` on the three edited
   Python files shows no new findings. No migration needed.
+- **Repo-wide F401 sweep (same day, no behaviour change).** `ruff check . --select F401`
+  reported **16** unused imports; all 16 are cleared, and each was checked for a side
+  effect before removal rather than fixed blind:
+  * 4 app test stubs (`runsheets/`, `shared/`, `resources/`, `scheduling/tests.py`) dropped
+    the Django-scaffold `from django.test import TestCase`; each stub keeps a comment naming
+    where the real suites live and noting it must stay importable (all four are listed in
+    `cython/setup.py`).
+  * 7 genuinely dead module-level imports removed: `Max` (`resources/models.py`, only
+    `UniqueConstraint` is used), `settings` (`scheduling/urls.py`, the name never appears —
+    `get-schedule-creation-settings` is a path *string*), `Lower`
+    (`shared/serializers.py`), `os` (`cython/setup.py`), and `json`
+    (`scheduling/views.py:23`, which shared a line with the used `uuid`; in
+    `shared/views.py:20` the name `json` is rebound to a plain dict at line 109, so the
+    module import was never reading JSON — both removals commented).
+  * 4 in tests: `uuid` in `test_migrations_baseline.py` (the name appears only inside string
+    literals — `"uuid"` as the expected `db_type()` for a `UUIDField`); `connections` in
+    `test_resources_crud.py` (mentioned only in comments; `connection` stays, it is used);
+    `settings` in `test_shared_tokens.py` (comments only — but note the file also imports
+    `override_settings`, which is used and was **already** on line 32: the first edit
+    produced a duplicate, corrected in the same pass); `Tool` in
+    `test_resources_contract.py:592` (imported alongside the used `ToolQualification` in a
+    function that never touches it; the same function's siblings re-import it where needed).
+  * **2 in Cython-compiled code — checked, not assumed.** `scheduling/utils_mixin.py`'s
+    `import pandas as pd`: its two references (`#pd.set_option` and line ~537's
+    `#dependent_steps: pd.DataFrame`) are **both commented out**; pandas is imported live by
+    `scheduling/services.py` and `scheduling/utils.py` (the mixin's owner), so removing it
+    changes nothing — the removal is commented in place.
+    `scheduling/utils.py`'s `from typing import Hashable` (`cast` stays): the only textual
+    uses are `Hashable | None` in **two local-variable annotations** (`:1445`, `:1478`).
+    Removed after two decisive checks rather than grep: PEP 526 means a local-variable
+    annotation is never evaluated, and the file was transpiled with the real compiler
+    (Cython 3.3.2, `language_level=3`, matching `cython/setup.py`) **both with and without**
+    the import — both succeed with no stderr, so `typing.Hashable` is not a Cython type
+    declaration there. (Ruff counts neither annotation as a use in this file's context —
+    replacing both with `object | None` leaves the identical F401 — but the Cython compile
+    was the check that mattered, since this file is a compiled extension.)
+  * **Verified**: repo-wide `ruff check . --select F401` → **exit 0**; every edited file
+    `py_compile`s and imports under `backend.settings.test`; `cython -3` transpiles
+    `scheduling/utils.py` clean; `manage.py check` clean; full suite → **1023 passed**.
+    Three other F-family findings surfaced by widening the check (`F402` loop-var shadowing
+    in `scheduling/utils.py:173`, `F842` unused annotation `header_id` in
+    `utils_mixin.py:69`, `F811` duplicate `urlsafe_base64_encode` in
+    `shared/serializers.py`) were **confirmed present at HEAD before this pass** and are
+    left untouched — they are not F401s, and `F842` in particular is a *Cython cfunc-local*
+    annotation that a compiled build may act on, so it is not a safe drive-by.
+
