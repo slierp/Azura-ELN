@@ -1353,7 +1353,9 @@ contract suite stayed at **140** (one pin rewritten by the ruling, none added or
   **2 = odd / 3 = even** (`iloc[::2]` / `iloc[1::2]` zeroing). The shared function adopts
   the scheduler's reading. Note `create-random-headers` comments its `random.randint(1, 3)`
   as "all, even or odd" (`views/headers.py:307`) — that comment carries the *old* reading
-  and is now wrong against the code that decides what gets scheduled.
+  and is now wrong against the code that decides what gets scheduled. **That comment is now
+  corrected in place** (post-commit review, same day): it reads "all (1), odd positions (2)
+  or even positions (3)" and names the flip. No behaviour change.
   Bits at or beyond the group count used to raise `IndexError` (a 500 on a legitimate
   `startstop-step`, a dead scheduling run); they are ignored now, and a partly-out-of-range
   mask keeps the bits that do name a group. There is no lazy reload to confirm (§5.4):
@@ -1392,3 +1394,15 @@ contract suite stayed at **140** (one pin rewritten by the ruling, none added or
   68.58s** (baseline 951). `ruff check` is clean on every file this prompt created or
   edited; the repo-wide count is unchanged by this work (the remaining findings are all in
   files prompt 14 does not touch).
+- **Post-commit review (same day, no behaviour change).** Three stale references and one
+  import placement fixed in the modules prompt 14 landed: `runsheets/group_selection.py`
+  moved its `import json` / `from .models import Group` from the end of the file (after
+  `GroupsWorker`) to the top after the docstring — the file had no trailing newline and the
+  bottom import was a latent `E402` inversion ruff had not flagged; `views/groups.py:9`,
+  `models.py:53` and the F9-"half" ledger bullet in `docs/api/runsheets.md` §11 all still
+  pointed at the **deleted** `runsheets/utils.py:156-174` for the `selected_groups`
+  bit-position fact — all re-pointed at `runsheets/group_selection.py`; and
+  `views/headers.py:307`'s `random.randint(1, 3)` comment corrected as above. `manage.py
+  check` clean; `pytest tests/test_runsheets_contract.py tests/test_runsheets_utilization.py
+  -q` → **212 passed**; full suite → **1023 passed**; `ruff check` on the three edited
+  Python files shows no new findings. No migration needed.

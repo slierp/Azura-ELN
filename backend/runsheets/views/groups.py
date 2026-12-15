@@ -6,7 +6,7 @@ is amended to say so. Routes (docs/api/runsheets.md §3.2): `add-group`, `edit-g
 `delete-group`.
 
 The model comment "order in database is order in groups" is load-bearing: `Group.id` order
-is the bit position of `Step.selected_groups` (`runsheets/utils.py:156-174`,
+is the bit position of `Step.selected_groups` (`runsheets/group_selection.py`,
 `scheduling/utils.py:925-936`), so the ordering of every response here is a contract.
 """
 

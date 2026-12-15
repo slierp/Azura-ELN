@@ -401,8 +401,9 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
   `report_step_values` counts it (§14.2).
 * **F9 (half)** — prompt 13 commit F: `edit-step` refuses a `selection_method` outside
   0..5 with **400** `Selection method is out of range!` (§14.2), so the scheduler's
-  fall-through to "all groups" is unreachable from the write path; the magic numbers
-  themselves stay in `runsheets/utils.py` and `scheduling/utils.py`.
+  fall-through to "all groups" is unreachable from the write path; the interpretation
+  itself lived in `runsheets/utils.py` and `scheduling/utils.py` until prompt 14 closed it
+  (§15.1).
 * **F1 (partly)** — the code race is fixed (§13); the route is still superuser-claim +
   `DEBUG` and still writes across all prefixes, and it now has a second defect (§13, empty
   `Step` table).
@@ -809,4 +810,20 @@ whose sheet vanished between the two queries is now **logged** instead of silent
   fails the day it is enforced — update §8 with it.
 * **Steps spanning the month boundary (§4)** are still reported in **neither** month.
   Apportioning them would change every number in the report; unchanged by this prompt.
-* **The unschedulable `selection_method == 0` step (§5.1)** — reported for prompt 16.
+* `views/headers.py:307`'s `random.randint(1, 3)` comment now says what the scheduler does
+  with the value — "all, odd positions, even positions" — because the prompt 14 parity table
+  (§15.4) proved the old "all, even or odd" wording carried the deleted `GroupsWorker`'s
+  flipped reading of methods 2 and 3. The code is untouched; only the comment moved.
+* **§5.1's unschedulable method-0 step, one line for the record** (the prompt 16 hand-off
+  this session inherited): `scheduling/utils.py:914` zeroes the whole group row for
+  `selection_method == 0`, so a step with `groups = True` and method 0 gets `amount = 0`
+  (`:943`), hence `duration = 0` (`:971-973`), and is pushed a year into the future
+  (`:991-999`) — it is never scheduled. `runsheets/group_selection.py` and
+  `views/steps.py` agree with the scheduler on this (the user's ruling); the fix belongs
+  to prompt 16, which owns what the scheduler should do with a zero-sample step.
+* The three modules prompt 14 left behind were tidied without changing behaviour:
+  `runsheets/group_selection.py` carries its `import json` / `from .models import Group` at
+  the top instead of the bottom (an `E402`-style inversion; ruff had not been run against
+  the `F` rules on that file before), and `views/groups.py:9` no longer points at the
+  deleted `runsheets/utils.py:156-174`.
+

@@ -304,7 +304,12 @@ class CreateRandomHeadersView(APIView):
                         'operator_stop': '',
                         #'operator_stop': 'test',
                         'previous_id': i, # need proper step order or everything gets mixed up
-                        'selection_method': random.randint(1, 3), # all, even or odd selection only
+                        # all (1), odd positions (2) or even positions (3) - the
+                        # scheduler's reading of the selector, which is the one
+                        # `runsheets/group_selection.py` encodes (prompt 14 §5). The
+                        # comment used to say "all, even or odd", which is the
+                        # deleted `GroupsWorker`'s 2/3 flip.
+                        'selection_method': random.randint(1, 3),
                         #'dependency': random.choice([True, False]), #False,
                         #'chain': random.choice([True, False]), #False,
                         "same_day_needed": random.choice([True, False]), #False,

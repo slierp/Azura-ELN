@@ -61,6 +61,11 @@ Bounds (§5.2): a `selected_groups` bit at or beyond the group count used to ind
 the end of the flags list - an `IndexError` that killed `startstop-step` (500) and, in
 the scheduler, the whole scheduling run. Bits outside the group count are now ignored.
 """
+
+import json
+
+from .models import Group
+
 # ------------------------------------------------------------------------------------
 # The selector domain. `Step.selection_method` is a `PositiveSmallIntegerField` and
 # `edit-step` refuses anything outside 0..5 (`views/steps.py:219`), but the reader has
@@ -169,7 +174,3 @@ class GroupsWorker(object):
         # A JSON *string* inside a JSONField (defect C21 / prompt 13 §1): the client
         # decodes twice. Changing the shape here changes the wire response, so it stays.
         return json.dumps(json_object)
-
-import json
-
-from .models import Group
