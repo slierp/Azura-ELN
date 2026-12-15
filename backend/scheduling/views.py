@@ -16,6 +16,10 @@ from scheduling.serializers import ScheduleCreationSerializer, RecurringUpdateSe
    SchedulingEventLogSerializer, SchedulingPriorityItemSerializer, ToolItemSerializer, WaitItemSerializer
 from scheduling.utils import WorkerProcess
 from scheduling.services import UpdateProcess
+# Prompt 15 §3: the fail-fast cross-process probe (defects C16, C17). The authority
+# is the child-side lock in `WorkerProcess.run_scheduling`; this only spares the
+# deployment the work of starting a child that would immediately skip the run.
+from scheduling.locks import scheduler_run_in_progress
 from resources.serializers import ToolSerializer
 from resources.models import Tool
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
@@ -56,12 +60,45 @@ def get_feed_password():
     return globals_instance.ical_password
 
 
-# Kept module-level on purpose in Phase 1: constructing these performs no I/O (mp.Process
-# __init__ + an Event), and §6 says keep the scheduling fix minimal. The real work on the
-# per-process singleton lifecycle - one WorkerProcess per uwsgi worker, restart/double-start
-# guards - is prompt 15/16 territory (C16, C17, C33).
-worker = WorkerProcess() # shared single worker for scheduling
-updater = UpdateProcess() # shared single worker for updating the schedule
+# Prompt 15 §2/§3 (defects C16, C17, C33): `worker` and `updater` used to be plain
+# module-level singletons, constructed at import of this module - which happens in
+# every uwsgi worker and in the mule. Construction performs no I/O (mp.Process
+# __init__ + an Event), so this is not a startup hazard, but a module global has
+# three costs the accessors below remove: the instance existed before the first
+# request could justify it, nothing stopped a second process from starting its own
+# copy of the same work (now fenced by the advisory lock in `scheduling/locks.py`,
+# probed here before a child is started), and the identity of "the" worker was
+# spread across every view as a bare name. One instance per process, created on
+# first use, reached through `get_worker()` / `get_updater()`.
+import threading
+
+_worker_singleton: WorkerProcess | None = None
+_updater_singleton: UpdateProcess | None = None
+_singleton_lock = threading.Lock()
+
+
+def get_worker() -> WorkerProcess:
+    """The one `WorkerProcess` this process is allowed to start.
+
+    Refuses to create a second instance: the first call builds it, every later
+    call returns the same object, and the `is_alive()` guards in the views plus
+    the cross-process lock mean a run that is already going on anywhere in the
+    deployment cannot be started again beside it.
+    """
+    global _worker_singleton
+    with _singleton_lock:
+        if _worker_singleton is None:
+            _worker_singleton = WorkerProcess()
+        return _worker_singleton
+
+
+def get_updater() -> UpdateProcess:
+    """The one `UpdateProcess` this process is allowed to start (see `get_worker`)."""
+    global _updater_singleton
+    with _singleton_lock:
+        if _updater_singleton is None:
+            _updater_singleton = UpdateProcess()
+        return _updater_singleton
 
 class GetScheduleCreationView(APIView):
 
@@ -178,7 +215,15 @@ class CreateScheduleView(APIView):
 
         check_authentication_staff(payload)
 
+        worker = get_worker()
+
         if worker.is_alive():
+            raise APIException('Work on schedule is already ongoing!')
+
+        # Prompt 15 §3: a run may be going on in another uwsgi worker or in the mule;
+        # the probe answers with the same shape as the in-process guard above, so the
+        # frontend sees one "already ongoing" signal no matter where the work runs.
+        if scheduler_run_in_progress():
             raise APIException('Work on schedule is already ongoing!')
         
         ### 1. try to save settings ###
@@ -259,6 +304,13 @@ class StopSignalView(APIView):
 
         check_authentication_staff(payload)
 
+        # Prompt 15 §3: the shutdown event only reaches a child this process
+        # started - `self.exit` is an inherited mp.Event, so a run started in
+        # another uwsgi worker cannot be signalled from here (reported for
+        # prompts 16/17; the advisory lock is what fences the run, not this).
+        worker = get_worker()
+        updater = get_updater()
+
         if worker.is_alive() or updater.is_alive():
             error = False
             try:
@@ -289,7 +341,7 @@ class ClearScheduleView(APIView):
 
         check_authentication_staff(payload)
 
-        if worker.is_alive():
+        if get_worker().is_alive():
             raise APIException('Work on schedule is ongoing!')
 
         form = request.data
@@ -526,7 +578,14 @@ class UpdateScheduleView(APIView):
 
         check_authentication_staff(payload)
 
-        if worker.is_alive() or updater.is_alive():
+        updater = get_updater()
+
+        if get_worker().is_alive() or updater.is_alive():
+            raise APIException('Work on schedule is already ongoing!')
+
+        # Prompt 15 §3: the recurring mule or another worker may already be running
+        # the update; same refusal shape as the in-process guard above.
+        if scheduler_run_in_progress():
             raise APIException('Work on schedule is already ongoing!')
 
         form_data = request.data

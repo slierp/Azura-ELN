@@ -2,6 +2,8 @@ import django
 django.setup()
 from django.conf import settings
 import random
+import signal
+import sys
 
 from scheduling.models import RecurringAutomaticUpdate, SchedulingEventLog
 from scheduling.services import UpdateProcess
@@ -147,7 +149,40 @@ background_scheduler_settings = {
     'apscheduler.timezone': 'UTC',
 }
 background_scheduler = BackgroundScheduler(background_scheduler_settings)
-background_scheduler.start() 
+background_scheduler.start()
+
+
+# Prompt 15 §3: uwsgi stops and reloads mules with SIGTERM/SIGINT (`die-on-term`
+# and `worker-reload-mercy` in uwsgi/uwsgi.ini). Without a handler the mule dies
+# on the default disposition and any `UpdateProcess` child it had forked is
+# orphaned - it keeps scheduling with no one left to stop it. The handler below
+# asks the child to stop cooperatively (the `exit` event its loops poll), gives
+# it a short window to finish the interval it is in, shuts the in-memory
+# apscheduler down, and only then exits. A child that ignores the event is
+# orphaned anyway - cooperative stop is the only stop this design has - but the
+# normal path now terminates cleanly instead of leaking.
+def _shutdown_mule(signum, frame):
+    try:
+        updater.shutdown() # sets the exit event the child polls
+    except Exception:
+        pass
+
+    try:
+        if updater.is_alive():
+            updater.join(timeout=5) # cooperative; the child checks the event per interval
+    except Exception:
+        pass
+
+    try:
+        background_scheduler.shutdown(wait=False)
+    except Exception:
+        pass
+
+    sys.exit(0)
+
+
+signal.signal(signal.SIGTERM, _shutdown_mule)
+signal.signal(signal.SIGINT, _shutdown_mule)
 
 # command only needed when running mule as a script for testing
 #check_updates()

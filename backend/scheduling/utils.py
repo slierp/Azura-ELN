@@ -10,6 +10,15 @@
 import django.db
 from django.apps import apps
 
+# Prompt 15 §3 (defects C16, C17): cross-process mutual exclusion for the single
+# scheduler run. `locks` imports only django/psycopg, so there is no cycle.
+import logging
+
+from scheduling.locks import (SKIPPED_RUN_MESSAGE, release_scheduler_lock,
+                              try_acquire_scheduler_lock)
+
+logger = logging.getLogger("azura.scheduling")
+
 #from typeguard import typechecked
 
 #import cProfile
@@ -312,8 +321,43 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             else:
                 print(str(event_serializer.errors))
 
-    #@typechecked
     def run_scheduling(self) -> None:
+        """Single-scheduler entry point (prompt 15 §3; defects C16, C17).
+
+        Both schedulable processes funnel through here - the request-started
+        `WorkerProcess` child (`run()`) and the mule's `UpdateProcess`
+        (`run_update()` ends in this method) - so this is the one place
+        cross-process mutual exclusion can live. The `pg_try_advisory_lock`
+        taken on a dedicated connection (`scheduling/locks.py`) is held for
+        the duration of the run; a second run anywhere in the deployment
+        fails fast, writes a `SchedulingEventLog` row saying why, and returns.
+        """
+        lock_connection = try_acquire_scheduler_lock()
+
+        if lock_connection is None:
+            self.log_run_skipped_by_lock()
+            return
+
+        try:
+            self._run_scheduling()
+        finally:
+            release_scheduler_lock(lock_connection)
+
+    def log_run_skipped_by_lock(self) -> None:
+        """Record in the event log that this child had to give up the run."""
+        try:
+            event_form = {}
+            event_form['message'] = SKIPPED_RUN_MESSAGE
+            event_form['schedule_start'] = '1990-01-01T00:00' # need to provide it for some reason
+            event_serializer = SchedulingEventLogSerializer(data=event_form, partial=True)
+
+            if event_serializer.is_valid():
+                event_serializer.save()
+        except Exception:
+            logger.exception("could not log the lock-skipped run in SchedulingEventLog")
+
+    #@typechecked
+    def _run_scheduling(self) -> None:
 
         # check for proper initialization
         if not hasattr(self, 'timezone_frontend') or not hasattr(self, 'start_date'):
