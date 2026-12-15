@@ -473,9 +473,10 @@ those modules, **C** `ac5c6ec` pinned the full `get-runsheet-data` response, **D
 `89ece98` the step-ordinal invariant (§2: `previous_id` NOT NULL and unique per sheet,
 batched park-then-place renumbering under the header lock — the §3.3 and §9 cells above
 are its current state), **E** `68bec70` the write-race locks of prompt 13 §4/§5
-(§14.1), **F** `406d270` the pin-safe §3 write validations (§14.2), and **G** the
-capability rule the frozen pin was holding (§14.3). H (the phase report,
-`prompts/90-session-log.md`) is still open.
+(§14.1), **F** `406d270` the pin-safe §3 write validations (§14.2), **G**
+`f944ca7` the capability rule the frozen pin was holding (§14.3), and **H** — the
+phase report itself (`prompts/90-session-log.md`); with it prompt 13 (Phase 5c) is
+complete.
 
 ### 14.1 The lock order — header first, then step
 

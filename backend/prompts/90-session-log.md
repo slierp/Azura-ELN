@@ -1129,3 +1129,114 @@ throughout.
   §6.2 **S14 re-confirmed for a third app** — the `runsheets` guards trust `stf`/`spr`/`res`/`acc`
   claims, and `reassign-header` is the only route that reads the caller's `User` row instead.
 
+### 2026-12-15 — Phase 5c complete (prompt 13): the step/note area is split, the write race is locked, and §3's validations are enforced
+
+Prompt 13 (Phase 5c) owned `AddStepView`, `EditStepView`, `StartStopStepView`,
+`CancelStartView`, `DeleteStep`, `MoveStepView`, `AddNoteView`, `DeleteNoteView` and
+`GetRunsheetData`, in commits A–G (plan A–H; `docs/api/runsheets.md` §14 is the running
+record). The contract suite was the safety net throughout: it stayed green through every
+commit, and the **only** pin edited was the one the user's ruling un-froze (§14.3). Suite
+**951 passed**; prompt 13's new `tests/test_runsheets_steps.py` carries 14 tests, and the
+contract suite stayed at **140** (one pin rewritten by the ruling, none added or removed).
+
+- **The split (§6), verbatim first.** `_legacy.py` became `views/steps.py` (the six step
+  classes + `groups_worker`, which belongs to `StartStopStepView`), `views/notes.py`
+  (`AddNoteView`/`DeleteNoteView`) and `views/data.py` (`GetRunsheetData`);
+  `views/__init__.py` re-exports every name `urls.py` imports, so `urls.py` was never
+  edited. The contract suite ran immediately after the move and before any behaviour
+  change, so a broken re-export could not hide behind a later edit. The bare `except:`
+  families were then narrowed to the `_base` vocabulary (`AUTH_ERRORS`, `LOOKUP_ERRORS`,
+  `row_or_not_found`, `locked_row_or_not_found`) with **no input-driven status code
+  moved**; `print()` is gone from the whole `views/` package (F4 stays false).
+- **§1's `json.loads` verdict, with evidence.** The note paths are **live and
+  functional** — not dead, not 500ing: `Step.notes` and `Step.stop_groups` hold a JSON
+  *string* (the writer does `json.dumps(list)` into the JSONField, so
+  `jsonb_typeof = 'string'`), and the reader's `json.loads` is the correct decoder, not a
+  re-parse of an ORM value. `Header.filenames` and `Step.custom_settings` are real JSON.
+  Normalising notes/stop_groups to true JSON would change the wire response (the client
+  decodes twice today), so it is a **frozen-contract change, deferred**
+  (`docs/api/runsheets.md` §5); the `pd.read_json(stop_groups)` half stays with prompt 14.
+  **C21** carries this verdict in `00-CONTEXT.md` §6.3.
+- **§2's ordinal invariant.** `Step.previous_id` is now `NOT NULL` (`default=0`) with
+  `UniqueConstraint(header_id, previous_id)` named `unique_step_ordinal_per_sheet`; a
+  sheet holds exactly `0..n-1`, once each. `renumber_broken_sheets` (migration `0003`)
+  repairs existing sheets *before* the constraint is built (`0004`), NULL rows placed last
+  by id. `renumber_sheet` writes **only the rows whose ordinal changed**, in two batched
+  UPDATEs (park-then-place — PostgreSQL checks the unique index row by row *inside* one
+  statement, so a permutation written in one statement can violate it mid-statement; the
+  move/delete contract tests caught this), which keeps the delete/move query-cost pins
+  constant however big the sheet. Every renumbering writer holds the **header-row lock**
+  (`lock_header`) for the whole read-compute-write. The dev dump holds **no** NULL or
+  duplicate ordinals, so the repair is a standing instrument there, not a cleanup.
+- **§4/§5's write race — the fix chosen and why.** There was **no locking** between the
+  step routes and the scheduling worker, and the note routes did a bare read-modify-write
+  of `notes`, so two annotators could lose one of their notes and a note written mid-stop
+  could land a stale full-object `save()` over a committed stop (`operator_stop` back to
+  `''` is exactly what makes the scheduler re-run a finished step). The fix is a **global
+  lock order — Header first, then Step** — stated once in `_base.locked_row_or_not_found`
+  and mirrored in `integrity.py`: the renumbering writers plus `edit-step`/`startstop-step`
+  take the header lock, while `cancelstart-step` and the note routes take step-row locks
+  only, so no two writers can close a cycle. A lock failure is **not** remapped to a
+  400/404 (it stays a 500, commit B's precedent), so no pinned refusal body moved. Both
+  interleavings are forced **deterministically** via `wait_for_blocked_step_writer` (polls
+  `pg_locks` until the other session is visibly blocked on the step row, then commits);
+  measured against the pre-E code, both tests fail with the defect they name. **Reported,
+  not fixed (C16 precedent):** the guard reads that happen *before* the locks still read
+  pre-lock rows, and the scheduler's own stale snapshot (the worker half of §4) stays open
+  — the worker never writes `Step` rows, and retracting items it computed is prompt 16's
+  gated territory.
+- **§5's `GetRunsheetData` query cost — the `select_related` question, answered.** The
+  response is pinned cell-by-cell against a multi-header/group/step fixture (nested keys,
+  list orderings, the `1990-01-01T00:00` sentinel, the null representation of the nullable
+  columns, the §1 double-encoded wire cells). The endpoint is **6 SQL queries at 5 steps
+  and at 200 steps** (`test_get_runsheet_data_query_cost_is_constant`): no FK is
+  dereferenced per row (`header_id` resolves to the attname), so there is **no per-row
+  fetch to prefetch** and no `select_related`/`prefetch_related` was added — before and
+  after are the same 6.
+- **§3's write validations — commit F, then the ruling (commit G).** Enforced at the write
+  path: `add-step` refuses a missing recipe (**404** `Recipe not found!`, was an HTML 500
+  on `recipe.name` of `None`) and a recipe whose category is inactive (**400** `Category is
+  not active!`); `edit-step` refuses a `selection_method` outside 0..5 (**400**
+  `Selection method is out of range!` — above 5 the scheduler falls through to "all
+  groups", F9); `Step.batch_size` carries `MinValueValidator(1)` (the mirror of resources'
+  C9 fix) with migration `0006` repairing existing 0s and reporting NULLs. Commit F
+  **reported** the two rules it could not enforce; the **user then ruled** (commit G
+  `f944ca7`): **enforce the `*_needed` capability rule, and refuse `chain_needed=True` when
+  the step's chain capability is off.** `edit-step` now refuses a `*_needed` flag whose
+  capability twin is off — all four pairs (`NEEDED_CAPABILITY_PAIRS`:
+  tool/operator/dependency/**chain**) — with **400** `{"detail":"<Capability> function is
+  not available for this step!"}`. The check sits inside the header→step transaction after
+  the locked fetch, so the capability compared is the committed one and the guard adds no
+  query. The two pins the ruling un-froze are **rewritten, not deleted**: the twelve-key
+  pin's step now carries `tool=True` (its subject — which keys are dropped — unchanged),
+  and the commit-F tripwire became
+  `test_edit_step_refuses_a_needed_flag_without_its_capability` (all four pairs refuse;
+  acceptance when the capability is on). Pre-existing inconsistent rows are **not**
+  rewritten — `report_step_values` still counts them (zero in the dev dump).
+- **The `chain_needed` / `strict_prioritization` mismatch, stated plainly.**
+  `scheduling/utils_mixin.py:121` disables chaining entirely unless the scheduling *run*
+  has `strict_prioritization` on, so a step with `chain_needed=True` gets nothing from a
+  non-strict run and no error. The ruling enforced the *capability* half at the write path
+  (chain_needed on a chain=False step is now refused); the *runtime* mismatch is per-run
+  scheduler config no migration can see, so it stays **reported** — prompt 16's territory.
+  `report_step_values` counts the affected population (`chain_needed`).
+- **Migration half.** `runsheets/integrity.py` gained `normalise_step_batch_size` (repairs
+  `batch_size < 1` → 1, idempotent) and `report_step_values` (eight counts, rewrites
+  nothing), called by migration `0006_step_integrity_repairs`. Every count is **zero** in
+  the deployed dev dump (9 step rows over 2 sheets), so on the deployed data the migration
+  is a standing instrument, not a cleanup. `makemigrations --check` is clean — no schema
+  change in commit G (the eight capability/needed columns are already `NOT NULL`
+  `default=False`).
+- **Defect ledger.** **C3** is closed for the runsheets writers (every header/group/step/
+  note write is atomic, under the §14.1 lock order); the scheduling item-write half
+  remains. **C21** carries §1's verdict (above). No other ledger row moved.
+- **Docs.** `docs/api/runsheets.md` §14 records the whole phase — §14 the commit list,
+  §14.1 the lock-order table, §14.2 commit F's validations, §14.3 commit G's capability
+  rule; the §12 pin table and the `integrity.py`/migration docstrings were updated so no
+  "commit G's ruling" marker reads as pending any more.
+- **For the next session:** prompt 14 owns `GetUtilizationData` (the last class in
+  `_legacy.py`, which still has no `transaction` and carries C27/C28/C29); the scheduler's
+  stale-snapshot half of §4 and the `chain_needed`/`strict_prioritization` runtime
+  behaviour are prompt 16's; the date-sentinel schema proposal (§6.1) is still awaiting
+  approval and must ship with prompts 13/14/16 together.
+
