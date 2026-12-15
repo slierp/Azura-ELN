@@ -76,7 +76,7 @@ def body_flag(request, key):
 # module because `tests/test_resources_access.py` and the `resources` guards use them.
 # ------------------------------------------------------------------------------------
 
-from shared.utils import ACCESS_MASK_BITS, PREFIX_ALPHABET, get_prefix_list
+from shared.utils import ACCESS_MASK_BITS, PREFIX_ALPHABET, get_prefix_list  # noqa: F401
 
 
 def category_id_text(value):

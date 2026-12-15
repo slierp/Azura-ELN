@@ -998,6 +998,66 @@ throughout.
   races stay prompt 10's), **C20** annotated for the one `print()` removed.
 
 
+### 2026-12-15 — Phase 5b (prompt 12): the header/group area is split, and the lifecycle is named
+
+- **`runsheets/views.py` (1287 lines) is gone**, replaced by the `runsheets/views/` package:
+  `__init__.py` (re-exports, so `urls.py` is never edited), `_base.py` (the mixin, the guard
+  chain, the code allocator), `headers.py` (7 classes), `groups.py` (3 classes) and
+  `_legacy.py` (the 10 classes prompts 13/14 own). The split was committed **before** any
+  behaviour changed, after an AST comparison proved every moved class identical — two commits,
+  so a reviewer can separate "moved" from "changed".
+- **A package and a module cannot share a name.** `runsheets.views` (package) and
+  `runsheets/views.py` cannot coexist, which forced the decision the plan had left open: the
+  ten not-yet-split classes travel to `_legacy.py` instead of staying behind. `_legacy.py`
+  must be empty after prompt 14; `docs/runsheets-split-plan.md` §5 is amended to say that
+  prompt 12 took `groups.py` as well (prompt 12 §4 owns the group findings) and that the
+  prefix helper went to `shared/utils.py` rather than the planned `runsheets/prefixes.py`.
+- **`get_prefix_list` is one copy now** (`shared/utils.py`, with `ACCESS_MASK_BITS` and
+  `PREFIX_ALPHABET`), imported by `resources/views.py` and by both runsheets modules — **F10**
+  closed, and the two apps can no longer drift apart on the bit-position rule.
+- **`Header.state` has names.** `runsheets/enums.py::HeaderState` (DRAFT/ACTIVE/CLOSED) with
+  `STATE_DOMAIN`, `LEGAL_TRANSITIONS` (reflexive on purpose — `edit-header` re-sends the whole
+  sheet, so a same-state edit must stay 200), `state_is_known` and `transition_is_legal`.
+  Read by `runsheets` (create, list filter, seven guards) **and** by `scheduling`
+  (`views.py:91`, `utils.py:848`), which is the point: the scheduler's `state=1` and the
+  list's `state__lte=1` are one contract read twice, and now they say so. Two new 400s
+  (`Unknown experiment sheet state!`, `Experiment sheet state transition is not allowed!`);
+  `docs/runsheet-states.md` is the table. **F8** closed.
+- **`Header.code` allocation is transactional.** `next_header_code()` reads `Max('code')`
+  inside the caller's transaction; `create_header_atomically()` retries a **code** collision
+  per `atomic()` up to 5 times and lets any other `IntegrityError` through, classified by the
+  psycopg constraint name. Retry-on-`IntegrityError` was chosen over `select_for_update` or a
+  sequence: a `MAX` read locks nothing, table-wide locking serialises every create, and the
+  codes stay contiguous — the frontend types `code`. Cost, documented not designed around: a
+  code whose loser rolled back is reused, and nothing reclaims a code above the maximum.
+- **The copy path no longer leaks.** `create-header`'s `code_copy` checked only the
+  *destination* prefix, so knowing someone else's code was enough to read their title, budget
+  code, description and filenames into a sheet you own; the source now clears the same list.
+  The copy's groups and steps are stamped with the **destination** prefix, which also fixes
+  C12's sheet/prefix inconsistency. Both are new refusals for calls that previously leaked,
+  never for legal ones — which is why the contract suite did not move.
+- **Four write paths are atomic now**: `create-header` (both paths), `create-random-headers`,
+  `edit-groups`, `delete-group`. **F3** partly closed; the step routes stay with prompt 13.
+- **`Group._meta.ordering = ("id",)`** (migration `runsheets/0002_alter_group_options.py`,
+  `AlterModelOptions`, no new column). `Group.id` is the bit position of
+  `Step.selected_groups`, so the ordering was a contract held up by a comment and three
+  `order_by('id')` call sites; the explicit calls stay.
+- **Two verdicts asked for in writing:** `delete-group` does **not** leave a dangling bitmask
+  (the unfinished steps' `selection_method`/`selected_groups` are cleared before the delete,
+  finished steps keep their record) and `delete-header`'s cascade is Postgres `CASCADE`, not a
+  Python loop — **10 queries at both 26 rows and 8 rows**, constant cost.
+- **New defect found, reported not fixed:** `create-random-headers` HTML-500s on an empty
+  `Step` table (`random.randint(0, len(steps)-1)` → `randint(0, -1)`), so a superuser on a
+  fresh database cannot seed sheets at all. Pinned, not guarded: "copy nothing" is a product
+  decision.
+- **Tests.** `tests/test_runsheets_contract.py` **not edited**: 140 green before and after the
+  behaviour changes, which is the evidence that nothing pinned moved by accident.
+  `tests/test_runsheets_headers.py` added: **27 tests**. Suite **907 → 934 passed**.
+- **Tooling note, twice costly:** the terminal in this IDE returned stale or empty output for
+  several commands and one turn ended without a tool call being seen. What worked was writing
+  scripts and commit messages with the editor, running them with output redirected to a file
+  under `.tmp/`, and reading the file back.
+
 ### 2026-12-12 — Phase 5a (prompt 11): `runsheets` contract frozen, 140 pins, `Step.name` verdict
 
 - **`tests/test_runsheets_contract.py` added: 140 tests.** Suite **767 → 906 passed**;

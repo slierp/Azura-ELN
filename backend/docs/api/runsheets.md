@@ -82,6 +82,10 @@ Oddities preserved deliberately:
 
 `{"detail":…}` bodies are exact. "Response" is the body on success.
 
+> **Prompt 12 (Phase 5b) changed eight of the cells below.** The table still shows the
+> behaviour prompt 11 measured, because that is the frozen contract; §13 lists every cell
+> that moved, what it answers now, and the test that pins it. Where a cell moved, §13 wins.
+
 ### 3.1 Headers
 
 | Route | Request body | Response | Behaviour measured |
@@ -305,8 +309,9 @@ re-writing the sentinel cannot recover which rows were genuinely never started.
 | `get-runsheet-data` | **6 queries at 5 steps and at 200 steps** | no N+1; prompt 11 §6 predicted one and the prediction is **false** |
 | `delete-step` | **1 DELETE + one single-row `UPDATE runsheets_step` per later step** (12 steps → ≥ 11 UPDATEs) | `views.py:1118-1119`; batch it in prompt 13 **and re-pin this** |
 | `move-step` | **one `UPDATE` per row of the sheet**, whatever the distance | `views.py:1193-1195` |
-| `edit-groups` | **one `UPDATE runsheets_group` per row in the body** | `views.py:620-678` |
-| `delete-group` | 1 bulk `UPDATE` (clears selections) + 1 `DELETE` + the response list | `views.py:711` |
+| `edit-groups` | **one `UPDATE runsheets_group` per row in the body** | `views.py:620-678`; prompt 12 wrapped the loop in one transaction, so the cost is unchanged but a failure no longer commits half of it (§13) |
+| `delete-group` | 1 bulk `UPDATE` (clears selections) + 1 `DELETE` + the response list | `views.py:711`; prompt 12 put all three in one transaction (§13) |
+| `delete-header` | **10 queries at 5 groups × 20 steps and at 2 groups × 5 steps** (measured by prompt 12, §13) | the cascade is `on_delete=CASCADE` in Postgres, not a loop in Python: no N+1, and the `scheduling` item rows go with the sheet |
 
 ## 10. Which other apps' data each route returns
 
@@ -351,6 +356,26 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | F18 | `startstop-step`, `cancelstart-step` and `add-note` have **no ownership check**; `delete-note` substitutes author-or-owner. Any session whose prefix claim admits the sheet can start, stop, undo and annotate a colleague's run | `views.py:886, 929, 962, 1014` |
 | F19 | One `last_update` column, **two precisions**: `create-header` truncates `created`/`last_update`/`activation_date` to the minute (`now.replace(second=0, microsecond=0)`), while `HeaderMixin.update` assigns `datetime.now(...).astimezone().isoformat()` — a **string**, microseconds and offset included — so a sheet pinged by the editor no longer compares equal to its own `created` | `views.py:97-98` vs `views.py:47-49` |
 
+**Closed by prompt 12 (Phase 5b), with the evidence in §13:**
+
+* **F8** — `state` has names now: `runsheets/enums.py::HeaderState`, read by both apps, with
+  the domain and the transition table in `docs/runsheet-states.md`. The seven bare `!= 0`
+  guards are `require_draft`, the two `state__lte=1` filters name `HeaderState.ACTIVE`, and
+  the scheduler's `state=1` is `HeaderState.ACTIVE`.
+* **F10** — `get_prefix_list` is one copy in `shared/utils.py` (prompt 12 §3.2), imported by
+  `resources/views.py` and `runsheets/views/*`; the `runsheets` copy is gone with `views.py`.
+* **F3 (partly)** — `runsheets` now imports `transaction`: `create-header` (both paths),
+  `create-random-headers`, `edit-groups` and `delete-group` are atomic. The step routes
+  (`add-step`, `delete-step`, `move-step`, `startstop-step`) belong to prompt 13 and are
+  still non-atomic.
+* **F1 (partly)** — the code race is fixed (§13); the route is still superuser-claim +
+  `DEBUG` and still writes across all prefixes, and it now has a second defect (§13, empty
+  `Step` table).
+* **F2 (partly)** — the header and group modules carry no bare `except:` left; the ten
+  classes in `runsheets/views/_legacy.py` (prompts 13/14) still do.
+* **F17** — verdict: no dangling bitmask (§13). The silent-clear behaviour is kept and
+  documented rather than changed into a refusal.
+
 ## 12. Where each promise is pinned
 
 `tests/test_runsheets_contract.py` sections map 1:1 to this file:
@@ -372,4 +397,47 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | 8 utilization | §13 CSV wrapping, always-zero amount, month window, missing flags, bad month |
 | backup routes | §14 status + descriptor, empty-domain archives, **F14 crash**, event-log round trip and 41-row trim |
 | 6 dates, `Step.name` verdict | §15 date columns, IntegrityError, 1990 sentinel, precision split, `test_step_has_no_stray_name_column_defect_c22_is_false` |
+| 13 prompt 12 changes | `tests/test_runsheets_headers.py` — one test per changed cell, named in §13 below |
+
+## 13. Prompt 12 (Phase 5b) — what changed, and what it answers now
+
+Prompt 12 owned the header and group area: the `views.py` → `views/` split (§6 of the prompt,
+plan §5), and the header/group lifecycle fixes T1–T5. The contract suite was **not edited**;
+it stayed at 140 passing, which is the evidence that no pinned cell moved by accident. The
+new behaviour is pinned in `tests/test_runsheets_headers.py` (27 tests).
+
+| Cell | Was (prompt 11) | Now | Pinned by |
+|---|---|---|---|
+| `create-header` code allocation | `max(code)+1`, read outside any transaction; a concurrent create took the unique violation through the view → **500** | `next_header_code()` reads `Max('code')` inside the caller's transaction; a code collision is retried per `atomic()` up to `HEADER_CODE_ATTEMPTS = 5`, then 500 `Experiment sheet code is in use, please retry!`. A *different* unique violation is not retried | `test_create_header_retries_after_losing_the_code_race`, `test_only_a_code_collision_is_retried` |
+| `create-header` (copy) source | `code_copy` read **any** sheet in the database, whatever the caller's prefix claim | the **source** must clear the same prefix list as the destination → **403** `Access denied because of experiment sheet prefix!` | `test_copying_from_a_prefix_the_caller_may_not_read_is_refused` |
+| `create-header` (copy) prefixes | the copy's `Group`/`Step` rows kept the **source** sheet's prefix (C12's sibling) | re-stamped with the **destination** prefix, so sheet and layout agree | `test_a_copy_carries_the_destination_prefix_not_the_source_one` |
+| every write in `create-header` | committed row by row; a failure half-way left a sheet with half its layout (C3) | one transaction per request (`create_header_atomically`); the copy path and the random batch both roll back whole | `test_create_header_copy_is_one_transaction`, `test_a_failed_random_batch_leaves_no_sheets_at_all` |
+| `edit-header` `state` | any integer accepted; `state: "x"` → 500; `ACTIVE -> DRAFT` and `CLOSED -> *` stored | **400** `Unknown experiment sheet state!` outside `STATE_DOMAIN`, **400** `Experiment sheet state transition is not allowed!` for a forbidden move; the legal moves and the same-state edit still answer 200. Table: `docs/runsheet-states.md` | `test_edit_header_refuses_a_state_the_app_has_no_name_for`, `test_edit_header_refuses_forbidden_transitions`, `test_edit_header_still_answers_200_for_every_legal_transition` |
+| `create-random-headers` | one `max(code)+1` per sheet inside the loop, no transaction | `next_header_code()` per iteration, whole batch in one transaction, sheets written as `HeaderState.ACTIVE` | `test_create_random_headers_starts_every_sheet_active` |
+| `edit-groups` | one `UPDATE` per row, committed as it went; group N of N+1 failing left the earlier ones renamed | one transaction for the whole body; a failure rolls every row back | `test_edit_groups_rolls_the_whole_body_back` |
+| `delete-group` | verdict asked for in writing: does it leave a dangling bitmask? | **No** — `selection_method=0, selected_groups=0` is written on every *unfinished* step before the group goes; finished steps keep their record. Now inside one transaction | `test_delete_group_clears_the_selection_bit_of_every_unfinished_step` |
+| `delete-header` | verdict asked for in writing: cascade and query cost | one `delete()` cascades groups, steps, `steps_groups` and every `scheduling` item (`on_delete=CASCADE`, `scheduling/models.py:78,178,207,236,265`); **10 queries at both 26 rows and 8 rows** — constant cost, no N+1 | `test_delete_header_cost_does_not_grow_with_the_sheet` (both shapes) |
+| `Group` ordering | a comment ("order in database is order in groups") plus three `order_by('id')` call sites | `Group._meta.ordering = ("id",)` (migration `runsheets/0002_alter_group_options.py`, no new column); the explicit `order_by('id')` calls stay | `test_group_ordering_is_declared_on_the_model_and_is_the_primary_key`, `test_group_ordering_survives_a_query_that_does_not_ask_for_it` |
+| the guards | bare `except:` around auth, bare `object.objects.get` + manual compare | `AUTH_ERRORS = (jwt.PyJWTError, RuntimeError)`, `LOOKUP_ERRORS = (ValidationError, ValueError, TypeError)` via `row_or_not_found`, and the shared `require_sheet_owner` / `require_draft` / `require_prefix_allowed` chain | `test_the_anonymous_wall_survives_the_narrowed_except` (401 preserved on all three paths) |
+| `get_prefix_list` | two copies (`runsheets/views.py`, `resources/views.py`) | one copy in `shared/utils.py` with `ACCESS_MASK_BITS` / `PREFIX_ALPHABET`; both apps import it | contract suite unchanged (140) |
+
+**New defect found while writing the tests, reported not fixed:** `create-random-headers`
+crashes on an empty `Step` table — it builds each sheet by copying random existing steps, so
+`random.randint(0, len(steps)-1)` is `randint(0, -1)` → `ValueError: empty range` outside any
+handler → HTML 500. A superuser on a fresh database cannot seed sheets at all. Pinned by
+`test_create_random_headers_crashes_when_there_are_no_steps_to_copy`; the fix is a product
+decision ("copy nothing" vs "copy only steps"), not a guard.
+
+**Deliberately not changed** (recorded so the next prompt does not re-litigate them):
+
+* `delete-header` still runs the `finished_steps` check **outside** the delete's transaction,
+  so two concurrent deletes can both pass it. Fixing it changes the row-lock profile of a
+  route that is single-user in practice.
+* `Group.label` is still not unique per sheet (§4.3 of the prompt asked for a verdict: the
+  frontend keys rows by `id`, not `label`, so a duplicate label is a UI problem, not a data
+  one; a `UniqueConstraint` would need a data migration over existing sheets first).
+* The `code` allocator reuses a code whose loser rolled back with it, and never reclaims a
+  code above the maximum: deleting the highest sheet frees that code for reuse, and
+  2^31−1 exhaustion is a `PositiveIntegerField` limit nobody will reach. Documented, not
+  designed around.
 

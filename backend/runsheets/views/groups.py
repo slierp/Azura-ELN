@@ -10,9 +10,10 @@ is the bit position of `Step.selected_groups` (`runsheets/utils.py:156-174`,
 `scheduling/utils.py:925-936`), so the ordering of every response here is a contract.
 """
 
+from django.db import DatabaseError, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound, ParseError
+from rest_framework.exceptions import APIException, ParseError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -21,7 +22,8 @@ from shared.views import authentication_failed, check_authentication
 
 from ..models import Group, Header, Step
 from ..serializers import GroupSerializer
-from ._base import HeaderMixin
+from ._base import (AUTH_ERRORS, HeaderMixin, require_draft, require_prefix_allowed,
+                    require_sheet_owner, row_or_not_found)
 
 
 ### Views for sample groups ###
@@ -31,28 +33,20 @@ class AddGroupView(APIView,HeaderMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         # only allow add group if user owns associated header
         header_id = request.data['header_id']
 
-        try:
-            header_instance = Header.objects.get(id=header_id)
-        except:
-            raise NotFound('Object not found!')
+        header_instance = row_or_not_found(Header, 'Object not found!', id=header_id)
 
-        if payload['tag'] != header_instance.name:
-            raise AuthenticationFailed('Not owner of experiment sheet!')
+        require_sheet_owner(payload, header_instance)
 
-        if getattr(header_instance,'state') != 0:
-            raise ParseError('Experiment sheet is not in draft mode!')
+        require_draft(header_instance)
 
         if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
-
-            if not header_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
 
         groups = Group.objects.filter(header_id=header_id)
         count = groups.count()
@@ -84,7 +78,7 @@ class EditGroupsView(APIView,HeaderMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         # check that all groups have the same header_id
@@ -95,40 +89,38 @@ class EditGroupsView(APIView,HeaderMixin):
                 raise ParseError('Inconsistent data!')
 
         # only allow edit if user owns associated header
-        try:
-            header_instance = Header.objects.get(id=header_id)
-        except:
-            raise NotFound('Experiment sheet object not found!')
+        header_instance = row_or_not_found(Header, 'Experiment sheet object not found!', id=header_id)
 
-        if payload['tag'] != header_instance.name:
-            raise AuthenticationFailed('Not owner of experiment sheet!')
+        require_sheet_owner(payload, header_instance)
 
-        if getattr(header_instance,'state') != 0:
-            raise ParseError('Experiment sheet is not in draft mode!')
+        require_draft(header_instance)
 
         if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
+            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
 
-            if not header_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+        # Prompt 12 s4.4: the loop below writes every group of the sheet from a body the
+        # user assembled in a browser tab. Group N of N+1 failing validation left the
+        # earlier ones saved, so the sheet came back half-renamed with a 500 and no way
+        # to tell which half. One transaction for the whole body, and the `label` order
+        # contract of §4.2 then holds for the response that is returned.
+        with transaction.atomic():
+            for group in request.data:
+                # get group based on id in request; only updates if group already exists
+                group_instance = get_object_or_404(Group, id=group['id'])
 
-        for group in request.data:
-            # get group based on id in request; only updates if group already exists
-            group_instance = get_object_or_404(Group, id=group['id'])
+                request_data = {} # only allow listed keys
+                keys = ['label','description','sample_type','size']
 
-            request_data = {} # only allow listed keys
-            keys = ['label','description','sample_type','size']
+                for key in keys:
+                    if key in group:
+                        request_data[key] = group[key]
 
-            for key in keys:
-                if key in group:
-                    request_data[key] = group[key]
+                serializer = GroupSerializer(group_instance, data=request_data, partial=True)
 
-            serializer = GroupSerializer(group_instance, data=request_data, partial=True)
-
-            if serializer.is_valid():
-                serializer.save()
-            else:
-                raise APIException(str(serializer.errors))
+                if serializer.is_valid():
+                    serializer.save()
+                else:
+                    raise APIException(str(serializer.errors))
 
         self.update(header_instance)
 
@@ -143,40 +135,44 @@ class DeleteGroupView(APIView,HeaderMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         group_id = request.data
 
-        try:
-            group_instance = Group.objects.get(id=group_id)
-        except:
-            raise NotFound('Group object not found!')
+        group_instance = row_or_not_found(Group, 'Group object not found!', id=group_id)
 
         header_instance = group_instance.header_id
 
         # only allow delete if user owns header
-        if payload['tag'] != header_instance.name:
-            raise AuthenticationFailed('Not owner of experiment sheet!')
+        require_sheet_owner(payload, header_instance)
 
-        if getattr(header_instance,'state') != 0:
-            raise ParseError('Experiment sheet is not in draft mode!')
+        require_draft(header_instance)
 
         if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
+            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
 
-            if not header_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+        # Prompt 12 s4.5, verdict from the measurement: this route does **not** leave a
+        # dangling bitmask. `Step.selected_groups` is cleared to 0 - and `selection_method`
+        # to 0, which is "nothing selected" - for every unfinished step *before* the group
+        # goes, so no step can silently point at the deleted group's bit. Only unfinished
+        # steps are touched: a finished step keeps the record of what it ran.
+        #
+        # The three writes are one transaction (§4.4/§5), so a failure in the middle
+        # cannot leave selections cleared against a group that still exists. The bare
+        # `except:` became `DatabaseError`, which keeps the pinned 400 for every input
+        # that ever produced it and stops the handler from swallowing a programming
+        # error into "Error during group deletion!".
+        with transaction.atomic():
+            try:
+                # delete group selection for runsheets
+                Step.objects.filter(header_id=header_instance.id).filter(operator_stop__exact='').update(selection_method=0,selected_groups=0)
 
-        try:
-            # delete group selection for runsheets
-            Step.objects.filter(header_id=header_instance.id).filter(operator_stop__exact='').update(selection_method=0,selected_groups=0)
+                group_instance.delete()
 
-            group_instance.delete()
-
-            self.update(header_instance)
-        except:
-            raise ParseError('Error during group deletion!')
+                self.update(header_instance)
+            except DatabaseError:
+                raise ParseError('Error during group deletion!')
 
         groups = Group.objects.filter(header_id=header_instance.id).order_by('id')
         group_serializer = GroupSerializer(groups, many=True)

@@ -44,7 +44,17 @@ class AbstractGroup(models.Model): # order in database is order in groups
         abstract = True
 
 class Group(AbstractGroup):
-    pass
+
+    class Meta:
+        # Prompt 12 s4.2: "order in database is order in groups" was a comment, and the
+        # ordering the responses promise came from three `.order_by('id')` call sites.
+        # `Group.id` is not cosmetic: it is the bit position of `Step.selected_groups`
+        # (`runsheets/utils.py:156-174`, `scheduling/utils.py:925-936`), so any query that
+        # forgot the `order_by` returned a sheet whose group table did not match its own
+        # bitmask. Declaring it on the model makes the rule hold for queries nobody wrote
+        # yet; the explicit `order_by('id')` calls stay, because being explicit at the
+        # call site is what makes the contract reviewable. No new column, no data change.
+        ordering = ('id',)
 
 class AbstractStep(models.Model):
     header_id = models.ForeignKey(Header,on_delete=models.CASCADE) # multiple objects linked to unique header

@@ -4,6 +4,10 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, ParseError, NotFound, AuthenticationFailed
 from shared.views import check_authentication, check_authentication_staff, authentication_failed
 from runsheets.models import Header, Step
+
+# Prompt 12 s2: the scheduler's read of `Header.state` is what makes the value mean
+# anything outside the runsheets app, so it names the state instead of spelling `1`.
+from runsheets.enums import HeaderState
 from runsheets.serializers import HeaderSerializer
 from itertools import chain
 from scheduling.models import ScheduleCreationSettings, ToolItem, WaitItem, RecurringAutomaticUpdate, SchedulingEventLog, SchedulingPriorityItem
@@ -84,7 +88,7 @@ class GetScheduleCreationView(APIView):
         priority_list_data = list(priority_list_query.values_list('header_id', flat=True))
 
         # get active headers
-        headers = Header.objects.filter(state=1).order_by('activation_date')
+        headers = Header.objects.filter(state=HeaderState.ACTIVE).order_by('activation_date')
 
         # remove headers where all steps are completed
         headers_list = list(headers.values_list('id', flat=True))

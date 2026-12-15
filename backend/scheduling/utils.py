@@ -38,6 +38,10 @@ import multiprocessing as mp
 from resources.models import Tool, ToolQualification, ProcessCategory
 #from resources.serializers import ToolSerializer, ToolQualificationSerializer, ProcessCategorySerializer
 from runsheets.models import Header, Group, Step
+
+# Prompt 12 s2: the scheduler refuses a sheet that is not ACTIVE; naming the state is the
+# point, since `1` here and `state__lte=1` in runsheets are the same contract read twice.
+from runsheets.enums import HeaderState
 from scheduling.models import ScheduleCreationSettings, ToolItem, WaitItem
 from scheduling.serializers import ToolItemSchedulingSerializer, WaitItemSchedulingSerializer, ToolItemSerializer, WaitItemSerializer, SchedulingEventLogSerializer
 from scheduling.data import globe_areas, timezones
@@ -845,7 +849,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             header = headers_query[headers_match].reset_index(drop=True)
             header = header.drop(columns=['id'])
 
-            if not header['state'].iat[0] == 1: # do not add inactive runsheets
+            if not header['state'].iat[0] == HeaderState.ACTIVE: # do not add inactive runsheets
                 index += 1
 
                 if index >= len(self.selected_ids):

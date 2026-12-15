@@ -3,8 +3,9 @@
 Prompt 12 §6 may only move the header and group area, but a package named `runsheets.views`
 and a module `runsheets/views.py` cannot coexist, so the ten classes prompts 13 and 14 own
 travel here unchanged instead of being deleted. They are **verbatim** `runsheets/views.py`
-classes - the only edits are the import block and `get_prefix_list` now coming from
-`shared.utils` (§3.2).
+classes except for two mechanical edits: `get_prefix_list` now comes from
+`shared.utils` (§3.2) and the four draft-mode checks name
+`HeaderState.DRAFT` instead of spelling `0` (§2).
 
 This module must not grow new code and must be empty after prompt 14:
 
@@ -34,6 +35,7 @@ from resources.views import RestrictedCategoriesMixin, category_id_text
 from shared.utils import get_prefix_list
 from shared.views import authentication_failed, check_authentication, check_authentication_staff
 
+from ..enums import HeaderState # prompt 12 s2: names the draft check
 from ..models import Header, Group, Step
 from ..serializers import GroupSerializer, HeaderSerializer, StepSerializer
 from ..utils import GroupsWorker, UtilizationWorker
@@ -72,7 +74,7 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
         if payload['tag'] != header_instance.name:
             raise AuthenticationFailed('Not owner of experiment sheet!')
 
-        if getattr(header_instance,'state') != 0:
+        if getattr(header_instance,'state') != HeaderState.DRAFT: # prompt 12 s2
             raise ParseError('Experiment sheet is not in draft mode!')
 
         if payload['res']:
@@ -186,7 +188,7 @@ class EditStepView(APIView,HeaderMixin):
         if payload['tag'] != header_instance.name:
             raise AuthenticationFailed('Not owner of experiment sheet!')
 
-        if getattr(header_instance,'state') != 0:
+        if getattr(header_instance,'state') != HeaderState.DRAFT: # prompt 12 s2
             raise ParseError('Experiment sheet is not in draft mode!')
 
         if payload['res']:
@@ -425,7 +427,7 @@ class DeleteStep(APIView,HeaderMixin):
         if payload['tag'] != header_instance.name:
             raise AuthenticationFailed('Not owner of experiment sheet!')
 
-        if getattr(header_instance,'state') != 0:
+        if getattr(header_instance,'state') != HeaderState.DRAFT: # prompt 12 s2
             raise ParseError('Experiment sheet is not in draft mode!')
 
         if payload['res']:
@@ -478,7 +480,7 @@ class MoveStepView(APIView,HeaderMixin):
         if payload['tag'] != header_instance.name:
             raise AuthenticationFailed('Not owner of experiment sheet!')
 
-        if getattr(header_instance,'state') != 0:
+        if getattr(header_instance,'state') != HeaderState.DRAFT: # prompt 12 s2
             raise ParseError('Experiment sheet is not in draft mode!')
 
         if payload['res']:
