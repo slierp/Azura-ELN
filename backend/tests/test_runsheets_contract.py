@@ -1084,10 +1084,14 @@ def test_edit_step_accepts_only_the_twelve_whitelisted_keys(resource_users, clie
 
     Anything else - `notes`, a forged `previous_id`, `header_id`, `operator_stop`,
     `process_recipe` - is dropped before validation, so a client cannot write it here.
+    The step carries `tool=True` so the whitelisted `tool_needed` flag is consistent
+    with commit G's capability rule (a `*_needed` flag may not be switched on while its
+    capability twin is off); the refusal half of that rule is pinned by
+    `test_runsheets_steps.py::test_edit_step_refuses_a_needed_flag_without_its_capability`.
     """
     header = make_header(code=53, owner="opn")
     other = make_header(code=54, owner="opn")
-    step = make_step(header, previous_id=0, protocol="old")
+    step = make_step(header, previous_id=0, protocol="old", tool=True)
 
     response = post_json(client_for(resource_users["user_open"]), "edit-step",
                         {"id": step.id, "tool_needed": True, "protocol": "new",

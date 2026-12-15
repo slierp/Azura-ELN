@@ -23,9 +23,10 @@ repairs the 0 batch sizes that predate the model's `MinValueValidator(1)` (the r
 half of defect C9/F7 - `0` gives the scheduler `inf`, which its `fillna(0)` does not
 catch), and `report_step_values` measures - without rewriting - what the new write
 checks refuse and the two populations they cannot reach: NULL batch sizes (the schema's
-"no batching" marker) and the `*_needed`-without-capability pairs that the frozen
-twelve-key pin still requires `edit-step` to store (commit G's ruling). Both are called
-by migration `0006_step_integrity_repairs`.
+"no batching" marker) and the `*_needed`-without-capability pairs that commit G's write
+guard now refuses at the door (`edit-step` will not store a `*_needed` flag whose
+capability twin is off), so those counts measure the rows written before that guard.
+Both are called by migration `0006_step_integrity_repairs`.
 
 Why a row lock and not an advisory lock: `resources` (prompt 10 §3) needed
 `pg_advisory_xact_lock` because an ordering *group* there is a filter, not a row -
@@ -249,10 +250,10 @@ def report_step_values():
 
     * the four `*_needed & !capability` counts - the scheduler collapses these
       silently (`scheduling/utils.py` builds the resource frame from the capability
-      column), and prompt 13's frozen
-      `test_edit_step_accepts_only_the_twelve_whitelisted_keys` requires `edit-step`
-      to keep *storing* them, so commit F measures the gap between what users switch
-      on and what the category provides instead of closing it (commit G's ruling);
+      column). Commit F measured this gap while a frozen pin still required
+      `edit-step` to store the pair; commit G's write guard (`views/steps.py`,
+      `NEEDED_CAPABILITY_PAIRS`) now refuses it, so these counts measure the rows
+      written before that guard (zero in the deployed dev dump);
     * `chain_needed` - the population the `strict_prioritization` mismatch affects:
       `scheduling/utils_mixin.py` disables chaining entirely unless the scheduling
       *run* has `strict_prioritization` on, which no migration can know, so the

@@ -688,28 +688,42 @@ def test_edit_step_refuses_a_selection_method_above_five(resource_users, client_
 
 
 @pytest.mark.django_db
-def test_edit_step_still_stores_a_needed_flag_without_its_capability(resource_users, client_for):
-    """The one §3 validation commit F does **not** enforce, pinned while the ruling
-    is pending (commit G). §3 says a `*_needed` flag must be False whenever its
-    capability twin is False - and the frozen
+def test_edit_step_refuses_a_needed_flag_without_its_capability(resource_users, client_for):
+    """§3's `*_needed`-without-capability rule, enforced (commit G, the user ruling).
+
+    Commit F reported this pair instead of enforcing it, because the frozen
     `test_edit_step_accepts_only_the_twelve_whitelisted_keys` (prompt 11, 392f2b7)
-    requires `edit-step` to keep answering 200 for exactly that pair, so F enforces
-    the other §3 rules and *reports* this one (`integrity.py::report_step_values`,
-    migration 0006) until the user rules. This test is the tripwire: when the ruling
-    lands and the validation goes in, the 200 below becomes a refusal and this test
-    must be rewritten in that commit - not deleted quietly.
+    required `edit-step` to answer 200 for exactly it. The ruling landed: a `*_needed`
+    flag may not be switched on while its capability twin is off. This test is the
+    commit-F tripwire - written to be rewritten, not deleted, when the ruling arrived -
+    now pinning the refusal for all four pairs, and the acceptance half proving a
+    consistent pair still stores. `report_step_values` still measures any pre-existing
+    inconsistent rows (zero in the deployed dev dump); the guard only refuses to write
+    a new one.
     """
     from runsheets.models import Step
 
-    header = make_header(code=291, owner="opn")
-    step = make_step(header, previous_id=0)  # tool=False, tool_needed=False
+    pairs = (("tool", "tool_needed"), ("operator", "operator_needed"),
+             ("dependency", "dependency_needed"), ("chain", "chain_needed"))
+    for index, (capability, needed) in enumerate(pairs):
+        header = make_header(code=291 + index, owner="opn")
 
-    response = post_json(client_for(resource_users["user_open"]), "edit-step",
-                         {"id": step.id, "tool_needed": True})
-    assert response.status_code == 200, body_of(response)[:300]
+        # capability off: switching `needed` on must be refused, and nothing written
+        step = make_step(header, previous_id=0)
+        refused = post_json(client_for(resource_users["user_open"]), "edit-step",
+                            {"id": step.id, needed: True})
+        assert refused.status_code == 400, body_of(refused)[:300]
+        assert body_of(refused) == (
+            f'{{"detail":"{capability.capitalize()} function is not available '
+            f'for this step!"}}')
+        assert getattr(Step.objects.get(id=step.id), needed) is False
 
-    row = Step.objects.get(id=step.id)
-    assert row.tool is False and row.tool_needed is True
+        # capability on: the same edit stores the flag
+        capable = make_step(header, previous_id=1, **{capability: True})
+        accepted = post_json(client_for(resource_users["user_open"]), "edit-step",
+                             {"id": capable.id, needed: True})
+        assert accepted.status_code == 200, body_of(accepted)[:300]
+        assert getattr(Step.objects.get(id=capable.id), needed) is True
 
 
 @pytest.mark.django_db

@@ -419,7 +419,8 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | 6 dates, `Step.name` verdict | §15 date columns, IntegrityError, 1990 sentinel, precision split, `test_step_has_no_stray_name_column_defect_c22_is_false` |
 | 13 prompt 12 changes | `tests/test_runsheets_headers.py` — one test per changed cell, named in §13 below |
 | 14 prompt 13 write race | `tests/test_runsheets_steps.py` — `test_a_note_written_mid_stop_cannot_unstop_the_step`, `test_two_concurrent_add_notes_preserve_both_notes` (both forced by `wait_for_blocked_step_writer`), plus the commit-D ordinal tests |
-| 14.2 prompt 13 write validations | `tests/test_runsheets_steps.py` — `test_add_step_validates_the_selected_recipe`, `test_add_step_refuses_a_recipe_whose_category_is_not_active`, `test_edit_step_refuses_a_selection_method_above_five`, the pair-rule tripwire, and the two `integrity.py` function tests (all named in §14.2 below) |
+| 14.2 prompt 13 write validations | `tests/test_runsheets_steps.py` — `test_add_step_validates_the_selected_recipe`, `test_add_step_refuses_a_recipe_whose_category_is_not_active`, `test_edit_step_refuses_a_selection_method_above_five`, and the two `integrity.py` function tests (all named in §14.2 below) |
+| 14.3 prompt 13 capability rule | `tests/test_runsheets_steps.py` — `test_edit_step_refuses_a_needed_flag_without_its_capability` (all four pairs refuse; acceptance when the capability is on), plus the un-frozen `test_edit_step_accepts_only_the_twelve_whitelisted_keys` in the contract suite |
 
 ## 13. Prompt 12 (Phase 5b) — what changed, and what it answers now
 
@@ -465,16 +466,16 @@ decision ("copy nothing" vs "copy only steps"), not a guard.
 
 ## 14. Prompt 13 (Phase 5c) — steps, notes, and the write race
 
-Prompt 13 owned the step and note area, in eight commits (plan A–H). Landed so far:
+Prompt 13 owned the step and note area, in eight commits (plan A–H). Landed:
 **A** `6fbc9bf` split `_legacy.py` into `views/steps.py`, `views/notes.py` and
 `views/data.py` (verbatim), **B** `a33cb3e` narrowed the bare-`except:` families in
 those modules, **C** `ac5c6ec` pinned the full `get-runsheet-data` response, **D**
 `89ece98` the step-ordinal invariant (§2: `previous_id` NOT NULL and unique per sheet,
 batched park-then-place renumbering under the header lock — the §3.3 and §9 cells above
 are its current state), **E** `68bec70` the write-race locks of prompt 13 §4/§5
-(§14.1), and **F** (this section) the pin-safe §3 write validations (§14.2). G (the
-two frozen-pin rulings) and H (the phase report, `prompts/90-session-log.md`) are
-still open.
+(§14.1), **F** `406d270` the pin-safe §3 write validations (§14.2), and **G** the
+capability rule the frozen pin was holding (§14.3). H (the phase report,
+`prompts/90-session-log.md`) is still open.
 
 ### 14.1 The lock order — header first, then step
 
@@ -519,10 +520,11 @@ rows, and retracting items it already computed is prompt 16's gated territory.
 
 ### 14.2 Write-time validation — commit F
 
-Prompt 13 §3 asked for the validations the scheduler silently assumes. Four of the
-six rules are now enforced at the write path; the fifth is blocked by a frozen pin
-and the sixth is a per-run condition no migration can see, so both are *reported*
-instead — the ruling is commit G's. The contract suite passed **unedited**: no
+Prompt 13 §3 asked for the validations the scheduler silently assumes. Commit F
+enforced four of the six rules at the write path and *reported* the other two — the
+fifth was blocked by a frozen pin, the sixth is a per-run condition no migration can
+see. Commit G (§14.3) has since enforced the fifth, the `*_needed` capability rule;
+the sixth stays reported. The contract suite passed **unedited** through F: no
 pinned cell moved, and no query-cost pin counts a query on these routes, so no pin
 moved either.
 
@@ -535,26 +537,28 @@ moved either.
 | `selection_method` in 0..5 | `views/steps.py::EditStepView`, before the row is fetched; non-int values are left to the serializer so today's answer for them does not move | **400** `{"detail":"Selection method is out of range!"}` — above 5 the scheduler falls through to "all groups" (F9) |
 | `batch_size >= 1` | `MinValueValidator(1)` on `Step.batch_size` (`models.py`, migration `0005`), the mirror of `resources`' C9 fix; NULL stays valid — it is the "no batching" marker | serializer error → **500** on the existing `APIException` path; a 0 is unreachable from `add-step` once the recipe side is validated (prompt 10) and repaired (`resources/0002`), and migration `0006` repairs the pre-existing step rows |
 
-**The two rules F does not enforce, and why:**
+**The two rules F reported, and what G did with them:**
 
-* *A `*_needed` flag must be `False` whenever its capability twin is `False`* — the
-  frozen `test_edit_step_accepts_only_the_twelve_whitelisted_keys` (prompt 11,
-  `392f2b7`) requires `edit-step` to keep answering **200** for exactly that pair
-  (`{"id": …, "tool_needed": True}` on a `tool=False` step), so enforcing §3 here
-  would break a frozen pin: **commit G's ruling**. The scheduler collapses the pair
-  silently (`scheduling/utils.py` builds the resource frame from the capability
-  column), and §3's "both operands must be non-null booleans" premise is unreachable
-  on the current schema — all eight columns are `NOT NULL` with `default=False`, and
-  the dev dump holds no NULLs. Until the ruling, `report_step_values` measures the
-  gap (four per-pair counts).
-  `test_edit_step_still_stores_a_needed_flag_without_its_capability` is the tripwire:
-  when the ruling lands, that test is rewritten in the same commit, not deleted.
+* *A `*_needed` flag must be `False` whenever its capability twin is `False`* — F did
+  not enforce this because the frozen
+  `test_edit_step_accepts_only_the_twelve_whitelisted_keys` (prompt 11, `392f2b7`)
+  required `edit-step` to keep answering **200** for exactly that pair
+  (`{"id": …, "tool_needed": True}` on a `tool=False` step). **Commit G enforced it**
+  (§14.3); the two pins it blocked are rewritten in that commit. The scheduler still
+  collapses the pair silently (`scheduling/utils.py` builds the resource frame from the
+  capability column), and §3's "both operands must be non-null booleans" premise is
+  unreachable on the current schema — all eight columns are `NOT NULL` with
+  `default=False`, and the dev dump holds no NULLs — so the guard refuses the
+  inconsistent *pair*, and `report_step_values` still measures the rows written before
+  it (zero in the deployed dev dump).
 * *`chain_needed` vs `strict_prioritization`* — `scheduling/utils_mixin.py` disables
   chaining entirely unless the scheduling **run** has `strict_prioritization` on,
-  which is per-run config no migration can know: a step with `chain_needed=True`
-  gets nothing from a non-strict run and no error. The report counts that population
-  (`chain_needed`); whether the mismatch is reported, refused or auto-enabled is the
-  same product ruling.
+  which is per-run config no migration can know: a step with `chain_needed=True` gets
+  nothing from a non-strict run and no error. Commit G's ruling enforced the
+  *capability* half at the write path (a `chain_needed=True` on a `chain=False` step is
+  now refused, §14.3); the *runtime* mismatch — chaining silently disabled in a
+  non-strict run — is scheduler-side (prompt 16) and stays reported.
+  `report_step_values` counts that population (`chain_needed`).
 
 **The migration half** — `runsheets/migrations/0006_step_integrity_repairs.py` calls
 `normalise_step_batch_size()` (repairs `batch_size < 1` → 1, idempotent, the
@@ -572,7 +576,51 @@ Pinned by, in `tests/test_runsheets_steps.py` — accept **and** reject per §7:
 `test_add_step_validates_the_selected_recipe`,
 `test_add_step_refuses_a_recipe_whose_category_is_not_active`,
 `test_edit_step_refuses_a_selection_method_above_five` (both boundaries 0 and 5
-accept), `test_edit_step_still_stores_a_needed_flag_without_its_capability` (the
-tripwire), `test_step_batch_size_validator_and_repair`,
-`test_step_values_report_counts_without_rewriting`.
+accept), `test_step_batch_size_validator_and_repair`,
+`test_step_values_report_counts_without_rewriting`. The `*_needed` capability rule F
+reported here is enforced and pinned in §14.3.
+
+### 14.3 The capability rule, enforced — commit G
+
+Commit F reported §3's `*_needed`-without-capability rule instead of enforcing it,
+because the frozen twelve-key pin required `edit-step` to answer **200** for exactly
+the inconsistent pair. The user ruling landed commit G: **enforce it at the write
+path.** `edit-step` now refuses to store a `*_needed` flag whose capability twin is
+off.
+
+| | |
+|---|---|
+| Where | `views/steps.py::EditStepView`, inside the header→step transaction, after the locked fetch and before the serializer; the pairs are `NEEDED_CAPABILITY_PAIRS` (`tool`/`operator`/`dependency`/`chain`) |
+| Wire answer on refusal | **400** `{"detail":"<Capability> function is not available for this step!"}` — e.g. `Tool function is not available for this step!` |
+| What is refused | switching a `*_needed` flag **on** while its capability is off. Turning one **off** is always allowed, and editing unrelated fields is never blocked by a pre-existing inconsistent row |
+| Capability source | the committed row, read under the step-row lock — capability is not writable through `edit-step`'s twelve keys, so it only changes at `add-step` (copied from the category) |
+
+Why this is safe for the rest of the contract:
+
+* `add-step` copies `tool_needed`/`operator_needed` from the category's capability, so
+  a freshly added step is always consistent and never meets the guard;
+  `dependency_needed`/`chain_needed` default to `False` and are only settable through
+  `edit-step`.
+* The `dependency_needed` + `chain_needed` "cannot both be active" refusal is a
+  form-only check that fires *before* the fetch, so it still answers its pinned body
+  first (`test_edit_step_refuses_dependency_and_chain_at_once` is untouched).
+* The three layout guards (owner, draft, prefix) all run before the transaction, so
+  `LAYOUT_ROUTES`' `edit-step` body (`{"id": …, "tool_needed": True}`) still answers
+  its pinned 403/400 — the guard fires before the capability check is reached.
+* The check adds no query (it reads the already-locked row) and no query-cost pin
+  counts queries on `edit-step`, so no pin moved.
+
+The two pins the ruling un-froze, rewritten in this commit (not deleted):
+
+* `test_edit_step_accepts_only_the_twelve_whitelisted_keys` (contract) — its step now
+  carries `tool=True`, so the whitelisted `tool_needed` flag it sends is consistent;
+  the test's actual subject (which keys are dropped) is unchanged.
+* `test_edit_step_refuses_a_needed_flag_without_its_capability` (steps) — the commit-F
+  tripwire, rewritten as it was written to be when the ruling arrived: it now pins the
+  400 refusal for all four pairs and the 200 acceptance when the capability is on.
+
+Pre-existing inconsistent rows are **not** rewritten: `report_step_values` (migration
+`0006`) still counts them (zero in the deployed dev dump), and the guard only refuses
+to write a new one. Turning a flag off clears a row; a bulk repair migration is a
+follow-up the ruling did not ask for.
 

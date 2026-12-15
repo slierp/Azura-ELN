@@ -10,7 +10,10 @@ batched renumbering of `runsheets/integrity.py`; commit E (§4/§5) put `startst
 itself, so no writer can commit over another's read-modify-write; commit F (§3) then
 added the write validations: a missing recipe is a 404, a recipe whose category is
 inactive a 400, a `selection_method` outside 0..5 a 400, and `batch_size >= 1` is
-enforced by the model validator with a repair-and-report migration.
+enforced by the model validator with a repair-and-report migration. Commit G (§3, the
+user ruling) closed the last reported rule: `edit-step` now refuses a `*_needed` flag
+whose capability twin is off (all four pairs, `NEEDED_CAPABILITY_PAIRS`), which is what
+the frozen twelve-key pin and the commit-F tripwire were rewritten for.
 
 `groups_worker` belongs to `StartStopStepView` (it freezes `stop_groups`), not to
 `views/groups.py`, so it travels with the step classes (plan §3 of
@@ -40,6 +43,21 @@ from ._base import (AUTH_ERRORS, HeaderMixin, locked_row_or_not_found, require_d
                     require_prefix_allowed, require_sheet_owner, row_or_not_found)
 
 groups_worker = GroupsWorker()
+
+# prompt 13 §3 (commit G, user ruling): the four `*_needed`-without-capability pairs.
+# A `*_needed` flag may only be switched on while its capability twin is on.
+# `add-step` copies both from the recipe's category (`tool_needed = category.tool`,
+# ...), so a freshly added step is always consistent; these are the only columns
+# `edit-step` can make inconsistent. The scheduler collapses the pair silently
+# (`steps['tool'] & steps['tool_needed']` in scheduling/utils.py), so an inconsistent
+# pair stores a flag the step never honours - a footgun the write path now refuses.
+# `(needed_field, capability_field)`; the refusal names the capability.
+NEEDED_CAPABILITY_PAIRS = (
+    ('tool_needed', 'tool'),
+    ('operator_needed', 'operator'),
+    ('dependency_needed', 'dependency'),
+    ('chain_needed', 'chain'),
+)
 
 
 ### Views for process steps ###
@@ -225,6 +243,19 @@ class EditStepView(APIView,HeaderMixin):
         with transaction.atomic():
             header_instance = lock_header(header_instance)
             step_instance = locked_row_or_not_found(Step, 'Object not found!', id=step_id)
+
+            # prompt 13 §3 (commit G, user ruling): refuse to store a `*_needed` flag
+            # whose capability twin is off. Read under the step-row lock, so the
+            # capability compared is the committed one. Turning a needed flag *off* is
+            # always allowed (the value is falsy), and editing unrelated fields is never
+            # blocked by a pre-existing inconsistent row - `runsheets/integrity.py`'s
+            # report measures those; this guard only refuses to write a new one. The
+            # frozen twelve-key pin and the commit-F tripwire are rewritten in this
+            # commit, where the ruling that un-froze them landed.
+            for needed_field, capability_field in NEEDED_CAPABILITY_PAIRS:
+                if form.get(needed_field) and not getattr(step_instance, capability_field):
+                    raise ParseError(f'{capability_field.capitalize()} function is not '
+                                     f'available for this step!')
 
             serializer = StepSerializer(step_instance, data=form, partial=True)
 
