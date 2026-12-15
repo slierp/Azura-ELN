@@ -1,12 +1,12 @@
 """`get-runsheet-data` (prompt 13 §6, split step 1).
 
-Verbatim move of `GetRunsheetData` out of `_legacy.py`. This is the endpoint the
-runsheet editor is built on, so `tests/test_runsheets_steps.py` carries the
-response-structure snapshot prompt 13 §5 asks for: taken right after this move and
-before any functional change, it pins the payload cell by cell.
+Verbatim move of `GetRunsheetData` out of `_legacy.py`. Prompt 13 §6 then narrowed the
+bare `except:` families to the `._base` vocabulary. This is the endpoint the runsheet
+editor is built on, so `tests/test_runsheets_steps.py` carries the response-structure
+snapshot prompt 13 §5 asks for: taken right after this move and before any functional
+change, it pins the payload cell by cell.
 """
 
-from rest_framework.exceptions import AuthenticationFailed, NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -19,6 +19,7 @@ from shared.views import authentication_failed, check_authentication
 
 from ..models import Group, Header, Step
 from ..serializers import GroupSerializer, HeaderSerializer, StepSerializer
+from ._base import AUTH_ERRORS, require_prefix_allowed, row_or_not_found
 
 
 class GetRunsheetData(APIView,RestrictedCategoriesMixin):
@@ -27,21 +28,15 @@ class GetRunsheetData(APIView,RestrictedCategoriesMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
-        try:
-            header_instance = Header.objects.get(code=request.data)
-        except:
-            raise NotFound('Object not found!')
+        header_instance = row_or_not_found(Header, 'Object not found!', code=request.data)
 
         header_id = header_instance.id
 
         if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
-
-            if not header_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
 
         header_serializer = HeaderSerializer(header_instance, many=False)
 

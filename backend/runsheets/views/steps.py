@@ -1,9 +1,10 @@
 """The step-area views (prompt 13 §6, split step 1).
 
-Verbatim move of the six step classes out of `_legacy.py`: no behaviour changes in this
-commit - the contract suite is the proof that a broken re-export cannot hide behind a
-later functional change. Prompt 13's locking, validation and renumbering work lands in
-the commits that follow.
+Verbatim move of the six step classes out of `_legacy.py`: no behaviour changes in the
+split commit - the contract suite is the proof that a broken re-export cannot hide
+behind a later functional change. Prompt 13 §6 then narrowed the bare `except:` families
+to the `._base` vocabulary without moving an input-driven status code. The locking,
+validation and renumbering work lands in the commits that follow.
 
 `groups_worker` belongs to `StartStopStepView` (it freezes `stop_groups`), not to
 `views/groups.py`, so it travels with the step classes (plan §3 of
@@ -13,7 +14,7 @@ the commits that follow.
 from datetime import datetime, timezone
 
 from rest_framework import status
-from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound, ParseError
+from rest_framework.exceptions import APIException, NotFound, ParseError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -23,11 +24,11 @@ from resources.views import RestrictedCategoriesMixin, category_id_text
 from shared.utils import get_prefix_list
 from shared.views import authentication_failed, check_authentication
 
-from ..enums import HeaderState  # prompt 12 s2: names the draft check
 from ..models import Header, Step
 from ..serializers import StepSerializer
 from ..utils import GroupsWorker
-from ._base import HeaderMixin
+from ._base import (AUTH_ERRORS, HeaderMixin, require_draft, require_prefix_allowed,
+                    require_sheet_owner, row_or_not_found)
 
 groups_worker = GroupsWorker()
 
@@ -39,7 +40,7 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         request_data = {} # only allow listed keys
@@ -53,22 +54,14 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
         header_id = request_data['header_id']
         selected_recipe_id = request_data['selected_recipe_id']
 
-        try:
-            header_instance = Header.objects.get(id=header_id)
-        except:
-            raise NotFound('Object not found!')
+        header_instance = row_or_not_found(Header, 'Object not found!', id=header_id)
 
-        if payload['tag'] != header_instance.name:
-            raise AuthenticationFailed('Not owner of experiment sheet!')
+        require_sheet_owner(payload, header_instance)
 
-        if getattr(header_instance,'state') != HeaderState.DRAFT: # prompt 12 s2
-            raise ParseError('Experiment sheet is not in draft mode!')
+        require_draft(header_instance)
 
         if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
-
-            if not header_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
 
         header_steps_count = Step.objects.filter(header_id=header_id).count()
 
@@ -85,7 +78,8 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
         # copy step settings from selected recipe
         try:
             recipe = ProcessRecipe.objects.filter(id=selected_recipe_id).first()
-        except:
+        except (TypeError, ValueError): # prompt 13 §6: only an unparseable id raises here;
+                                        # a missing row answers None, which §3 (commit F) owns
             raise NotFound('Recipe not found!')
 
         if payload['res']: # if user has prefix restrictions, check for restricted categories
@@ -146,7 +140,7 @@ class EditStepView(APIView,HeaderMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         form = {} # only allow listed keys
@@ -164,25 +158,17 @@ class EditStepView(APIView,HeaderMixin):
 
         step_id = form['id']
 
-        try:
-            step_instance = Step.objects.get(id=step_id)
-        except:
-            raise NotFound('Object not found!')
+        step_instance = row_or_not_found(Step, 'Object not found!', id=step_id)
 
         # only allow edit if user owns header
         header_instance = step_instance.header_id
 
-        if payload['tag'] != header_instance.name:
-            raise AuthenticationFailed('Not owner of experiment sheet!')
+        require_sheet_owner(payload, header_instance)
 
-        if getattr(header_instance,'state') != HeaderState.DRAFT: # prompt 12 s2
-            raise ParseError('Experiment sheet is not in draft mode!')
+        require_draft(header_instance)
 
         if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
-
-            if not header_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
 
         serializer = StepSerializer(step_instance, data=form, partial=True)
 
@@ -200,26 +186,20 @@ class StartStopStepView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         step_id = request.data
 
-        try:
-            step_instance = Step.objects.get(id=step_id)
-        except:
-            raise NotFound('Object not found!')
+        step_instance = row_or_not_found(Step, 'Object not found!', id=step_id)
 
         header_id = step_instance.header_id.id
 
         operator_start = getattr(step_instance,'operator_start')
         operator_stop = getattr(step_instance,'operator_stop')
 
-        if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
-
-            if not step_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+        if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
+            require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
         if not operator_start:
             step_instance.start = datetime.now(timezone.utc)
@@ -243,21 +223,15 @@ class CancelStartView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         step_id = request.data
 
-        try:
-            step_instance = Step.objects.get(id=step_id)
-        except:
-            raise NotFound('Object not found!')
+        step_instance = row_or_not_found(Step, 'Object not found!', id=step_id)
 
-        if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
-
-            if not step_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+        if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
+            require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
         operator_start = getattr(step_instance,'operator_start')
         operator_stop = getattr(step_instance,'operator_stop')
@@ -276,15 +250,12 @@ class DeleteStep(APIView,HeaderMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         step_id = request.data
 
-        try:
-            step_instance = Step.objects.get(id=step_id)
-        except:
-            raise NotFound('Step object not found!')
+        step_instance = row_or_not_found(Step, 'Step object not found!', id=step_id)
 
         # only allow delete if step has not finished already
         operator_stop = getattr(step_instance,'operator_stop')
@@ -294,23 +265,15 @@ class DeleteStep(APIView,HeaderMixin):
 
         header_id = step_instance.header_id.id
 
-        try:
-            header_instance = Header.objects.get(id=header_id)
-        except:
-            raise NotFound('Header object not found!')
+        header_instance = row_or_not_found(Header, 'Header object not found!', id=header_id)
 
         # only allow delete if user owns header
-        if payload['tag'] != header_instance.name:
-            raise AuthenticationFailed('Not owner of experiment sheet!')
+        require_sheet_owner(payload, header_instance)
 
-        if getattr(header_instance,'state') != HeaderState.DRAFT: # prompt 12 s2
-            raise ParseError('Experiment sheet is not in draft mode!')
+        require_draft(header_instance)
 
-        if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
-
-            if not step_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+        if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
+            require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
         step_instance.delete()
 
@@ -331,39 +294,28 @@ class MoveStepView(APIView,HeaderMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         step_id = int(request.data[0]) # step to be moved
         move_by = int(request.data[1]) # number of steps to move up or down
 
-        try:
-            step_instance = Step.objects.get(id=step_id)
-        except:
-            raise NotFound('Step object not found!')
+        step_instance = row_or_not_found(Step, 'Step object not found!', id=step_id)
 
         if step_instance.operator_stop:
             raise ParseError('Step movement affecting finished step not allowed!')
 
         header_id = step_instance.header_id.id
 
-        try:
-            header_instance = Header.objects.get(id=header_id)
-        except:
-            raise NotFound('Experiment sheet object not found!')
+        header_instance = row_or_not_found(Header, 'Experiment sheet object not found!', id=header_id)
 
         # only allow edit if user owns associated header
-        if payload['tag'] != header_instance.name:
-            raise AuthenticationFailed('Not owner of experiment sheet!')
+        require_sheet_owner(payload, header_instance)
 
-        if getattr(header_instance,'state') != HeaderState.DRAFT: # prompt 12 s2
-            raise ParseError('Experiment sheet is not in draft mode!')
+        require_draft(header_instance)
 
-        if payload['res']:
-            prefix_list = get_prefix_list(payload['acc'])
-
-            if not step_instance.prefix in prefix_list:
-                raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
+        if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
+            require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
         steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
         step_serializer = StepSerializer(steps, many=True)

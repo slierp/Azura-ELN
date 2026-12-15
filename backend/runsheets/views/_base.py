@@ -4,8 +4,8 @@
 Everything here is used by more than one area of the split, so a per-file copy would
 invite the drift that already produced F16 (two bodies for one refusal) and F10 (one
 helper, two apps, only one of them hardened). `HeaderMixin` and `CLEANHTML` moved here
-verbatim from `runsheets/views.py:24,45-49`; prompt 13 adds the step-side guards to this
-module as it takes them over.
+verbatim from `runsheets/views.py:24,45-49`; prompt 13 §6 then took the step-side
+callers over, guard for guard.
 """
 
 import re
@@ -73,9 +73,10 @@ def require_prefix_allowed(prefix_list, prefix):
     """Guard 3: `prefix_list` is `None` for an unrestricted session.
 
     The caller decides **which** prefix is checked, and today that choice is not
-    consistent across the app: the layout routes check the sheet's, `StartStopStepView`
-    checks the step's (defect **C16**, `docs/api/runsheets.md` §11). Prompt 13 moves the
-    step-side callers; this module only refuses to keep the choice implicit.
+    consistent across the app: the layout routes check the sheet's, the step-side routes
+    check the step's (defect **C16**, `docs/api/runsheets.md` §11). Prompt 13 §6 moved
+    those callers here and kept each one's choice verbatim; this module only refuses to
+    keep the choice implicit.
     """
     if prefix_list is not None and prefix not in prefix_list:
         raise AuthenticationFailed('Access denied because of experiment sheet prefix!')
