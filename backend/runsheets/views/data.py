@@ -1,9 +1,9 @@
 """`get-runsheet-data` (prompt 13 §6, split step 1).
 
 Verbatim move of `GetRunsheetData` out of `_legacy.py`. This is the endpoint the
-runsheet editor is built on, so the response-structure snapshot of
-`tests/test_runsheets_steps.py` was taken before this move and pins the shape byte for
-byte; the `select_related` addition of prompt 13 §5 lands in a later commit.
+runsheet editor is built on, so `tests/test_runsheets_steps.py` carries the
+response-structure snapshot prompt 13 §5 asks for: taken right after this move and
+before any functional change, it pins the payload cell by cell.
 """
 
 from rest_framework.exceptions import AuthenticationFailed, NotFound
