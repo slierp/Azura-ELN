@@ -1770,3 +1770,78 @@ items are byte-identical.
 - **For the next session:** prompt 17 owns the 42 bare `except:` + 19 `print(` and the error taxonomy (Q2/Q3);
   the §5 resource-order gate needs an explicit approve/reject; prompt 10 owns the `batch_size` write-side
   validator.
+
+### 2026-12-16 — Phase 6c complete (prompt 17): the job lifecycle is fenced end to end, and a recurring update can no longer cancel started work
+
+- Scope per `prompts/17-sub-scheduling-jobs.md`: the `scheduling` job endpoints (`views.py`),
+  `UpdateProcess` (`services.py`) and the mule (`mule.py`), plus the settings/priority models,
+  serializers and one migration. Deliverables: `docs/schedule-jobs.md` (new — lifecycle map, the
+  four questions, atomicity, mutual exclusion, priority list, settings validation, recurring
+  update, hygiene, deferred items) and `tests/test_scheduling_jobs.py` (new, **16 tests**);
+  migration `scheduling/migrations/0002_jobs_integrity.py`.
+- **The recurring update could cancel a technician's started step** — `include_ongoing` was
+  collected by both callers and then ignored (the TODO in `run_update`). The guard is
+  **sheet-level** (`services.py:238-256`): with the flag False (the model default) a sheet with
+  any ongoing step (`operator_start` set, `operator_stop` empty) keeps out of `to_be_deleted`
+  entirely. An earlier step-level draft only excluded the in-progress *steps*, so a sheet with
+  other unfinished steps was still rescheduled — cancelling the work in progress anyway. Pinned
+  both ways by `test_recurring_update_respects_include_ongoing`.
+- **New defect found and fixed: the mule could not be imported at all.** `mule.py` imported
+  `JobLookupError` from `apscheduler.exceptions` — an APScheduler 4.x module; the pinned
+  `apscheduler==3.11.3` (`requirements.txt`) has no such module, so `import scheduling.mule`
+  raised `ModuleNotFoundError`, the uwsgi mule died at startup, and the recurring update
+  **never fired, silently** — the exact failure class `docs/schedule-jobs.md` §1.2 Q2 warns
+  about, caused by code rather than by a misconfigured host. Fixed to
+  `apscheduler.jobstores.base.JobLookupError` (defined there in every 3.x release;
+  `schedulers.base` re-exports it). Found only because the new trigger test imports the module
+  — the defect was invisible to everything else in the suite.
+- **Priority-list integrity + disclosure**: unique constraints on `header_id` and `order`
+  (`scheduling_priority_unique_header`/`_order`), atomic delete+inserts, CASCADE on header
+  delete. A restricted session sees only its prefix in `get-schedule-creation-settings`, and
+  `edit-priority-list` refuses an id outside it with prompt 12's refusal vocabulary — DRF
+  answers `AuthenticationFailed` with **403**, the shape `tests/test_runsheets_contract.py`
+  already pins for the identical message (the new test first assumed 401; the pinned precedent
+  won).
+- **`schedule_start` was `auto_now_add`** — the create path overwrote any supplied value, so
+  "start now = unchecked" never worked. Now `default=timezone.now`; the migration's AlterField
+  emits no SQL (state alignment only). **`last_update` vs `last_run`**: `last_run` (nullable)
+  is stamped only after a successful child start in both mule paths; the missed-update check
+  reads `last_run or last_update`; `last_update` stays the edit stamp it always was.
+- **`week_days=0`/`>127`** schedule nothing with a logged no-op — the old code died with a
+  CronTrigger `ValueError` / an `IndexError` out of `run()`'s only loop (an unbounded uwsgi
+  restart loop). Weekend padding pinned by `test_mule_week_days_guards_and_weekend_padding`.
+- **Lock scope**: `UpdateProcess.run()` holds advisory lock 741001 for the whole update
+  (deletes + recompute + write-back), not just the write-back; `run_scheduling` reuses the
+  holder's connection. A crashed holder's lock releases itself — the lock lives on a dedicated
+  psycopg connection outside Django's lifecycle, which is also what makes the crash simulation
+  (`connection.close()`) work under both pytest marks.
+- **Hygiene (§7)**: 14 live `print(` → 0 (`azura.scheduling` logger); 42 bare `except:` → 0 in
+  `scheduling/` via local `AUTH_ERRORS`/`LOOKUP_ERRORS` tuples — a DB error during a lookup now
+  answers 500 instead of the route's 404/401 wording (the mislabelling was the defect; flagged;
+  every contract-pinned status/body unchanged, no contract test edited). `select_related` kills
+  the `get-schedule-data` N+1 (C4 half); the event-log envelope is verified identical to
+  runsheets'; `clear-event-log-data` has no interleaving window with a failing run's error row.
+- **Test-authorship lessons (the four initial failures, all in the new suite)**: (1) the
+  disclosure test assumed 401 where the pinned precedent is 403; (2) the serializer test omitted
+  the required `last_update` field the create form sends; (3) the trigger test anchored
+  `update_now=True` at `datetime.now()` — run in the evening the late anchor cannot fit every
+  step into the interval grid and unscheduled steps are filtered away at itemization
+  (`utils.py` "filter away unscheduled and executed steps"), so it passed in the morning and
+  failed in the evening; fixed by building the `perform_delayed_update` form with an anchor
+  pinned *after* the last frozen stop (12:00 UTC), which also makes the delete branch
+  deterministic; (4) the mule test hit the import defect above — a real code bug, not a test
+  bug.
+- **Verification**: `manage.py check` exit 0; `makemigrations --check --dry-run scheduling`
+  clean; `pytest tests/test_scheduling_contract.py tests/test_scheduling_jobs.py -q` →
+  **30 passed**; `pytest tests/test_scheduling_jobs.py tests/test_scheduling_contract.py
+  tests/test_scheduling_worker.py -q` → **59 passed**; full suite → **1082 passed** (the one
+  failure in the first full run was a scratch probe file, deleted before the final run).
+- **Deferred to owner** (`docs/schedule-jobs.md` §8): run-in-progress flag on
+  `get-schedule-data` (response-shape change); category-level restriction in scheduling views
+  (needs the prompt 09 mixin); cross-process stop signal (today's `mp.Event` is per-process by
+  design).
+- **For the next session:** C11/C15 remain open (`utils_mixin`); the §5 resource-order gate
+  still awaits an explicit approve/reject; prompt 18 (Phase 6d) owns the schedule items and the
+  iCal feed password (S13); prompt 19 owns the ledger reconciliation and the repo-wide
+  print-zero gate — the survivors today are `tests/test_settings.py`'s `@@marker@@` subprocess
+  protocol and `scripts/schema_diff.py`'s CLI report, neither app code.
