@@ -205,3 +205,36 @@ cython usage is in the mixin.
   **902-907** (`.values[:] =`) and **974-975** (`.replace(inplace = True)`); the
   `groups_query['header_id']` KeyError is now at **877**. `utils_mixin.py:620` is unchanged.
 - `scheduling/utils_mixin.py` (656 lines) is **not** touched by Commit D.
+
+---
+
+## 8. Prompt 16 addendum (Phase 6b, commit `4886ae8`)
+
+Prompt 16 rewrote the scheduler core, so **every line number in this map is pre-P16** (the
+`fc5638d` state this document describes). Current counts: `scheduling/utils.py` **1508** (was
+1156), `scheduling/utils_mixin.py` **762** (was 656). The MRO (§1) is **unchanged** — the five
+methods still resolve to the mixin.
+
+§6's three notes were all addressed by prompt 16:
+
+- **C13** (process_step off-by-one) is **fixed** — the live slice end is now **inclusive**
+  (`utils_mixin.py:242,276`, post-P16; the map's §2.1 cites the pre-P16 `229, 256`). It was
+  fixed to the *intent*, **not** by copying the dead block's other behaviour, so the §2.1
+  warning stands for those (strict_prioritization, iteration, timer). Measured **behaviourally
+  neutral** on a purpose-built 4-step sheet — old exclusive == new inclusive, byte-identical
+  (`test_block_unblock_off_by_one`); report item 3.
+- **pandas 3.x Copy-on-Write** — all three writes named in §6 are fixed: the load arrays are
+  built as **writable** numpy copies (`.to_numpy().copy()`, `utils.py:858,870`; the marker at
+  `:847` calls the `.copy()` load-bearing), the in-place `.values[:] =` write is gone, and the
+  `.replace({...}, inplace=True)` no-op is now `.map().astype(int)` (§6.5, `utils.py:1170`). The
+  worker runs again on pandas 3.1.2 and the fixture schedule is byte-identical to the CoW-patched
+  baseline (report item 1).
+- The `check_dependencies` no-first-step `return False` is **preserved**.
+
+New in P16 and not mapped above: §1 column map (`step_columns` list → `col` dict via
+`_load_steps_frame`); §4 `get_category_tree`/`get_qualified_resources` rewrite; §5
+`SCHEDULER_RESOURCE_ORDER` gate; §6.8 `select_group_flags_batch` vectorisation; §7
+`availability_set` restructure + `_business_hours_mask`; §9 atomic write-back (`bulk_create`);
+§8 exception taxonomy (`scheduling/exceptions.py`). Full measurement-backed findings, including
+the §7.4 `isin`→boolean-mask result that is **measured slower** (kept for correctness): the
+prompt-16 §11 report in `prompts/90-session-log.md` (2026-12-16).

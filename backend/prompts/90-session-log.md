@@ -1594,3 +1594,179 @@ contract is pinned, and 538 lines of dead scheduler code are gone
   non-atomic priority-list write, and §4's deferred "assert the schedule as data." Prompt 17 owns
   the 42 bare `except:` + 19 `print(` and the error taxonomy (Q2/Q3). The mule-vs-in-process
   entry point (§8 open question) should be settled so exactly one survives.
+
+### 2026-12-16 — Phase 6b complete (prompt 16): the scheduler core stops crashing,
+drifting and silently mis-selecting
+
+- **What landed.** Commit `4886ae8` (9 files, **+1510/−272**). The worker's three pandas-3
+  Copy-on-Write crashes are fixed (it runs again); the block/unblock off-by-one (**C13**),
+  exact-timedelta completion (**C14**), float interval rounding (**C12**), bare `[0]` on an empty
+  `np.where` (**C10**), the hard-coded 15-minute rounding (**C24**), the
+  `get_category_tree`/`get_qualified_resources` rewrite (**C5/C8/C31**), the `availability_set`
+  restructure (**C6**), null-safe `operator_stop` (**C7**), gated deterministic resource selection
+  (**C23**), the atomic write-back (**C3**) with `bulk_create` (**C26**), the vectorised group flags
+  (**§6.8**) and the §8 exception taxonomy (`scheduling/exceptions.py`) all land. New
+  `tests/test_scheduling_worker.py` (**29 tests**); suite **1066 passed**. **C11 and C15 are not
+  addressed** (the resource-array if/else init and the per-step load copy remain as they were).
+
+#### §11 findings report — 10 measurement-backed items
+
+"Before" = `fc5638d` + the three mechanical pandas-3 CoW patches only (no algorithm change), so the diff
+isolates prompt 16's algorithmic edits from the crash fixes; "after" = the new tree. Every figure below is
+transcribed from a harness run (the `.tmp/` JSONs, deleted after); none is estimated. The deterministic
+fixture is pinned step-by-step (`test_fixture_schedule_is_pinned_step_by_step`) and two consecutive runs are
+byte-identical (`test_two_consecutive_runs_are_identical`) — the DoD (§10) determinism requirement.
+
+**1. Every change that alters a produced schedule — the schedule diff.**
+On the deterministic `scheduling_fixture` the **patched-old and new dumps are byte-identical** (5 rows, same
+times/events; wall-clock 0.55 s both). The **pristine** old tree (`fc5638d` unpatched) **crashes** at
+`utils.py:903` — `ValueError: assignment destination is read-only`, a pandas-3 CoW write — with **0 items**,
+which is exactly why prompt 15 deferred "assert the schedule as data" to here. So the CoW fixes *enable* the
+run; they do not move the fixture's schedule. The purpose-built 4-step-sheet harness (item 3) is likewise
+**byte-identical** old vs new. Changes that *can* move a schedule outside the fixture, disclosed for the user
+briefing:
+
+  - **§6.1 — NULL/0 `batch_size` reads as 1.** `steps['batch_size'].where(steps['batch_size'] >= 1, other=1)`:
+    a NULL "no batching" marker (and a `0` that used to yield `inf`) now reads as **1 batch**. Every fixture
+    row carries an explicit `batch_size`, so no diff here; a NULL-`batch_size` row would change `no_batches`
+    and therefore the duration.
+  - **§3 / C24 — rounding to the configured interval.** Old hard-coded `ceil('15 min')`; new rounds to the
+    settings `time_interval`. Identical at 15 minutes (the fixture); a non-15-minute interval tiles the grid
+    differently.
+  - **§2.3 / C14 — completion at `<= 0`.** Old `== timedelta(0)`; new `<=` plus a clamp. Identical unless
+    `time_remaining` lands exactly on zero, which now counts as complete.
+  - **§2.4 / C12 — integer-minute interval arithmetic.** Old `np.ceil(float division)` could add one spurious
+    interval; new integer minutes. Identical for whole-minute durations.
+  - **§5 / C23 — resource ordering.** Gated behind `SCHEDULER_RESOURCE_ORDER`; the default `uuid_sorted`
+    **reproduces today's** `intersect1d`-smallest-UUID choice, so the fixture is unchanged. The deterministic
+    `previous_id` order is **not** enabled pending approval (item 9).
+
+**2. Wall-clock and memory — `step_columns` dict, `flags_list` vectorisation, `isin` replacement.**
+Microbenchmarks against the **real** functions, old patterns reproduced verbatim (`.tmp/micro.json`, new tree,
+pandas 3.1.2):
+
+| change | old | new | verdict |
+|---|---|---|---|
+| **§1 `step_columns` dict** — 150 k hot-loop lookups, 35-column frame | 0.0264 s (175.7 ns/lookup) | 0.0100 s (66.6 ns/lookup) | **2.64×** faster |
+| **§6.8 `flags_list` vectorisation** — 500 steps × 64 groups | 0.0362 s, 1005.7 KB peak | 0.0021 s, 635.3 KB peak | **17×** faster, **−37 %** memory, parity ✓ |
+| **§7.4 `isin` → boolean mask** — 200 resources × 672 intervals | 0.0391 s | 0.0719 s | **0.54× — slower**, parity ✓ |
+
+- **§1 `step_columns`:** the hot loop's ~15 `self.step_columns.index('…')` O(columns) scans per step per
+  interval become one dict built per frame swap (`_load_steps_frame`, `utils.py:1325-1337`) plus O(1)
+  `self.col['…']` reads — **2.64×** on the lookup itself.
+- **§6.8 `flags_list`:** the per-row `iterrows()` + scalar `select_group_flags` + `pd.DataFrame(flags_list)`
+  becomes one `select_group_flags_batch` ndarray call (`utils.py:1129`) — **17×** faster and **−37 %** peak
+  allocation, with `test_group_selection_batch_matches_scalar` proving batch == scalar over every method ×
+  bitmask pattern. The first vectorised version **failed that test twice over** (measured;
+  `test_scheduling_worker.py:407`).
+- **§7.4 `isin` — the prompt's O(n·m) premise does not hold.** pandas `index.isin` is hash-based **O(n)** and
+  `between_time` is a single optimised C call, so the boolean-mask `_business_hours_mask` is measured **slower
+  (0.54×)** at realistic sizes. Its value is **correctness, not speed**: it makes the midnight-wrap behaviour
+  explicit and probed instead of relying on `between_time`'s implicit semantics, and the masks are
+  parity-confirmed identical. Reported honestly as a non-improvement.
+
+Aggregate **500-step scale-up** (10 headers; `.tmp/scale_old.json` vs `scale_new.json`): **10.874 s → 4.507 s
+(2.41×, −58 %)**, RSS **+7.3 MB → +7.6 MB** (comparable), output identical (**500 tool items**, 0 wait items,
+old run clean on the CoW-patched baseline). The §1 + §6.8 wins dominate; the §7.4 regression is small and absorbed.
+
+**3. The block/unblock off-by-one verdict (C13) — real, fixed, behaviourally neutral.**
+The old mixin sliced `all_steps_np[step_index + 1 : last_step_in_sheet, …]` — the slice stops **at** the final
+step's index, so the sheet's last step is excluded from both the block and the unblock and can stay blocked
+forever. Prompt 16 makes the end **inclusive** (`utils_mixin.py:242,276`). But a purpose-built **4-step-sheet
+harness** (header 107, a dep-free Beta tool step A booked 08:00–09:00 UTC, three Alpha wait steps behind) shows
+old (exclusive) and new (inclusive) produce **byte-identical schedules** (`.tmp/4step_old.json` ==
+`4step_new.json`): step D lands at **10:30–11:00 in both**. The off-by-one is therefore **behaviourally neutral
+on this sheet** — `check_dependencies` gates each step independently, so the blocked-span bookkeeping never
+decides this schedule. This **confirms the mixin comment** and resolves the tension with the worker-test
+docstring: the fix is correct and pinned (`test_block_unblock_off_by_one`), but it does not move the fixture.
+
+**4. The `operator_stop.str.len()` dtype verdict (C7) — the prompt is half-right.**
+`Step.operator_stop` is a **NOT NULL `CharField(blank=True, max_length=4)`**, so the DB always yields strings and
+`.str.len()` never saw a NaN **today** — the hazard cannot trigger on the current schema. But the old form is
+genuinely fragile, measured on pandas 3.1.2 (`.tmp/p16_probe_operator_stop.py`):
+
+| column | dtype | old `.str.len() == 0` | new `.isna() \| == ''` |
+|---|---|---|---|
+| all empty `''` | str | `[true, true]` ✓ | `[true, true]` ✓ |
+| mixed None + `''` | str | **`[false, true]`** ← None misread as *stopped* | `[true, true]` ✓ |
+| all None | object | `[false, false]` ← both misread | `[true, true]` ✓ |
+| numeric | int64 | **raises `AttributeError`** | `[false, false]` (no crash) |
+
+A NULL that ever reached the column would be read by `.str.len() == 0` as `False` (= *stopped*), so a stopped step
+could be scheduled or a running one zeroed — exactly the prompt's failure mode; and a numeric dtype raises outright.
+The new null-safe `.isna() | (== '')` (`utils.py:486,1208`) fixes both and is the durable form regardless of future
+schema. Verdict: **the claim is half-true** — latent on today's schema, real if the dtype ever changes.
+
+**5. The resource-selection change and its setting gate (C23).**
+`np.intersect1d` returns **sorted** values, so `available_and_qualified[0]` picked the lexicographically smallest
+**UUID** — which tool a lab gets was decided by random bytes, not by `Tool.previous_id` or name. Prompt 16 adds a
+**gated deterministic ordering** behind the `SCHEDULER_RESOURCE_ORDER` setting (`utils.py:79-80,235-240`, choices
+`uuid_sorted`/`previous_id`): the default **`uuid_sorted` reproduces today's behaviour exactly** (the fixture is
+unchanged, item 1), and the deterministic `previous_id` order is **implemented but not enabled** — a
+contract-affecting change awaiting approval (item 9). Pinned by `test_resource_selection_gate` (both orders). The
+§4.6 `get_qualified_resources` de-duplication (**C31**) matters here: a resource qualified on both a category and
+its parent used to appear once per qualification — harmless under `uuid_sorted` (`intersect1d` de-duplicates) but
+the `previous_id` order would have repeated the same tool.
+
+**6. The weekday bit-order proof.**
+Bit 0 is **Monday** everywhere, and the three sites agree: `index.day_of_week` is `datetime.isoweekday() - 1`
+(`utils.py:797,922`, §7.5), `convert_weekdays` reverses `bin()`, and `week_day_flags` is indexed by that same
+order. Pinned by `test_weekday_bit_order_matches_convert_weekdays` (`tests/test_scheduling_worker.py:478`). No
+change was needed — this is a proof, not a fix.
+
+**7. Worst-case stop latency per phase.**
+Stop is cooperative: `self.exit` is a `multiprocessing.Event` (`utils.py:150`) set by `shutdown()`
+(`utils.py:298→314`), and every loop checks `self.exit.is_set()` at its unit boundary — `create_intervals` per
+interval (`:665`), `process_resource_availability` per resource pass (`:930,957`), `process_runsheets` per runsheet
+(`:1032`), the write-back per item batch (`:526,537,548`), and the main interval loop per interval (`:429`).
+**`process_step` is the one unit with no internal check** (`utils_mixin.py:47→53` runs to completion), so a stop
+signal that arrives mid-step is not observed until the next `while not self.exit.is_set()` — the **worst-case stop
+latency is one full `process_step` call**, the dominant ceiling. Every other phase observes the flag within one of
+its (shorter) units, so its worst-case latency is that unit's processing time; the interval loop's
+per-`process_step` granularity is the worst.
+
+**8. The write-back verdict — row count, query count, transaction duration.**
+Measured on the fixture with a query-log harness (`.tmp/dumpq_old.json` vs `dumpq_new.json`):
+
+| | old | new | Δ |
+|---|---|---|---|
+| total queries | **40** | **29** | −27.5 % |
+| write queries | **14** | **8** | −43 % |
+| write seconds | **0.0683** | **0.0370** | **−46 %** |
+| read seconds | 0.0900 | 0.0805 | −11 % |
+| items written | 3 tool / 2 wait / 2 events | 3 tool / 2 wait / 2 events | identical |
+
+The mechanism: the old `AbstractItem.save()` ran **per row** — an INSERT, a SELECT of `ScheduleCreationSettings`,
+and an UPDATE of `last_update` — so a run writing N items issued **2N extra queries** (the prompt-15 measurement,
+**C26**). The query log shows it: **5** per-row `UPDATE …settings SET last_update` in old vs **1** in new. Prompt
+16 replaces the per-row path with `bulk_create` (one `INSERT … SELECT * FROM UNNEST(…)`) plus a **single**
+`filter().update()` bump, all inside one `transaction.atomic()` (`utils.py:556-592`, §9 / **C3**) — closing C3's
+"scheduling item-write half remains." Row count, query count and transaction duration all improve; the written
+items are byte-identical.
+
+**9. Changes deferred as contract-affecting.**
+- **§5 / C23 resource ordering** — the deterministic `previous_id` order is **implemented but gated off** (default
+  `uuid_sorted` = today's behaviour); enabling it changes which tool a lab gets, so it awaits an explicit decision
+  (`test_resource_selection_gate` pins both).
+- **Staging / versioning** — proposal only; **not implemented** (no schema or wire change).
+- **`batch_size` write-side validator** — the `MinValueValidator(1)` + repair migration is **prompt 10's**
+  (`resources/models.py`, `resources/migrations/0002_integrity_repairs.py`); §6.1 only guards the read side
+  (NULL/0 → 1, disclosed in item 1).
+- **§6.9 selection_method 4** — the prompt's `range(first, last)` off-by-one claim is **false**: the scalar
+  function **unions** the bitmask with the range, making the span inclusive at both ends; both old copies agreed,
+  so **neither is changed** (`utils.py:1166-1169`). This closes out C28's method-4 sub-claim.
+- **§7.4 `isin`** — kept for correctness, **not** for speed (item 2 measures it slower); no contract change.
+
+**10. pytest output and final line counts.**
+- `manage.py check` → **exit 0** ("no issues").
+- `pytest tests/test_scheduling_worker.py -q` → **29 passed** (18.97 s).
+- `pytest -q` → **1066 passed, 35 warnings in 87.94 s** (exit 0).
+- `wc -l scheduling/utils*.py` → **`utils.py` 1508, `utils_mixin.py` 762** (the `fc5638d` map baseline is
+  1156 / 656 — the +352 / +106 is the §1 column-map, §4 rewrite, §5 gate, §7 restructure and §9 write-back).
+
+- **Defect ledger.** **C3, C5, C6, C7, C8, C10, C12, C13, C14, C24, C26, C31 closed**; **C23 gated** (awaiting
+  approval); **C9 read-side guarded** (§6.1; the write-side validator is prompt 10); **C28 vectorised + parity**
+  (§6.8), its method-4 claim closed false (§6.9). **C11, C15 remain open.**
+- **For the next session:** prompt 17 owns the 42 bare `except:` + 19 `print(` and the error taxonomy (Q2/Q3);
+  the §5 resource-order gate needs an explicit approve/reject; prompt 10 owns the `batch_size` write-side
+  validator.
