@@ -142,7 +142,11 @@ def select_group_flags(selection_method, selected_groups, group_count: int) -> l
             last = position
 
     if first == last:
-        # One selected group is not a range; both copies answer "nothing".
+        # `last` starts at 0 and only moves on a *second* selected group, so
+        # this branch is the zero-bits case and the single-bit-at-0 case:
+        # both answer "nothing" (measured, 2026-12-16). A single bit at
+        # p > 0 does *not* land here - `first` (p) != `last` (0) - and the
+        # `range(first, last)` below is empty, so the raw bitmask survives.
         return [False] * group_count
     if last < group_count:
         # `range(first, last)` - the range stops short of `last`, and it is *unioned*
@@ -152,6 +156,88 @@ def select_group_flags(selection_method, selected_groups, group_count: int) -> l
             flags[position] = True
 
     # `last` beyond the group count: both copies left the raw bitmask in place.
+    return flags
+
+
+def select_group_flags_batch(selection_methods, selected_groups, group_count: int):
+    """Vectorised twin of `select_group_flags` for one whole sheet at a time.
+
+    Prompt 16 §6.8: `process_runsheets` used to call the scalar function per
+    step in a Python loop and rebuild a flags `DataFrame` from the result -
+    O(steps x groups) in interpreted Python. This computes the same matrix in
+    numpy. **The rules are the scalar function's, not a second opinion**: the
+    parity test in `tests/test_scheduling_worker.py` runs both over every
+    selection method x bitmask pattern and asserts identical output, so the
+    two can never drift (defect C28's lesson).
+
+    Returns a `(len(selection_methods), group_count)` boolean `ndarray`;
+    row `i` is exactly what `select_group_flags(methods[i], masks[i],
+    group_count)` returns. Bits at or beyond `group_count` are ignored and
+    `None` masks read as 0, exactly like the scalar version.
+    """
+    import numpy as np
+
+    methods = np.asarray([int(method) for method in selection_methods], dtype=np.int64)
+    # `selected_groups` can hold None on an ORM-written row (the scalar version
+    # does `int(selected_groups or 0)` for the same reason).
+    masks = np.asarray([int(mask or 0) for mask in selected_groups], dtype=np.int64)
+
+    if group_count == 0:
+        # The scalar version answers [] for every method at 0 groups:
+        # `range(0)` never fills a flag, and method 4's scan hits the
+        # `first == last` branch on the empty row. (Without this guard the
+        # argmax calls below raise on the empty position axis.)
+        return np.zeros((methods.shape[0], 0), dtype=bool)
+
+    positions = np.arange(group_count)
+    # Bit `n` of the mask is group `n`; bits at or beyond group_count are dropped
+    # by the position range, mirroring `min(group_count, mask.bit_length())`.
+    bit_flags = ((masks[:, None] >> positions[None, :]) & 1).astype(bool)
+
+    is_mask_method = (methods == SELECTION_RANGE) | (methods == SELECTION_MASK)
+    is_none = methods == SELECTION_NO_SAMPLES
+    is_odd = methods == SELECTION_ODD
+    is_even = methods == SELECTION_EVEN
+    # 1, and every value outside 0..5: the whole row is kept (scalar version's
+    # fall-through).
+    is_all = ~(is_mask_method | is_none | is_odd | is_even)
+
+    flags = np.zeros((methods.shape[0], group_count), dtype=bool)
+    flags[is_all, :] = True
+    if is_odd.any():
+        flags[is_odd, :] = (positions % 2 == 1)[None, :]
+    if is_even.any():
+        flags[is_even, :] = (positions % 2 == 0)[None, :]
+    # SELECTION_NO_SAMPLES keeps the all-False row already in place.
+
+    # Method 5: the raw bitmask, bits at or beyond group_count dropped -
+    # exactly the scalar version's early return at `selection_method !=
+    # SELECTION_RANGE`. (The first vectorised version never applied
+    # bit_flags here, so every method-5 row came out all-False; the
+    # parity test in tests/test_scheduling_worker.py caught it.)
+    is_selection_mask = methods == SELECTION_MASK
+    if is_selection_mask.any():
+        flags = np.where(is_selection_mask[:, None], bit_flags, flags)
+
+    # Method 4: the contiguous span from the lowest to the highest set
+    # bit, unioned with the bitmask. The scalar version's `last` starts at
+    # 0 and only moves on a *second* selected group, so a row with fewer
+    # than two set bits never gets a span (both branches measured):
+    #   - zero bits, or a single bit at position 0: `first == last` ->
+    #     "nothing" (all False);
+    #   - a single bit at p > 0: `first` (p) != `last` (0), the scalar's
+    #     `range(first, last)` is empty, and the raw bitmask survives.
+    set_count = bit_flags.sum(axis=1)
+    # `np.argmax` on an all-False row is 0, matching the scalar's init.
+    first = np.argmax(bit_flags, axis=1)
+    multi = set_count >= 2
+    last = np.where(multi, group_count - 1 - np.argmax(bit_flags[:, ::-1], axis=1), 0)
+    span = (positions[None, :] >= first[:, None]) & (positions[None, :] <= last[:, None])
+    range_flags = np.where(multi[:, None], bit_flags | span, bit_flags & (first[:, None] != 0))
+    is_range = methods == SELECTION_RANGE
+    if is_range.any():
+        flags = np.where(is_range[:, None], range_flags, flags)
+
     return flags
 
 

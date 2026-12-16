@@ -167,6 +167,15 @@ NODE_ID = env("AZURA_NODE_ID", "XYZ")
 # unique seed for random delay for schedule updates
 DELAY_SEED = int(env("AZURA_DELAY_SEED", 0))
 
+# Prompt 16 §5 (defect C23): which qualified resource the scheduler picks when
+# several are available for the same step. `np.intersect1d` returns sorted
+# values, so today's default ("uuid_sorted") picks the lexicographically
+# smallest UUID - arbitrary for UUID4 keys. "previous_id" orders the qualified
+# list by `Tool.previous_id` (then `name`) and picks the first *available*
+# resource in that order. This WILL change production schedules, so it is
+# gated: the default keeps today's behaviour until the switch is approved.
+SCHEDULER_RESOURCE_ORDER = env("AZURA_SCHEDULER_RESOURCE_ORDER", "uuid_sorted")
+
 # ------------------------------------------------------------------------------------
 # Application definition. Three entries were dropped in this split:
 #   'django_filters'          B4 - not installed, imported nowhere

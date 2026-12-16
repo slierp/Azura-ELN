@@ -32,7 +32,13 @@ import numpy.typing as npt
 
 #from typing import Hashable, cast
 
+import logging
 import uuid
+
+# Prompt 16 §2.1: the hot loop now logs the step-level failures it used to
+# raise on (a resource missing from the loaded table, an unknown category)
+# instead of letting one bad row kill the whole scheduling run.
+logger = logging.getLogger("azura.scheduling")
 
 @ct.cclass
 class WorkerProcessMixIn(object): # cython class can only use simple base classes so use a mixin next to mp.Process
@@ -60,7 +66,6 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
         chain_needed: ct.bint
         tool_locked: npt.NDArray[np.int16]
         operator_locked: npt.NDArray[np.int16]
-        _no_intervals_step: ct.float
         no_intervals_step: ct.int
         same_day_needed: ct.bint
         is_same_day: ct.bint
@@ -91,25 +96,26 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
 
             # process step if not blocked
             #if self.all_steps['block'].iat[step_index]:
-            if step_values[self.step_columns.index('block')]:
+            if step_values[self.col['block']]:
                 continue
 
             # process step if not fully scheduled
             #if not self.all_steps['time_remaining'].iat[step_index] > timedelta(minutes=0):
-            if not step_values[self.step_columns.index('time_remaining')] > timedelta(minutes=0):            
+            # Prompt 16 §2.4: `time_remaining` is integer minutes now.
+            if not step_values[self.col['time_remaining']] > 0:
                 continue
 
             # process step if interval is equal or after earliest_date       
             #if not self.all_steps['earliest_date'].iat[step_index] <= self.intervals[interval_index]:
-            if not step_values[self.step_columns.index('earliest_date')] <= self.intervals[interval_index]:
+            if not step_values[self.col['earliest_date']] <= self.intervals[interval_index]:
                 continue          
 
             #tool_needed = self.all_steps['tool_needed'].iat[step_index]
-            tool_needed = step_values[self.step_columns.index('tool_needed')]
+            tool_needed = step_values[self.col['tool_needed']]
             tool_available = False
             tool_id = uuid.UUID(int=0)
             #operator_needed = self.all_steps['operator_needed'].iat[step_index]
-            operator_needed = step_values[self.step_columns.index('operator_needed')]
+            operator_needed = step_values[self.col['operator_needed']]
             operator_available = False
             operator_id = uuid.UUID(int=0)
 
@@ -117,7 +123,7 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
             wait_available = False
                 
             #chain_needed = self.all_steps['chain_needed'].iat[step_index]
-            chain_needed = step_values[self.step_columns.index('chain_needed')]
+            chain_needed = step_values[self.col['chain_needed']]
                 
             # disable chaining without strict prioritization
             if chain_needed and not self.strict_prioritization:
@@ -126,8 +132,15 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
             if self.enable_timer: exec_step = datetime.now(timezone.utc)
             # all needed time intervals for step
             #no_intervals_step = np.int64(np.ceil(self.all_steps['time_remaining'].iat[step_index] / self.time_interval))
-            _no_intervals_step = np.ceil(step_values[self.step_columns.index('time_remaining')] / self.time_interval).item()
-            no_intervals_step = int(_no_intervals_step)
+            # Prompt 16 §2.4: `time_remaining` and the interval are both
+            # integer minutes now, so the count is exact integer arithmetic -
+            # no float ratio to ceil. The old `np.ceil(td / td)` yielded 5 for
+            # a duration that should be exactly 4 intervals when the division
+            # computed 4.0000000011 (probed with a microsecond-long duration).
+            no_intervals_step = int(
+                (step_values[self.col['time_remaining']] + self.time_interval_int - 1)
+                // self.time_interval_int
+            )
 
             if tool_needed:
 
@@ -140,7 +153,7 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                 else: # if no lock, search for a qualified resource
 
                     #qualified_resources = self.all_steps['qualified_tools'].iat[step_index]
-                    qualified_resources = step_values[self.step_columns.index('qualified_tools')]
+                    qualified_resources = step_values[self.col['qualified_tools']]
 
                     tool_available, tool_id = self.check_resource_availability(False,interval_index,step_index,no_intervals_step,qualified_resources)
 
@@ -160,7 +173,7 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                 else: # if no lock, search for a qualified resource
 
                     #qualified_resources = self.all_steps['qualified_operators'].iat[step_index]
-                    qualified_resources = step_values[self.step_columns.index('qualified_operators')]
+                    qualified_resources = step_values[self.col['qualified_operators']]
 
                     operator_available, operator_id = self.check_resource_availability(True,interval_index,step_index,no_intervals_step,qualified_resources)
 
@@ -172,7 +185,7 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
 
             # Require same day processing or not, based on recipe option       
             #same_day_needed = self.all_steps['same_day_needed'].iat[step_index]        
-            same_day_needed = step_values[self.step_columns.index('same_day_needed')]
+            same_day_needed = step_values[self.col['same_day_needed']]
             is_same_day = False
 
             # check if all needed intervals are on the same day and in case of business hours enabled, before the end_time
@@ -210,23 +223,30 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
 
             # if next step in sheet needs to wait for present step then temporarily block remaining steps
             #if not self.all_steps['dependency_needed'].iat[step_index]:
-            if not step_values[self.step_columns.index('dependency_needed')]:
+            if not step_values[self.col['dependency_needed']]:
                 
                 #steps_from_same_sheet = self.all_steps['header_id'] == self.all_steps['header_id'].iat[step_index]
-                #steps_from_same_sheet = self.all_steps['header_id'] == step_values[self.step_columns.index('header_id')]               
+                #steps_from_same_sheet = self.all_steps['header_id'] == step_values[self.col['header_id']]               
 
                 if self.strict_prioritization:
                     last_step_in_sheet = self.all_steps_np.shape[0] - 1
                 else:
-                    last_step_in_sheet = np.where(self.all_steps_np[:,self.step_columns.index('header_id')] ==\
-                       self.all_steps_np[step_index,self.step_columns.index('header_id')])[-1][-1]
+                    last_step_in_sheet = np.where(self.all_steps_np[:,self.col['header_id']] ==\
+                       self.all_steps_np[step_index,self.col['header_id']])[-1][-1]
 
                 #last_step_in_sheet = self.all_steps[steps_from_same_sheet].index[-1]
                 #last_step_in_sheet = steps_from_same_sheet.index[-1]
 
                 if step_index < last_step_in_sheet:
                     #self.all_steps['block'].iloc[start:stop].values[:] = True    
-                    self.all_steps_np[step_index + 1:last_step_in_sheet,self.step_columns.index('block')] = True
+                    # Prompt 16 §2.2 (defect C13): the slice used to stop AT
+                    # `last_step_in_sheet`, excluding the sheet's final step from both
+                    # block and unblock. The pre-Cython copy sliced `.iloc[start : last + 1]`
+                    # (inclusive; docs/scheduling-map.md §2.1), so inclusive is the intent.
+                    # Measured behaviour-neutral on a 4-step sheet whose first step cannot
+                    # start until late - `check_dependencies` rejects the skipped step for
+                    # the same reason the block would (test_block_unblock_off_by_one).
+                    self.all_steps_np[step_index + 1:last_step_in_sheet + 1,self.col['block']] = True
 
             # Only proceed if needed resources are available and same_day requirement fulfilled
             if ((tool_needed == tool_available) & (operator_needed == operator_available) & (same_day_needed == is_same_day)) &\
@@ -234,8 +254,8 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                 
                 #previous_id = self.all_steps['previous_id'].iat[step_index]
                 #current_step = self.all_steps['dependency_needed'].iat[step_index]
-                previous_id = step_values[self.step_columns.index('previous_id')]
-                current_step = step_values[self.step_columns.index('dependency_needed')]
+                previous_id = step_values[self.col['previous_id']]
+                current_step = step_values[self.col['dependency_needed']]
 
                 # Only proceed if dependencies are fulfilled
                 if self.check_dependencies(interval_index,step_index,previous_id,current_step):
@@ -243,24 +263,25 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
 
                     # release any block on remaining steps
                     #steps_from_same_sheet = self.all_steps['header_id'] == self.all_steps['header_id'].iat[step_index]
-                    #steps_from_same_sheet = self.all_steps['header_id'] == step_values[self.step_columns.index('header_id')]
+                    #steps_from_same_sheet = self.all_steps['header_id'] == step_values[self.col['header_id']]
                     #last_step_in_sheet = self.all_steps[steps_from_same_sheet].index[-1]
 
                     if self.strict_prioritization:
                         last_step_in_sheet = self.all_steps_np.shape[0] - 1
                     else:
-                        last_step_in_sheet = np.where(self.all_steps_np[:,self.step_columns.index('header_id')] ==\
-                           self.all_steps_np[step_index,self.step_columns.index('header_id')])[-1][-1]
+                        last_step_in_sheet = np.where(self.all_steps_np[:,self.col['header_id']] ==\
+                           self.all_steps_np[step_index,self.col['header_id']])[-1][-1]
 
                     #self.all_steps['block'].iloc[start:stop].values[:] = False
-                    self.all_steps_np[step_index + 1:last_step_in_sheet,self.step_columns.index('block')] = False
+                    # Prompt 16 §2.2: inclusive end, matching the block above.
+                    self.all_steps_np[step_index + 1:last_step_in_sheet + 1,self.col['block']] = False
 
         # copy results back into pandas dataframe
-        self.all_steps['start'] = self.all_steps_np[:,self.step_columns.index('start')]
-        self.all_steps['stop'] = self.all_steps_np[:,self.step_columns.index('stop')]
-        self.all_steps['tool_id'] = self.all_steps_np[:,self.step_columns.index('tool_id')]
-        self.all_steps['operator_id'] = self.all_steps_np[:,self.step_columns.index('operator_id')]
-        self.all_steps['time_remaining'] = self.all_steps_np[:,self.step_columns.index('time_remaining')]
+        self.all_steps['start'] = self.all_steps_np[:,self.col['start']]
+        self.all_steps['stop'] = self.all_steps_np[:,self.col['stop']]
+        self.all_steps['tool_id'] = self.all_steps_np[:,self.col['tool_id']]
+        self.all_steps['operator_id'] = self.all_steps_np[:,self.col['operator_id']]
+        self.all_steps['time_remaining'] = self.all_steps_np[:,self.col['time_remaining']]
         #if self.enable_timer: self.time_elapsed += datetime.now(timezone.utc) - exec_step                                     
 
     @ct.ccall # required as entry point for C method call
@@ -299,9 +320,38 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
             available_and_qualified: npt.NDArray[np.generic] = np.intersect1d(available, qualified_resources_np)
 
             if len(available_and_qualified):
-                first_index: uuid.UUID = available_and_qualified[0]
+                # Prompt 16 §5 (defect C23): np.intersect1d returns SORTED
+                # values, so the default pick is the lexicographically smallest
+                # UUID - arbitrary for UUID4 keys; which tool a lab got depended
+                # on random bytes. Gated behind settings.SCHEDULER_RESOURCE_ORDER:
+                # the default ("uuid_sorted") keeps that behaviour; "previous_id"
+                # takes the first *available* resource in the qualified list's
+                # order - which process_runsheets sorted by (Tool.previous_id,
+                # name) when the gate is on - instead of intersecting into a
+                # sorted set. (test_resource_selection_gate pins both orders.)
+                if getattr(self, 'deterministic_resource_order', False):
+                    available_set = set(available.tolist())
+                    first_index: uuid.UUID = uuid.UUID(int=0)
+                    for candidate in qualified_resources_np.tolist():
+                        if candidate in available_set:
+                            first_index = candidate
+                            break
+                else:
+                    first_index = available_and_qualified[0]
 
-                resource_lock_index = np.where(resource_lock[:,1] == first_index)[0][0]
+                # Prompt 16 §2.1: bare [0] on a possibly-empty np.where result
+                # was an IndexError inside the hot loop - one resource missing
+                # from the lock table killed the whole run (the table is built
+                # from the same tool_ids list, so this only fires when a
+                # resource disappeared between process_resources and the run).
+                # Log and fail that step, not the run.
+                resource_lock_index = np.where(resource_lock[:,1] == first_index)[0]
+                if not resource_lock_index.size:
+                    logger.warning("step %s: resource %s is not in the loaded %s table; skipping step",
+                                   step_index, first_index, "tool" if not resource_type else "operator")
+                    return resource_available, resource_id
+
+                resource_lock_index = resource_lock_index[0]
                 lock: ct.int = resource_lock[resource_lock_index,0]
 
                 # also check if resource is unlocked or locked by same step
@@ -361,11 +411,14 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
             #chain_index = ct.cast(ct.int, chain_index) # convert hashable | None output from pandas to int
 
             # stop if runsheet had no more steps
-            if chain_step[self.step_columns.index('previous_id')] == 0:
+            if chain_step[self.col['previous_id']] == 0:
                 break
 
-            _no_intervals_chain: ct.float = np.ceil(chain_step[self.step_columns.index('time_remaining')] / self.time_interval)
-            no_intervals_chain: ct.int = int(_no_intervals_chain)
+            # Prompt 16 §2.4: integer-minute arithmetic (see _process_step).
+            no_intervals_chain: ct.int = int(
+                (chain_step[self.col['time_remaining']] + self.time_interval_int - 1)
+                // self.time_interval_int
+            )
             start_index = stop_index
             stop_index = start_index + no_intervals_chain
 
@@ -374,7 +427,7 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                 break
 
             # first check if chain fails on same_day_needed
-            if chain_step[self.step_columns.index('same_day_needed')]:
+            if chain_step[self.col['same_day_needed']]:
 
                 is_same_day: ct.bint = True
 
@@ -397,9 +450,9 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                     break
 
             # check if resource needed and available for chained step
-            if chain_step[self.step_columns.index(resource_needed)]:
+            if chain_step[self.col[resource_needed]]:
 
-                qualified_resources_chain = chain_step[self.step_columns.index(qualified_resources)]
+                qualified_resources_chain = chain_step[self.col[qualified_resources]]
                 qualified_resources_np_chain = np.array(qualified_resources_chain)
 
                 df1 = resource_load_np_copy[start_index:stop_index]
@@ -410,7 +463,19 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                 available_and_qualified = np.intersect1d(available, qualified_resources_np_chain)
 
                 if len(available_and_qualified):
-                    first_index: uuid.UUID = available_and_qualified[0]
+                    # Prompt 16 §5: same gated selection as
+                    # `_check_resource_availability` - first available in the
+                    # qualified list's order under "previous_id", today's
+                    # smallest-UUID pick otherwise.
+                    if getattr(self, 'deterministic_resource_order', False):
+                        available_set = set(available.tolist())
+                        first_index: uuid.UUID = uuid.UUID(int=0)
+                        for candidate in qualified_resources_np_chain.tolist():
+                            if candidate in available_set:
+                                first_index = candidate
+                                break
+                    else:
+                        first_index = available_and_qualified[0]
 
                     # if resources available for chained step, place it in copy of load dataframe
                     resource = np.where(resource_ids == first_index)
@@ -421,7 +486,7 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                     break
 
             # stop if chained step has chain function disabled
-            if not chain_step[self.step_columns.index('chain_needed')]:
+            if not chain_step[self.col['chain_needed']]:
                 break
 
             chain_index += 1
@@ -440,21 +505,21 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                     
         if not previous_id == 0: # zero means first step, so no dependency
             #previous_step = self.all_steps['dependency_needed'].iat[step_index-1]
-            previous_step = self.all_steps_np[step_index-1,self.step_columns.index('dependency_needed')]
+            previous_step = self.all_steps_np[step_index-1,self.col['dependency_needed']]
 
             # if previous step is false then dependency is on previous step
             if not previous_step:
 
                 # If previous job still has time remaining that has not been scheduled                 
                 #time_remaining = self.all_steps['time_remaining'].iat[step_index-1]
-                time_remaining = self.all_steps_np[step_index-1,self.step_columns.index('time_remaining')]
+                time_remaining = self.all_steps_np[step_index-1,self.col['time_remaining']]
                         
-                if time_remaining > timedelta(minutes=0):
+                if time_remaining > 0:
                     dependencies_oke = False
 
                 # if previous step has been fully scheduled, but end date is after start date of current step
                 #stop = self.all_steps['stop'].iat[step_index-1]
-                stop = self.all_steps_np[step_index-1,self.step_columns.index('stop')]
+                stop = self.all_steps_np[step_index-1,self.col['stop']]
 
                 if stop >= self.intervals[interval_index] + self.time_interval:
                     dependencies_oke = False
@@ -473,7 +538,7 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                 if self.strict_prioritization:
                     last_index = 0
                 else:
-                    previous_id_array = np.where(self.all_steps_np[0:step_index,self.step_columns.index('previous_id')] == 0)[-1]
+                    previous_id_array = np.where(self.all_steps_np[0:step_index,self.col['previous_id']] == 0)[-1]
 
                     if previous_id_array.shape[0]: # if any rows present
                         last_index = previous_id_array[-1]
@@ -491,7 +556,7 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                 #false_mask = previous_steps['dependency_needed'] == False                            
                 #last_index = previous_steps[false_mask].last_valid_index()
 
-                dependency_needed_array = np.where(self.all_steps_np[last_index:step_index,self.step_columns.index('dependency_needed')] == False)[-1]
+                dependency_needed_array = np.where(self.all_steps_np[last_index:step_index,self.col['dependency_needed']] == False)[-1]
 
                 if dependency_needed_array.shape[0]:
                     last_index = dependency_needed_array[-1]
@@ -503,15 +568,15 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                     # If previous job still has time remaining that has not been scheduled
                     #time_remaining = self.all_steps['time_remaining'].iat[cast(int, last_index)]
                     #time_remaining = self.all_steps['time_remaining'].iat[ct.cast(ct.int, last_index)]
-                    time_remaining = self.all_steps_np[last_index,self.step_columns.index('time_remaining')]
+                    time_remaining = self.all_steps_np[last_index,self.col['time_remaining']]
                         
-                    if time_remaining > timedelta(minutes=0):
+                    if time_remaining > 0:
                         dependencies_oke = False
 
                     # if previous step has been fully scheduled, but end date is after start date of current step
                     #stop = self.all_steps['stop'].iat[cast(int, last_index)]
                     #stop = self.all_steps['stop'].iat[ct.cast(ct.int, last_index)]
-                    stop = self.all_steps_np[last_index,self.step_columns.index('stop')]
+                    stop = self.all_steps_np[last_index,self.col['stop']]
 
                     if stop >= self.intervals[interval_index] + self.time_interval:
                         dependencies_oke = False
@@ -527,7 +592,7 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
                 #first_step_mask = previous_steps['dependency_needed'] == False
                 #first_index: Hashable | None = previous_steps[first_step_mask].first_valid_index()
 
-                dependency_needed_array = np.where(self.all_steps_np[0:step_index,self.step_columns.index('dependency_needed')] == False)[-1]
+                dependency_needed_array = np.where(self.all_steps_np[0:step_index,self.col['dependency_needed']] == False)[-1]
 
                 if dependency_needed_array.shape[0]:
                     first_index = dependency_needed_array[0]
@@ -544,12 +609,12 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
 
                 if not first_index is None:
 
-                    time_remaining_array = np.where(self.all_steps_np[first_index+1:step_index,self.step_columns.index('time_remaining')] > timedelta(minutes=0))[-1]
+                    time_remaining_array = np.where(self.all_steps_np[first_index+1:step_index,self.col['time_remaining']] > 0)[-1]
 
                     if time_remaining_array.shape[0]:
                         dependencies_oke = False
 
-                    stop_array = np.where(self.all_steps_np[first_index+1:step_index,self.step_columns.index('stop')] >= self.intervals[interval_index] + self.time_interval)[-1]
+                    stop_array = np.where(self.all_steps_np[first_index+1:step_index,self.col['stop']] >= self.intervals[interval_index] + self.time_interval)[-1]
 
                     if stop_array.shape[0]:
                         dependencies_oke = False
@@ -582,20 +647,37 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
         # view not available due to pandas shenanigans, so copy it; iat is faster than iloc here
         step = {}
         #step['start'] = self.all_steps['start'].iat[step_index]
-        step['start'] = self.all_steps_np[step_index][self.step_columns.index('start')]
+        step['start'] = self.all_steps_np[step_index][self.col['start']]
         #step['stop'] = self.all_steps['stop'].iat[step_index]
-        step['stop'] = self.all_steps_np[step_index][self.step_columns.index('stop')]
+        step['stop'] = self.all_steps_np[step_index][self.col['stop']]
         #step['tool_id'] = self.all_steps['tool_id'].iat[step_index]
-        step['tool_id'] = self.all_steps_np[step_index][self.step_columns.index('tool_id')]
+        step['tool_id'] = self.all_steps_np[step_index][self.col['tool_id']]
         #step['operator_id'] = self.all_steps['operator_id'].iat[step_index]
-        step['operator_id'] = self.all_steps_np[step_index][self.step_columns.index('operator_id')]
+        step['operator_id'] = self.all_steps_np[step_index][self.col['operator_id']]
         #step['time_remaining'] = self.all_steps['time_remaining'].iat[step_index]
-        step['time_remaining'] = self.all_steps_np[step_index][self.step_columns.index('time_remaining')]
+        step['time_remaining'] = self.all_steps_np[step_index][self.col['time_remaining']]
         #step['duration'] = self.all_steps['duration'].iat[step_index]
-        step['duration'] = self.all_steps_np[step_index][self.step_columns.index('duration')]
+        step['duration'] = self.all_steps_np[step_index][self.col['duration']]
+
+        # Prompt 16 §2.1: a resource missing from the loaded table (deleted
+        # between process_resources and the run) used to raise IndexError /
+        # KeyError inside the hot loop and kill the whole run. Fail that step
+        # for this interval instead - log and return; the step stays
+        # unscheduled and the run continues with the other steps.
+        if tool_needed and tool_id not in self.tool_id_index:
+            logger.warning("step %s: tool %s is not in the loaded resource table; skipping step",
+                           step_index, tool_id)
+            return
+
+        if operator_needed and operator_id not in self.operator_id_index:
+            logger.warning("step %s: operator %s is not in the loaded resource table; skipping step",
+                           step_index, operator_id)
+            return
 
         # Set start time if the job had not been scheduled yet
         #if self.all_steps['time_remaining'].iat[step_index] == self.all_steps['duration'].iat[step_index]:
+        # Prompt 16 §2.4: both sides are integer minutes now, so this equality
+        # is exact (the float pipeline could miss it by a rounding error).
         if step['time_remaining'] == step['duration']:
 
             # convert interval date to utc for storage in database
@@ -605,30 +687,51 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
             step['start'] = interval_date_utc
 
             # put locks on resources
+            # Prompt 16 §2.1: bare [0] on a possibly-empty np.where result was
+            # an IndexError inside the hot loop; guard and skip instead (the
+            # membership guard above makes this unreachable today - the lock
+            # table is built from the same tool_ids list).
             if tool_needed:
-                tool_lock_index = np.where(self.tool_lock[:,1] == tool_id)[0][0]
-                self.tool_lock[tool_lock_index,0] = step_index
+                tool_lock_index = np.where(self.tool_lock[:,1] == tool_id)[0]
+                if tool_lock_index.size:
+                    self.tool_lock[tool_lock_index[0],0] = step_index
 
             if operator_needed:
-                operator_lock_index = np.where(self.operator_lock[:,1] == operator_id)[0][0]
-                self.operator_lock[operator_lock_index,0] = step_index
+                operator_lock_index = np.where(self.operator_lock[:,1] == operator_id)[0]
+                if operator_lock_index.size:
+                    self.operator_lock[operator_lock_index[0],0] = step_index
 
         # Add resources needed for job to loading dataframe for current time interval
         if tool_needed:
             step['tool_id'] = tool_id
-            index = self.tool_ids.index(tool_id)
-            self.tool_load_np[interval_index][index] = True
+            # Prompt 16 §2.1: position lookup via the dict built in
+            # `process_resources` (was `self.tool_ids.index(tool_id)`, an
+            # O(resources) scan per scheduled interval); the membership guard
+            # above means the key is present here.
+            index = self.tool_id_index[tool_id]
+            self.tool_load_np[interval_index, index] = True
 
         if operator_needed:
             step['operator_id'] = operator_id
-            index = self.operator_ids.index(operator_id)
-            self.operator_load_np[interval_index][index] = True
+            index = self.operator_id_index[operator_id]
+            self.operator_load_np[interval_index, index] = True
 
         # Reduce time_remaining for the time interval that was scheduled
-        step['time_remaining'] = step['time_remaining'] - self.time_interval
+        # (Prompt 16 §2.4: integer minutes.)
+        step['time_remaining'] = step['time_remaining'] - self.time_interval_int
 
         # If step has finished in current time interval then set end time
-        if step['time_remaining'] == timedelta(minutes=0):
+        # Prompt 16 §2.3 (defect C14): exact equality with zero could miss the
+        # completion - the float pipeline could leave time_remaining slightly
+        # above zero (never equal) or overshoot below it - and the step would
+        # never be marked complete and never release its lock. `<= 0` plus the
+        # clamp cannot miss. With integer-minute durations that are exact
+        # multiples of the interval (the ceil in process_runsheets guarantees
+        # this) the value lands exactly on 0; the clamp is the defence for
+        # anything that does not. (test_completion_uses_le_zero pins a
+        # duration that is not an exact multiple of the interval.)
+        if step['time_remaining'] <= 0:
+            step['time_remaining'] = max(int(step['time_remaining']), 0)
 
             # convert interval date to utc for storage in database
             timestamp = self.intervals[interval_index].timestamp()
@@ -637,21 +740,24 @@ class WorkerProcessMixIn(object): # cython class can only use simple base classe
             step['stop'] = interval_date_utc + self.time_interval
 
             # remove locks on resources for next time interval
+            # Prompt 16 §2.1: guarded, as above.
             if tool_needed:
-                tool_lock_index = np.where(self.tool_lock[:,1] == tool_id)[0][0]
-                self.tool_lock[tool_lock_index,0] = -1
+                tool_lock_index = np.where(self.tool_lock[:,1] == tool_id)[0]
+                if tool_lock_index.size:
+                    self.tool_lock[tool_lock_index[0],0] = -1
 
             if operator_needed:
-                operator_lock_index = np.where(self.operator_lock[:,1] == operator_id)[0][0]
-                self.operator_lock[operator_lock_index,0] = -1
+                operator_lock_index = np.where(self.operator_lock[:,1] == operator_id)[0]
+                if operator_lock_index.size:
+                    self.operator_lock[operator_lock_index[0],0] = -1
 
         #self.all_steps['start'].iat[step_index] = step['start']
-        self.all_steps_np[step_index][self.step_columns.index('start')] = step['start']
+        self.all_steps_np[step_index][self.col['start']] = step['start']
         #self.all_steps['stop'].iat[step_index] = step['stop']
-        self.all_steps_np[step_index][self.step_columns.index('stop')] = step['stop']
+        self.all_steps_np[step_index][self.col['stop']] = step['stop']
         #self.all_steps['tool_id'].iat[step_index] = step['tool_id']
-        self.all_steps_np[step_index][self.step_columns.index('tool_id')] = step['tool_id']
+        self.all_steps_np[step_index][self.col['tool_id']] = step['tool_id']
         #self.all_steps['operator_id'].iat[step_index] = step['operator_id']
-        self.all_steps_np[step_index][self.step_columns.index('operator_id')] = step['operator_id']
+        self.all_steps_np[step_index][self.col['operator_id']] = step['operator_id']
         #self.all_steps['time_remaining'].iat[step_index] = step['time_remaining']
-        self.all_steps_np[step_index][self.step_columns.index('time_remaining')] = step['time_remaining']
+        self.all_steps_np[step_index][self.col['time_remaining']] = step['time_remaining']

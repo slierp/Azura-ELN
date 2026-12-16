@@ -134,3 +134,14 @@ DATABASES = {
 # resolved name that is not a zone on this host. Every fallback is logged.
 #
 #   AZURA_DEFAULT_TIMEZONE              fallback IANA zone (default "Europe/Amsterdam")
+
+# Scheduler resource selection (Phase 6b, prompts/16 §5, defect C23). Env-only.
+# Which qualified resource the scheduler assigns when several are available for
+# the same step. "uuid_sorted" (the default) keeps today's behaviour: the
+# np.intersect1d choice is the lexicographically smallest UUID, which is
+# arbitrary for UUID4 keys. "previous_id" orders the qualified list by
+# Tool.previous_id (then name) and picks the first available resource in that
+# order - stable and explainable, but it WILL change production schedules, so
+# it is opt-in until the switch is approved.
+#
+#   AZURA_SCHEDULER_RESOURCE_ORDER      "uuid_sorted" (default) or "previous_id"

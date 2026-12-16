@@ -18,9 +18,12 @@ if ct.compiled:
 
 import multiprocessing as mp
 from runsheets.models import Step, Header
+from scheduling.exceptions import SchedulerInitializationError
 from scheduling.models import ToolItem, WaitItem, SchedulingPriorityItem
 from scheduling.serializers import SchedulingEventLogSerializer
-from scheduling.utils import WorkerProcess
+# Prompt 16 §3: the scheduling interval has one named constant (utils.py); the
+# update path's rounding must not drift from the worker's.
+from scheduling.utils import SCHEDULE_INTERVAL_MINUTES, WorkerProcess
 
 from datetime import datetime, timezone, timedelta
 
@@ -102,15 +105,17 @@ class UpdateProcess(WorkerProcess):
 
         # check for proper initialization
         if not hasattr(self, 'timezone_frontend') or not hasattr(self, 'update_now'):
-            raise Exception("Schedule update initialization error!")
+            raise SchedulerInitializationError("Schedule update initialization error!")
 
         if self.debug:
             print("[" + self.name + "] has started")       
 
         ### Get some work done ###
 
-        # calculate update date; round up to nearest 15 min interval
-        time_interval_int: int = 15 # minutes
+        # calculate update date; round up to the nearest interval
+        # (Prompt 16 §3: the single named constant from scheduling/utils.py,
+        # not a second literal that could drift from the worker's grid.)
+        time_interval_int: int = SCHEDULE_INTERVAL_MINUTES # minutes
         time_interval: timedelta = timedelta(minutes=time_interval_int)
         utcnow: datetime = datetime.now(timezone.utc) # ensure that both utcnow instances in next line are exactly equal
         utcnow = utcnow.replace(tzinfo=timezone.utc) # make intervals timezone aware
