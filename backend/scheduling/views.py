@@ -2,7 +2,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.exceptions import APIException, ParseError, NotFound, AuthenticationFailed
+import jwt
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from shared.views import check_authentication, check_authentication_staff, authentication_failed
+# Prompt 17 §4.3: the prefix mapping behind prompt 12's prefix restriction;
+# see the guard comments in GetScheduleCreationView / EditPriorityListView.
+from shared.utils import get_prefix_list
 from runsheets.models import Header, Step
 
 # Prompt 12 s2: the scheduler's read of `Header.state` is what makes the value mean
@@ -24,7 +30,35 @@ from resources.serializers import ToolSerializer
 from resources.models import Tool
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 from datetime import datetime, timezone
+import logging
 import uuid
+
+# Prompt 17 §7: the bare `except:` families of this module, narrowed. Same
+# vocabulary as `runsheets/views/_base.py` (prompt 12 §6) and
+# `resources/views.py` (prompt 10 §5), so the three apps agree on what a guard
+# can actually produce. A database outage is no longer reported as "log in
+# again" or "not found"; it propagates as a 500. The narrowing was chosen so
+# that **no status code changes for any input** - every pinned answer of
+# `tests/test_scheduling_contract.py` (the anonymous wall, the ordinary-user
+# and staff matrices, the ical-feed shapes) stays byte-for-byte; see
+# docs/schedule-jobs.md §7 for the one class of change that does happen: a
+# database error during a lookup now answers 500 instead of the route's
+# 404/401 wording, which is the point of the exercise.
+
+# `check_authentication` re-raises with a bare `raise`, so a session with no
+# cookie reaches the view as `RuntimeError('No active exception to re-raise')`
+# and an expired or undecodable token as a `jwt.PyJWTError` subclass. That is
+# the whole set; the hand-built 401 of `authentication_failed()` stays the
+# answer for all of them (shared/views.py:32-50).
+AUTH_ERRORS = (jwt.PyJWTError, RuntimeError)
+
+# An id lookup: only "this value cannot name a row" becomes the route's pinned
+# 404. `DoesNotExist` is that, and so are the `ValidationError`/`ValueError`/
+# `TypeError` Django raises when the value is not even a valid pk - the empty
+# dict a bodyless request leaves behind, or `"A"` against a UUID column.
+LOOKUP_ERRORS = (ValidationError, ValueError, TypeError)
+
+logger = logging.getLogger("azura.scheduling")
 
 # code for calendar feed
 from django_ical.views import ICalFeed
@@ -106,7 +140,7 @@ class GetScheduleCreationView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -117,15 +151,34 @@ class GetScheduleCreationView(APIView):
             settings_query = ScheduleCreationSettings.objects.get(pk=1)
             settings_serializer = ScheduleCreationSerializer(settings_query)
             settings_serializer_data = settings_serializer.data
-        except:
+        except ScheduleCreationSettings.DoesNotExist:
+            # Prompt 17 §7: was a bare `except:` - a database outage was
+            # reported as "no settings". Only the missing row is expected.
             pass
+
+        # Prompt 17 §4.3: a restricted session may not read (or prioritise) a
+        # sheet outside its prefix - placing one in the priority list would
+        # leak its title or code through this endpoint's `priority_list`, and
+        # the `headers` list below already carries code/prefix/name.
+        # `get_prefix_list` maps the `acc` claim to the letters it selects,
+        # the same mapping prompt 12's routes use through
+        # `require_prefix_allowed` (`runsheets/views/_base.py:98`); `None`
+        # means unrestricted. The category-level restriction of prompt 09 is a
+        # separate mechanism, enforced on the runsheets read paths; the prefix
+        # is the claim-based one this app can check without a category walk
+        # (docs/schedule-jobs.md §4).
+        prefix_list = get_prefix_list(payload['acc']) if payload['res'] else None
 
         # get priority list headers
         priority_list_query = SchedulingPriorityItem.objects.order_by('order')
+        if prefix_list is not None:
+            priority_list_query = priority_list_query.filter(header_id__prefix__in=prefix_list)
         priority_list_data = list(priority_list_query.values_list('header_id', flat=True))
 
         # get active headers
         headers = Header.objects.filter(state=HeaderState.ACTIVE).order_by('activation_date')
+        if prefix_list is not None:
+            headers = headers.filter(prefix__in=prefix_list)
 
         # remove headers where all steps are completed
         headers_list = list(headers.values_list('id', flat=True))
@@ -167,7 +220,7 @@ class EditPriorityListView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -177,7 +230,10 @@ class EditPriorityListView(APIView):
         try:
             for index, request_id in enumerate(request.data['selected_ids']): # convert to uuid
                 selected_ids.append(uuid.UUID(request_id))
-        except:
+        except (KeyError, TypeError, ValueError):
+            # Prompt 17 §7: was a bare `except:` - the pinned 'Invalid input!'
+            # now covers only the input shapes it can actually come from: a
+            # missing key, a non-iterable body, a malformed UUID string.
             raise ParseError('Invalid input!')
 
         if not len(selected_ids):
@@ -186,21 +242,40 @@ class EditPriorityListView(APIView):
         if not (len(set(selected_ids)) == len(selected_ids)):
             raise ParseError('Experiment sheet list contains duplicates! Only one instance allowed!') 
 
-        SchedulingPriorityItem.objects.all().delete()
+        # Prompt 17 §4.3: a restricted session may not prioritise a sheet it
+        # cannot see - the placement would then be readable back through
+        # `get-schedule-creation-settings` (title, code, prefix). Same refusal
+        # vocabulary and message as prompt 12's prefix guard
+        # (`runsheets/views/_base.py::require_prefix_allowed`).
+        prefix_list = get_prefix_list(payload['acc']) if payload['res'] else None
+        if prefix_list is not None and selected_ids:
+            visible_ids = set(Header.objects.filter(prefix__in=prefix_list).values_list('id', flat=True))
+            if any(selected_id not in visible_ids for selected_id in selected_ids):
+                raise AuthenticationFailed('Access denied because of experiment sheet prefix!')
 
-        # update any previous items in priority list or add new ones
-        for index, selected_id in enumerate(selected_ids):
+        # Prompt 17 §4/§7: delete + inserts are one logical operation. The old
+        # code deleted the whole list first and inserted row by row; a failure
+        # part-way (an invalid row, or - with migration 0002 - a unique-
+        # constraint violation) left the user with an empty list and no way to
+        # see which row failed. One transaction makes the replacement atomic;
+        # the row-by-row serializer validation stays (it is the pinned refusal
+        # shape).
+        with transaction.atomic():
+            SchedulingPriorityItem.objects.all().delete()
 
-            form = {}
-            form['header_id'] = selected_id
-            form['order'] = index
-                
-            serializer = SchedulingPriorityItemSerializer(data=form)
-            
-            if serializer.is_valid():
-                serializer.save()
-            else:
-                raise APIException(str(serializer.errors))
+            # update any previous items in priority list or add new ones
+            for index, selected_id in enumerate(selected_ids):
+
+                form = {}
+                form['header_id'] = selected_id
+                form['order'] = index
+                    
+                serializer = SchedulingPriorityItemSerializer(data=form)
+
+                if serializer.is_valid():
+                    serializer.save()
+                else:
+                    raise APIException(str(serializer.errors))
 
         return Response(status=status.HTTP_200_OK)
 
@@ -210,7 +285,7 @@ class CreateScheduleView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -238,15 +313,21 @@ class CreateScheduleView(APIView):
             if key in form_data:
                 form[key] = form_data[key]
 
+        # Prompt 17 §5: the equal-bounds convention. `business_block=True` with
+        # `start_time == end_time` would make `process_resources` disable every
+        # interval - the scheduler would produce an empty schedule with no
+        # error. The view already forces the block off for that combination;
+        # `read_schedule_settings` agrees (`business_block_enable` requires
+        # start_time != end_time). The convention is "equal bounds mean no
+        # restriction", documented in docs/schedule-jobs.md §5.
         if form['start_time'] == form['end_time']:
             form['business_block'] = False;
  
-        try:
-            instance = ScheduleCreationSettings.objects.get(pk=1)
-        except:
-            pass
-
-        if 'instance' in locals():
+        # Prompt 17 §7: the `locals()` trick around a bare `except:` is gone -
+        # only the missing settings row is expected, and a database outage now
+        # propagates instead of silently scheduling without saved settings.
+        instance = ScheduleCreationSettings.objects.filter(pk=1).first()
+        if instance is not None:
             serializer = ScheduleCreationSerializer(instance, data=form, partial=True)
         else:
             serializer = ScheduleCreationSerializer(data=form, partial=True)
@@ -283,12 +364,16 @@ class CreateScheduleView(APIView):
 
         try:
             worker.__init__(form)
-        except:
+        except Exception:
+            # Prompt 17 §7: was a bare `except:` - the pinned refusal stays,
+            # but the cause is now in the log instead of nowhere.
+            logger.exception("worker initialization failed")
             raise APIException('Schedule initialization was not successful!')
         
         try:
             worker.start()
-        except:
+        except Exception:
+            logger.exception("worker start failed")
             raise APIException('Schedule work was not successful!')
             
         return Response(status=status.HTTP_200_OK)
@@ -299,15 +384,16 @@ class StopSignalView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
         # Prompt 15 §3: the shutdown event only reaches a child this process
         # started - `self.exit` is an inherited mp.Event, so a run started in
-        # another uwsgi worker cannot be signalled from here (reported for
-        # prompts 16/17; the advisory lock is what fences the run, not this).
+        # another uwsgi worker cannot be signalled from here (prompt 17 §3:
+        # the advisory lock is what fences the run across processes, and the
+        # stop signal's consistency story is in docs/schedule-jobs.md §3).
         worker = get_worker()
         updater = get_updater()
 
@@ -315,15 +401,15 @@ class StopSignalView(APIView):
             error = False
             try:
                 worker.shutdown()
-            except:
+            except Exception:
                 error = True
-                pass
+                logger.exception("could not signal the scheduler worker to stop")
 
             try:
                 updater.shutdown()
-            except:
+            except Exception:
                 error = True
-                pass
+                logger.exception("could not signal the schedule updater to stop")
 
             if error:
                 raise APIException('Sending shutdown signal was not successful!')
@@ -336,12 +422,20 @@ class ClearScheduleView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
         if get_worker().is_alive():
+            raise APIException('Work on schedule is ongoing!')
+
+        # Prompt 17 §3: a run in progress writes its items back in one
+        # transaction at the end; clearing mid-run could delete rows the run
+        # is about to write - or be overwritten by it. The in-process guard
+        # above only sees this worker's child; the advisory lock sees the
+        # whole deployment (fail-open probe, same shape as create-schedule).
+        if scheduler_run_in_progress():
             raise APIException('Work on schedule is ongoing!')
 
         form = request.data
@@ -375,8 +469,14 @@ class ClearScheduleView(APIView):
         else:
             raise ParseError('Improper clear schedule command!')
 
-        tool_items.delete()
-        wait_items.delete()
+        # Prompt 17 §2.3: the two DELETEs are one logical operation; wrapped so
+        # a failure part-way cannot leave tools cleared and waits not. What
+        # each `clear_switch` deletes is documented in docs/schedule-jobs.md
+        # §2.3 - note that switches 0 and 2 delete user bookings too, by
+        # design (the body's `include_user_bookings` flag only gates switch 1).
+        with transaction.atomic():
+            tool_items.delete()
+            wait_items.delete()
 
         return Response(status=status.HTTP_200_OK)
 
@@ -386,7 +486,7 @@ class EditItemView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         # only allow edit if user owns item or if controller
@@ -398,12 +498,17 @@ class EditItemView(APIView):
                 item_instance = ToolItem.objects.get(id=item_id)
             elif object_type == 2:
                 item_instance = WaitItem.objects.get(id=item_id)
-        except:
+        except (KeyError, ToolItem.DoesNotExist, WaitItem.DoesNotExist) + LOOKUP_ERRORS:
+            # Prompt 17 §7: was a bare `except:` - a database outage was
+            # reported as "not found". A missing key, a malformed id and a
+            # missing row all keep the pinned 404; a database error propagates.
+            # (The tuple is concatenated rather than nested: an except clause
+            # cannot nest tuples, so `LOOKUP_ERRORS` stays the single source.)
             raise NotFound('Schedule item not found!')
 
         try:
             user_instance = User.objects.get(id=payload['id'])
-        except:
+        except User.DoesNotExist:
             raise NotFound('User not found!')
 
         if not getattr(user_instance,'is_staff'):
@@ -438,7 +543,7 @@ class DeleteItemView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         # only allow edit if user owns item or if controller
@@ -450,12 +555,13 @@ class DeleteItemView(APIView):
                 item_instance = ToolItem.objects.get(id=item_id)
             elif object_type == 2:
                 item_instance = WaitItem.objects.get(id=item_id)
-        except:
+        except (KeyError, ToolItem.DoesNotExist, WaitItem.DoesNotExist) + LOOKUP_ERRORS:
+            # Prompt 17 §7: see EditItemView - same narrowing, same pinned 404.
             raise NotFound('Schedule item not found!')
 
         try:
             user_instance = User.objects.get(id=payload['id'])
-        except:
+        except User.DoesNotExist:
             raise NotFound('User not found!')
 
         if not getattr(user_instance,'is_staff'):
@@ -472,12 +578,12 @@ class AddItemView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         try:
             user_instance = User.objects.get(id=payload['id'])
-        except:
+        except User.DoesNotExist:
             raise NotFound('User not found!')     
 
         form = {} # only allow listed keys to be added
@@ -500,7 +606,10 @@ class AddItemView(APIView):
         
         try:
             form['step_id'] = step.id
-        except:
+        except (KeyError, AttributeError):
+            # Prompt 17 §7: was a bare `except:` - a missing 'code' key in the
+            # body and a missing step both keep the pinned 404; a database
+            # error now propagates instead of answering "not found".
             raise NotFound('Experiment sheet and/or step not found!')
 
         object_type = request.data['object_type']
@@ -526,7 +635,7 @@ class GetRecurringUpdateView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -534,7 +643,9 @@ class GetRecurringUpdateView(APIView):
         try:
             instance = RecurringAutomaticUpdate.objects.get(pk=1)
             serializer = RecurringUpdateSerializer(instance)
-        except:
+        except RecurringAutomaticUpdate.DoesNotExist:
+            # Prompt 17 §7: was a bare `except:` - the pinned empty 200 stays
+            # for the missing row; a database outage now propagates.
             return Response(status=status.HTTP_200_OK)
 
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -545,17 +656,15 @@ class EditRecurringUpdateView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
-        try:
-            instance = RecurringAutomaticUpdate.objects.get(pk=1)
-        except:
-            pass
-
-        if 'instance' in locals():
+        # Prompt 17 §7: the `locals()` trick around a bare `except:` is gone -
+        # only the missing row is expected; a database outage propagates.
+        instance = RecurringAutomaticUpdate.objects.filter(pk=1).first()
+        if instance is not None:
             serializer = RecurringUpdateSerializer(instance, data=request.data, partial=True)
         else:
             serializer = RecurringUpdateSerializer(data=request.data, partial=True)
@@ -573,7 +682,7 @@ class UpdateScheduleView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
@@ -608,7 +717,11 @@ class UpdateScheduleView(APIView):
         try:
             updater.__init__(form)
             updater.start()
-        except:
+        except Exception:
+            # Prompt 17 §7: was a bare `except:` - the pinned refusal stays,
+            # the cause goes to the log. (`update_now`/`update_date`/
+            # `update_clear_all` KeyErrors above stay HTML 500, as pinned.)
+            logger.exception("could not start the schedule update")
             raise APIException('Starting work on schedule update was not successful!')
 
         return Response(status=status.HTTP_200_OK)
@@ -619,19 +732,26 @@ class GetScheduleDataView(APIView):
 
         try:
             check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         try:
             settings = ScheduleCreationSettings.objects.get(pk=1)
             setting_serializer = ScheduleCreationSerializer(settings)
-        except:
+        except ScheduleCreationSettings.DoesNotExist:
             raise APIException("No schedule created yet!")
 
-        tool_items = ToolItem.objects.order_by('step_id__header_id__code')
+        # Prompt 17 §7: the N+1 of prompt 15 (C4) - every serialised item walks
+        # `step_id.header_id` (name/prefix/code) and, for tool items, `object_id`
+        # (tool_name/area/object_type) through `AbstractItem`/`ToolItem`
+        # properties. One JOIN per queryset replaces the per-row queries; the
+        # response shape is unchanged (the contract test pins the keys).
+        tool_items = ToolItem.objects.select_related('step_id__header_id', 'object_id')\
+            .order_by('step_id__header_id__code')
         tool_item_serializer = ToolItemSerializer(tool_items, many=True)
 
-        wait_items = WaitItem.objects.order_by('step_id__header_id__code')
+        wait_items = WaitItem.objects.select_related('step_id__header_id')\
+            .order_by('step_id__header_id__code')
         wait_item_serializer = WaitItemSerializer(wait_items, many=True)
 
         time = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
@@ -659,7 +779,7 @@ class GetScheduleEventLog(APIView):
     def put(self, request):
         try:
             check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         page_number = request.data['page_number']
@@ -681,6 +801,10 @@ class GetScheduleEventLog(APIView):
         event_serializer = SchedulingEventLogSerializer(events_page, many=True)
 
         # add headers and page number information into response
+        # Prompt 17 §7: the envelope `{'data', 'num_pages'}` is the same shape
+        # runsheets uses (runsheets/views/headers.py:392), and the out-of-range
+        # answer (last page) is preserved - pinned by
+        # tests/test_scheduling_contract.py::test_get_event_log_data_with_pagination.
         response = Response({'data': event_serializer.data,'num_pages': paginator.num_pages})
         response.status = status.HTTP_200_OK
 
@@ -691,11 +815,15 @@ class ClearScheduleEventLog(APIView):
     def get(self, request):
         try:
             payload = check_authentication(request)
-        except:
+        except AUTH_ERRORS:
             return authentication_failed(request)
 
         check_authentication_staff(payload)
 
+        # Prompt 17 §7: the single DELETE is already atomic - no transaction
+        # needed, and a run writing its error row cannot interleave *inside*
+        # it; the row is either before the clear (gone) or after it (kept).
+        # The race analysis is in docs/schedule-jobs.md §7.
         events = SchedulingEventLog.objects.all()
         events.delete()
 
@@ -720,7 +848,11 @@ class EventFeed(ICalFeed):
 
         try: # lazy read - used to be a module-level query at import time (B7 / C33)
             ical_password = get_feed_password()
-        except:
+        except Globals.DoesNotExist:
+            # Prompt 17 §7: was a bare `except:` - a database outage was
+            # reported as "settings unavailable". Only the missing row is
+            # expected; a database error now propagates as a 500 (the pinned
+            # HTML-500 shape of this route is unchanged either way).
             raise NotFound('Calendar feed settings unavailable!')
 
         if not ical_password:

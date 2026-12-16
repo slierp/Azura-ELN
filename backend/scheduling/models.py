@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 from runsheets.models import Header, Step
 from resources.models import Tool
 
@@ -13,7 +14,16 @@ class ScheduleCreationSettings(models.Model):
     schedule_duration = models.PositiveSmallIntegerField(default=1)
     last_update = models.DateTimeField(auto_now=True)
     schedule_start_now = models.BooleanField(default=True)
-    schedule_start = models.DateTimeField(auto_now_add=True)
+    # Prompt 17 §5: `auto_now_add` sat here, which made the field un-writable on
+    # the create path - Django's `pre_save` overwrites it with `now()` on every
+    # insert, whatever the caller supplied. The worker's `schedule_start_now=False`
+    # branch reads `instance.schedule_start` (`read_schedule_settings`,
+    # utils.py:218/258), so a user who unchecked "start now" and chose a start
+    # date never got it stored: the feature silently scheduled from the creation
+    # timestamp instead. `default=timezone.now` keeps the create-without-value
+    # behaviour identical (now) and lets a supplied value survive; the update
+    # path always honoured the value, because `auto_now_add` only touches inserts.
+    schedule_start = models.DateTimeField(default=timezone.now)
     strict_prioritization = models.BooleanField(default=False)
     business_block = models.BooleanField(default=True) # lock all resources outside business hours
     replace_existing = models.BooleanField(default=True) # enable to replace any existing schedule item; disable to add only new ones
@@ -27,6 +37,14 @@ class RecurringAutomaticUpdate(models.Model):
     clear_old = models.PositiveSmallIntegerField(default=1)
     enable = models.BooleanField(default=False)
     last_update = models.DateTimeField(auto_now=True) # for tracking last recurring automatic update
+    # Prompt 17 §6: the comment above is not quite true - `last_update` is
+    # `auto_now`, so a manual save of the row (an admin editing these settings)
+    # bumps it too, and the column cannot tell "ran" from "edited". `last_run`
+    # is stamped only by the mule (`scheduling/mule.py`) when it actually starts
+    # an update. The missed-update check reads `last_run or last_update`, so a
+    # row that has never run keeps today's semantics until the first run stamps
+    # it. `last_update` stays as it is: the edit stamp the column always was.
+    last_run = models.DateTimeField(null=True, blank=True)
 
 class SchedulingEventLog(models.Model):
     last_event = models.DateTimeField(auto_now=True)
@@ -47,8 +65,24 @@ class SchedulingEventLog(models.Model):
     message = models.TextField(blank=True,max_length=1024)
 
 class SchedulingPriorityItem(models.Model):
-    header_id = models.ForeignKey(Header,on_delete=models.CASCADE) # multiple objects linked to unique header
+    header_id = models.ForeignKey(Header,on_delete=models.CASCADE) # one row per sheet; the FK cascade removing a row with its sheet is intended (prompt 17 §4.2)
     order = models.PositiveSmallIntegerField(default=0) # 0 is highest priority
+
+    class Meta:
+        # Prompt 17 §4: the list is consumed as a sequence -
+        # `get-schedule-creation-settings` orders by `order`, and the worker
+        # schedules `selected_ids` in exactly that order (`read_schedule_settings`
+        # keeps the list as given; prompt 16 verified the stored order is the
+        # applied order, §4.4). Duplicates broke that: two rows for one sheet
+        # scheduled it twice in one run, and two rows sharing an `order` left
+        # the sequence ambiguous (Postgres returns equal-order rows in plan
+        # order, which is not deterministic across runs). The endpoint already
+        # refuses duplicates inside one body; these constraints make the table
+        # agree with the consumption. Migration 0002 deduplicates first.
+        constraints = [
+            models.UniqueConstraint(fields=['header_id'], name='scheduling_priority_unique_header'),
+            models.UniqueConstraint(fields=['order'], name='scheduling_priority_unique_order'),
+        ]
 
 class AbstractItem(models.Model):
     step_id = models.ForeignKey(Step,on_delete=models.CASCADE)
@@ -83,17 +117,22 @@ class AbstractItem(models.Model):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)  # Call the "real" save method
 
+        # Prompt 17 §7: the settings bump is best-effort bookkeeping - a missing
+        # settings row is not an error here (the worker raises its own
+        # SchedulerInitializationError for that) - but a database failure is no
+        # longer silently swallowed, the way the bare `except:` did.
         try:
             ScheduleCreationSettings.objects.get(pk=1).save(update_fields = ['last_update'])
-        except:
+        except ScheduleCreationSettings.DoesNotExist:
             pass
 
     def delete(self, *args, **kwargs):
         super().delete(*args, **kwargs)  # Call the "real" delete method
 
+        # Prompt 17 §7: see `save` above.
         try:
             ScheduleCreationSettings.objects.get(pk=1).save(update_fields = ['last_update'])
-        except:
+        except ScheduleCreationSettings.DoesNotExist:
             pass
 
 class ToolItem(AbstractItem):

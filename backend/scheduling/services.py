@@ -5,6 +5,12 @@
 # into run(), where it is a no-op under fork (Linux default, and what uwsgi uses).
 import django.db
 from django.apps import apps
+from django.db import transaction
+
+# Prompt 17 §7: the debug/error prints of this module went to `print()`; they
+# go to the same logger the worker and the lock use ("azura.scheduling"), so a
+# deployment collecting logs sees one stream for the whole scheduler.
+import logging
 
 #from typeguard import typechecked
 
@@ -21,9 +27,16 @@ from runsheets.models import Step, Header
 from scheduling.exceptions import SchedulerInitializationError
 from scheduling.models import ToolItem, WaitItem, SchedulingPriorityItem
 from scheduling.serializers import SchedulingEventLogSerializer
+# Prompt 17 §3: the update path holds the scheduler lock for its whole run -
+# the same lock `run_scheduling` takes for a create run, so the two cannot
+# interleave anywhere in the deployment (the lock module imports only
+# django/psycopg, so there is no cycle).
+from scheduling.locks import (release_scheduler_lock, try_acquire_scheduler_lock)
 # Prompt 16 §3: the scheduling interval has one named constant (utils.py); the
 # update path's rounding must not drift from the worker's.
 from scheduling.utils import SCHEDULE_INTERVAL_MINUTES, WorkerProcess
+
+logger = logging.getLogger("azura.scheduling")
 
 from datetime import datetime, timezone, timedelta
 
@@ -40,7 +53,11 @@ import uuid
 class UpdateProcess(WorkerProcess):
 
     # try to save some memory
-    __slots__ = ("exit", "name", "debug", "update_now", "update_date", "clear_all", "clear_old", "enable_timer")
+    # Prompt 17: `include_ongoing` is read from the update form (§6) and
+    # `_scheduler_lock` is the advisory-lock connection `run()` holds for the
+    # whole update (§3); `run_scheduling` reuses it instead of re-acquiring.
+    __slots__ = ("exit", "name", "debug", "update_now", "update_date", "clear_all",
+                 "clear_old", "enable_timer", "include_ongoing", "_scheduler_lock")
     
     def __init__(self, args=()):
         mp.Process.__init__(self)
@@ -57,7 +74,7 @@ class UpdateProcess(WorkerProcess):
         self.enable_timer: bool = False # enable to time only selected code sections
 
         if self.debug:
-            print("[" + self.name + "] initialization started") 
+            logger.debug("[%s] initialization started", self.name)
 
         #typechecked(self.obtain_timezone())
         self.obtain_timezone()
@@ -74,29 +91,57 @@ class UpdateProcess(WorkerProcess):
 
         self.clear_all: bool = args['clear_all']
         self.clear_old: bool = args['clear_old']
+        # Prompt 17 §6: `include_ongoing` was collected by both callers (the
+        # mule's form and `update-schedule`) and then ignored - the TODO in
+        # `run_update` below. It is read here now and decides whether a sheet
+        # whose last step has already started but not stopped may be rescheduled.
+        # `.get` keeps the flag optional: a form that predates the field (or a
+        # hand-built one in a test) still works, and the model default is False.
+        self.include_ongoing: bool = args.get('include_ongoing', False)
 
     def run(self) -> None: # special function called after start()
 
         if not apps.ready: # spawn/forkserver re-import this module cold; no-op under fork
             django.setup()
 
-        if self.debug: # send error messages to console
-            self.run_update()
+        # Prompt 17 §3: hold the scheduler lock for the whole update - not just
+        # the write-back inside `run_scheduling()`. The update path deletes old
+        # items (`clear_old`/`clear_all`), recomputes every selected sheet and
+        # writes the new schedule back; a create-schedule starting in the middle
+        # of that would interleave with the deletes and the write-back.
+        # `run_scheduling` reuses this lock (utils.py §3); a second run anywhere
+        # in the deployment fails fast, logs why, and returns - the same shape
+        # as the worker's lock-skipped run.
+        lock_connection = try_acquire_scheduler_lock()
+
+        if lock_connection is None:
+            self.log_run_skipped_by_lock()
             return
 
-        try: # semd error messages to SchedulingEventLogSerializer
-            self.run_update()           
-        except Exception as error_message:
+        self._scheduler_lock = lock_connection
 
-            event_form = {}
-            event_form['message'] = 'Error: ' + str(error_message)
-            event_form['schedule_start'] = '1990-01-01T00:00' # need to provide it for some reason
-            event_serializer = SchedulingEventLogSerializer(data=event_form, partial=True)
+        try:
+            if self.debug: # send error messages to console
+                self.run_update()
+                return
 
-            if event_serializer.is_valid():
-                event_serializer.save()
-            else:
-                print(str(event_serializer.errors))
+            try: # semd error messages to SchedulingEventLogSerializer
+                self.run_update()           
+            except Exception as error_message:
+
+                event_form = {}
+                event_form['message'] = 'Error: ' + str(error_message)
+                event_form['schedule_start'] = '1990-01-01T00:00' # need to provide it for some reason
+                event_serializer = SchedulingEventLogSerializer(data=event_form, partial=True)
+
+                if event_serializer.is_valid():
+                    event_serializer.save()
+                else:
+                    logger.error("event log serializer rejected the error report: %s",
+                                 event_serializer.errors)
+        finally:
+            self._scheduler_lock = None
+            release_scheduler_lock(lock_connection)
 
     #@typechecked
     def run_update(self) -> None:
@@ -108,7 +153,7 @@ class UpdateProcess(WorkerProcess):
             raise SchedulerInitializationError("Schedule update initialization error!")
 
         if self.debug:
-            print("[" + self.name + "] has started")       
+            logger.debug("[%s] has started", self.name)
 
         ### Get some work done ###
 
@@ -190,29 +235,64 @@ class UpdateProcess(WorkerProcess):
             finished = should_not_be_finished_steps['operator_stop'] != ''
             to_be_deleted.extend(should_not_be_finished_steps[finished].header_id.unique())
 
-        # TODO: If include_ongoing is True, deal with those items
+        # Prompt 17 §6: the `include_ongoing` guard - the most damaging failure
+        # mode in this file. A step a technician has already started
+        # (operator_start set, operator_stop empty) is *ongoing*, and the old
+        # code cancelled it without being asked: the flag was collected by both
+        # callers (the mule's form and `update-schedule`) and then ignored -
+        # the TODO that sat below. With the flag False (the model default) a
+        # sheet with **any** ongoing step is left alone entirely: the guard is
+        # sheet-level on purpose, because dropping just the ongoing step's row
+        # would still reschedule the sheet and destroy the technician's work
+        # in progress. With True the old behaviour stands, by explicit admin
+        # choice. Null-safe in the shape of utils.py's prompt 16 §6.2 fix:
+        # `operator_start`/`operator_stop` are NOT NULL CharFields today ('' is
+        # the marker), and `.notna()` keeps the test correct if the dtype
+        # ever widens.
+        if not self.include_ongoing:
+            started = all_steps['operator_start'].notna() & (all_steps['operator_start'] != '')
+            stopped = all_steps['operator_stop'].notna() & (all_steps['operator_stop'] != '')
+            ongoing_headers = set(all_steps[started & ~stopped]['header_id'].unique())
+            to_be_deleted = [header for header in to_be_deleted if header not in ongoing_headers]
 
         if not len(to_be_deleted):
             return
 
         to_be_rescheduled = to_be_deleted
 
-        if self.clear_all: # clear all non-user items and reschedule all scheduled runsheets
-            tool_items = ToolItem.objects.filter(user_booking=False).all()
-            tool_items.delete()
-            wait_items = WaitItem.objects.filter(user_booking=False).all()
-            wait_items.delete()
-            
-            to_be_rescheduled = []
-            to_be_rescheduled.extend(scheduled_ids)
+        # Prompt 17 §6: `clear_all` and `clear_old` together. Precedence, as
+        # before: `clear_all` first (every non-user item gone, every scheduled
+        # sheet rescheduled), then `clear_old`. The guard: `clear_all`'s
+        # contract is "non-user items"; once it has run, `clear_old` must not
+        # be the back door that deletes user bookings too - the combination
+        # then wiped every manual booking older than the cutoff while
+        # rescheduling only scheduled sheets. With `clear_all` False the old
+        # behaviour stands (`clear_old` is documented to clear user bookings
+        # as well). The two deletes are one logical operation, so they share a
+        # transaction: a failure part-way cannot leave tools cleared and waits
+        # not (prompt 17 §2).
+        with transaction.atomic():
 
-        if self.clear_old: # clear old items; even if they are user bookings
-            age = timedelta(days=self.clear_old)
-            cutoff = utcnow - age
-            tool_items = ToolItem.objects.filter(start__lte=cutoff)
-            tool_items.delete()
-            wait_items = WaitItem.objects.filter(start__lte=cutoff)
-            wait_items.delete()
+            if self.clear_all: # clear all non-user items and reschedule all scheduled runsheets
+                tool_items = ToolItem.objects.filter(user_booking=False).all()
+                tool_items.delete()
+                wait_items = WaitItem.objects.filter(user_booking=False).all()
+                wait_items.delete()
+                
+                to_be_rescheduled = []
+                to_be_rescheduled.extend(scheduled_ids)
+
+            if self.clear_old: # clear old items; even if they are user bookings
+                age = timedelta(days=self.clear_old)
+                cutoff = utcnow - age
+                if self.clear_all:
+                    tool_items = ToolItem.objects.filter(start__lte=cutoff).filter(user_booking=False)
+                    wait_items = WaitItem.objects.filter(start__lte=cutoff).filter(user_booking=False)
+                else:
+                    tool_items = ToolItem.objects.filter(start__lte=cutoff)
+                    wait_items = WaitItem.objects.filter(start__lte=cutoff)
+                tool_items.delete()
+                wait_items.delete()
 
         if not len(to_be_rescheduled):
             return
@@ -253,4 +333,4 @@ class UpdateProcess(WorkerProcess):
         ### Work is finished ###
 
         if self.debug:
-            print("[" + self.name + "] run_update finished")
+            logger.debug("[%s] run_update finished", self.name)

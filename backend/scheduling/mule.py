@@ -5,11 +5,27 @@ import random
 import signal
 import sys
 
+# Prompt 17 §7: this module swallowed its errors with bare `except:` and
+# printed nothing. The mule has no HTTP surface to answer with, so every
+# failure it survives now goes to the scheduler's logger ("azura.scheduling") -
+# the same stream utils.py, services.py and locks.py use.
+import logging
+
+# Prompt 17 §6: `apscheduler.exceptions` does not exist in the pinned
+# apscheduler==3.11.3 (`requirements.txt`) - that module is APScheduler 4.x.
+# With the old import line this module could not be imported at all, so the uwsgi
+# mule died at startup and the recurring update never fired (the silent failure
+# docs/schedule-jobs.md §1.2 Q2 warns about, caused by code rather than by a
+# misconfigured host). `JobLookupError` lives in `apscheduler.jobstores.base`
+# in every 3.x release; `apscheduler.schedulers.base` re-exports it.
+from apscheduler.jobstores.base import JobLookupError
 from scheduling.models import RecurringAutomaticUpdate, SchedulingEventLog
 from scheduling.services import UpdateProcess
 from apscheduler.schedulers.background import BackgroundScheduler
 import time
 from datetime import datetime, timezone, timedelta
+
+logger = logging.getLogger("azura.scheduling")
 
 updater = UpdateProcess() # shared single worker for updating the schedule
 check_missed_update = True
@@ -23,8 +39,11 @@ def perform_update():
     try:
         django.db.connections.close_all() # child processes need to start new connections
         recur_instance = RecurringAutomaticUpdate.objects.get(pk=1)
-    except:
+    except RecurringAutomaticUpdate.DoesNotExist:
         return
+    # Prompt 17 §7: was a bare `except:` - a database outage was silently
+    # ignored here too; it now propagates to run()'s per-cycle guard, which
+    # logs it and keeps the loop alive.
 
     form = {}    
     form['update_now'] = True
@@ -36,8 +55,15 @@ def perform_update():
         recur_instance.save() # update last_update field
         updater.__init__(form)
         updater.start()
-    except:
-        pass  
+    except Exception:
+        logger.exception("mule could not start the recurring update")
+        return
+
+    # Prompt 17 §6: `last_run` is stamped only once the child is actually
+    # running - it is the "ran" record the missed-update check reads, and a
+    # failed start must not look like a run. (`recur_instance.save()` above
+    # bumps the `auto_now` edit stamp; this is the separate one.)
+    RecurringAutomaticUpdate.objects.filter(pk=1).update(last_run=datetime.now(timezone.utc))
 
 # run update after unexpected delay but pretend the update time was as it was supposed to be
 def perform_delayed_update(update_date):
@@ -48,7 +74,7 @@ def perform_delayed_update(update_date):
     try:
         django.db.connections.close_all() # child processes need to start new connections
         recur_instance = RecurringAutomaticUpdate.objects.get(pk=1)
-    except:
+    except RecurringAutomaticUpdate.DoesNotExist:
         return
 
     form = {}    
@@ -62,8 +88,12 @@ def perform_delayed_update(update_date):
         recur_instance.save() # update last_update field
         updater.__init__(form)
         updater.start()
-    except:
-        pass
+    except Exception:
+        logger.exception("mule could not start the delayed recurring update")
+        return
+
+    # Prompt 17 §6: see perform_update - stamp only after a successful start.
+    RecurringAutomaticUpdate.objects.filter(pk=1).update(last_run=datetime.now(timezone.utc))
 
 def check_updates():
 
@@ -74,20 +104,45 @@ def check_updates():
         # cull scheduling logbook to within time limit
         time_limit = datetime.now(timezone.utc) - timedelta(days=14)
         SchedulingEventLog.objects.filter(last_event__lt=time_limit).delete()         
-    except:
+    except RecurringAutomaticUpdate.DoesNotExist:
         return
 
     try: # remove any previous job
         background_scheduler.remove_job('perform_update')
-    except:
+    except JobLookupError:
         pass
 
     if not recur_instance.enable:
         return
 
+    # Prompt 17 §6: week_days=0 is the model default - an admin who enables
+    # the recurring update without setting days must get a logged no-op, not
+    # an unexpected full clear. The old code built day_of_week='' and
+    # apscheduler's CronTrigger raised ValueError; that propagated out of
+    # check_updates() and killed run()'s only loop (uwsgi respawned the mule -
+    # an unbounded restart loop with no record). Values above 127 carry bits
+    # past Sunday: the day_names index below raises IndexError on them
+    # (week_days=128 measured). Both shapes now return before any job is
+    # scheduled; the job removed above stays removed, so a bad mask schedules
+    # nothing until an admin fixes it - no unexpected clear either way.
+    if recur_instance.week_days == 0:
+        logger.warning("recurring update enabled with week_days=0; no days selected - skipping")
+        return
+
+    if recur_instance.week_days > 127:
+        logger.error("recurring update week_days=%r is out of range (0-127) - skipping",
+                     recur_instance.week_days)
+        return
+
     # convert binary number representing week days to list of booleans
     binary_list = bin(recur_instance.week_days)
     reverse_list = binary_list[-1:1:-1]
+    # Prompt 17 §6: pad to the full seven-day cycle. The missed-update check
+    # below indexes `reverse_list[update_today.weekday()]`, and a mask shorter
+    # than seven characters (the default week_days=31 gives five) raised
+    # IndexError on any Saturday or Sunday check - the feature died silently
+    # on weekends.
+    reverse_list = reverse_list.ljust(7, '0')
 
     week_days = ''
     day_names = ['mon','tue','wed','thu','fri','sat','sun'] # apscheduler has sunday = 0 so switch to names
@@ -128,7 +183,11 @@ def check_updates():
     if not reverse_list[update_today.weekday()]: # if no update planned today then leave
         return
 
-    time_diff = recur_instance.last_update - update_today
+    # Prompt 17 §6: read the "ran" stamp, falling back to the edit stamp for a
+    # row that has never run (rows written before `last_run` existed keep
+    # today's semantics until the first run stamps it).
+    last_ran = recur_instance.last_run or recur_instance.last_update
+    time_diff = last_ran - update_today
 
     # do update if last update delay is longer than 10 minutes
     if time_diff.total_seconds() < -600:
@@ -138,7 +197,15 @@ def check_updates():
 def run():
 
     while True:    
-        check_updates()
+        # Prompt 17 §6/§7: `check_updates()` used to be called bare. Anything
+        # unexpected - a database outage, the old week_days=0 CronTrigger
+        # ValueError - propagated out of run() and uwsgi respawned the mule:
+        # an unbounded restart loop with no record. Each cycle is now fenced;
+        # an unexpected failure is logged and the loop keeps going.
+        try:
+            check_updates()
+        except Exception:
+            logger.exception("mule check_updates failed; continuing")
 
         time.sleep(10800) # check settings every three hours
 

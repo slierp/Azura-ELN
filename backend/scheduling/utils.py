@@ -160,7 +160,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         self.enable_timer: bool = False # enable to time only selected code sections
 
         if self.debug:
-            print("[" + self.name + "] initialization started") 
+            logger.debug("[%s] initialization started", self.name)
 
         #typechecked(self.obtain_timezone())
         self.obtain_timezone()
@@ -172,7 +172,10 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         # retrieve frontend timezone
         try:
             global_settings = Globals.objects.get(pk=1)
-        except:
+        except Globals.DoesNotExist:
+            # Prompt 17 §7: was a bare `except:`, which also swallowed database
+            # errors into the silent default timezone. A missing Globals row is
+            # the only expected failure; a database outage now propagates.
             self.timezone_frontend = 'Europe/Amsterdam'
             return
 
@@ -196,7 +199,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         #    print(utcnow)
 
         if self.debug:
-            print("[" + self.name + "] frontend timezone information was read")
+            logger.debug("[%s] frontend timezone information was read", self.name)
 
     def read_schedule_settings(self, args: dict) -> None:
 
@@ -283,9 +286,29 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         # disallow more than x runsheets for scheduling
         del self.selected_ids[50:]
 
+        # Prompt 17 §6: bits past Sunday cannot be mapped to a weekday - the
+        # `bin()` reversal below would index `week_day_flags` out of range
+        # (week_days=128 measured: IndexError, which killed the run with a bare
+        # traceback). The create-schedule serializer now refuses such values
+        # (§5); this guard is for rows written before it existed or through the
+        # shell. week_days=0 stays legal here: the flags come out all-False and
+        # every interval is disabled - the documented "no days" shape that
+        # tests/test_scheduling_worker.py::test_weekday_bit_order_matches_convert_weekdays
+        # pins.
+        if self.week_days > 127:
+            raise SchedulerInitializationError(
+                f"week_days={self.week_days} is out of range (0-127); "
+                "bits past Sunday cannot be mapped to a weekday")
+
         # convert binary number representing week days to list of booleans
         binary_list = bin(self.week_days)
         reverse_list = binary_list[-1:1:-1] # 0b part cut out as well
+        # Prompt 17 §6: pad to the full seven-day cycle. A mask shorter than
+        # seven characters (the default week_days=31 gives five) left the flag
+        # list correct only because the loop stopped early; the mule's
+        # `weekday()` indexing over the same string needs the padding too
+        # (docs/schedule-jobs.md §6).
+        reverse_list = reverse_list.ljust(7, '0')
 
         self.week_day_flags: list[bool] = [False]*7
         for i,x in enumerate(reverse_list):
@@ -293,12 +316,12 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
                 self.week_day_flags[i] = True
 
         if self.debug:
-            print("[" + self.name + "] schedule settings were read")
+            logger.debug("[%s] schedule settings were read", self.name)
 
     def shutdown(self) -> None:
 
         if self.debug:
-            print("[" + self.name + "] shutdown initiated")
+            logger.debug("[%s] shutdown initiated", self.name)
         
         try:
             event_form = {}
@@ -308,8 +331,11 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
 
             if event_serializer.is_valid():
                 event_serializer.save()
-        except:
-            pass
+        except Exception:
+            # Prompt 17 §7: was a bare `except: pass` - a database outage while
+            # logging the stop signal was invisible. The stop itself (below) is
+            # what matters; the log line is best-effort and now says so.
+            logger.exception("could not log the scheduler stop signal")
 
         self.exit.set()
 
@@ -334,7 +360,8 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             if event_serializer.is_valid():
                 event_serializer.save()
             else:
-                print(str(event_serializer.errors))
+                logger.error("event log serializer rejected the error report: %s",
+                             event_serializer.errors)
 
     def run_scheduling(self) -> None:
         """Single-scheduler entry point (prompt 15 §3; defects C16, C17).
@@ -347,6 +374,15 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         the duration of the run; a second run anywhere in the deployment
         fails fast, writes a `SchedulingEventLog` row saying why, and returns.
         """
+        # Prompt 17 §3: the update path (services.UpdateProcess.run) holds the
+        # lock for its whole run - old-item clearing, recomputation and the
+        # write-back must not interleave with anything else. By the time
+        # run_update() gets here the lock is already held by this process, so
+        # reuse it instead of trying to take it a second time.
+        if getattr(self, "_scheduler_lock", None) is not None:
+            self._run_scheduling()
+            return
+
         lock_connection = try_acquire_scheduler_lock()
 
         if lock_connection is None:
@@ -381,7 +417,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         django.db.connections.close_all() # child processes need to start new connections
 
         if self.debug:
-            print("[" + self.name + "] has started")
+            logger.debug("[%s] has started", self.name)
 #            pr = cProfile.Profile()
 #            pr.enable()
 
@@ -460,7 +496,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             if interval_index >= len(self.intervals):
 
                 if self.debug:
-                    print("[" + self.name + "] finished one interval loop")
+                    logger.debug("[%s] finished one interval loop", self.name)
 
                 new_sheet_loaded = self.process_strict_prioritization()
 
@@ -471,7 +507,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
                 break
 
         if self.debug:
-            print("[" + self.name + "] finished scheduling; starting itemizing")
+            logger.debug("[%s] finished scheduling; starting itemizing", self.name)
 
         if self.strict_prioritization:
             self.all_steps = self._all_steps.copy()
@@ -599,12 +635,12 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         if self.debug:
 #            pr.disable()
 #            pr.print_stats(sort='cumtime')
-            print("[" + self.name + "] is finished")
+            logger.debug("[%s] is finished", self.name)
 
 #        profiler.print_stats()
 
         if self.enable_timer:
-            print(self.time_elapsed)
+            logger.debug("elapsed: %s", self.time_elapsed)
 
         event_form = {}
         # convert back to utc for event logger
