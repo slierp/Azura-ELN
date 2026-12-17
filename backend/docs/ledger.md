@@ -30,32 +30,31 @@ Rows are split into two kinds of evidence, and the ledger says which is which:
   file exists, but I did not re-run that specific test. The row is still `fixed` only if the
   test is named; otherwise it is downgraded.
 
-Where a carried claim could not be confirmed, it is **downgraded and says so**. Eight rows were
-downgraded to `open` because no named test exists: **C2** (partial), **C11, C15, C30, C34, Q5**,
-plus **S14** and **S16**, which were never closed. Three rows are `not-a-defect` — **B2**,
-**C22** and **Q8** — and each one's original analysis is shown to be wrong rather than merely
-unconfirmed. **Q8's refutation uncovered a new latent bug**, recorded as §5.9.
+Where a carried claim could not be confirmed, it is **downgraded and says so**. Seven rows were
+downgraded to `open` because no named test exists: **C2** (partial), **C11, C15, C30, C34, Q5**
+and **S14**. Three rows are `not-a-defect` — **B2**, **C22** and **Q8** — and each one's
+original analysis is shown to be wrong rather than merely unconfirmed. **Q8's refutation
+uncovered a new latent bug**, recorded as §5.9.
 
 ## Summary
 
 | | `fixed` | `deferred-contract` | `deferred-approved` | `not-a-defect` | `open` | total |
 |---|---|---|---|---|---|---|
 | **B** blocks | 9 | 0 | 0 | 1 | 0 | 10 |
-| **S** security | 9 | 3 | 2 | 0 | **2** | 16 |
+| **S** security | 10 | 3 | 2 | 0 | **1** | 16 |
 | **C** correctness | 26 | 2 | 0 | 1 | **5** | 34 |
 | **Q** quality | 5 | 0 | 1 | 1 | **1** | 8 |
-| **Total** | **49** | **5** | **3** | **3** | **8** | **68** |
+| **Total** | **50** | **5** | **3** | **3** | **7** | **68** |
 
 *The counts above were produced by parsing the four tables below programmatically rather than
 by eye — all 68 ids are present and none is double-counted. `C9` and `C31` count as `fixed`
 because the read side is fixed and pinned; the deferred half of each is recorded in §5.5 and
 §5.8.*
 
-**The eight `open` rows are the ones that matter for a deploy decision:**
+**The seven `open` rows are the ones that matter for a deploy decision:**
 
 | Row | What is open |
 |---|---|
-| **S16** | `prompts/developmentdb_backup.sql` is tracked in git; 49 commits ahead of `origin`; the next push publishes a real superuser hash. Resolve before any push (§5.4). |
 | **S14** | JWT HS256 has **no revocation** — a stolen access token survives logout and a password change. |
 | **C2** | The `IndexError` half is fixed and tested; the **duplicate-prefix race and sequence-exhaustion** halves have no test. |
 | **C11** | `utils_mixin.py` still assigns `resource_load_np` via an uninitialised `if/else`; a third resource type would silently reuse the wrong arrays. |
@@ -67,7 +66,9 @@ because the read side is fixed and pinned; the deferred half of each is recorded
 **Q8 is `not-a-defect`, but it uncovered a new latent bug** — CWD-relative template opens
 swallowed by a bare `except:` — recorded as §5.9 with a recommendation.
 
-§5.4 (S16) is the one I would resolve before anything is pushed anywhere.
+**S16 was the one blocker, and it is now closed** — the tracked `pg_dump` has been purged from
+history and gitignored (commit `0d9c5e6`). The remaining `open` rows are quality and
+performance risks, not leaks. **S14 is the one I would still resolve before a public deploy.**
 
 ---
 
@@ -107,7 +108,7 @@ swallowed by a bare `except:` — recorded as §5.9 with a recommendation.
 | S13 | `deferred-contract` | iCal feed credential | **Mostly fixed (prompt 18 §1).** Comparison is `constant_time_compare`; the credential is read through a 30 s read-through cache invalidated on every `Globals` write; the import-time query is gone; and the verdict on empty is **denies (fail-closed), never "allow all"** — pinned, with a server-side warning from `get-schedule-creation-settings`. **Still open:** the credential arrives as a **query parameter**, so it lands in access logs, browser history and `Referer`. That is the frozen contract; changing how the feed authenticates needs a decision (§5.1). |
 | S14 | **`open`** | JWT HS256, no revocation | **measured open.** No blocklist, no revocation table, no `token_version` claim anywhere in `shared/`. Logout clears cookies only, so **a stolen access token survives logout and a password change**. `AutoLoginView` decodes with `verify_exp=False` and re-checks manually. This is the largest unmitigated security row. |
 | S15 | `fixed` | `files/profile_pictures/<str:path>` | **measured.** The route is still mounted at `shared/urls.py:69` (replacing it is a contract change), but `GetProfilePictureView` (`shared/tools.py:535`) now contains the supplied name inside `MEDIA_ROOT/profile_pictures` on `realpath` terms. Previously `..`, `.`, `%2e%2e`, a NUL byte or any unresolvable name reached `open()` and answered **500 HTML**, and a symlink inside the base served the internal user backup in full (measured at the time). Guard: `tests/test_shared_files.py`. |
-| | S16 | **`open`** | `prompts/developmentdb_backup.sql` | **measured open — and the most urgent row in this ledger.** A real `pg_dump` is **tracked in git** (85,950 bytes) and contains a real `shared_user` superuser password hash. The branch is **49 commits ahead of `origin/master`**, so the *next push publishes it*. This is not a design risk like the others — it is an accident waiting for a `git push`. Either drop the file from history, or keep it as Phase 2 evidence with the credential row redacted. **Decision needed: §5.4.** |
+| | S16 | `fixed` | `prompts/developmentdb_backup.sql` | **measured fixed this session.** The dump was tracked from `a0746db` and contained the single `shared_user` row `root` (`is_superuser=t`) with a real `pbkdf2` hash. It had **never been pushed** — `git merge-base --is-ancestor a0746db origin/master` exited 1 — so nothing had leaked. Untracking alone would not have been enough (the blob stays in `a0746db`), so history was rewritten: `git bundle` backup of the old history, `git filter-repo --path … --invert-paths` over 191 commits, then `reflog expire` + `gc --prune=now --aggressive`. **Verified:** no commit references the path, and a scan of *every* blob in the object database for `pbkdf2:` returns **zero hits**. `origin/master` is still an ancestor of HEAD, so the unpushed commits remain a fast-forward. The file is kept on disk and gitignored, because 13 source/doc files cite it as the measured evidence base. Commit `0d9c5e6`. **Residual: rotate the `root` password** — removal from git does not un-leak a hash that sat in plaintext since 2025-05-25. |
 ---
 
 ## 3. C — correctness
@@ -178,7 +179,7 @@ them changes frozen behaviour or carries a destructive risk.
 | 5.1 | S6, S13 | The iCal feed authenticates with a single global secret arriving as a **query parameter**, and exposes every prefix to anyone holding it. Per-consumer tokens with a prefix mask are proposed in `docs/schedule-items.md` §6. | **Defer, but schedule it.** The query-parameter arrival is a log/history/`Referer` leak and the exposure is total. The fix needs a schema change plus frontend coordination, so it cannot be an on-call improvisation. Interim: treat the feed secret as a credential that must be rotated on any suspected leak, and leave `Globals.ical_password` unset until the fix lands. |
 | 5.2 | S7, Q2 | Narrow the **45** bare `except:` in `shared/`? Each carries `# noqa: E722` and a pointer to `docs/api/shared.md` §8.2. | **Defer wholesale, but narrow `shared/serializers.py` first.** Narrowing is a behaviour change across ~45 handlers in the auth-critical app and the refusal is documented, not accidental. However §5.9 shows at least one is currently hiding a real failure, and the serializer pair is only 2 handlers with the highest value-per-risk. |
 | 5.3 | S11 | Rotate `AZURA_BACKUP_ENCRYPTION_KEY`? | **Do not regenerate — ever.** Rotate only through `AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS` per `docs/backup-rotation.md` §2. A regenerated key makes every existing archive permanently unreadable. If the current value is suspected compromised, that procedure needs a maintenance window. |
-| 5.4 | S16 | `prompts/developmentdb_backup.sql` is tracked and the branch is **49 commits ahead** of `origin`. The next push publishes a real superuser hash. | **Resolve before any push — highest urgency in this ledger.** Either drop the file from history, or keep it as Phase 2 evidence with the `shared_user` row redacted. Everything else here is a known risk; this one is an accident waiting for a `git push`. |
+| 5.4 | S16 | ~~`prompts/developmentdb_backup.sql` is tracked and the branch is 49 commits ahead of `origin`.~~ | **RESOLVED this session — no decision needed.** History was rewritten with `git filter-repo`, the blob is gone from every object in the database (verified by scanning all blobs for `pbkdf2:`: zero hits), and the file is gitignored but kept on disk so the 13 evidence citations still resolve. Commit `0d9c5e6`. **Only residual action: rotate the `root` password**, since the hash sat in plaintext since 2025-05-25 and git removal does not un-leak it. |
 | 5.5 | C9 | Add the write-side `MinValueValidator(1)` on `batch_size` plus the repair migration? | **Yes — cheap and safe.** The read side is already guarded, so this is defence in depth. It needs a migration, and migrations are now tracked source, so it is an ordinary reviewed change. |
 | 5.6 | C21 | Normalise `Step.notes` / `Step.stop_groups` from JSON-strings to true JSON? | **No.** It changes the wire response — the client decodes twice today. The current behaviour is correct and tested. Record the decision so nobody "fixes" it later. |
 | 5.7 | C23 | Enable `SCHEDULER_RESOURCE_ORDER = "previous_id"`? | **Decide on merit, not by drift.** The default reproduces today's behaviour exactly, so flipping it changes *which tool a lab gets* — a behavioural change to scheduling output. If deterministic sheet order is what the lab expects, enable it behind a staging run and compare schedules first. |
@@ -331,7 +332,8 @@ The prompt asks each claim to be marked. Being honest about which is which:
 | Suite is 1133 passing, lint and format clean, no migration drift | **measured** (rows 1-6 above) |
 | App code is print-free; 45 bare `except:` all in `shared/` and all annotated | **measured** |
 | `shared/html/` templates do **not** resolve through the loader | **measured** (§5.9, Q8) |
-| `prompts/developmentdb_backup.sql` is tracked; branch is 49 commits ahead of `origin` | **measured** (§5.4) |
+| `prompts/developmentdb_backup.sql` was tracked; branch was 49 commits ahead of `origin` | **measured** — and since remediated (§5.4) |
+| The `pbkdf2` hash is gone from the object database | **measured** — every blob scanned, zero hits |
 | ruff's E722 exempts `except: raise` | **measured** (probe file, §6.8) |
 | `max-requests` cannot orphan the recurring mule | **reasoned** — from `scheduling/locks.py` and the process model; no uwsgi to test against (§6.4) |
 | `files/backups/` unreachable over HTTP | **measured** against a real server with sentinels — but **Django only**; the proxy is untested (§6.5) |
@@ -340,7 +342,8 @@ The prompt asks each claim to be marked. Being honest about which is which:
 
 ### 7.2 What I would still want tested before a deploy
 
-1. **Resolve S16** — the tracked `pg_dump` — before anything is pushed anywhere.
+1. ~~**Resolve S16** — the tracked `pg_dump` — before anything is pushed anywhere.~~ **Done**
+   (commit `0d9c5e6`). Rotate the `root` password, which is the only thing still outstanding.
 2. **Run the suite against a real uwsgi** on a staging host. Nothing in `uwsgi/uwsgi.ini` has
    ever been exercised by the binary that will run it.
 3. **Probe `/files/` through the actual proxy**, not just `127.0.0.1:8000`.
@@ -361,6 +364,9 @@ concurrency story is fenced by a session-level advisory lock that cannot go stal
 repository, and the exposure proof covers Django's routing only. Those are the three things
 that would actually break a deploy.
 
-**And there is one accident waiting to happen:** a real database dump containing a superuser
-hash is tracked in git on a branch 49 commits ahead of its remote. Everything else in this
-ledger is a known, documented risk. That one is a `git push` away from being a disclosure.
+**The one accident that was waiting to happen has been defused.** A real database dump
+containing a superuser hash was tracked in git on a branch 52 commits ahead of its remote. It
+was never pushed, and it is now purged from history and gitignored — verified by scanning every
+blob in the object database for `pbkdf2:`, which returns zero hits. The remaining rows in this
+ledger are known, documented risks rather than landmines. **Rotate the `root` password anyway**:
+the hash sat in a plaintext file since 2025-05-25, and removing it from git does not un-leak it.
