@@ -799,20 +799,25 @@ class WorkerProcess(mp.Process, WorkerProcessMixIn):
         qualifications: pd.core.frame.DataFrame = pd.DataFrame(
             list(qualifications_query.values("category_id_id", "object_id_id", "object_id__object_type"))
         )  # both ids correctly loaded as uuid
-        qualifications.rename(
+        # Phase 7 (prompts/19 §3): `inplace=True` on DataFrame.rename is deprecated
+        # (pandas PDEP-8, removed in a future release) and rebinds instead. These three
+        # frames are freshly built on the line above and nothing else holds a reference
+        # to them, so rebinding is identical here - and `self.qualifications` /
+        # `self.categories` are assigned from these locals further down (lines ~1001),
+        # which still receives the renamed frame either way.
+        qualifications = qualifications.rename(
             columns={
                 "category_id_id": "category_id",
                 "object_id_id": "object_id",
                 "object_id__object_type": "object_type",
             },
-            inplace=True,
         )
 
         categories_query = ProcessCategory.objects.filter(active=True).order_by("id")
         # category_serializer = ProcessCategorySerializer(categories_query, many=True)
         # categories: pd.core.frame.DataFrame = pd.DataFrame(list(category_serializer.data)) # id not correctly loaded as uuid; parent_id is correctly loaded
         categories: pd.core.frame.DataFrame = pd.DataFrame(list(categories_query.values()))
-        categories.rename(columns={"parent_id_id": "parent_id"}, inplace=True)
+        categories = categories.rename(columns={"parent_id_id": "parent_id"})
 
         # convert ids to uuid
         # categories['id'] = categories['id'].map(lambda x: uuid.UUID(x))
@@ -837,7 +842,7 @@ class WorkerProcess(mp.Process, WorkerProcessMixIn):
             # items.drop(columns=['object_id__object_type'])
             items["object_type"] = items["object_type"].fillna(-1).astype(int)
 
-            items.rename(columns={"object_id_id": "object_id"}, inplace=True)
+            items = items.rename(columns={"object_id_id": "object_id"})
 
             # Prompt 16 §7.7: parse once and convert once, instead of a
             # per-row `datetime.fromtimestamp(x.timestamp(), ZoneInfo(...))`
