@@ -1,0 +1,135 @@
+# Azura-ELN backend CI - Phase 7, prompts/19 §6.
+#
+# Runs: ruff check, ruff format --check, manage.py check,
+# makemigrations --check --dry-run, pytest -q.
+#
+# NO DEPLOY STEP. prompts/19 §6 is explicit about this, and it is deliberate: a workflow
+# that can push to production is a workflow whose credentials are a production secret.
+# Keeping deploy out means this file can stay secret-free and fork-safe.
+#
+# NO SECRETS. Nothing below reads a secret. The only credentials present are the
+# throwaway ones the PostgreSQL service container prints in its own docs, and they exist
+# only inside the ephemeral job.
+#
+# The migration check is the regression guard Phase 2 bought: `.gitignore` no longer
+# excludes `migrations/`, so the four apps' `0001_initial.py` are real source and
+# `makemigrations --check --dry-run` can actually fail on drift.
+
+name: backend CI
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  workflow_dispatch:
+
+# A second push to the same ref cancels the first run. Saves minutes on rapid pushes;
+# nothing here is a deploy, so cancelling cannot lose work.
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: lint, check, migrate, test
+    runs-on: ubuntu-latest
+
+    # The repo root holds backend/, frontend/ and portal/. Everything below runs inside
+    # backend/, which is where pyproject.toml, manage.py and tests/ live.
+    defaults:
+      run:
+        working-directory: backend
+
+    # PostgreSQL service container, as prompts/19 §6 requires. `postgres` is the image's
+    # superuser, so it has CREATEDB - which Django needs to build the scratch test
+    # database. POSTGRES_HOST_AUTH_METHOD=trust is scoped to the job's ephemeral network
+    # and is not a credential worth protecting.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # Settings are driven by AZURA_* environment variables (docs/deployment.md §4).
+      # `test` is the pytest flavour; pyproject.toml names backend.settings.test directly
+      # and tests/conftest.py also setdefaults this, but naming it here keeps the job
+      # readable and does not depend on conftest ordering.
+      AZURA_SETTINGS_FLAVOUR: test
+      AZURA_DB_ENGINE: django.db.backends.postgresql
+      AZURA_DB_HOST: localhost
+      AZURA_DB_PORT: "5432"
+      AZURA_DB_USER: postgres
+      AZURA_DB_PASSWORD: postgres
+      # The SOURCE database name. conftest.py refuses to run if AZURA_TEST_DB_NAME equals
+      # this, and refuses the names {localhostdb, azura_scratch, azura_prodcopy} because a
+      # pytest session DROPs its test database on exit (prompts/03 §2).
+      AZURA_DB_NAME: azura_ci_source
+      AZURA_TEST_DB_NAME: azura_ci_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          # 3.14 matches the development venv and `pyproject.toml` [tool.mypy]
+          # python_version. If the runner image lacks 3.14 this step fails loudly rather
+          # than silently testing a different interpreter.
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: ruff check
+        run: ruff check .
+
+      - name: ruff format --check
+        run: ruff format --check .
+
+      # `check` needs a reachable database for the connection-settings probe, so it runs
+      # against the service container with the test flavour.
+      - name: manage.py check
+        run: python manage.py check
+
+      # The Phase 2 regression guard. Migrations are tracked source now, so this fails on
+      # real drift between the models and the committed migrations.
+      - name: makemigrations --check --dry-run
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: pytest
+        # `.tmp/` is gitignored so it is absent from the checkout; create it before
+        # anything tries to write into it. Output is teed so the failure artifact below
+        # has something in it and the job log still shows the run.
+        run: |
+          mkdir -p .tmp
+          pytest -q 2>&1 | tee .tmp/pytest.log
+
+      # Uploaded only on failure. Contains the pytest log, not a database dump and not
+      # any secret - the job has none. The path is relative to the workspace root
+      # (the repo root), unlike the `run:` steps above which are relative to backend/.
+      - name: Upload pytest log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-log
+          path: backend/.tmp/pytest.log
+          if-no-files-found: ignore
