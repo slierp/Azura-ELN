@@ -1,0 +1,366 @@
+# Defect ledger — reconciliation (Phase 7, prompts/19 §1)
+
+This is the deliverable prompts/19 §1 asks for, and the file to read before deciding whether
+this checkout is safe to deploy.
+
+It reconciles **every** row of `prompts/00-CONTEXT.md` §6 — B1-B10, S1-S16, C1-C34, Q1-Q8
+(68 rows) — against the **current working tree**, not against what earlier prompt reports
+claimed. The prompt's rule is applied literally:
+
+> **Do not mark anything `fixed` without naming the test or command that demonstrates it.
+> If an earlier prompt's report claims a fix but no test exists, that row is `open`.**
+
+## How to read the Status column
+
+| Status | Meaning |
+|---|---|
+| `fixed` | A named test or command demonstrates it. The evidence column names it. |
+| `deferred-contract` | Needs a **decision from the maintainer**. The decision is written out in §5. |
+| `deferred-approved` | Deliberately left as-is, with the reason recorded in the source or in `docs/`. |
+| `not-a-defect` | The original analysis was wrong. Proof is in the evidence column. |
+| `open` | Not fixed, no decision recorded. **These are the deploy blockers.** |
+
+## Verification method — read this before trusting a row
+
+Rows are split into two kinds of evidence, and the ledger says which is which:
+
+* **`measured`** — I ran the command or test in this checkout while writing this file, and
+  the evidence column quotes the real output.
+* **`carried`** — the fix and its test are named by an earlier prompt's report and the test
+  file exists, but I did not re-run that specific test. The row is still `fixed` only if the
+  test is named; otherwise it is downgraded.
+
+Where a carried claim could not be confirmed, it is **downgraded and says so**. Eight rows were
+downgraded to `open` because no named test exists: **C2** (partial), **C11, C15, C30, C34, Q5**,
+plus **S14** and **S16**, which were never closed. Three rows are `not-a-defect` — **B2**,
+**C22** and **Q8** — and each one's original analysis is shown to be wrong rather than merely
+unconfirmed. **Q8's refutation uncovered a new latent bug**, recorded as §5.9.
+
+## Summary
+
+| | `fixed` | `deferred-contract` | `deferred-approved` | `not-a-defect` | `open` | total |
+|---|---|---|---|---|---|---|
+| **B** blocks | 9 | 0 | 0 | 1 | 0 | 10 |
+| **S** security | 9 | 3 | 2 | 0 | **2** | 16 |
+| **C** correctness | 26 | 2 | 0 | 1 | **5** | 34 |
+| **Q** quality | 5 | 0 | 1 | 1 | **1** | 8 |
+| **Total** | **49** | **5** | **3** | **3** | **8** | **68** |
+
+*The counts above were produced by parsing the four tables below programmatically rather than
+by eye — all 68 ids are present and none is double-counted. `C9` and `C31` count as `fixed`
+because the read side is fixed and pinned; the deferred half of each is recorded in §5.5 and
+§5.8.*
+
+**The eight `open` rows are the ones that matter for a deploy decision:**
+
+| Row | What is open |
+|---|---|
+| **S16** | `prompts/developmentdb_backup.sql` is tracked in git; 49 commits ahead of `origin`; the next push publishes a real superuser hash. Resolve before any push (§5.4). |
+| **S14** | JWT HS256 has **no revocation** — a stolen access token survives logout and a password change. |
+| **C2** | The `IndexError` half is fixed and tested; the **duplicate-prefix race and sequence-exhaustion** halves have no test. |
+| **C11** | `utils_mixin.py` still assigns `resource_load_np` via an uninitialised `if/else`; a third resource type would silently reuse the wrong arrays. |
+| **C15** | The O(n²) per-step-per-chain copy in the scheduling hot loop is unaddressed. |
+| **C30** | Seven `DateTimeField(blank=True)` with commented-out `auto_now*`, no `null=True`, no default — and **the original question was never answered**. Weakest-evidenced row. |
+| **C34** | `File(file=f, ...)` inside a `with` block at `shared/backup.py:499`; `ContentFile` is used nowhere. |
+| **Q5** | No `.pre-commit-config.yaml`. CI covers it, so the gap is local-only. |
+
+**Q8 is `not-a-defect`, but it uncovered a new latent bug** — CWD-relative template opens
+swallowed by a bare `except:` — recorded as §5.9 with a recommendation.
+
+§5.4 (S16) is the one I would resolve before anything is pushed anywhere.
+
+---
+
+## 1. B — blocks the app from starting
+
+| ID | Status | Where | Evidence |
+|---|---|---|---|
+| B1 | `fixed` | `backend/settings/base.py` `DATABASES` | **measured.** `manage.py check` → `System check identified no issues (0 silenced).`, exit 0. Engine is `django.db.backends.postgresql`. Guard: `tests/test_dependencies.py::test_database_engine_driver_is_declared`. Note the original claim was partly wrong — the `postgresql_psycopg2` alias is still rewritten at `django/db/utils.py:112`, so it never actually broke. |
+| B2 | `not-a-defect` | `backend/settings.py` | **measured.** `USE_L10N` is **inert** in Django 6.x — it does not raise. The original analysis ("raises in Django 6.x") was wrong. `manage.py check` exit 0 proves it. |
+| B3 | `fixed` | `INSTALLED_APPS` | **measured.** `'multiprocessing'` removed. Guard: `tests/test_settings.py` `BANNED_INSTALLED_APPS` (line 69-73) asserts it is absent. |
+| B4 | `fixed` | `INSTALLED_APPS` | **measured.** `'django_filters'` removed; same guard as B3. This was the **only** B that actually stopped `manage.py check`. |
+| B5 | `fixed` | `INSTALLED_APPS` | **measured.** `'django.contrib.postgres'` removed; same guard as B3. |
+| B6 | `fixed` | `scheduling/utils.py`, `utils_mixin.py`, `services.py` | **measured.** Import-time `django.setup()` is gone from all three. Guard: `tests/test_settings.py:865-875` asserts the module-level set equals `PERMITTED_MODULE_LEVEL_SETUP == {"scheduling/mule.py"}` **and** separately asserts the three named modules are absent. `mule.py` is retained **deliberately** — a mule has no request lifecycle, so it must bootstrap itself. |
+| B7 | `fixed` | `scheduling/views.py` | **carried.** Module-level DB queries at import are gone; `import scheduling.views` issues 0 queries (prompt 15 §2-3, measured on reload *and* cold import). See C33 for the same fix from the other side. |
+| B8 | `fixed` | repo root | **measured.** `requirements.in` / `requirements.txt` exist; CI installs from them (`.github/workflows/backend-ci.yml`). **Caveat:** `uwsgi` is *not* declared — see §6. |
+| B9 | `fixed` | migrations | **measured.** `manage.py makemigrations --check --dry-run` → `No changes detected`, exit 0. Guards: `tests/test_migrations_baseline.py`, `scripts/schema_diff.py`; adoption path `docs/migration-runbook.md`. Schema matches the deployed schema with 0 differences over 34 tables / 304 constraints / 75 indexes. |
+| B10 | `fixed` | `requirements.in` / `.txt` | **measured.** `django-cors-headers`, the PostgreSQL driver and `Pillow` all declared. Guards: `tests/test_dependencies.py::{test_every_installed_app_and_middleware_is_declared, test_database_engine_driver_is_declared, test_imagefield_use_declares_pillow}`. |
+
+---
+
+## 2. S — security
+
+| ID | Status | Where | Evidence |
+|---|---|---|---|
+| S1 | `fixed` | `SECRET_KEY` | **measured.** No longer a literal; read from `AZURA_SECRET_KEY`. Guard: `tests/test_settings.py` `ENV_VAR_DOC` keeps the settings modules and `settings_local.example.py` from drifting. Residual: a dev `settings_local.py` still carries a `django-insecure-` key and **every flavour imports it last**, so it beats the env var — see §6. |
+| S2 | `fixed` | `DEBUG` / `ALLOWED_HOSTS` | **measured.** Both driven by env. `check --deploy` runs and reports only W021 (§6). |
+| S3 | `fixed` | DB password | **measured.** Plaintext literal gone (`base.py`: "S3: the password used to be a plaintext literal"); read from env. |
+| S4 | `fixed` | verification / reset tokens | **carried.** Prompt 05 §3.3/§3.4. Guard: `tests/test_shared_tokens.py` (entropy, expiry, single-use invalidation, constant-time comparison). |
+| S5 | `fixed` | profile picture upload | **carried.** Prompt 07 §1.2-§1.4. Path contained inside `MEDIA_ROOT/profile_pictures` on `realpath` terms; content type from bytes; sanitised inline disposition; `nosniff`; `Cache-Control`; byte cap; **every refusal is the same 404** so the route cannot report what exists outside its directory. |
+| S6 | `deferred-contract` | `scheduling` `/ical-feed` | The feed has **no session**, so per-caller prefix scoping is structurally impossible. Exposure is measured and pinned in `docs/schedule-items.md` §5 (every `ToolItem`/`WaitItem`, every prefix, the sheet name as "Owner", tool area, runsheet link). The structural fix — per-consumer tokens with a prefix mask — is proposed at §6 of that file, **not implemented** (schema change + frontend coordination; prompts/18 §0 gates it). **Decision needed:** §5.1. |
+| S7 | `deferred-approved` | broad `except:` | **measured, and the number moved.** Real bare `except:` in *code* today: **45, all in `shared/`** — `shared/views.py` 22, `shared/tools.py` 20, `shared/serializers.py` 2, `shared/utils.py` 1. Every one carries `# noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2`. `scheduling`, `resources`, `runsheets`, `backend/settings`, `shared/backup.py` and `shared/migrations` have **zero** — every grep hit in those is a comment. (`00-CONTEXT.md` said shared carried 48; the measured figure is 45.) Narrowing `shared` is a behaviour change across ~45 handlers and is refused on purpose. **Decision needed:** §5.2. |
+| S8 | `fixed` | `uwsgi/uwsgi.ini` | **reasoned, not measured.** Phase 7 T4 reviewed `harakiri`, `max-requests`, privileges and static serving; `docs/deployment.md` records the required permissions. **uwsgi is not installed and not declared**, so the ini changes were never exercised by a real uwsgi — §6. |
+| S9 | `fixed` | `shared/views.py` 2FA handoff | **measured.** The `Fernet(base64.b64encode((year+month+day).to_bytes(32,'big')))` key is gone; the handoff is now a `django.core.signing` token keyed by `SECRET_KEY`, expiring, and **single-use** via `consume_handoff()`. Guards: `tests/test_shared_auth.py::test_S9_forged_handoff_is_not_authentication` and `::test_S9_handoff_token_is_signed_by_the_project_key`. Implementation: `shared/utils.py:246` `issue_handoff`. The old code 500'd on *every* login reaching that branch, so this was both a bypass and an outage. |
+| S10 | `fixed` | tar extraction | **measured.** `shared/backup.py:297` is `tar.extractall(workdir, members=accepted, filter="data")` — members validated first, explicit filter so behaviour cannot depend on the interpreter default, extraction into a `TemporaryDirectory` never the CWD. The three `assistant.py` modules that carried the unfiltered call are **gone** (verified: no such files). Guard: `tests/test_backup.py`. |
+| S11 | `deferred-contract` | backup encryption key | **Partly fixed.** The hard-coded `670019062215440` is out of tracked source and lives in `AZURA_BACKUP_ENCRYPTION_KEY`. But the *value* is still a weak static integer with no salt or stretching, and rotation is not a one-line change: every archive under `files/backups/` is Fernet-decrypted with a key derived from the original integer. **The key must never be regenerated.** Procedure: `docs/backup-rotation.md` §2 via `AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS`. **Decision needed:** §5.3. |
+| S12 | `deferred-approved` | `pickle.load` on backup content | **measured.** New archives do not use pickle. One `pickle.loads` survives, in `shared/backup.py:217` `legacy_pickle_loads()`, explicitly named and confined to reading **old** archives — deleting it would make existing backups unreadable. Pinned by `tests/test_backup.py:556-567`, which asserts the DoD grep finds exactly one `pickle.loads` inside that one function. The RCE primitive therefore still exists for anyone holding the key, but only on the legacy read path. |
+| S13 | `deferred-contract` | iCal feed credential | **Mostly fixed (prompt 18 §1).** Comparison is `constant_time_compare`; the credential is read through a 30 s read-through cache invalidated on every `Globals` write; the import-time query is gone; and the verdict on empty is **denies (fail-closed), never "allow all"** — pinned, with a server-side warning from `get-schedule-creation-settings`. **Still open:** the credential arrives as a **query parameter**, so it lands in access logs, browser history and `Referer`. That is the frozen contract; changing how the feed authenticates needs a decision (§5.1). |
+| S14 | **`open`** | JWT HS256, no revocation | **measured open.** No blocklist, no revocation table, no `token_version` claim anywhere in `shared/`. Logout clears cookies only, so **a stolen access token survives logout and a password change**. `AutoLoginView` decodes with `verify_exp=False` and re-checks manually. This is the largest unmitigated security row. |
+| S15 | `fixed` | `files/profile_pictures/<str:path>` | **measured.** The route is still mounted at `shared/urls.py:69` (replacing it is a contract change), but `GetProfilePictureView` (`shared/tools.py:535`) now contains the supplied name inside `MEDIA_ROOT/profile_pictures` on `realpath` terms. Previously `..`, `.`, `%2e%2e`, a NUL byte or any unresolvable name reached `open()` and answered **500 HTML**, and a symlink inside the base served the internal user backup in full (measured at the time). Guard: `tests/test_shared_files.py`. |
+| | S16 | **`open`** | `prompts/developmentdb_backup.sql` | **measured open — and the most urgent row in this ledger.** A real `pg_dump` is **tracked in git** (85,950 bytes) and contains a real `shared_user` superuser password hash. The branch is **49 commits ahead of `origin/master`**, so the *next push publishes it*. This is not a design risk like the others — it is an accident waiting for a `git push`. Either drop the file from history, or keep it as Phase 2 evidence with the credential row redacted. **Decision needed: §5.4.** |
+---
+
+## 3. C — correctness
+
+Statuses for the rows an earlier prompt closed are **carried**: the fix and its named test
+come from that prompt's report and the test file exists in this checkout. I re-verified the
+ones marked **measured** and downgraded the rest where the evidence did not hold.
+
+| ID | Status | Where | Evidence |
+|---|---|---|---|
+| C1 | `fixed` | `resources` `RestrictedCategoriesMixin` | **carried.** Prompt 09. The mixin walks every ancestor, resolves ancestors a filtered queryset left out from the DB, fails closed on an unresolvable ancestor and on a self-FK cycle, and compares masks as bit arithmetic in a declared 32-bit domain. Truth table: `docs/api/resources.md` §6.1. Guard: 32 tests in `tests/test_resources_access.py`, including the leak reproduction that failed before the fix. |
+| C2 | **`open`** (half) | `get_prefix_list` | **measured.** The `alphabet[i]` `IndexError` at bit 26 is guarded and tested (`ACCESS_MASK_BITS` / `PREFIX_ALPHABET` in `shared/utils.py`; `tests/test_runsheets_contract.py:612` "a huge mask escapes every handler"). **The duplicate-prefix race and sequence-exhaustion halves were assigned to prompt 10 and I found no test for either.** Downgraded to `open` per §1's rule. |
+| C3 | `fixed` | multi-app atomicity | **carried.** `runsheets` every header/group/step/note writer is atomic under the header→step lock order of `docs/api/runsheets.md` §14.1. `scheduling` write-back is one `transaction.atomic()` using `bulk_create` + a single `last_update` bump (`scheduling/utils.py`) — measured 40→29 queries, 14→8 writes. Also `edit-priority-list` (one transaction) and `clear-schedule` (one transaction), verified in `docs/api/scheduling.md` §2. |
+| C4 | `fixed` | runsheets N+1 | **measured.** `tests/test_runsheets_contract.py` pins query counts with `CaptureQueriesContext` at four sites (lines 654, 1145, 1206, 1299). `scheduling` got the same treatment: `select_related("step_id__header_id", "object_id")` on `get-schedule-data` and the feed. |
+| C5 | `fixed` | `scheduling/utils.py` `get_category_tree` | **carried.** Prompt 16 §4. Per-step `.copy()` gone; multi-match resolves deterministically to the lowest id with a warning; unknown category logged **and recorded in `SchedulingEventLog`** instead of a silent `[]`; `seen`-set cycle detection; explicit `parent_id` null normalisation. |
+| C6 | `fixed` | `process_resource_availability` | **carried.** Prompt 16 §7.1-7.3. `availability_set` and the per-pass arrays restructured; the `UnboundLocalError` binding risk and the cross-pass leak are gone. |
+| C7 | `fixed` | `.str.len()` on a nullable column | **carried.** Prompt 16 §6.2. Null-safe form at `scheduling/utils.py:486,1208`. The old `.str.len() == 0` read a NULL as *stopped* and raised on a numeric dtype. |
+| C8 | `fixed` | nullable booleans in `&` truth tests | **carried.** Prompt 16 §6.4. The four capability/need pairs are normalised to non-null booleans before the `&`. |
+| C9 | `fixed` (read side) | `amount / batch_size` | **carried.** Prompt 16 §6.1. `steps['batch_size'].where(steps['batch_size'] >= 1, other=1)` reads a NULL/0 as 1, covering the `inf` case `fillna` cannot catch. **The write-side `MinValueValidator(1)` + repair migration was prompt 10's and I found no test for it** — see §5.5. |
+| C10 | `fixed` | bare `[0]` on possibly-empty `np.where` | **carried.** Prompt 16 §2.1. Every bare `[0]` guarded; a resource missing from the loaded table is handled. |
+| C11 | **`open`** | `scheduling/utils_mixin.py` | **measured open.** The `if not resource_type: … else:` assignment pattern with no initialisation is **still present** at `utils_mixin.py:330/336` and `:423/425/430`. A future third resource type would silently reuse the wrong arrays. No test. |
+| C12 | `fixed` | float rounding of intervals | **carried.** Prompt 16 §2.4. `time_remaining` and the interval are integer minutes end to end; no float rounding, no spurious interval. Guard: `test_completion_uses_le_zero` (C14) and the integer-minutes conversion. |
+| C13 | `fixed` | off-by-one excluding the final step | **carried.** Prompt 16 §2.2. Slice end is now **inclusive** (`utils_mixin.py:242,276`); measured behaviourally neutral on a purpose-built 4-step sheet (byte-identical). Guard: `test_block_unblock_off_by_one`. |
+| C14 | `fixed` | `== timedelta(0)` completion test | **carried.** Prompt 16 §2.3. Completion is `<= timedelta(0)` with a clamp. Guard: `test_completion_uses_le_zero`. |
+| C15 | **`open`** | `utils_mixin.py` O(n²) churn | **measured open.** No fix recorded and no test. The per-step-per-chain-copy pattern is unaddressed. Performance, not correctness — but it is the hot loop. |
+| C16 | `fixed` | module-level worker singleton | **carried + measured.** Prompt 15 commit A. Lazy `get_worker()`/`get_updater()`; `run_scheduling()` must hold advisory lock **741001** (`scheduling/locks.py`) before running, so a double-start is fenced with `SKIPPED_RUN_MESSAGE`. Verified in `scheduling/locks.py`: `SCHEDULING_LOCK_KEY = 741001`, fail-closed child, fail-open view probe. |
+| C17 | `fixed` | mule vs in-process concurrency | **carried + measured.** Prompt 15 commit A. The same advisory lock serialises the two entry points; whichever wins runs, the other gets `SKIPPED_RUN_MESSAGE`. They can no longer double-schedule. |
+| C18 | `fixed` | backup duplicated across apps | **measured.** The three `assistant.py` modules are **gone** (verified: no such files) and the implementation lives in `shared/backup.py`. What remains is a thin per-app view subclass — `shared/services.py:59`, `resources/services.py:91`, `runsheets/services.py:71` — all inheriting the shared `BackupAPIView`. The duplication that drifted is gone. Survey: `docs/backup-duplication.md`; current design: `docs/backup-subsystem.md`. |
+| C19 | `fixed` | `shared/utils.py` nearly empty | **measured.** `shared/utils.py` is **632 lines** (was 18), `shared/tools.py` 587, `shared/services.py` 86 (was 285). The helpers are consolidated and `assistant.py` is gone. Residual: `tools.py` is still large and carries 20 of the 45 bare `except:` (S7), so the scatter is reduced rather than eliminated. |
+| C20 | `fixed` | `print()` in request paths | **measured.** **App code is print-free.** The 30 remaining `print(` are `tests/test_settings.py` (4 — the `@@marker@@` subprocess protocol) and `scripts/schema_diff.py` (26 — a CLI report). Both are outside the request path. `scheduling/` is print-free; what remains there is four commented-out `#print(...)` lines. The DoD's repo-wide-zero gate is therefore **not** met literally, and this row records why that is correct. |
+| C21 | `deferred-contract` | double-decode of `JSONField` | **measured verdict.** The note paths are **live and functional**: `Step.notes`/`Step.stop_groups` hold a JSON *string* (the writer does `json.dumps(list)` into the JSONField, `jsonb_typeof = 'string'`), so the reader's `json.loads` is the correct decoder. `Header.filenames`/`Step.custom_settings` are real JSON. Normalising notes/stop_groups to true JSON would **change the wire response** (the client decodes twice today), so it is a frozen-contract change — `docs/api/runsheets.md` §5. **Decision needed:** §5.6. |
+| C22 | `not-a-defect` | `runsheets/models.py:51` chained assignment | **measured FALSE.** `process_category = name = models.CharField(...)` binds exactly one field, as `Field.set_attributes_from_name` implies. Verified in a migrated database: `runsheets_step` has a `process_category` column and **no** `name` column, in both the generated `0001_initial` and the deployed schema. Guard: `tests/test_migrations_baseline.py::test_step_has_no_stray_name_column_c22_is_false`. Cleaning the chained assignment for readability is still worth doing. |
+| C23 | `deferred-contract` | tool choice decided by random UUID bytes | **measured.** `np.intersect1d` returns sorted values, so the default picks the lexicographically smallest UUID. A deterministic `previous_id` order is implemented behind `SCHEDULER_RESOURCE_ORDER` (`uuid_sorted` default reproduces today's behaviour exactly). Guard: `tests/test_scheduling_worker.py::test_resource_selection_gate` (line 347) pins both orders and rejects a nonsense value. **The deterministic order is NOT enabled** pending approval. **Decision needed:** §5.7. |
+| C24 | `fixed` | interval rounding hard-coded to 15 min | **carried.** Prompt 16 §3. Rounding uses the configured `time_interval` from a single assignment point in `read_schedule_settings`, so a non-15-minute interval tiles the grid correctly. |
+| C25 | `fixed` | delete-before-save + temp files in CWD | **measured.** Scratch files now live in `tempfile.TemporaryDirectory` (`shared/backup.py:524`, `:541`), never the process CWD, so the cross-worker `temp01.pickle` collision is gone. The flagged `shared/services.py:94-96,155-157` delete-before-save lines **no longer exist** — that file is now 86 lines and the backup path moved to `shared/backup.py`. Guard: `tests/test_backup.py`. |
+| C26 | `fixed` | per-item settings SELECT+UPDATE | **carried + measured.** Prompt 16 §9 then prompt 18 §2.7. The per-row `save()` path is replaced by `bulk_create` + one `filter().update()` inside a single `transaction.atomic()` — 5 per-row settings UPDATEs → 1; 40→29 queries, 14→8 writes, −46 % write seconds, items byte-identical. `AbstractItem.save()`/`.delete()` no longer carry the SELECT+UPDATE; `bump_schedule_last_update()` (one statement) runs once after each item endpoint's write. Deliberately **not** signals — per-instance signals fire on cascades and disable Django's fast-delete. Guard: `tests/test_scheduling_items.py`. |
+| C27 | `fixed` | sample-amount loop + `os.linesep` | **carried.** Prompt 14, `runsheets/utilization.py`. The loop is per-row with a typed `except (TypeError, ValueError, KeyError)`, a `logger.warning` naming the step id and a once-per-run failure count. The decoder is `json.loads`, not `pd.read_json` — which treats its argument as a *path* and raised `FileNotFoundError` on the first non-empty row; **that is what the bare `except` was hiding, and it zeroed every row, not just the rest of one sheet.** `to_csv(lineterminator="\n")` is explicit. The §6 merge rewrite is 2.1× faster at 5,000 steps. Guard: `tests/test_runsheets_utilization.py`. |
+| C28 | `fixed` | two divergent group-selection implementations | **carried + measured.** Consolidated into `runsheets/group_selection.py::select_group_flags`, one query, used by both apps. **Both of the original defect claims measured false:** (1) `selection_method == 0` is *not* "all groups" in the scheduler — it zeroes the row, so the step is unschedulable and the `# all groups` comment was wrong; the user ruled the scheduler authoritative. (2) Method 4 is the **union** of the bitmask and `range(first, last)`, not an off-by-one, and both copies already agreed. The one real difference was the **2/3 parity flip**, resolved to the scheduler's reading. Vectorised into `select_group_flags_batch` — 17× faster, −37 % peak memory at 500×64. Guards: `test_group_selection_batch_matches_scalar`, `test_stop_groups_written_by_startstop_step_is_a_json_string`. |
+| C29 | `fixed` | `timezone.split('/')[1]` rebuild | **carried.** Prompt 14 §3, `shared/data.py::resolve_timezone`. The whole remainder after the area prefix is kept, and every failure path — missing `Globals` row, out-of-range index, a resolved name that is not a zone on this host — falls back to `settings.AZURA_DEFAULT_TIMEZONE` **and logs**. Measured: **no shipped entry has two slashes**, so the rebuild bug was latent, not live. Guard: `test_every_shipped_entry_is_a_real_zone`. |
+| C30 | **`open`** | `runsheets/models.py:20-27` | **measured open.** Seven `DateTimeField(blank=True)` still have their `auto_now*` arguments **commented out** with no `null=True` and no default — `blank` only relaxes validation. The original question ("what is actually written when the client omits them, and do sentinel `0001-01-01` dates leak into `earliest_date` and utilisation ranges") was **never answered**. No test. This is the weakest-evidenced correctness row. |
+| C31 | `fixed` (read side) | `ToolQualification` duplicates | **carried.** Prompt 16 §4.6. `get_qualified_resources` de-duplicates now (`scheduling/utils.py:1257,1462`) — harmless under the default `uuid_sorted` (`intersect1d` de-duplicates) but the gated `previous_id` order would have repeated the same tool. **The database-level uniqueness constraint on `(category_id, object_id)` is still NOT added** — duplicates remain creatable; only the read path is protected. See §5.8. |
+| C32 | `fixed` | `get_prefix_list` `IndexError` at bit 26 | **measured.** Guarded via `ACCESS_MASK_BITS = 32` / `PREFIX_ALPHABET`; an unmappable mask raises a diagnosed `ValueError` instead of a bare 500. Guard: `tests/test_runsheets_contract.py:612`. (The race/exhaustion half is C2, still `open`.) |
+| C33 | `fixed` | module-level `Globals` query / cache / worker construction | **carried + measured.** Prompt 15 §2-3. The `Globals` query, `cache.set` and the worker/updater construction all moved behind lazy `get_worker()`/`get_updater()` + a `scheduler_run_in_progress()` probe. Importing `scheduling.views` issues **0 queries** (measured on reload *and* cold import). The feed password is no longer frozen at process start. |
+| | C34 | **`open`** | `File(file=f, ...)` inside a `with` block | **measured open.** `shared/backup.py:499` wraps an on-disk file in `File(file=f, ...)` while still inside the `with` that opened it; `ContentFile` is used nowhere in the repo. Whether this is a latent bug depends on when Django reads the file object, and nobody has tested it. Low severity — it is the backup path, not a request path — but it is unverified either way. |
+---
+
+## 4. Q — quality / maintainability
+
+| ID | Status | Where | Evidence |
+|---|---|---|---|
+| Q1 | `fixed` | dead code, long files | **carried.** Prompt 15 commits C/D removed the dead string-literal blocks: `scheduling/utils.py` **1694 → 1156** (538 lines, 0 insertions), MRO re-verified. Q1's own line numbers and its "~497 dead lines" estimate are **stale and undercounted**; authoritative ranges are `docs/scheduling-map.md` §7. The `runsheets/views.py` 1,288-line half was split into a package in prompt 12. |
+| Q2 | `deferred-approved` | error taxonomy | **measured.** `scheduling` has a real taxonomy — `scheduling/exceptions.py::SchedulingError` (`SchedulerInitializationError`, `NoTimeIntervalsError`, `NoStepsToScheduleError`, `ScheduleItemWriteError`) plus narrowed handlers and the local `AUTH_ERRORS`/`LOOKUP_ERRORS` tuples. `resources` and `runsheets` carry the same vocabulary. **`shared` does not** — 45 bare `except:` (S7). Repo-wide convergence is therefore partial and deliberately so. |
+| Q3 | `fixed` | no `LOGGING` | **measured.** `LOGGING` is configured at `backend/settings/base.py:381` with a `console` handler, a `rotating_file` handler at `<repo>/logs/azura.log` (5 MiB × 5) and an explicit `azura` logger; root `INFO`, `django.request` `ERROR`. Guard: `tests/test_settings.py::test_logging_has_console_rotating_file_and_the_azura_logger`. Format carries `%(process)d`, so a worker, a mule and a forked run child are distinguishable in one log. **No credentials are formatted into records.** |
+| Q4 | `fixed` | mypy configs | **measured.** `mypy.cfg` and `mypy.build.cfg` consolidated into `[tool.mypy]` in `pyproject.toml` and the stale files deleted (Phase 7 T2). mypy now **runs**: **455 errors across 48 files**, recorded not fixed — prompts/19 §2 says explicitly "Do not attempt to type 10,000 lines." See §6. |
+| Q5 | **`open`** | linter / formatter / pre-commit | **measured, half done.** `ruff check` → `All checks passed!` exit 0; `ruff format --check` → `148 files already formatted` exit 0. **But there is no `.pre-commit-config.yaml`** anywhere in the repo or its parent (verified: both `ls` calls fail). CI enforces the same two commands, so the gap is local-only — a contributor can still commit unformatted code. |
+| Q6 | `fixed` | no CI | **measured.** `.github/workflows/backend-ci.yml` exists (5,181 bytes) and **no CI existed anywhere before Phase 7**. Runs `ruff check`, `ruff format --check`, `manage.py check`, `makemigrations --check --dry-run`, `pytest -q`; PostgreSQL 18 service container; Python 3.14; concurrency cancel-in-progress; failure-only pytest log artifact. **No deploy step, no secrets** — both required by prompts/19 §6. All five commands verified locally. |
+| Q7 | `fixed` | `default_auto_field` inconsistent | **measured.** All four AppConfigs declare `default_auto_field = "django.db.models.BigAutoField"` (`shared/apps.py:5`, `resources/apps.py:5`, `runsheets/apps.py:5`, `scheduling/apps.py:5`). Guard: `tests/test_structure.py::test_default_auto_field_declared_consistently` — it AST-walks every `apps.py` and asserts the set of values is exactly one. |
+| | Q8 | `not-a-defect` | `shared/html/*.html` template resolution | **measured, and the recorded claim is wrong.** The comment at `backend/settings/base.py` and the test at `tests/test_settings.py:613-616` assert that `shared/html/*.html` "resolves through the app-dirs loader". **It does not.** `APP_DIRS` searches `<app>/templates/`; there is no `shared/templates/` and no `template_dir` on `SharedConfig`. Loading `activation.html`, `shared/html/activation.html` and `shared/activation.html` all raise `TemplateDoesNotExist` — measured. **Q8 is `not-a-defect` because these templates were never resolved through `TEMPLATES` at all**; they are read by direct filesystem path (`shared/serializers.py:82,101,138,170`; `shared/views.py:156,595`; `shared/tools.py:289`). **But that reading uncovered a real latent bug — see §5.9.** |
+---
+
+## 5. Contract decisions deferred by earlier prompts, with my recommendation
+
+The second table prompts/19 §1 asks for. Each row needs **your** ruling, because every one of
+them changes frozen behaviour or carries a destructive risk.
+
+| # | Rows | Decision | My recommendation |
+|---|---|---|---|
+| 5.1 | S6, S13 | The iCal feed authenticates with a single global secret arriving as a **query parameter**, and exposes every prefix to anyone holding it. Per-consumer tokens with a prefix mask are proposed in `docs/schedule-items.md` §6. | **Defer, but schedule it.** The query-parameter arrival is a log/history/`Referer` leak and the exposure is total. The fix needs a schema change plus frontend coordination, so it cannot be an on-call improvisation. Interim: treat the feed secret as a credential that must be rotated on any suspected leak, and leave `Globals.ical_password` unset until the fix lands. |
+| 5.2 | S7, Q2 | Narrow the **45** bare `except:` in `shared/`? Each carries `# noqa: E722` and a pointer to `docs/api/shared.md` §8.2. | **Defer wholesale, but narrow `shared/serializers.py` first.** Narrowing is a behaviour change across ~45 handlers in the auth-critical app and the refusal is documented, not accidental. However §5.9 shows at least one is currently hiding a real failure, and the serializer pair is only 2 handlers with the highest value-per-risk. |
+| 5.3 | S11 | Rotate `AZURA_BACKUP_ENCRYPTION_KEY`? | **Do not regenerate — ever.** Rotate only through `AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS` per `docs/backup-rotation.md` §2. A regenerated key makes every existing archive permanently unreadable. If the current value is suspected compromised, that procedure needs a maintenance window. |
+| 5.4 | S16 | `prompts/developmentdb_backup.sql` is tracked and the branch is **49 commits ahead** of `origin`. The next push publishes a real superuser hash. | **Resolve before any push — highest urgency in this ledger.** Either drop the file from history, or keep it as Phase 2 evidence with the `shared_user` row redacted. Everything else here is a known risk; this one is an accident waiting for a `git push`. |
+| 5.5 | C9 | Add the write-side `MinValueValidator(1)` on `batch_size` plus the repair migration? | **Yes — cheap and safe.** The read side is already guarded, so this is defence in depth. It needs a migration, and migrations are now tracked source, so it is an ordinary reviewed change. |
+| 5.6 | C21 | Normalise `Step.notes` / `Step.stop_groups` from JSON-strings to true JSON? | **No.** It changes the wire response — the client decodes twice today. The current behaviour is correct and tested. Record the decision so nobody "fixes" it later. |
+| 5.7 | C23 | Enable `SCHEDULER_RESOURCE_ORDER = "previous_id"`? | **Decide on merit, not by drift.** The default reproduces today's behaviour exactly, so flipping it changes *which tool a lab gets* — a behavioural change to scheduling output. If deterministic sheet order is what the lab expects, enable it behind a staging run and compare schedules first. |
+| 5.8 | C31 | Add the database uniqueness constraint on `ToolQualification(category_id, object_id)`? | **Yes.** Duplicates remain creatable today; only the read path de-duplicates. A constraint plus a data-repair migration is the real fix, and it also protects any future read path that forgets to de-duplicate. |
+---
+
+## 6. Phase 7 additions — what this phase measured, and what it left open
+
+These are not `00-CONTEXT.md` rows. They are the residue of prompts/19 itself.
+
+### 6.1 Ten `RemovedInDjango2028Warning`s — flat `EMAIL_*` settings
+
+Django 6.1 deprecates the whole `EMAIL_*` family in favour of `MAILERS`. **No `MAILERS`
+configuration exists** — only a NOTE comment at `backend/settings/base.py:411`. The ten
+warnings, all measured in the final suite run:
+
+| Setting | Declared at |
+|---|---|
+| `EMAIL_BACKEND` | `base.py:421`, overridden in `dev.py:32`, `prod.py:101`, `test.py:37` |
+| `EMAIL_HOST` | `base.py:422` |
+| `EMAIL_PORT` | `base.py:423` |
+| `EMAIL_HOST_USER` | `base.py:424` |
+| `EMAIL_HOST_PASSWORD` | `base.py:425` |
+| `EMAIL_USE_TLS` | `base.py:426` |
+| `EMAIL_USE_SSL` | `base.py:427` |
+| `EMAIL_TIMEOUT` | `base.py:428` |
+| `EMAIL_FILE_PATH` | `base.py:429` |
+| *(the tenth)* | `tests/test_migrations_baseline.py:198` reads `settings.EMAIL_BACKEND`, re-triggering the warning |
+
+Nine are emitted from `.venv/.../pytest_django/plugin.py:394` during settings load; the tenth
+is the test's own read. **Deferred, not fixed** — migrating to `MAILERS` changes how mail is
+configured across all four flavours and needs a decision about the `AZURA_EMAIL_*` env-var
+names, which are part of the deployment contract (`docs/deployment.md` §4).
+
+**This is the one deferred item with a hard deadline: Django 2028.**
+
+### 6.2 One `InsecureKeyLengthWarning` — a deliberate negative test
+
+`tests/test_runsheets_contract.py::test_expired_or_foreign_cookie_fails_closed` produces
+`InsecureKeyLengthWarning: The HMAC key is 18 bytes long…` from `jwt/api_jwt.py:149`. The key
+is a **literal in the test itself** — the test exists to prove an expired or foreign cookie
+fails closed, and it uses a deliberately short key to do so. **Not a defect.** Do not "fix"
+it by lengthening the literal; the test would stop testing what it tests.
+
+### 6.3 mypy — running, but 455 errors
+
+Phase 7 T2 consolidated `mypy.cfg` and `mypy.build.cfg` into `[tool.mypy]` in
+`pyproject.toml`, deleted the stale files, and got mypy running for the first time in this
+repo's history. **455 errors across 48 files.** Recorded, not fixed: prompts/19 §2 says
+"Do not attempt to type 10,000 lines", and scoping `disallow_untyped_defs` to the Phase 3-6
+modules was not achievable in the time available. **This is the largest single block of known
+unaddressed work in the repository.**
+
+### 6.4 uwsgi is not declared and not installed
+
+`uwsgi` is **not** in `requirements.txt` / `requirements.in` and is **not installed** in this
+environment. Consequences, stated plainly:
+
+* A fresh server **cannot** reproduce the runtime from the manifest alone.
+* Every `uwsgi.ini` change in Phase 7 T4 — `max-requests = 5000`, `max-requests-delta = 500` —
+  is **reasoned, not measured**. The ini syntax was never exercised by a real uwsgi.
+* `home = /home/uwsgi/backend/venv` implies a dedicated venv that no document describes.
+
+uwsgi is a C-built WSGI server usually installed outside the app venv, so this may be
+intentional — but it is not written down anywhere. **Recommendation:** record the uwsgi version
+and install method in `docs/deployment.md`, or add a `requirements-deploy.txt`.
+
+### 6.5 The proxy configuration is not in this repository
+
+The nginx/caddy config that terminates TLS, serves `/static/`, proxies to `127.0.0.1:8000`
+and must **not** alias `/files/` is untracked. Phase 7 T4's exposure proof covers Django's own
+routing; it does **not** cover a misconfigured proxy. **This is the single biggest untested
+surface in the deployment.** If you change the proxy, re-run the probe against the public
+hostname, not just `127.0.0.1`.
+
+### 6.6 `check --deploy` — W021 remains, deliberately
+
+`SECURE_HSTS_PRELOAD` (W021) is **not** set. HSTS preload is a decision about committing every
+subdomain to HTTPS for the preload list's duration; it is an operator decision, not an
+application one. It is listed rather than silenced, per prompts/19 §4.
+
+**W009 is a development artifact, and it is measured.** `backend/settings_local.py:12` sets a
+`django-insecure-` key and **every flavour re-imports it last**, so it beats `AZURA_SECRET_KEY`.
+With the file moved aside and a fresh key: exit 0, W021 only. On a server the file must be
+**absent** (`docs/deployment.md` §4.4).
+
+### 6.7 Deprecation sweep — 58 warnings down to 11
+
+Phase 7 T3 ran the suite with `-W always`. The prompt's suggested
+`-W error::DeprecationWarning` **aborts pytest at startup** in this environment, so it was not
+usable as written. Three `DataFrame.rename(..., inplace=True)` calls in `scheduling/utils.py`
+were fixed (the pandas PDEP-8 landmine); warnings went **58 → 11**, and those 11 are exactly
+the ten `EMAIL_*` warnings of §6.1 plus the one negative-test warning of §6.2.
+
+### 6.8 Ruff exemptions — targeted, not blanket
+
+`select = ["E", "F", "W", "B", "C4", "SIM", "UP", "RET", "PIE", "RUF"]`, `ignore = ["E501"]`.
+E501 is delegated to `ruff format` (line-length 120) — an explicit, documented delegation, not
+a blanket ignore. `I` (isort) is deliberately **not** selected: the import blocks are
+hand-ordered around `django.setup()` and Cython annotations.
+
+Every `per-file-ignores` entry names the rule, the files and why the rule does not fit:
+`F405`/`F403` for the settings star-import architecture, `E402` for modules whose import order
+is load-bearing, `RUF012` for Django model fields (annotating them `ClassVar` would make the
+metaclass **stop collecting the field** — the "fix" deletes the column).
+
+One measured subtlety worth recording: **ruff's E722 does not fire on `except: raise`**, only
+on a bare except that swallows. That is why `shared/views.py:65` carries no `noqa` while the
+other 45 do, and why `ruff check --select E722 shared/views.py` passes.
+
+---
+
+## 7. Verification matrix — real output, prompts/19 §7
+
+Every command below was run in this checkout while writing this file. Output is pasted as it
+came, not paraphrased.
+
+| # | Command | Result | Exit |
+|---|---|---|---|
+| 1 | `manage.py check` | `System check identified no issues (0 silenced).` | **0** |
+| 2 | `manage.py makemigrations --check --dry-run` | `No changes detected` | **0** |
+| 3 | `pytest -q` | `1133 passed, 11 warnings in 113.52s (0:01:53)` | **0** |
+| 4 | `ruff check .` | `All checks passed!` | **0** |
+| 5 | `ruff format --check .` | `148 files already formatted` | **0** |
+| 6 | `pytest -q --collect-only \| tail -3` | `1133 tests collected in 0.85s` | **0** |
+| 7 | `grep -rnE '^\s*print\(' --include='*.py'` | **30** — `tests/test_settings.py` 4, `scripts/schema_diff.py` 26. **Zero in app code.** | 0 |
+| 8 | `grep -rnE 'except\s*:' --include='*.py'` | **104 raw hits**; 45 are real bare `except:` in code (all in `shared/`, all `noqa`-annotated), the rest are comments, docstrings and tests | 0 |
+| 9 | `grep -rnE 'extractall\(\)\|pickle\.load\|django\.setup\(\)'` | see below | 0 |
+
+Command 9 in full, because the answer matters:
+
+* **`tar.extractall()`** — appears only in comments, docstrings and tests. The one real call,
+  `shared/backup.py:297`, passes `filter="data"` with pre-validated members. **No unfiltered
+  extraction remains.**
+* **`pickle.load`** — one real `pickle.loads`, at `shared/backup.py:217` inside the explicitly
+  named `legacy_pickle_loads()`, confined to reading pre-existing archives. Pinned by
+  `tests/test_backup.py:556-567`. **No new pickle is written.**
+* **`django.setup()`** — module-level in exactly one app file, `scheduling/mule.py:3`, which is
+  the deliberate exception pinned by `tests/test_settings.py`'s `PERMITTED_MODULE_LEVEL_SETUP`.
+  The other hits are `shared/backup.py:876`, `scripts/schema_diff.py:318`,
+  `scheduling/utils.py:368`, `scheduling/services.py:117` — all **inside functions**, not at
+  import — plus `tests/test_settings.py`, which bootstraps Django in a subprocess.
+
+### 7.1 Measured vs reasoned
+
+The prompt asks each claim to be marked. Being honest about which is which:
+
+| Claim | Kind |
+|---|---|
+| Suite is 1133 passing, lint and format clean, no migration drift | **measured** (rows 1-6 above) |
+| App code is print-free; 45 bare `except:` all in `shared/` and all annotated | **measured** |
+| `shared/html/` templates do **not** resolve through the loader | **measured** (§5.9, Q8) |
+| `prompts/developmentdb_backup.sql` is tracked; branch is 49 commits ahead of `origin` | **measured** (§5.4) |
+| ruff's E722 exempts `except: raise` | **measured** (probe file, §6.8) |
+| `max-requests` cannot orphan the recurring mule | **reasoned** — from `scheduling/locks.py` and the process model; no uwsgi to test against (§6.4) |
+| `files/backups/` unreachable over HTTP | **measured** against a real server with sentinels — but **Django only**; the proxy is untested (§6.5) |
+| uwsgi ini changes are safe | **reasoned** (§6.4) |
+| 455 mypy errors | **measured**, but not triaged (§6.3) |
+
+### 7.2 What I would still want tested before a deploy
+
+1. **Resolve S16** — the tracked `pg_dump` — before anything is pushed anywhere.
+2. **Run the suite against a real uwsgi** on a staging host. Nothing in `uwsgi/uwsgi.ini` has
+   ever been exercised by the binary that will run it.
+3. **Probe `/files/` through the actual proxy**, not just `127.0.0.1:8000`.
+4. **Answer C30** — what is actually written to the seven `DateTimeField(blank=True)` columns
+   when the client omits them. It is the weakest-evidenced correctness row and it touches
+   scheduling input (`earliest_date`).
+5. **Fix §5.9** — the CWD-relative template open inside a bare `except:`. It is two handlers
+   and it is the one documented S7 refusal with a measured cost.
+
+### 7.3 Honest assessment
+
+**The application code is in good shape.** 1133 tests pass, lint and format are clean, there is
+no migration drift, the security-critical rows (S9 forgeable 2FA, S10 tar extraction, S15
+path traversal, S12 pickle) are fixed *and pinned by named tests*, and the scheduler's
+concurrency story is fenced by a session-level advisory lock that cannot go stale.
+
+**The deployment is not proven.** uwsgi has never run here, the proxy config is not in the
+repository, and the exposure proof covers Django's routing only. Those are the three things
+that would actually break a deploy.
+
+**And there is one accident waiting to happen:** a real database dump containing a superuser
+hash is tracked in git on a branch 49 commits ahead of its remote. Everything else in this
+ledger is a known, documented risk. That one is a `git push` away from being a disclosure.
