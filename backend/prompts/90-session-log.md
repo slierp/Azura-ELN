@@ -1845,3 +1845,86 @@ items are byte-identical.
   iCal feed password (S13); prompt 19 owns the ledger reconciliation and the repo-wide
   print-zero gate — the survivors today are `tests/test_settings.py`'s `@@marker@@` subprocess
   protocol and `scripts/schema_diff.py`'s CLI report, neither app code.
+
+---
+
+## 2026-12-17 — Phase 6d complete (prompt 18): the item endpoints defend themselves, and the feed stops comparing in plain text
+
+Scope: `add-schedule-item`, `edit-schedule-item`, `delete-schedule-item`,
+`ical-feed`. Durable record: `docs/schedule-items.md`. New suite:
+`tests/test_scheduling_items.py` (**29 tests**). The frozen contract held:
+`tests/test_scheduling_contract.py` passes with no test edited; the DoD grep
+gate (`== ical_password` / `== settings.` / `password ==`) is clean — the two
+tree hits were operand-order/needle rewrites in `shared/utils.py:333` and
+`tests/test_shared_auth.py`, semantics unchanged.
+
+**Fixed (behavioural breaks, prompt 18 §2):**
+
+* **Ownership worked for nobody but staff.** `payload['id'] != item.user_id`
+  compared the JWT's string claim against a UUID column — Python answers
+  "unequal" for every input, so a non-staff user could not edit/delete even
+  their own booking (fail-closed, but broken). Both sides normalised to
+  strings; the 403 wording and statuses are unchanged, an owner now gets 200,
+  an unowned item is nobody's to edit.
+* **Staff could not make non-user bookings at all.** The staff branch's
+  `form['user_id'] = 0` failed the serializer's UUID validation → the route's
+  serializer-errors 500 on *every* attempt. Now `None` — what the column means
+  by "no owner" (nullable FK, model comment) — 200 with a NULL owner.
+* **The write paths had no prefix restriction.** A restricted session
+  (`res` claim) is now refused (403, prompt 17's vocabulary) when the target
+  sheet lies outside the prefixes its `acc` mask selects — add, edit and delete
+  alike, with the step/item 404 staying first. The category-level half stays
+  deferred (`docs/schedule-jobs.md` §8); there is no tool-level restriction in
+  this app to enforce (tool visibility is category-based, prompt 09).
+
+**Fixed (crashes, prompt 18 §2.4):** a body omitting `start`/`stop` crashed
+with a `KeyError` (HTML 500); it is now the route's `Invalid start/stop
+times!` refusal. An explicit null was always the serializer's "may not be
+null" rejection (pinned as-is), `start >= stop` was already refused. A
+move-only edit (`object_id` alone) — today a crash — validates the effective
+interval and succeeds. Measured and pinned: the wire contract is UTC wall time
+both ways; a booking straddling the 2026-03-29 Europe/Amsterdam
+spring-forward round-trips exactly (00:45 CET → 04:15 CEST).
+
+**Decided (owner, prompt 18 §2.1): overlap stays accepted** — two bookings of
+one tool over overlapping times both succeed; the scheduler's load model
+already treats bookings as load, the disagreement is with the UI's picture, and
+a rejection would change responses the frontend sees today. Pinned so no
+future "fix" lands silently; `docs/schedule-items.md` §2.
+
+**`ToolItem.block` (prompt 18 §2.6): vestigial.** Nothing writes it
+(the hot-loop `block` is the scheduler's own temporary step-blocking frame);
+the client cannot set it — neither view's whitelist carries it. Pinned both
+ways. **`last_update` (C26's last share): closed.** The model-method
+SELECT+UPDATE per row write is gone; one statement after each endpoint's
+write (`bump_schedule_last_update`). Deliberately **not** signals — they fire
+per instance and disable fast-delete (`deletion.py:231`), which would bump on
+cascades and queryset deletes that do not bump today. Pinned both directions.
+
+**The feed (prompt 18 §1, S13):** `constant_time_compare` replaces `==`; the
+credential is read through a 30 s read-through cache invalidated on every
+`Globals` write (rotation takes effect immediately — the "restart to rotate"
+complaint is gone); **empty password = feed off (fail-closed), never "allow
+all"** — the verdict on S13's fourth complaint; `get-schedule-creation-settings`
+logs a server-side warning while the feed is disabled (client-visible field
+gated by §0). The exposure is measured and pinned: one shared password sees
+**every prefix** — titles, the sheet's name as "Owner", tool area, runsheet
+link (`docs/schedule-items.md` §5); the query-parameter arrival (logs/history/
+`Referer`) is the frozen contract, and the structural fix — per-consumer
+tokens with a prefix mask — is proposed there (§6), not implemented (schema +
+frontend coordination). django-ical 1.10.0 is Django 6.1 compatible
+(declares `Framework :: Django :: 6.1`, requires `django>=5.2`) — no action.
+
+**Suite:** `pytest tests/test_scheduling_contract.py tests/test_scheduling_items.py -q`
+→ **43 passed**; `manage.py check` clean; no migrations (no model changes);
+full suite → **1111 passed**.
+
+**Deferred to owner** (`docs/schedule-items.md` §7): overlap rejection /
+conflict flag; per-consumer feed tokens and a header-based arrival path; a
+horizon check on item times (far rows are silently inert today);
+category-level restriction in the scheduling views.
+
+**For the next session:** C11/C15 remain open (`utils_mixin`); the §5
+resource-order gate still awaits an explicit approve/reject; prompt 19 owns the
+ledger reconciliation (S13's arrival-path caveat and S6's proposal are recorded
+in the ledger) and the repo-wide print-zero gate.
