@@ -30,9 +30,17 @@ psycopg[binary]>=3.1.12,<4
                           # ImproperlyConfigured: Error loading psycopg2 or psycopg module.
                           # psycopg3 chosen over psycopg2 (maintained, works on Python 3.14).
                           # LICENCE: LGPL-3.0-or-later — see 00-CONTEXT §9 licence table.
-Pillow>=11,<13
+Pillow>=13,<14
                           # shared/models.py:18 models.ImageField. DRF's ImageField
                           # (rest_framework/fields.py) defers image validation to Django's
                           # forms.ImageField, which does `from PIL import Image`; `check`
-                          # also fails fields.E210 without it. Bounded >=11,<13 to match
-                          # prompts/02-phase-1-settings.md §1.
+                          # also fails fields.E210 without it.
+                          #
+                          # Raised from `>=11,<13` to `>=13,<14` in Phase 7 (prompts/19 §2).
+                          # pip-audit reported 42 known vulnerabilities in pillow 12.3.0 -
+                          # the version the old bound resolved to - and EVERY one of them is
+                          # fixed in 13.0.0; there is no 12.x patch release that closes any
+                          # of them, so the old upper bound was the only thing keeping a
+                          # vulnerable version installable. Verified against the full suite:
+                          # 1116 passed, including the image sniffing / re-encode / EXIF
+                          # stripping tests in tests/test_shared_files.py.
