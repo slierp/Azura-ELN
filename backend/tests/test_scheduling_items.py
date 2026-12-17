@@ -733,6 +733,57 @@ def test_feed_exposes_every_prefix_documented_disclosure(
 
 
 @pytest.mark.django_db
+def test_feed_cost_is_flat_in_the_number_of_events(
+        resource_users, session_headers, scheduling_fixture):
+    """Prompt 17 §7's join, completed on the feed: `item_title` walks
+    `step_id.header_id` (prefix/code) and `object_id` (tool_name),
+    `item_description` walks it to the sheet `name`, `item_location` to the
+    tool's `area` - three SELECTs per event without the join. Measured flat: the
+    same number of statements for 4 events as for 8, and every event still in
+    the body."""
+    from django.core.cache import cache
+
+    import scheduling.views as sv
+    from scheduling.models import ToolItem, WaitItem
+
+    tool = scheduling_fixture["tools"]["beta"]
+    step_one = scheduling_fixture["steps"]["s1_0"]
+    step_two = scheduling_fixture["steps"]["s2_0"]
+    user = resource_users["user_open"]
+
+    def seed_tools(count):
+        for index in range(count):
+            ToolItem.objects.create(step_id=step_one, user_id=user.id, object_id=tool,
+                                    start=datetime(2026, 1, 15, 10 + index, 0, tzinfo=UTC),
+                                    stop=datetime(2026, 1, 15, 10 + index, 30, tzinfo=UTC),
+                                    user_booking=True)
+
+    set_ical_password("s3cret")
+    anon = Client(raise_request_exception=False)
+
+    WaitItem.objects.create(step_id=step_two, user_id=user.id,
+                            start=datetime(2026, 1, 15, 9, 0, tzinfo=UTC),
+                            stop=datetime(2026, 1, 15, 9, 30, tzinfo=UTC),
+                            user_booking=True)
+
+    seed_tools(3)                              # 3 tool events + 1 wait event
+    assert anon.get(API + "ical-feed?s3cret").status_code == 200  # warm the credential cache
+    with CaptureQueriesContext(connection) as small:
+        body_small = anon.get(API + "ical-feed?s3cret").content.decode("utf-8")
+
+    seed_tools(4)                              # 7 tool events + 1 wait event
+    cache.delete(sv.FEED_PASSWORD_CACHE_KEY)   # same cold/hot state as the first run
+    anon.get(API + "ical-feed?s3cret")
+    with CaptureQueriesContext(connection) as large:
+        body_large = anon.get(API + "ical-feed?s3cret").content.decode("utf-8")
+
+    assert body_small.count("BEGIN:VEVENT") == 4
+    assert body_large.count("BEGIN:VEVENT") == 8
+    assert len(large.captured_queries) == len(small.captured_queries), \
+        [q["sql"] for q in large.captured_queries]
+
+
+@pytest.mark.django_db
 def test_feed_password_read_through_cache_and_invalidated(monkeypatch):
     """Prompt 18 §1.4: a miss costs one query and stores the value for the
     TTL; a hit costs none; a rotation through the ORM takes effect immediately

@@ -1928,3 +1928,72 @@ category-level restriction in the scheduling views.
 resource-order gate still awaits an explicit approve/reject; prompt 19 owns the
 ledger reconciliation (S13's arrival-path caveat and S6's proposal are recorded
 in the ledger) and the repo-wide print-zero gate.
+
+---
+
+## 2026-12-17 — Phase 6 review: the mule's catch-up could fire on a day nobody chose, and the feed still walked its FKs
+
+Scope: a read-back of prompts 15-18 against the code (no new prompt). The
+prompts' own DoD gates were green before this session — `manage.py check`,
+`makemigrations --check`, the four scheduling suites (88 tests) and the grep
+gates — so this is defect-hunting, not construction. Three findings; two were
+live defects in `mule.py`, one an unfinished prompt 17 §7 requirement.
+
+**Fixed (behavioural, mule only — no HTTP surface touched):**
+
+* **The week-day mask on the missed-update catch-up was dead code.**
+  `reverse_list` holds one *character* per day, so `if not
+  reverse_list[update_today.weekday()]` tested a non-empty string: `'0'` is
+  truthy, the guard never returned, and the "was today's update missed?" logic
+  ran on days the mask excludes. An update enabled for Mon–Fri (`week_days=31`
+  → `'1111100'`) therefore rescheduled on a Saturday or Sunday boot. Comparison
+  with `'1'` now; `mule.py:189`.
+* **The catch-up fired before the planned moment had arrived.** `check_updates()`
+  runs at mule start and every three hours, so this path is hit on every boot
+  and deploy. With a boot at 01:00 and the update planned for 03:00, `last_ran`
+  (the previous run) is by definition more than the ten-minute grace before
+  `update_today` → `perform_delayed_update(update_today)` ran immediately,
+  hours early, and anchored in the **future** — which makes `run_update` count
+  items that have not finished yet as "should be finished" and reschedule their
+  sheets. Added `if update_today > now: return` (`mule.py:200`): only a moment
+  that has passed can have been missed. The ten-minute grace is unchanged, so a
+  restart minutes after a successful run still does not run it twice.
+  Pinned four ways (`test_mule_catch_up_*`); the two refusal tests were verified
+  to fail against the pre-fix code and the two accept tests to pass both ways.
+* Both new mule tests carry `transaction=True` for the reason the module
+  docstring already gives: `check_updates()` calls `connections.close_all()`,
+  and inside the plain mark's wrapping atomic block the closed psycopg
+  connection is unrecoverable (`OperationalError: the connection is closed`) —
+  which is also why the pre-existing mule test carries the mark.
+
+**Completed (prompt 17 §7, the N+1 prompt 15 quantified):** `get-schedule-data`
+got its `select_related` in prompt 17; `EventFeed.items()` did not, although the
+feed serialises the same `AbstractItem`/`ToolItem` properties — three SELECTs
+per event. Both querysets now join (`views.py:1006`), and
+`test_feed_cost_is_flat_in_the_number_of_events` pins the flat cost (4 events vs
+8, identical statement count, every event still in the body; verified to fail
+without the join).
+
+**Checked and deliberately left:**
+
+* `clear-schedule` with `{"clear_switch": 1}` and **both** `clear_upcoming_items`
+  and `clear_past_items` false leaves `tool_items`/`wait_items` unbound →
+  `UnboundLocalError` → the route's HTML 500. Same response family as the pinned
+  `{}`-body 500, so the fix (a `ParseError`) would be a status-code change on an
+  invalid body — contract-gated by prompts/17 §0, left to the owner.
+* **C11/C15 stay open** (`utils_mixin.py`). C11's premise does not hold as
+  written: both branches of the `if not resource_type: … else:` assign all four
+  names, and the parameter is a `ct.bint`, so a "third type" cannot reach it.
+  C15 (the whole-array copy per chain check) is real, but every fix trades a
+  byte-identical schedule for a scratch-buffer dance; prompt 16 §0 makes a
+  changed schedule a user-visible change, so it stays out without a parity
+  harness.
+* `django_assert_num_queries` vs `CaptureQueriesContext`: the repo's scheduling
+  tests use the latter, and the feed test follows them.
+
+**Verification:** `manage.py check` exit 0; `makemigrations --check --dry-run`
+→ "No changes detected"; `pytest tests/test_scheduling_contract.py
+tests/test_scheduling_worker.py tests/test_scheduling_jobs.py
+tests/test_scheduling_items.py -q` → **93 passed** (14 + 29 + 20 + 30); full
+suite → **1116 passed**. `docs/schedule-jobs.md` §6 gained the three catch-up
+rules; `docs/schedule-items.md` §5 gained the feed's query budget.

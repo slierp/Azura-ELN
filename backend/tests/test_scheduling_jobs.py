@@ -5,7 +5,9 @@ Where `tests/test_scheduling_contract.py` pins the HTTP surface and
 *jobs*: the scheduler lock's refusal and release semantics, the atomicity of the
 write-back and of every multi-write view path, the priority list's uniqueness and
 prefix restriction, the settings validation bounds, and the recurring-update
-trigger (including the `include_ongoing` guard and the mule's `week_days` gates).
+trigger (including the `include_ongoing` guard and the mule's `week_days` gates)
+and, in §6's last two groups, the mule's missed-update catch-up: which day may
+be caught up at all, and when the planned moment counts as missed.
 
 Every test that runs a worker or an update carries
 `@pytest.mark.django_db(transaction=True)`: `_run_scheduling`/`run_update` call
@@ -25,6 +27,7 @@ The names referenced from `docs/schedule-jobs.md` must keep existing:
 
 import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from django.test import Client
@@ -553,3 +556,110 @@ def test_mule_week_days_guards_and_weekend_padding(scheduling_fixture, monkeypat
 
     mule.check_updates()
     assert len(mule.background_scheduler.get_jobs()) == 1
+
+
+# --------------------------------------------------------------------------------------
+# §6 - the mule's missed-update catch-up: who may be woken, and when.
+# --------------------------------------------------------------------------------------
+
+def mule_catch_up_calls(monkeypatch, now_utc, *, week_days=31, update_hour=3, last_run):
+    """Run `mule.check_updates()` at a fixed wall clock and return the list of
+    `update_date` values it asked `perform_delayed_update` to run with.
+
+    The fork is replaced by a recorder (so no child process is started and no
+    real update runs), as is `time.sleep`. `check_missed_update` is the mule's
+    one-shot latch - the catch-up path runs only on the first cycle after start,
+    which is exactly the boot/deploy situation these tests are about.
+    """
+    from datetime import time as dtime
+
+    import scheduling.mule as mule
+    from scheduling.models import RecurringAutomaticUpdate
+
+    RecurringAutomaticUpdate.objects.filter(pk=1).delete()
+    RecurringAutomaticUpdate.objects.create(
+        pk=1, enable=True, week_days=week_days, include_ongoing=False,
+        clear_all=False, clear_old=0, update_time=dtime(update_hour, 0),
+        last_run=last_run)
+
+    class FakeDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now_utc
+
+    fired = []
+    monkeypatch.setattr(mule, "datetime", FakeDatetime)
+    monkeypatch.setattr(mule, "time", SimpleNamespace(sleep=lambda seconds: None))
+    monkeypatch.setattr(mule, "perform_delayed_update", fired.append)
+    monkeypatch.setattr(mule, "check_missed_update", True)
+
+    mule.check_updates()
+    return fired
+
+
+@pytest.mark.django_db(transaction=True)  # check_updates() calls close_all()
+def test_mule_catch_up_skips_a_day_the_week_day_mask_excludes(monkeypatch):
+    """The dead-code guard, fixed: `reverse_list` holds one *character* per day,
+    so `if not reverse_list[day]` was never true ('0' is a non-empty string) and
+    the catch-up ran on days the mask excludes. Saturday 2026-12-19, an update
+    enabled for Mon-Fri (`week_days=31` -> '1111100'), last run Friday: nothing
+    was planned today, so nothing may be caught up. Pre-fix this fired a full
+    reschedule on a day the admin never selected."""
+    fired = mule_catch_up_calls(
+        monkeypatch,
+        now_utc=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),   # a Saturday
+        week_days=31, update_hour=3,
+        last_run=datetime(2026, 12, 18, 3, 0, tzinfo=UTC))    # Friday's run
+
+    assert fired == []
+
+
+@pytest.mark.django_db(transaction=True)  # check_updates() calls close_all()
+def test_mule_catch_up_skips_until_the_planned_moment_has_passed(monkeypatch):
+    """A moment that has not arrived cannot have been missed. `check_updates()`
+    runs at mule start and then every three hours, so a deploy at 01:00 with the
+    update planned for 03:00 used to compare Friday's `last_run` against today's
+    03:00 and conclude the update was 26 hours late: it fired immediately, hours
+    early, with an `update_date` in the future - which makes `run_update` treat
+    items that have not finished yet as finished and reschedule their sheets."""
+    fired = mule_catch_up_calls(
+        monkeypatch,
+        now_utc=datetime(2026, 12, 21, 1, 0, tzinfo=UTC),    # Monday 01:00
+        week_days=31, update_hour=3,
+        last_run=datetime(2026, 12, 18, 3, 0, tzinfo=UTC))    # Friday's run
+
+    assert fired == []
+
+
+@pytest.mark.django_db(transaction=True)  # check_updates() calls close_all()
+def test_mule_catch_up_fires_on_a_planned_day_after_the_planned_time(monkeypatch):
+    """The trigger still works, which is what the two refusals above must not
+    cost: Monday 05:00, planned 03:00, last run Friday -> the weekend and two
+    hours of Monday are covered by one run anchored at today's planned time."""
+    fired = mule_catch_up_calls(
+        monkeypatch,
+        now_utc=datetime(2026, 12, 21, 5, 0, tzinfo=UTC),    # Monday 05:00
+        week_days=31, update_hour=3,
+        last_run=datetime(2026, 12, 18, 3, 0, tzinfo=UTC))    # Friday's run
+
+    assert len(fired) == 1, "the missed update must still be caught up"
+    update_date = fired[0]
+    assert update_date.tzinfo is UTC
+    # "pretend the update time was as it was supposed to be" (mule.py): today's
+    # planned hour, not the wall clock - the seconds carry the per-node delay.
+    assert (update_date.year, update_date.month, update_date.day) == (2026, 12, 21)
+    assert (update_date.hour, update_date.minute) == (3, 0)
+
+
+@pytest.mark.django_db(transaction=True)  # check_updates() calls close_all()
+def test_mule_catch_up_leaves_a_day_already_covered_alone(monkeypatch):
+    """The ten-minute grace, unchanged: today's planned moment has passed and
+    `last_run` already covers it, so a mule restart minutes after the run must
+    not run the update twice."""
+    fired = mule_catch_up_calls(
+        monkeypatch,
+        now_utc=datetime(2026, 12, 21, 3, 5, tzinfo=UTC),    # Monday 03:05
+        week_days=31, update_hour=3,
+        last_run=datetime(2026, 12, 21, 3, 0, tzinfo=UTC))    # today's run
+
+    assert fired == []

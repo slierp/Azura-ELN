@@ -997,7 +997,15 @@ class EventFeed(ICalFeed):
         raise AuthenticationFailed('Incorrect password!')
 
     def items(self):
-        return list(chain(ToolItem.objects.all().order_by('-start'),WaitItem.objects.all().order_by('-start')))
+        # Prompt 17 §7 (the N+1 prompt 15 quantified, completed on the feed):
+        # every method below walks `step_id.header_id` (`prefix`/`code`/`name`)
+        # and `step_id` (`previous_id`), and for tool items `object_id`
+        # (`object_type`/`tool_name`/`area`) - three SELECTs per event without
+        # the join, two querysets regardless of the event count with it. Same
+        # fix as `GetScheduleDataView`; the feed's response is unchanged.
+        return list(chain(
+            ToolItem.objects.select_related('step_id__header_id', 'object_id').order_by('-start'),
+            WaitItem.objects.select_related('step_id__header_id').order_by('-start')))
 
     def item_guid(self, item):
         return "{}{}".format(item.id, settings.DOMAIN)

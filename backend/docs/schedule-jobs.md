@@ -234,6 +234,22 @@ order is total and deterministic — the endpoint's order is the scheduler's ord
 
 * **`week_days=0` default.** An admin enabling the update without setting days
   gets a logged no-op and **no** job — not an unexpected full clear (§1.2 Q2).
+* **The missed-update catch-up (`check_updates`, the boot/deploy path).** Three
+  rules, now all three real: (1) the week-day mask gates it — `reverse_list`
+  holds one *character* per day, so the old `if not reverse_list[day]:` was dead
+  code (`'0'` is a non-empty string, hence truthy) and the catch-up ran on days
+  the mask excludes, i.e. a Mon–Fri update (`week_days=31` → `'1111100'`) could
+  reschedule on a Saturday; (2) only a moment that has **already passed** can
+  have been missed — the old code compared `last_run` (the previous run) with
+  today's planned time regardless of the wall clock, so a deploy at 01:00 with
+  the update planned for 03:00 fired immediately, hours early, and with an
+  `update_date` in the future, which makes `run_update` count items that have
+  not finished yet as "should be finished"; (3) the ten-minute grace stays, so a
+  restart minutes after a successful run does not run it twice. Pinned by
+  `test_mule_catch_up_skips_a_day_the_week_day_mask_excludes`,
+  `test_mule_catch_up_skips_until_the_planned_moment_has_passed`,
+  `test_mule_catch_up_fires_on_a_planned_day_after_the_planned_time` and
+  `test_mule_catch_up_leaves_a_day_already_covered_alone`.
 * **`clear_all` + `clear_old` precedence:** `clear_all` first (every non-user
   item gone, every scheduled sheet rescheduled), then `clear_old`; with
   `clear_all` set, `clear_old` is restricted to non-user items (§2.4). The two

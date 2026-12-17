@@ -5,7 +5,7 @@ Prompt 18 (Phase 6d). Scope: `add-schedule-item`, `edit-schedule-item`,
 atomicity, recurring update) is `docs/schedule-jobs.md`; the algorithm's output
 is prompt 16's `tests/test_scheduling_worker.py`. The HTTP contract is frozen:
 `tests/test_scheduling_contract.py` passes with no test edited, and
-`tests/test_scheduling_items.py` (29 tests) pins everything below.
+`tests/test_scheduling_items.py` (30 tests) pins everything below.
 
 ## 1. The item endpoints
 
@@ -190,6 +190,17 @@ takes effect immediately (§1.4). The structural fix is §6.
 **django-ical compatibility (Phase 0 requirement):** `django-ical==1.10.0`
 declares `Framework :: Django :: 6.1` and requires `django>=5.2` (installed
 metadata) — compatible with the pinned Django 6.1; no action needed.
+
+**Query cost (prompt 17 §7, completed here):** the feed's `items()` used to be
+`ToolItem.objects.all()` / `WaitItem.objects.all()`, while `item_title`,
+`item_description`, `item_link` and `item_location` walk `step_id`,
+`step_id.header_id` and (for tool items) `object_id` — **three SELECTs per
+event**. Both querysets now carry
+`select_related('step_id__header_id'[, 'object_id'])`, the same join
+`get-schedule-data` got in prompt 17, so a feed request costs two querysets
+regardless of the number of events. Pinned flat by
+`test_feed_cost_is_flat_in_the_number_of_events` (4 events vs 8, identical
+statement count, every event still in the body).
 
 ## 6. Proposal — per-consumer feed tokens (not implemented)
 

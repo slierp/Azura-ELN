@@ -180,7 +180,24 @@ def check_updates():
     # insert time when update should have been done
     update_today = now.replace(hour=recur_instance.update_time.hour,minute=0,second=random_delay,microsecond=0,tzinfo=timezone.utc)
 
-    if not reverse_list[update_today.weekday()]: # if no update planned today then leave
+    # Prompt 17 §6: `reverse_list` holds one **character** per day, so the mask
+    # test is a comparison with '1'. The old `if not reverse_list[...]:` was
+    # dead code - `'0'` is a non-empty string, hence truthy - so "no update
+    # planned today" never returned and the catch-up below ran on days the mask
+    # excludes: an update enabled for Mon-Fri (week_days=31, `'1111100'`) still
+    # asked "was today's update missed?" every Saturday and Sunday.
+    if reverse_list[update_today.weekday()] != '1': # if no update planned today then leave
+        return
+
+    # Prompt 17 §6: and only a moment that has already passed can have been
+    # missed. `check_updates()` runs at mule start and then every three hours,
+    # so this path is reached on every boot and deploy; when the boot is
+    # *earlier* than today's planned time, `last_ran` (the previous run) is by
+    # definition more than ten minutes before `update_today`, and the old code
+    # fired a "delayed" update hours early. Worse, it fired with `update_date`
+    # in the future, which makes `run_update` count items that have not
+    # finished yet as "should be finished" and reschedule their sheets.
+    if update_today > now:
         return
 
     # Prompt 17 §6: read the "ran" stamp, falling back to the edit stamp for a
