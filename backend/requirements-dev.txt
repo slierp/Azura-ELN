@@ -9,7 +9,13 @@ pytest-django            # Installed Phase 2 (prompts/03 §8): the baseline test
                          # startup, so pyproject.toml names backend.settings.test.
                          # Still a DEV-only dependency: never add it to requirements.txt.
 ruff
-mypy                     # mypy.cfg / mypy.build.cfg exist in repo; code does not pass yet (Q4)
+mypy                       # Phase 7 (prompts/19 §2): config now lives in pyproject.toml
+                           # [tool.mypy]; mypy.cfg / mypy.build.cfg were deleted (Q4).
+                           # mypy_django_plugin / mypy_drf_plugin need the stub packages.
+django-stubs               # + the DRF stubs, for the plugins named above.
+djangorestframework-stubs
+pip-audit                  # Phase 7 (prompts/19 §2): dependency vulnerability scan.
+                           # Dev-only - it audits requirements.txt, it is not imported.
 
 # Manifest-generation tooling (used to produce requirements.txt via pip-compile;
 # installed in .venv on 2026-12-06 — declared here so the venv state is reproducible).

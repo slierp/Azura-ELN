@@ -73,3 +73,111 @@ ignore = ["E501"]
 # would double-report what the formatter already enforces. Kept out explicitly so the
 # choice is visible rather than an oversight.
 # (See the note under [tool.ruff.lint] below.)
+
+# ------------------------------------------------------------------------------------
+# mypy (Phase 7, prompts/19 §2)
+#
+# There were TWO config files here, `mypy.cfg` and `mypy.build.cfg`, and they differed
+# in exactly one line: `ignore_errors`. `mypy.cfg` set it False (report) and
+# `mypy.build.cfg` set it True (suppress). A config whose only difference is "hide all
+# errors" is not a second configuration, it is a way of never seeing the first one - and
+# neither file had ever been run here (00-CONTEXT.md §9). Both are deleted; this table is
+# the single source of truth, per the prompt's preference for `[tool.mypy]`.
+#
+# Two values in the old files were simply wrong and are corrected rather than carried
+# across:
+#   * `python_version = 3.10` - the host interpreter is 3.14.4 and ruff targets py314.
+#     Typing against 3.10 would have mypy reject syntax the codebase legitimately uses.
+#   * `files = *.py` - a bare glob at the config root matches only the top-level files
+#     (i.e. `manage.py`), so the apps were never actually in scope. The directories are
+#     named explicitly below.
+# ------------------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.14"
+# Explicit directories, replacing the old `files = *.py` glob (which matched only
+# `manage.py` at the repo root). `tests/` is included so test regressions are caught by
+# the type checker too, but held permissive on signatures below.
+files = ["shared", "resources", "runsheets", "scheduling", "backend", "scripts", "tests", "manage.py"]
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+# Third-party libraries without stubs (pyotp, apscheduler, jwt, numpy on some paths) are
+# `Any` rather than hard errors. This is the one setting carried over verbatim from both
+# old configs; it is the honest choice for a codebase this size and is NOT a blanket
+# silencing of our own code.
+ignore_missing_imports = true
+# Follow imports into the apps so cross-module errors surface.
+follow_imports = "normal"
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unused_configs = true
+no_implicit_optional = true
+strict_optional = true
+# `check_untyped_defs` on, `disallow_untyped_defs` scoped per-module below: requiring
+# annotations on every function in 4 legacy apps at once is the "type 10,000 lines" the
+# prompt explicitly rules out.
+check_untyped_defs = true
+disallow_any_generics = true
+# `disallow_untyped_calls` is OFF, and this is a measured decision, not a convenience.
+# With it ON mypy reports 2799 errors; with it OFF, 701. The 2098-error difference is
+# entirely `no-untyped-call` - "you called a function that has no annotations" - which in
+# a codebase where most functions are still untyped counts CALL SITES of untyped code,
+# not defects. One unannotated helper propagates an error to every caller, so the number
+# measures the size of the untyped surface rather than anything actionable, and it buried
+# the 701 findings that are. Untyped defs are still reported (`no-untyped-def`, 250) and
+# bodies are still checked inside them (`check_untyped_defs` above), so nothing goes
+# unexamined - the cascade is what is suppressed.
+disallow_untyped_calls = false
+disallow_untyped_decorators = true
+strict_equality = true
+warn_unreachable = true
+warn_no_return = true
+implicit_reexport = false
+# `scheduling/utils_mixin.py` is written in Cython C-level syntax mypy does not model:
+# `import cython as ct`, `@ct.cclass`, `@ct.ccall`, `@ct.cfunc`, and `ct.int` / `ct.void`
+# / `ct.bint` annotations. `cython/setup.py` (lines 38-43) compiles it with the numpy
+# include dirs. It produced 246 of the 701 remaining errors - 35% - and every one was
+# mypy failing to understand `ct.*`, not a defect. Checking it is Cython's job at build
+# time, not mypy's.
+#
+# `exclude` alone is NOT enough: `scheduling/utils.py:78` does
+# `from .utils_mixin import WorkerProcessMixIn`, so mypy follows the import and keeps
+# reporting the module even though it is no longer in `files` (the checked-file count
+# dropped 105 -> 104 while the error count stayed at 701). `follow_imports = "silent"`
+# is what actually stops it: the module is still resolved for types, its own errors are
+# not reported.
+exclude = ["^scheduling/utils_mixin\\.py$"]
+
+[[tool.mypy.overrides]]
+module = ["scheduling.utils_mixin"]
+follow_imports = "silent"
+
+# django-stubs plugin config. This is `[tool.django-stubs]`, NOT
+# `[tool.mypy.plugins.django-stubs]`: in TOML, `plugins` above is already an array, so
+# declaring a `[tool.mypy.plugins.*]` sub-table collides and mypy refuses the whole file
+# ("Cannot declare ('tool','mypy','plugins','django-stubs') twice"). The ini form the old
+# mypy.cfg used was `[mypy.plugins.django-stubs]`; the pyproject form is this one
+# (mypy_django_plugin/config.py, TOML_USAGE).
+[tool.django-stubs]
+django_settings_module = "backend.settings.test"
+
+# The four apps rebuilt during Phases 3-6 (prompts 04-18): shared, resources, runsheets,
+# scheduling. These are held to `disallow_untyped_defs`.
+[[tool.mypy.overrides]]
+module = ["shared.*", "resources.*", "runsheets.*", "scheduling.*"]
+disallow_untyped_defs = true
+
+# Legacy / infrastructure, held permissive on signatures on purpose - they are still
+# checked for every error class above, they are just not required to carry full
+# annotations.
+#
+# The module names here are the *basenames*, not `tests.*` / `scripts.*`: neither
+# directory has an `__init__.py`, so mypy resolves `tests/test_settings.py` to the
+# top-level module `test_settings`. The first version of this table used `tests.*` and
+# `scripts.*` and mypy reported it as an unused section - the pattern simply never
+# matched anything. `warn_unused_configs` is what surfaced that; without it the override
+# would have looked like it was working while doing nothing.
+#
+# `cython/` is deliberately absent: it has no `__init__.py`, its only file is a
+# `setup.py` build script, and it is not in `files` above.
+[[tool.mypy.overrides]]
+module = ["backend.*", "manage", "test_*", "conftest", "schema_diff"]
+disallow_untyped_defs = false
