@@ -369,7 +369,7 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | F11 | `models.CharField.register_lookup(Length, 'length')` is a **global** monkeypatch whose only user is **another app** | `models.py:6`, `scheduling/views.py:91` |
 | F12 | `edit-header` indexes nine body keys without a guard → HTML 500 | `views.py:438-439` |
 | F13 | `HeaderSerializer` lists `created` in `read_only_fields` **and** declares it explicitly; the declaration wins, so the serializer accepts a client `created` | `serializers.py:8,14` |
-| F14 | `create-runsheets-internal-backup` **crashes (HTML 500) as soon as a `Group` or `Step` row exists**: `write_payload` `json.dump`s `serializer.data` and `header_id` from `GroupBackupSerializer`/`StepBackupSerializer` (`fields = "__all__"`) is a raw `UUID` | `shared/backup.py::write_payload`, `serializers.py:39` |
+| F14 | **Fixed by prompt 21.** `create-runsheets-internal-backup` used to **crash (HTML 500) as soon as a `Group` or `Step` row existed**: `write_payload` did a plain `json.dump` of `serializer.data`, and `header_id` from `GroupBackupSerializer`/`StepBackupSerializer` (`fields = "__all__"`) is a raw `UUID` the stdlib encoder refuses. `write_payload` now passes `default=str`, so the key is written in its canonical hyphenated string and parsed back by the same serializers | `shared/backup.py::write_payload`, `serializers.py:39` |
 | F15 | `ExternalBackupView` is mounted on two paths carrying both verbs, so upload is GET-able and download PUT-able | `services.py:59-61` |
 | F16 | Two different bodies for the same refusal: `Not owner of experiment sheet!` (13 routes) vs `Not owner of runsheet!` (`delete-header`) | `views.py:547` |
 | F17 | `delete-group` silently clears `selection_method`/`selected_groups` on every **unfinished** step instead of refusing a referenced group | `views.py:711` |
@@ -447,7 +447,7 @@ Recommendation: drop the route, or gate it on `DEBUG` **before** authentication.
 | 3.3 notes | §11 add-note, refusals, author-or-owner |
 | 3.1 header routes | §12 `edit-header` nine keys, activation stamp, `update-header`, `reassign-header`, `delete-header` |
 | 8 utilization | §13 CSV wrapping, month window, empty result, unfinished steps — **rewritten by prompt 14**; the sample-amount, flag-validation and bad-month cells moved to `tests/test_runsheets_utilization.py` (§15) |
-| backup routes | §14 status + descriptor, empty-domain archives, **F14 crash**, event-log round trip and 41-row trim |
+| backup routes | §14 status + descriptor, empty-domain archives, **F14 fixed** (a UUID foreign key round-trips through `GroupBackupSerializer`; `test_internal_backup_succeeds_with_groups_and_steps`, `test_internal_backup_of_a_populated_domain_writes_json_archives`), event-log round trip and 41-row trim |
 | 6 dates, `Step.name` verdict | §15 date columns, IntegrityError, 1990 sentinel, precision split, `test_step_has_no_stray_name_column_defect_c22_is_false` |
 | 13 prompt 12 changes | `tests/test_runsheets_headers.py` — one test per changed cell, named in §13 below |
 | 14 prompt 13 write race | `tests/test_runsheets_steps.py` — `test_a_note_written_mid_stop_cannot_unstop_the_step`, `test_two_concurrent_add_notes_preserve_both_notes` (both forced by `wait_for_blocked_step_writer`), plus the commit-D ordinal tests |

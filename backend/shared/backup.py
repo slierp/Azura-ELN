@@ -201,9 +201,22 @@ def write_payload(path: str, data: list) -> None:
 
     `serializer.data` is already JSON-compatible, which is the whole argument behind
     §1.2: pickle bought nothing and left an RCE primitive in the restore path.
+
+    `default=str` (prompt 21 §2, defect F14) covers the one class of value `.data` does
+    **not** hand back as a JSON primitive: relational fields. DRF's
+    `PrimaryKeyRelatedField` deliberately returns the model key object, so a UUID foreign
+    key (e.g. `Group.header_id`, `ProcessRecipe.category_id`) reaches the encoder as a raw
+    `uuid.UUID`, which the stdlib refuses with `TypeError: Object of type UUID is not JSON
+    serializable` - the F14 500. `str(UUID)` writes the canonical hyphenated form, and every
+    consumer of the payload parses that text back: `_check_integrity` and `_restore_domain`
+    feed it to the same DRF `Serializer` (which re-resolves the key through
+    `to_internal_value`), and `domain.pk_type(...)` re-casts the integer pks. The backup
+    serializers stay `fields = "__all__"` - that is what makes the archive complete, and
+    `_restore_domain` reads `item["id"]` / `item["parent_id"]` by name. Nothing about the
+    on-disk format changes: it was always intended to be JSON, and this makes it JSON.
     """
     with open(path, "w", encoding="utf-8") as handle:
-        json.dump(data, handle)
+        json.dump(data, handle, default=str)
 
 
 def legacy_pickle_loads(content: bytes) -> list:
@@ -518,17 +531,57 @@ class BackupService:
 
     # -- the mutating operations, each inside the app's job slot (§3.3) ------------
     def create_internal(self) -> str:
-        """Dump every domain of this app into its own JSON archive."""
+        """Dump every domain of this app into its own JSON archive.
+
+        Prompt 21 §3 splits this into two phases so a failure cannot leave the operator
+        with an archive set that describes no point in time:
+
+        * **Phase 1 - serialise.** Every domain is dumped into the temp directory first.
+          Serialisation is the part that can raise for *data* reasons (a serializer that
+          rejects a row, an unserialisable value); doing all of it before touching storage
+          means such a failure costs nothing - no archive has been replaced and the
+          `BackupInternal` row has not advanced.
+        * **Phase 2 - replace.** The stored archives are replaced, with all the row updates
+          inside one `transaction.atomic()` (each `_replace_archive` keeps its own per-file
+          `atomic()` as a savepoint). Storage writes are **not** transactional and a file
+          already written cannot be rolled back, so the invariant this holds is the one that
+          matters: the `BackupInternal` row never advances to describe a partially replaced
+          set. If phase 2 fails, the row keeps its old `last_update`, the failure is logged,
+          and the error propagates - the response is an error, not a success.
+
+        The job slot still wraps the whole operation (§3.3), not just part of it.
+        """
         with (
             advisory_job_slot(self.scope),
             tempfile.TemporaryDirectory(prefix=f"azura-backup-{self.scope}-internal-") as workdir,
         ):
             instance = self._row(self.descriptor.internal_model)
+
+            # Phase 1: serialise every domain into the temp directory before any storage is
+            # touched, so a data-shaped failure replaces nothing (§3).
+            staged: list[tuple[BackupDomain, str]] = []
             for domain in self.descriptor.domains:
                 payload = domain.serializer(domain.model.objects.order_by("id"), many=True).data
                 temp_path = os.path.join(workdir, self.internal_name(domain))
                 write_payload(temp_path, payload)
-                self._replace_archive(instance, domain.file_field, temp_path, self.internal_name(domain))
+                staged.append((domain, temp_path))
+
+            # Phase 2: replace the archives. One transaction over all row updates, so the
+            # row never describes a partially replaced set (§3). The storage files themselves
+            # are not transactional; a failed phase 2 logs and re-raises rather than letting
+            # the row advance.
+            try:
+                with transaction.atomic():
+                    for domain, temp_path in staged:
+                        self._replace_archive(instance, domain.file_field, temp_path, self.internal_name(domain))
+            except Exception as replacement_failure:
+                logger.warning(
+                    "backup scope=%s event=internal_archive_replacement_failed detail=%s",
+                    self.scope,
+                    type(replacement_failure).__name__,
+                )
+                raise
+
             instance = self._row_or_none(self.descriptor.internal_model)
             if instance is None:
                 raise BackupArchiveError("No existing backup found!")

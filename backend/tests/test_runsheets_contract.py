@@ -46,13 +46,17 @@ Known defects pinned, not fixed (they belong to prompt 11 §6 and later phases):
   `Sample amount` column is the sum of the frozen group sizes again. It used to be `0` on
   every row, because `pd.read_json()` treats its argument as a *path* and the bare
   `except: pass` around the loop hid the `FileNotFoundError`.
-* `create-runsheets-internal-backup` answers **Django's HTML 500 whenever a `Group` or
-  `Step` row exists**. `shared/backup.py::write_payload` does a plain `json.dump` of
-  `serializer.data`, and the `header_id` that `GroupBackupSerializer` /
+* `create-runsheets-internal-backup` **used to** answer **Django's HTML 500 whenever a
+  `Group` or `Step` row exists**. `shared/backup.py::write_payload` did a plain `json.dump`
+  of `serializer.data`, and the `header_id` that `GroupBackupSerializer` /
   `StepBackupSerializer` (`fields = "__all__"`) produce is a raw `UUID`, which the stdlib
-  encoder refuses. The pickle codec this replaced (prompt 06) never noticed, and no test
-  round-tripped a domain with a UUID foreign key. `tests/test_backup.py` covers the
-  machinery, `test_internal_backup_crashes_as_soon_as_a_group_or_step_row_exists` pins it.
+  encoder refuses. **Prompt 21 fixed it**: `write_payload` now passes `default=str`, so a
+  UUID foreign key is written in its canonical hyphenated form and parsed back by the same
+  DRF serializer on restore; `create_internal` also serialises every domain before it
+  replaces any archive, so a failure no longer leaves a half-replaced set. The pickle codec
+  this replaced (prompt 06) never noticed, and no test round-tripped a domain with a UUID
+  foreign key. `tests/test_backup.py` covers the machinery,
+  `test_internal_backup_succeeds_with_groups_and_steps` pins the fixed behaviour.
 * `get-utilization-data` sets `Response.data` to a **CSV string**, so the JSON renderer
   wraps it in quotes: `json.loads(response.content)` has to run before the CSV parses, and
   an empty month answers 200 with an empty body and **no** `Content-Type` header at all.
@@ -1932,17 +1936,22 @@ def test_internal_backup_of_an_empty_domain_writes_three_json_archives(resource_
 
 
 @pytest.mark.django_db
-def test_internal_backup_crashes_as_soon_as_a_group_or_step_row_exists(resource_users, client_for, backup_media):
-    """Known defect, pinned so a fix is a deliberate act: `create-…-internal-backup` = 500.
+def test_internal_backup_succeeds_with_groups_and_steps(resource_users, client_for, backup_media):
+    """Prompt 21 §4.1 (defect F14, inverted): the route that used to 500 now answers 200.
 
-    `shared/backup.py::write_payload` does a plain `json.dump(serializer.data)`. The
-    `header_id` of `GroupBackupSerializer`/`StepBackupSerializer` (`fields = "__all__"`)
-    is a `PrimaryKeyRelatedField`, which hands back the raw `UUID`, and the stdlib
-    encoder refuses it: `TypeError: Object of type UUID is not JSON serializable`. The
-    pre-prompt-06 worker pickled the same data and therefore never noticed. Measured: a
-    `runsheets` sheet with one group and one step makes the route answer Django's HTML 500.
+    What used to happen, recorded here so the fix is not silently reverted: as soon as a
+    `Group` or `Step` row existed, `create-runsheets-internal-backup` answered Django's
+    HTML 500. `shared/backup.py::write_payload` did a plain `json.dump(serializer.data)`,
+    and the `header_id` of `GroupBackupSerializer`/`StepBackupSerializer` (`fields =
+    "__all__"`) is a `PrimaryKeyRelatedField`, which hands back the raw `UUID` that the
+    stdlib encoder refuses (`TypeError: Object of type UUID is not JSON serializable`). The
+    pre-prompt-06 worker pickled the same data and therefore never noticed. `write_payload`
+    now passes `default=str`, so the same sheet backs up cleanly.
     """
+    import uuid
+
     from runsheets.models import BackupInternal
+    from runsheets.serializers import GroupBackupSerializer
 
     header = make_header(code=210, owner="opn")
     Group.objects.create(header_id=header, label="A", size=4)
@@ -1950,9 +1959,42 @@ def test_internal_backup_crashes_as_soon_as_a_group_or_step_row_exists(resource_
     boss = client_for(resource_users["controller"], spr=True)
 
     created = get_json(boss, "create-runsheets-internal-backup")
-    assert (created.status_code, marker_of(created)) == (500, HTML500)
-    # the header domain was written before the group domain choked; the row exists
-    assert BackupInternal.objects.filter(pk=1).exists()
+    assert created.status_code == 200, body_of(created)[:300]
+    assert set(json.loads(body_of(created))) == {"last_update"}
+
+    stored = BackupInternal.objects.get(pk=1)
+    payload = json.loads(stored.groups.read().decode("utf-8"))
+    assert len(payload) == 1
+    # The UUID foreign key is canonical text in the archive, and it round-trips through the
+    # backup serializer back to the very same header - not a string that was never resolved.
+    assert isinstance(payload[0]["header_id"], str)
+    assert uuid.UUID(payload[0]["header_id"]) == header.id
+    serializer = GroupBackupSerializer(data=payload, many=True)
+    assert serializer.is_valid(), serializer.errors
+    assert serializer.validated_data[0]["header_id"].pk == header.id
+
+
+@pytest.mark.django_db
+def test_internal_backup_of_a_populated_domain_writes_json_archives(resource_users, client_for, backup_media):
+    """Prompt 21 §4.5: the payload-is-JSON guarantee, for a domain that has rows.
+
+    `test_internal_backup_of_an_empty_domain_writes_three_json_archives` proves the three
+    archives parse for the empty case; this is the same read-back for a populated one, so a
+    UUID foreign key cannot slip back into the encoder unnoticed.
+    """
+    from runsheets.models import BackupInternal
+
+    header = make_header(code=211, owner="opn")
+    Group.objects.create(header_id=header, label="A", size=4)
+    make_step(header, previous_id=0)
+    boss = client_for(resource_users["controller"], spr=True)
+
+    assert get_json(boss, "create-runsheets-internal-backup").status_code == 200
+
+    stored = BackupInternal.objects.get(pk=1)
+    for field in ("headers", "groups", "steps"):
+        payload = json.loads(getattr(stored, field).read().decode("utf-8"))
+        assert isinstance(payload, list) and len(payload) == 1, field
 
 
 @pytest.mark.django_db

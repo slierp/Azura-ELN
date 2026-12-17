@@ -211,7 +211,19 @@ a pickle frame with byte `0x80` (`read_payload`, `shared/backup.py:220`) - becau
 member of an external archive is named `ext_bu_*.encrypted` in old and new archives alike,
 so no suffix there can be trusted.
 
-Two rules the code now obeys and the old code did not:
+**The payload is a JSON array of serializer output** - `write_payload` runs
+`json.dump(data, handle, default=str)`. The `default=str` fallback (prompt 21 §2, defect
+F14) covers the one class of value `.data` does **not** hand back as a JSON primitive:
+relational fields. DRF's `PrimaryKeyRelatedField` deliberately returns the model key object,
+so a UUID foreign key (`Group.header_id`, `ProcessRecipe.category_id`) reaches the encoder as
+a raw `uuid.UUID`, which the stdlib refuses with `TypeError: Object of type UUID is not JSON
+serializable`. `str(UUID)` writes the canonical hyphenated form, and every consumer of the
+payload parses that text back: `_check_integrity` and `_restore_domain` feed it to the same
+DRF `Serializer`, and `domain.pk_type(...)` re-casts the integer pks. The backup serializers
+stay `fields = "__all__"` - that is what makes the archive complete. Nothing about the
+on-disk format changes: it was always intended to be JSON, and this makes it JSON.
+
+Three rules the code now obeys and the old code did not:
 
 * **Write first, then discard** (§3.1). `_replace_archive` (line 477) stores the new archive
   and updates the row inside one `transaction.atomic()`; the file it replaced is deleted
@@ -228,6 +240,17 @@ Two rules the code now obeys and the old code did not:
   one uwsgi worker it deleted *another* request's files mid-flight, and it failed outright
   on a read-only CWD. `test_a_well_formed_archive_extracts_only_into_the_directory_it_is_given`
   and the CWD snapshots in the round-trip test pin it.
+* **Serialise everything before replacing anything** (prompt 21 §3). `create_internal` dumps
+  every domain into the temp directory first and only then replaces the archives - all the row
+  updates inside one `transaction.atomic()` (each `_replace_archive` keeps its per-file
+  `atomic()` as a savepoint). Serialisation is the part that can raise for *data* reasons;
+  doing all of it before touching storage means such a failure replaces nothing and leaves the
+  row unadvanced. Storage writes are not transactional and a file already written cannot be
+  rolled back, so the invariant that can be held is the one that matters: the `BackupInternal`
+  row never advances to describe a partially replaced set.
+  `test_a_second_domain_failure_leaves_the_first_archive_and_the_row_untouched` injects a
+  failure into the second domain's archive write and asserts the first archive, `last_update`
+  and the error response all hold.
 
 ## 6. The error contract: "not allowed" is no longer "failed"
 

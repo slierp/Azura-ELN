@@ -27,12 +27,13 @@ import os
 import pickle
 import re
 import tarfile
+import uuid
 from pathlib import Path
 
 import pytest
 from django.conf import settings
 from django.test import Client
-from datetime import UTC
+from datetime import UTC, datetime
 
 API = "/api/"
 
@@ -755,6 +756,197 @@ def test_the_external_route_refuses_to_invent_an_archive(media_root, super_user)
     response = call(client, "GET", PATHS["external"].format(word="profiles"))
     assert response.status_code == 500, response.content[:200]
     assert detail_of(response) == "No existing backup found!"
+
+
+# ---------------------------------------------------------------------------------
+# Prompt 21 (F14) - a UUID foreign key is the one value `serializer.data` does not
+# hand back as a JSON primitive. The encoder, the ordering of `create_internal`, and
+# the round trips a domain that carries one has to survive.
+# ---------------------------------------------------------------------------------
+
+
+def make_sheet(header_code=210, owner="opn"):
+    """The smallest runsheets domain that carries a UUID foreign key: one `Header`, one
+    `Group` and one `Step`. `Group.header_id` / `Step.header_id` are `ForeignKey`s to the
+    UUID-pk `Header`, so the groups/steps archives hold a raw `uuid.UUID` in `.data` - the
+    F14 trigger. The date columns are supplied by hand because they are not nullable.
+    """
+    from runsheets.models import Group, Header, Step
+
+    now = datetime(2026, 1, 15, 10, 30, tzinfo=UTC)
+    header = Header.objects.create(
+        code=header_code,
+        title=f"title{header_code}",
+        prefix="A",
+        name=owner,
+        state=0,
+        created=now,
+        last_update=now,
+        earliest_date=now,
+        completion_date=now,
+        activation_date=now,
+        filenames={},
+    )
+    group = Group.objects.create(header_id=header, label="A", size=4)
+    step = Step.objects.create(
+        header_id=header,
+        previous_id=0,
+        process_category="cat",
+        process_recipe="rec",
+        prefix=header.prefix,
+        start=datetime(1990, 1, 1, tzinfo=UTC),
+        stop=datetime(1990, 1, 1, tzinfo=UTC),
+    )
+    return header, group, step
+
+
+@pytest.mark.django_db
+def test_write_payload_round_trips_a_uuid_foreign_key_through_the_backup_serializer(media_root, super_user):
+    """Prompt 21 §2: dump -> read -> feed the same serializer back in -> valid, and the
+    foreign key comes back resolved to the same UUID, not a string that was never resolved.
+
+    `GroupBackupSerializer` is `fields = "__all__"`, so `header_id` is a
+    `PrimaryKeyRelatedField` and `.data` hands back the raw `uuid.UUID` - the exact value
+    the stdlib encoder refused before `write_payload` gained `default=str` (defect F14).
+    The archive holds the canonical hyphenated text; feeding it back through the same
+    serializer resolves to the *same* `Header` row, which is what `_restore_domain` and
+    `_check_integrity` rely on.
+    """
+    from runsheets.models import Group
+    from runsheets.serializers import GroupBackupSerializer
+    from shared.backup import read_payload, write_payload
+
+    header, _, _ = make_sheet()
+
+    payload = GroupBackupSerializer(Group.objects.order_by("id"), many=True).data
+    # The raw `.data` still carries the model key object - this is the F14 trigger.
+    assert isinstance(payload[0]["header_id"], uuid.UUID)
+
+    path = str(Path(media_root) / "int_bu_groups.json")
+    write_payload(path, payload)  # must not raise: `default=str` covers the UUID
+
+    stored = read_payload(Path(path).read_bytes())
+    # The archive holds canonical text, and that text parses back to the very same UUID.
+    assert isinstance(stored[0]["header_id"], str)
+    assert uuid.UUID(stored[0]["header_id"]) == header.id
+
+    # And the string resolves through the serializer back to the same Header - it does not
+    # stay a bare string, which is the round-trip guarantee §2 asks for.
+    serializer = GroupBackupSerializer(data=stored, many=True)
+    assert serializer.is_valid(), serializer.errors
+    assert serializer.validated_data[0]["header_id"].pk == header.id
+
+
+@pytest.mark.django_db
+def test_internal_backup_of_a_non_empty_resources_domain_is_json(media_root, super_user):
+    """Prompt 21 §4.2: the resources scope has the same shape - an int-pk domain carrying
+    UUID foreign keys (`ProcessRecipe.category_id`) - and it works there too, not only in
+    runsheets. Every stored archive is read back with `json.loads`, and the FK is the same
+    UUID the archive was written from.
+    """
+    from resources.models import BackupInternal, ProcessCategory, ProcessRecipe
+
+    category = ProcessCategory.objects.create(name="cat21")
+    ProcessRecipe.objects.create(category_id=category, name="rec21")
+
+    client = client_for(super_user)
+    created = call(client, "GET", PATHS["internal"].format(word="resources"))
+    assert created.status_code == 200, created.content[:300]
+
+    stored = BackupInternal.objects.get(pk=1)
+    recipes = json.loads(stored.recipes.read().decode("utf-8"))
+    assert len(recipes) == 1
+    assert uuid.UUID(recipes[0]["category_id"]) == category.id
+
+
+@pytest.mark.django_db
+def test_internal_then_external_then_restore_round_trips_a_uuid_foreign_key(media_root, super_user):
+    """Prompt 21 §4.3: the full cycle on a runsheets sheet that carries a UUID foreign key.
+
+    create internal -> external -> download -> upload -> restore, with the group and step
+    deleted after the archive was made and before the restore, so the restore has to
+    re-create them from the archive. They come back under their original primary keys and
+    pointing at the original header - the UUID foreign key survived the whole JSON cycle.
+    `perform_restore()` is the synchronous path (the HTTP route starts a worker process).
+    """
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from django.test.client import MULTIPART_CONTENT
+
+    from runsheets.models import Group, Header, Step
+    from runsheets.services import RUNSHEETS_BACKUP
+
+    header, group, step = make_sheet()
+    client = client_for(super_user)
+
+    assert call(client, "GET", PATHS["internal"].format(word="runsheets")).status_code == 200
+    assert call(client, "GET", PATHS["external"].format(word="runsheets")).status_code == 200
+
+    response = call(client, "GET", PATHS["download"].format(word="runsheets"))
+    assert response.status_code == 200
+    downloaded = b"".join(response.streaming_content)
+
+    uploaded = client.put(
+        API + PATHS["upload"].format(word="runsheets"),
+        data={"backup": SimpleUploadedFile("ext_bu_sheets.tar.gz", downloaded)},
+        content_type=MULTIPART_CONTENT,
+    )
+    assert uploaded.status_code == 200, uploaded.content[:200]
+
+    # Delete what the archive carries, so the restore has to write it back from the archive.
+    Step.objects.all().delete()
+    Group.objects.all().delete()
+    assert not Group.objects.exists() and not Step.objects.exists()
+
+    RUNSHEETS_BACKUP.perform_restore(internal=False)
+
+    restored_group = Group.objects.get(id=group.id)  # original pk, not a new one
+    restored_step = Step.objects.get(id=step.id)  # original pk, not a new one
+    assert restored_group.header_id_id == header.id
+    assert restored_step.header_id_id == header.id
+    assert Header.objects.get(id=header.id).code == header.code
+
+
+@pytest.mark.django_db
+def test_a_second_domain_failure_leaves_the_first_archive_and_the_row_untouched(media_root, super_user, monkeypatch):
+    """Prompt 21 §3/§4.4: failure injection on the second domain's archive write.
+
+    `create_internal` now serialises every domain into the temp directory *before* it
+    replaces any archive, so a failure while writing the second domain's archive leaves
+    the first domain's stored archive untouched and the `BackupInternal` row's
+    `last_update` unadvanced, and the response is an error. Against the old
+    dump-and-replace-per-domain order this test fails: the headers archive had already
+    been replaced (its predecessor deleted) and the row advanced, leaving an archive set
+    that describes no point in time.
+    """
+    from shared import backup as backup_module
+    from runsheets.models import BackupInternal
+
+    make_sheet()
+    client = client_for(super_user)
+
+    # A first, successful internal backup establishes the baseline the injection must not disturb.
+    assert call(client, "GET", PATHS["internal"].format(word="runsheets")).status_code == 200
+    baseline = BackupInternal.objects.get(pk=1)
+    headers_name = baseline.headers.name
+    headers_content = baseline.headers.read()
+    last_update = baseline.last_update
+
+    original_write = backup_module.write_payload
+
+    def failing_write(path, data):
+        if "int_bu_groups" in path:  # the second domain
+            raise OSError("injected: second-domain archive write failed")
+        return original_write(path, data)
+
+    monkeypatch.setattr(backup_module, "write_payload", failing_write)
+
+    response = call(client, "GET", PATHS["internal"].format(word="runsheets"))
+    assert response.status_code == 500, response.content[:200]  # (c) an error, not a success
+
+    row = BackupInternal.objects.get(pk=1)
+    assert row.headers.name == headers_name  # (a) first domain's archive unchanged
+    assert row.headers.read() == headers_content
+    assert row.last_update == last_update  # (b) last_update unchanged
 
 
 # ---------------------------------------------------------------------------------
