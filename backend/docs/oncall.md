@@ -1,0 +1,389 @@
+# On-call runbook
+
+For the operator who gets the pager. This file answers **"what is broken right now, and what
+do I do about it"** — not how the system is built.
+
+* Architecture and the full environment manifest: `docs/deployment.md`
+* Scheduler job semantics and defect history: `docs/schedule-jobs.md`
+* Endpoint contract, incl. every refusal string: `docs/api/scheduling.md`
+* Backup key rotation: `docs/backup-rotation.md`
+* Known, accepted gaps: `docs/deployment.md` §12 and `docs/ledger.md`
+
+---
+
+## 1. First five minutes
+
+Run these three, in this order. They tell you which half of the system is broken.
+
+```sh
+# 1. Is the process serving at all?
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/healthz
+
+# 2. Is Django happy with its own configuration?
+cd /home/uwsgi/backend && AZURA_SETTINGS_FLAVOUR=prod \
+  venv/bin/python manage.py check --deploy
+
+# 3. Is the log recording anything?
+tail -n 50 /home/uwsgi/backend/logs/azura.log
+```
+
+> **No `curl` on some hosts.** Use Python instead — this is what the deployment proof used:
+> ```sh
+> venv/bin/python -c "import http.client;c=http.client.HTTPConnection('127.0.0.1',8000,timeout=5);c.request('GET','/healthz');r=c.getresponse();print(r.status,r.read())"
+> ```
+
+| `/healthz` says | The process is | Go to |
+|---|---|---|
+| `200 {"status": "ok"}` | alive and can reach the database | §4 (scheduler) or §5 (incidents) |
+| `503 {"status": "unavailable"}` | alive, **database unreachable** | §2.1 |
+| connection refused / timeout | **uwsgi is not serving** | §3 |
+| `405` | you used a verb other than GET | §2 |
+
+`/healthz` is **additive** — it was added in Phase 7 and did not exist before. It is mounted
+at the **root**, deliberately *not* under `/api/`, because `/api/` is the frozen contract.
+Do not "fix" that by moving it.
+
+---
+
+## 2. `GET /healthz`
+
+| Property | Behaviour |
+|---|---|
+| Verb | `GET` only. `require_GET` answers **405** before the view runs. |
+| Success | `200 {"status": "ok"}` |
+| Failure | `503 {"status": "unavailable"}` |
+| Caching | `Cache-Control: no-store` — a proxy must not cache this |
+| Cost | exactly one `SELECT 1` on an already-open connection. No writes, no second connection, no model queries, no filesystem, no scheduler. |
+| Leaks | nothing. The driver's message, host and port stay in the log. |
+
+Because it is `no-store` and unauthenticated, it is safe to point a load balancer or systemd
+watchdog at it directly.
+
+**It only measures the database.** A `200` means "this instance can serve a request and reach
+PostgreSQL". It does **not** mean the scheduler is alive, that migrations are applied, or
+that the mule is running. See §4.
+
+### 2.1 `/healthz` returns 503
+
+The instance is up; the database is not.
+
+```sh
+# Find the real error - it is logged, never returned.
+grep 'health event=database_unreachable' /home/uwsgi/backend/logs/azura.log | tail -n 5
+```
+
+The traceback beside that line is the driver's actual complaint (auth failure, connection
+refused, too many connections). Then check PostgreSQL itself. **Do not restart uwsgi** —
+that will not fix a database outage and will drop in-flight requests.
+
+Note this is *not* the same failure as `get-schedule-creation-settings` returning an empty
+settings payload: a **missing settings row** is tolerated and returns empty, while a
+**database outage** propagates as a 500. Different causes, similar-looking symptom.
+
+---
+
+## 3. uwsgi is not serving
+
+```sh
+systemctl status azura          # or whatever the unit is called
+journalctl -u azura -n 100 --no-pager
+```
+
+**If the journal is empty, that is the first bug to fix, not a dead end.**
+`uwsgi/uwsgi.ini` sets `disable-logging = True`, which silences *uwsgi's own* logger. Django's
+rotating `azura.log` is unaffected, but uwsgi's **stderr** — worker crashes, mule respawns,
+harakiri kills — goes **nowhere** unless the service manager captures it:
+
+```ini
+StandardOutput=journal
+StandardError=journal
+Restart=on-failure
+```
+
+That stderr is the *only* place a dead scheduler mule is visible, and a dead mule is exactly
+the silent failure `docs/schedule-jobs.md` §1.2 warns about. It has already happened once: a
+bad `apscheduler.exceptions` import killed the mule at startup and the recurring update never
+fired, with nothing in `azura.log` to show it.
+
+### 3.1 Workers are being recycled — is that normal?
+
+Yes. `max-requests = 5000` with `max-requests-delta = 500` was added in Phase 7 to bound
+worker memory. Workers die after ~5000 requests, staggered so they do not all die at once.
+A steady trickle of worker respawns in the journal is **expected**, not an incident.
+
+What is *not* expected: respawns far more often than ~5000 requests' worth, which points at
+harakiri or OOM.
+
+### 3.2 `check --deploy` warnings
+
+`check --deploy` will report **W021 (`SECURE_HSTS_PRELOAD`)**. This is **deliberate and
+accepted** — HSTS preload requires a decision the operator makes, not one the application
+makes. Do not "fix" it by adding `SECURE_HSTS_PRELOAD` without that decision.
+
+If you see **W009** (secret key too short / insecure), that is a **development artifact**, not
+a production problem: `backend/settings_local.py` sets a `django-insecure-` key and *every*
+flavour re-imports it **last**, so it beats `AZURA_SECRET_KEY`. On a server, `settings_local.py`
+must be **absent** (`docs/deployment.md` §4.4). Confirm:
+
+```sh
+ls -l /home/uwsgi/backend/backend/settings_local.py   # must be: No such file
+```
+
+### 3.3 `manage.py check --deploy` refuses to run
+
+Two traps, both measured:
+
+* The settings flavour is selected by **`AZURA_SETTINGS_FLAVOUR`**, *not* by
+  `DJANGO_SETTINGS_MODULE`. The command as written in some older notes does not work here.
+* **`AZURA_BACKUP_ENCRYPTION_KEY` must parse as an integer.** A non-numeric value aborts
+  startup before any check runs.
+
+---
+
+## 4. The scheduler
+
+`/healthz` says nothing about this. Check it separately.
+
+### 4.1 Is a run in progress?
+
+```sql
+SELECT pg_locks.pid, pg_locks.objid
+FROM pg_locks
+WHERE locktype = 'advisory' AND objid = 741001;
+```
+
+Advisory lock **741001** is the single authority for "a scheduling run holds the
+deployment". It is **session-level**, so:
+
+* If the holder's connection died (harakiri, OOM, crash, deploy), PostgreSQL drops the lock
+  **automatically**. There is nothing to clean up.
+* **Never** try to release it manually with `pg_advisory_unlock` from another session — you
+  do not hold it, and you will get an error or, worse, unlock someone else's run.
+* If the query above returns a row and no run is visibly working, the holder is likely an
+  orphaned child reparented to PID 1. Find it and kill it; the lock then self-releases:
+
+```sh
+ps -o pid,ppid,etime,cmd -C python | grep -v grep
+sudo kill <pid>          # the lock releases when the connection dies
+```
+
+### 4.2 "Work on schedule is already ongoing!"
+
+The user tried to start a run while one is in progress. This is **correct behaviour**, not a
+bug. Two routes produce it, with different wording:
+
+| Route | Message |
+|---|---|
+| `create-schedule`, `update-schedule` | `"Work on schedule is already ongoing!"` |
+| `clear-schedule` | `"Work on schedule is ongoing!"` (note: **"a"**, not "already") |
+
+If users report this and **no run is actually happening**, go to §4.1 — a stuck holder is the
+usual cause.
+
+### 4.3 `stop-signal-scheduling` returns 200 but the run continues
+
+**A 200 is not evidence the run stopped.** The stop signal is an `mp.Event` inherited by the
+fork, so it only reaches a child that *this* uwsgi worker started. With multiple workers, a
+run begun in another worker cannot be signalled from here.
+
+```sh
+# Did the stop actually land? This row is written by WorkerProcess.shutdown(),
+# NOT by the view. Its absence means the stop never reached anything.
+grep 'Scheduler stop signal received' /home/uwsgi/backend/logs/azura.log | tail -n 3
+```
+
+If it did not land, kill the child (§4.1). The lock self-releases; no manual cleanup needed.
+
+### 4.4 The recurring update never fires
+
+Symptom: `enable` is set in the admin, days are selected, nothing happens. Check in this order:
+
+1. **Is the mule alive?** Only visible in the uwsgi journal (§3), not in `azura.log`.
+2. **`week_days == 0`?** The model default. An admin who flips `enable` without picking days
+   gets *nothing*. The mule logs
+   `"recurring update enabled with week_days=0; no days selected - skipping"`.
+3. **`week_days > 127`?** Out of range; logged at ERROR as
+   `"recurring update week_days=... is out of range (0-127) - skipping"`. Valid range is
+   **0-127 inclusive**.
+4. **Was `edit-recurring-update` even called?** That route only *writes row 1* of
+   `RecurringAutomaticUpdate`. The mule re-checks it roughly **every three hours**
+   (`time.sleep(10800)`). A 200 means *"recorded"*, not *"scheduled"* — give it up to three
+   hours before calling it broken.
+5. **Did a cycle fail?** The mule catches `Exception` and continues, logging
+   `"mule check_updates failed; continuing"`. A database outage during a cycle is survivable
+   but invisible until you grep for it.
+
+### 4.5 `Skipped: another scheduling run holds the scheduler lock`
+
+This is `SKIPPED_RUN_MESSAGE` from `scheduling/locks.py`. The child **fail-closed**: if the
+lock cannot be acquired *or the database cannot be reached*, no run happens. That is the
+designed behaviour and it is safe — it is the *view* probe that is fail-open, so a transient
+database blip degrades to "start the child" and the child's own lock decides.
+
+If you see this repeatedly with no concurrent run, suspect a leaked holder (§4.1).
+
+### 4.6 The iCal feed is silently off
+
+`/api/ical-feed` denies **every** request when `Globals.ical_password` is empty (the column
+default) or the `Globals` row is missing. This is fail-closed and deliberate, but it is
+**server-side only** — the client just gets a 404, and `get-schedule-creation-settings`
+deliberately does not report it (a client-visible warning would be a response-shape change).
+
+```sh
+grep 'ical feed disabled' /home/uwsgi/backend/logs/azura.log | tail -n 3
+```
+
+Two further feed traps, both frozen contract (`docs/api/scheduling.md` §4):
+
+* The **entire query string** is the secret — no `password=` prefix is stripped. A client
+  sending `?password=abc` is compared against the stored secret *including* the word
+  `password=`, and will be refused.
+* `item_guid` is `f"{item.id}{settings.DOMAIN}"`, so **changing `AZURA_DOMAIN` silently
+  changes every GUID**. Calendar clients will treat the events as new and may duplicate them.
+
+---
+
+## 5. Data and files
+
+### 5.1 `AZURA_BACKUP_ENCRYPTION_KEY` — never regenerate it
+
+**If you do nothing else with this runbook, remember this section.** Every archive under
+`files/backups/` is Fernet-decrypted with a key derived from the **original integer**.
+Generating a new value makes every existing backup **permanently unreadable** — there is no
+recovery path, because the old key is gone.
+
+* **Do not** rotate it by generating a new random integer.
+* **Do** follow the documented multi-version procedure: `docs/backup-rotation.md` §2, using
+  `AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS`. That lets old and new keys coexist while archives
+  are re-encrypted.
+* The value must parse as an **integer**, or startup aborts (§3.3).
+* It must not be world-readable (`docs/deployment.md` §3).
+
+If a backup restore fails with a decryption error, **stop and find the original key** before
+touching anything else. Re-encrypting or regenerating will destroy the archives.
+
+### 5.2 `files/backups/` must be unreachable over HTTP
+
+Backups are encrypted, but they must not be *fetchable*. `backend/files/` is served through
+Django's media routing, and the exposure proof is codified in
+`tests/test_media_exposure.py` (11 tests) — run it after any change to `MEDIA_URL`,
+`STATIC_URL`, or the URLconf:
+
+```sh
+venv/bin/python -m pytest tests/test_media_exposure.py -q
+```
+
+A live-server probe was run against a real server with sentinels planted in the media tree;
+**no sentinel leaked**. The single 500 seen was `SuspiciousFileOperation` from `safe_join` —
+that is the protection **firing correctly**, and its handler is `runserver`-only.
+`backend/wsgi.py` has no `StaticFilesHandler`, so under uwsgi that path does not exist.
+
+**The proxy is the untested surface.** The nginx/caddy config that terminates TLS and serves
+`/static/` is **not in this repository** (`docs/deployment.md` §12). Django's routing cannot
+protect you from a proxy that aliases `/files/` straight to the filesystem. If you change the
+proxy, re-run the probe against the *public* hostname, not just `127.0.0.1`.
+
+### 5.3 Permissions
+
+```sh
+# The code directory must NOT be writable by the uwsgi user.
+ls -ld /home/uwsgi/backend
+
+# The three directories the app must write:
+ls -ld /home/uwsgi/backend/{files,staticfiles,logs}
+
+# Secrets must not be world-readable:
+ls -l /etc/azura/env
+```
+
+If `logs/azura.log` does not exist, `LOGS_DIR` fell back to `None` because the app user could
+not create the directory — **logging is silently console-only**. Fix the permissions and
+restart; do not assume logging is working.
+
+### 5.4 Migrations are real source
+
+`.gitignore` no longer excludes `migrations/`. They are committed, reviewable source. If a
+deploy reports missing migrations, that is a **git problem**, not a database problem — check
+that the checkout actually contains them.
+
+### 5.5 Test database safety
+
+`AZURA_TEST_DB_NAME` must **differ** from `AZURA_DB_NAME` and must **not** be one of
+`{localhostdb, azura_scratch, azura_prodcopy}`. `tests/conftest.py` raises if you violate
+this, because **pytest DROPs its test database on exit**. Pointing it at production is
+destructive by design of the guard — but do not test the guard by bypassing it.
+
+---
+
+## 6. Do NOT do these things
+
+Each of these has been considered and rejected. They are listed so an incident does not
+produce a plausible-looking but wrong fix.
+
+| Tempting action | Why not |
+|---|---|
+| Regenerate `AZURA_BACKUP_ENCRYPTION_KEY` | Destroys every existing backup permanently (§5.1). Use the multi-version procedure. |
+| Move `/healthz` under `/api/` | `/api/` is the frozen contract. `/healthz` is deliberately at the root so the contract is untouched (`docs/api/*.md`). |
+| Add `SECURE_HSTS_PRELOAD` to silence W021 | An operator decision, not an application one (§3.2). |
+| Manually `pg_advisory_unlock(741001)` | You do not hold it. Session-level locks self-release when the connection dies (§4.1). |
+| "Fix" the 500s on `create-schedule` into 400s | The status codes and message strings are **pinned contract**; the frontend distinguishes cases by the message. `docs/api/scheduling.md` §3.1. |
+| Change a verb on `edit/delete/add-schedule-item` or `get-event-log-data` | Frozen contract. Three are POST where REST would say PUT/DELETE; one read is a PUT. `docs/api/scheduling.md` §2.1. |
+| Treat a 401 as "just re-login" | A 401 **deletes every cookie except `AUTO_LOGIN_COOKIE`** — it is effectively a forced logout. Repeated 401s mean a session/expiry problem, not user error. |
+| Restart uwsgi on a `/healthz` 503 | The database is down, not uwsgi. Restarting drops in-flight requests and changes nothing (§2.1). |
+| Trust a 200 from `stop-signal-scheduling` | It only reaches children of *this* worker. Verify via the event-log row (§4.3). |
+| Set `AZURA_TEST_DB_NAME` to a production-looking name | `tests/conftest.py` raises for a reason — pytest DROPs it (§5.5). |
+| Edit `settings_local.py` on the server | It is a dev artifact and must be **absent**; its insecure key overrides `AZURA_SECRET_KEY` because every flavour imports it last (§3.2). |
+
+---
+
+## 7. Quick reference
+
+```sh
+# --- health ---
+curl -sS http://127.0.0.1:8000/healthz                       # 200 ok / 503 unavailable
+venv/bin/python manage.py check --deploy                      # needs AZURA_SETTINGS_FLAVOUR=prod
+
+# --- logs ---
+tail -f /home/uwsgi/backend/logs/azura.log                    # Django: rotating, 5 MiB x 5
+journalctl -u azura -f                                         # uwsgi: workers, mules, crashes
+
+# --- the scheduler ---
+ps -o pid,ppid,etime,cmd -C python | grep -v grep              # find run children / orphans
+# SQL: SELECT * FROM pg_locks WHERE locktype='advisory' AND objid=741001;
+
+# --- what usually goes wrong ---
+grep -E 'health event=|ical feed disabled|check_updates failed|week_days=' \
+  /home/uwsgi/backend/logs/azura.log | tail -n 20
+
+# --- tests worth running before you touch anything ---
+venv/bin/python -m pytest tests/test_healthz.py tests/test_media_exposure.py -q
+venv/bin/python -m pytest tests/test_scheduling_contract.py tests/test_scheduling_jobs.py -q
+```
+
+**Log format:** `%(asctime)s %(levelname)s %(name)s %(process)d %(message)s`. The
+`%(process)d` field is how you tell a worker, a mule and a forked run child apart in a
+shared log. No credentials are ever formatted into a log record.
+
+**Loggers:** `azura.health` (the probe), `azura.scheduling` (the scheduler),
+`django.request` at `ERROR`.
+
+---
+
+## 8. Escalate when…
+
+* `/healthz` is 503 and PostgreSQL is confirmed up — the connection path or credentials are
+  wrong; this is not a restart-shaped problem.
+* A backup cannot be decrypted and you cannot locate the original key (§5.1). **Stop.**
+* The scheduler lock is held with no run visible for an extended period. Note that
+  `harakiri = 1800` (30 minutes, inherited) **never reaches the scheduler child** — it is not
+  a request — so a wedged child will not time itself out. It has to be found and killed
+  (§4.1). Lowering harakiri is an operator decision, because `get-schedule-data` on a large
+  schedule may legitimately be slow (`docs/deployment.md` §5).
+* You are about to change the proxy config. It is **not in this repository** and is the
+  single biggest untested surface in the deployment (`docs/deployment.md` §12).
+* Any fix would change a status code or a message string on an `/api/` route. That is a
+  contract change and needs sign-off, not an on-call improvisation.
+
+Everything in `docs/deployment.md` §12 (known gaps) and `docs/ledger.md` is **accepted and
+tracked** — reading those first will save you from re-litigating a decision that was already
+made deliberately.
