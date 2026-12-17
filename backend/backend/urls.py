@@ -17,8 +17,14 @@ Including another URLconf
 # from django.contrib import admin
 from django.urls import path, include
 
+from backend.health import healthz
+
 urlpatterns = [
     # path('admin/', admin.site.urls),
+    # ADDITIVE in Phase 7 (prompts/19 §4). Mounted at the root, deliberately NOT under
+    # api/: /api/ is the frozen contract and must not be edited to add infrastructure.
+    # See backend/health.py for why this is read-only and what it does not leak.
+    path("healthz", healthz, name="healthz"),
     path("api/", include("shared.urls")),
     path("api/", include("runsheets.urls")),
     path("api/", include("resources.urls")),
