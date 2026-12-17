@@ -17,3 +17,13 @@ backend/backend/settings_local.py
 build
 dist
 .angular
+
+# S16 (docs/ledger.md): a real pg_dump of the development database, containing the
+# `root` superuser row and its password hash. It was tracked from a0746db until the
+# Phase 7 cleanup purged it from history with git-filter-repo. The file stays on
+# disk because 13 source/doc files cite it as the measured evidence base for the
+# integrity repairs (resources/integrity.py, runsheets/integrity.py, four
+# migrations, tests/test_resources_crud.py, docs/ledger.md and others) - but it
+# must NEVER be tracked again. A fresh clone will not have it; the citations then
+# dangle, which is the accepted trade. Do not re-add without rotating the credential.
+backend/prompts/developmentdb_backup.sql
