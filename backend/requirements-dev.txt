@@ -16,6 +16,11 @@ django-stubs               # + the DRF stubs, for the plugins named above.
 djangorestframework-stubs
 pip-audit                  # Phase 7 (prompts/19 §2): dependency vulnerability scan.
                            # Dev-only - it audits requirements.txt, it is not imported.
+pre-commit                 # Phase 7 (prompts/19 §2 / docs/ledger.md Q5): runs the same two
+                           # ruff gates as CI before a commit is accepted. Config lives at
+                           # the repository root (.pre-commit-config.yaml) because pre-commit
+                           # only reads a config from the top level of the git repo; enable it
+                           # once per clone with `pre-commit install`.
 
 # Manifest-generation tooling (used to produce requirements.txt via pip-compile;
 # installed in .venv on 2026-12-06 — declared here so the venv state is reproducible).

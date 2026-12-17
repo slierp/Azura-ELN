@@ -1,0 +1,37 @@
+# Pre-commit hooks for the Azura ELN backend — closes the last half of `docs/ledger.md` Q5.
+#
+# The Phase 7 CI job (`.github/workflows/backend-ci.yml`) already runs `ruff check` and
+# `ruff format --check`; before this file those two gates only existed *after* a push. This
+# config makes a local `git commit` run exactly the same two commands, so an unformatted
+# tree is refused locally instead of failing CI minutes later.
+#
+# This file sits at the **repository root** (not `backend/`) because pre-commit only reads a
+# config from the top level of the git repository, and hooks run with cwd = repository root.
+# Everything it touches is under `backend/`, which is where `pyproject.toml` holds the ruff
+# configuration — hence the `cd backend` in each entry, so the hook and CI resolve the same
+# config file. Nothing here runs against `frontend/` or `portal/`.
+#
+# `repo: local` + `language: system` on purpose: the hooks shell out to the ruff in
+# `backend/.venv`, i.e. the same binary the developer just tested with and the same one CI
+# installs from `requirements-dev.txt`. No second ruff to drift, and no network needed to
+# run a commit. `backend/.venv` is the layout every document assumes
+# (`docs/deployment.md` §2); if it is missing the hook fails loudly, which is the point.
+#
+# `pass_filenames: false` because both commands lint the tree, not the staged subset —
+# staging one file of an app should not let the other 108 through unlinted.
+repos:
+  - repo: local
+    hooks:
+      - id: backend-ruff-check
+        name: "backend: ruff check"
+        entry: bash -c 'cd backend && .venv/bin/ruff check .'
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: backend-ruff-format-check
+        name: "backend: ruff format --check"
+        entry: bash -c 'cd backend && .venv/bin/ruff format --check .'
+        language: system
+        pass_filenames: false
+        always_run: true

@@ -1997,3 +1997,128 @@ tests/test_scheduling_worker.py tests/test_scheduling_jobs.py
 tests/test_scheduling_items.py -q` → **93 passed** (14 + 29 + 20 + 30); full
 suite → **1116 passed**. `docs/schedule-jobs.md` §6 gained the three catch-up
 rules; `docs/schedule-items.md` §5 gained the feed's query budget.
+
+## 2026-12-17 — Phase 7 reviewed line by line: two deliverables were missing, and the ledger still misrendered and miscounted
+
+Scope: prompts/19 T1-T8 landed in an earlier session (the twelve commits below). This session
+changed **no application code and no test logic** — it read those commits and `docs/ledger.md`
+back against the tree, closed the two prompts/19 §2 items that had no deliverable, and corrected
+the statements that had stopped matching the files. Every number here was re-run, not recalled.
+
+**The twelve Phase 7 commits**, as `git log --oneline 22c4424..HEAD` shows them (`8f89de6`'s own
+prose is loose about its neighbours, so these are from git, not from a doc): `ced0255` ruff rule
+set widened, 857 findings cleared · `1bcdf68` `ruff format` landed separately · `36696a4` one
+`[tool.mypy]` + pip-audit declared · `0b09dc9` **pillow 12.3.0 → 13.0.0, clearing 42
+vulnerabilities** · `73913f4` deprecation sweep (the pandas PDEP-8 landmine) · `1f05d8d` additive
+`GET /healthz` · `225e6fb` uwsgi review + `deployment.md` + media-exposure guards · `57de751`
+GitHub Actions CI · `4e038bb` scheduling contract freeze + `oncall.md` · `8f89de6` the 68-row
+ledger reconciliation · `0d9c5e6` **S16** history purge · `18aa713` S16 ledger row.
+
+**The two deliverables that were not there** (prompts/19 §2 asked for both):
+
+* **Q5's pre-commit hook.** `.pre-commit-config.yaml` — created at the **repo root**
+  `/home/ronald/git/Azura-ELN/`, not in `backend/`, because `pre-commit` only reads a config from
+  the top level of the git repository, and a clone has `backend/` as a subdirectory. Two hooks,
+  both `repo: local` + `language: system` running `cd backend && .venv/bin/ruff check .` and
+  `cd backend && .venv/bin/ruff format --check .` — i.e. the **same two gates CI runs**, against
+  `pyproject.toml`'s existing ruff config, so the rule set and the exemptions are not duplicated
+  into a second source of truth. They fail loudly (`No module named 'ruff'`) rather than silently
+  passing when the venv is absent, and both were confirmed to bite by planting an unused import,
+  which turned the whole run red. `pre-commit` is declared in `requirements-dev.txt` with the
+  repo-root location and the one-time `pre-commit install` written next to it. **Q5 is now
+  `fixed`**, and its row left the ledger's open-rows table.
+* **pip-audit recording.** The tool was declared in `36696a4` and the pillow fix landed in
+  `0b09dc9`, but **no document said what the scan found**. Ledger **§6.9** now does: the original
+  scan hit **42 known vulnerabilities in pillow 12.3.0**, all fixed in 13.0.0 with no 12.x patch
+  that closes any of them — which is why `requirements.in:33` reads `Pillow>=13,<14` and
+  `requirements.txt:20` pins `pillow==13.0.0`, a **major** bump raised and approved before
+  applying. Re-run today: **both manifests audit clean, exit 0**. Two caveats recorded with it:
+  because these are `>=` floors and there is **no lockfile** (the `uv.lock` step prompts/19 §5
+  lists as optional was not taken), pip-audit on an unpinned manifest audits what resolves
+  *today*, not what production runs; and `pip-audit` cannot see packages outside both manifests —
+  in this deployment that means **uwsgi** (§6.4).
+
+**New on-call section** (`docs/oncall.md` §5.6): the diagnosis for ledger **§5.9** — the
+`shared/html/*.html` templates are opened by a **CWD-relative** path (`shared/utils.py:182`,
+`shared/serializers.py:82,101,138,170`), and `ActivateView.get` (`shared/views.py:572-607`)
+saves `is_active = True` and *then* reads the template inside a bare `except:` — so a wrong
+working directory yields a "Your account is not active. Activation failed" page for an account
+that **is** active, with no log line. It works today only because `uwsgi/uwsgi.ini:10` sets
+`chdir`. The section gives the interim mitigation (launch with the repository root as CWD), the
+log line that never appears when this is the failure, and the SQL that separates "the mail broke"
+from "the user never clicked the link".
+
+**Ledger corrections, each re-measured rather than restated:**
+
+* **Three rows did not render.** `S16`, `C34` and `Q8` each carried a stray leading `| `, so the
+  parser saw an empty first column and shifted every field after it — the status, the subject and
+  the evidence all landed one column to the right. The rows were right and the table was wrong;
+  the three prefixes are gone and all four tables now have uniform column counts.
+* **Q5 moved `open` → `fixed`,** which changed the headline. The intro said seven rows were open
+  and listed them; it now says **six** — **S14, C2, C11, C15, C30, C34** — and those six remain
+  the deploy-decision list. Summary table recomputed: **51 fixed / 5 deferred-contract / 3
+  deferred-approved / 3 not-a-defect / 6 open**, 68 total.
+* **§6.3's mypy figure was stale-by-default and the scope claim was missing.** Re-run:
+  `Found 455 errors in 48 files (checked 107 source files)` — the number is unchanged, but §6.3
+  also implied the Phase 7 scope declaration had not been made. It has: `[tool.mypy]` holds
+  `disallow_untyped_defs = true` for `shared` / `resources` / `runsheets` / `scheduling` and keeps
+  `backend`, tests and scripts permissive. What is missing is the *fixes*, not the scope.
+* **S16's "12 source/doc files cite the dump" is 13.** Recounted by grep; the claim is the reason
+  the file is kept on disk, so the count matters.
+* **§7's verification matrix gained rows 10-12** — `pip-audit` on both manifests and
+  `pre-commit run --all-files` — because those two prompts/19 §2 items had outputs and no place
+  to show them.
+
+**Two docstrings that contradicted the build — same sentence, two files.**
+`backend/settings/test.py` said `pyproject.toml` "deliberately still pins
+`DJANGO_SETTINGS_MODULE = "backend.settings"` … opt into this one with
+`AZURA_SETTINGS_FLAVOUR=test`", and `tests/conftest.py`'s item 1 repeated the same claim (plus a
+pointer to a guard at `tests/test_settings.py:265` that guards something else). `pyproject.toml:11`
+pins **`backend.settings.test`**, and a test asserts it: `tests/test_settings.py:366` requires the
+literal `DJANGO_SETTINGS_MODULE = "backend.settings.test"` in the pytest ini, while `:361` walks
+`manage.py`, `backend/wsgi.py` and `backend/asgi.py` requiring `backend.settings` in each. So the
+tree is correct, the tests encode it, and **the prose is what was wrong** — including the reason,
+which `pyproject.toml` itself states and prompts/03 §8 records: pytest-django forces the settings
+import inside `pytest_load_initial_conftests`, before `tests/conftest.py` is imported, so the
+flavour cannot be chosen from a conftest and must be named in the ini. Both docstrings now say
+that, and note that `conftest.py:37`'s `setdefault("AZURA_SETTINGS_FLAVOUR", "test")` still earns
+its place as the fallback for a command-line `DJANGO_SETTINGS_MODULE=backend.settings pytest`,
+while an explicit `AZURA_SETTINGS_FLAVOUR=dev` still overrides. No behaviour changed: this is
+comment text in a test helper and a settings module.
+
+**`prompts/00-CONTEXT.md` refreshed where it had drifted:** §2 git state (branch at the Phase 7
+tip, **53 ahead** of `origin/master`, all unpushed; S16 closed by `0d9c5e6`, and the reminder
+that a rewritten history still needs `git merge-base --is-ancestor origin/master HEAD` before a
+push); §3 rewritten — there are **two** `.gitignore` files and the root one's patterns are
+written from `/home/ronald/git/Azura-ELN`, which is why the local settings file is
+`backend/backend/settings_local.py` and why the `backend/settings_local.py` spelling elsewhere
+means the path *inside* this working directory; the bare `migrations` pattern is gone (B9) and
+`developmentdb_backup.sql` is now ignored; §4 gained the single deliberate exception to "all URL
+paths are contract" — `GET /healthz`, mounted outside `api/` and pinned at the root by
+`tests/test_healthz.py::test_healthz_is_registered_at_the_root_not_under_api`; §6.2's S16 row and
+S7's bare-except count (**45** in `shared/`, the earlier 48 having counted a commented-out
+handler); and §6.4's Q rows now carry the measured Phase 7 status — LOGGING at
+`backend/settings/base.py:381` (console + rotating file, 5 MiB × 5, `%(process)d` so a worker, a
+mule and a forked run child are separable), ruff **112 → 857 → 0** in `ced0255`, CI on a
+`postgres:18` service container with Python **3.14**, and every cited test name checked to exist
+(`test_logging_has_console_rotating_file_and_the_azura_logger`,
+`test_default_auto_field_declared_consistently`).
+
+**Verification** (all of it re-run in this tree; the only non-doc edits were two docstrings —
+`backend/settings/test.py` and `tests/conftest.py` — so the suite count is the ledger's §7 row 3
+and stayed where it was): `ruff check .` → `All checks passed!` ·
+`ruff format --check .` → **149 files already formatted** · `manage.py check` → `System check
+identified no issues (0 silenced).` · `makemigrations --check --dry-run` → `No changes detected` ·
+`pip-audit --strict -r requirements.txt` → exit **0**, `No known vulnerabilities found` ·
+`pip-audit --strict -r requirements-dev.txt` → exit **0**, same · `pre-commit run --all-files`
+from the repo root → both hooks **Passed** · `pytest -q` → **1133 passed, 11 warnings**
+(unchanged from §7 row 3).
+
+**Recorded as an observation, not a defect:** `GET /healthz` bounds nothing. There is no statement
+timeout in `backend/health.py`, and no document promises one, so code and docs agree — but the
+only thing that will ever reap a probe stuck on a wedged database is uwsgi's `harakiri = 1800`
+(`uwsgi/uwsgi.ini:32`), which is ninety seconds per request and kills the worker rather than
+failing the probe. If this endpoint ever fronts a load balancer with its own short timeout, that
+timeout needs to be set in the view and restored around the call, so a pooled connection is not
+left narrowed.
+

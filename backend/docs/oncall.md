@@ -313,6 +313,34 @@ that the checkout actually contains them.
 this, because **pytest DROPs its test database on exit**. Pointing it at production is
 destructive by design of the guard — but do not test the guard by bypassing it.
 
+### 5.6 No email went out, or activation says "failed" but the account works
+
+The five email templates are opened by a path relative to the **current working directory**
+(`shared/utils.py:182`, `shared/serializers.py:82,101,138,170` — `"shared/html/reset.html"`
+and friends), not relative to the project. `uwsgi.ini`'s `chdir = /home/uwsgi/backend/` is what
+makes that work, so a process launched from anywhere else fails on every template.
+
+```sh
+# What each uwsgi process actually thinks its working directory is:
+sudo ls -l /proc/$(pgrep -f 'uwsgi.*uwsgi.ini' | head -1)/cwd     # expect .../backend
+```
+
+Two shapes of symptom, and they mean the same cause:
+
+| Symptom | Why |
+|---|---|
+| Password-reset / registration requests answer **500**, traceback in `logs/azura.log` naming a missing `shared/html/*.html` | That site has no handler around the send, so it fails loudly. This is the good case. |
+| Account activation answers **"Account activation failed."** but the user *is* active, and no "you are activated" mail arrives | `ActivateView.get` (`shared/views.py:572-607`) swallows everything in a bare `except: pass` **after** `is_active = True` is saved. Nothing is logged. This is `docs/ledger.md` §5.9 — do not re-activate the account, fix the CWD. |
+
+Confirm the user really was activated before doing anything else:
+
+```sql
+SELECT email, is_active, email_verified FROM shared_user WHERE email = '<the address>';
+```
+
+The interim fix is the launch directory, not the code: start uwsgi with the repository root as
+CWD (`chdir` in the ini, or `WorkingDirectory=` in the unit).
+
 ---
 
 ## 6. Do NOT do these things

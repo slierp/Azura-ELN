@@ -30,9 +30,9 @@ Rows are split into two kinds of evidence, and the ledger says which is which:
   file exists, but I did not re-run that specific test. The row is still `fixed` only if the
   test is named; otherwise it is downgraded.
 
-Where a carried claim could not be confirmed, it is **downgraded and says so**. Seven rows were
-downgraded to `open` because no named test exists: **C2** (partial), **C11, C15, C30, C34, Q5**
-and **S14**. Three rows are `not-a-defect` — **B2**, **C22** and **Q8** — and each one's
+Where a carried claim could not be confirmed, it is **downgraded and says so**. Six rows are
+`open` because no named test exists: **C2** (partial), **C11, C15, C30, C34** and **S14**. Three
+rows are `not-a-defect` — **B2**, **C22** and **Q8** — and each one's
 original analysis is shown to be wrong rather than merely unconfirmed. **Q8's refutation
 uncovered a new latent bug**, recorded as §5.9.
 
@@ -43,15 +43,15 @@ uncovered a new latent bug**, recorded as §5.9.
 | **B** blocks | 9 | 0 | 0 | 1 | 0 | 10 |
 | **S** security | 10 | 3 | 2 | 0 | **1** | 16 |
 | **C** correctness | 26 | 2 | 0 | 1 | **5** | 34 |
-| **Q** quality | 5 | 0 | 1 | 1 | **1** | 8 |
-| **Total** | **50** | **5** | **3** | **3** | **7** | **68** |
+| **Q** quality | 6 | 0 | 1 | 1 | 0 | 8 |
+| **Total** | **51** | **5** | **3** | **3** | **6** | **68** |
 
 *The counts above were produced by parsing the four tables below programmatically rather than
 by eye — all 68 ids are present and none is double-counted. `C9` and `C31` count as `fixed`
 because the read side is fixed and pinned; the deferred half of each is recorded in §5.5 and
 §5.8.*
 
-**The seven `open` rows are the ones that matter for a deploy decision:**
+**The six `open` rows are the ones that matter for a deploy decision:**
 
 | Row | What is open |
 |---|---|
@@ -61,7 +61,6 @@ because the read side is fixed and pinned; the deferred half of each is recorded
 | **C15** | The O(n²) per-step-per-chain copy in the scheduling hot loop is unaddressed. |
 | **C30** | Seven `DateTimeField(blank=True)` with commented-out `auto_now*`, no `null=True`, no default — and **the original question was never answered**. Weakest-evidenced row. |
 | **C34** | `File(file=f, ...)` inside a `with` block at `shared/backup.py:499`; `ContentFile` is used nowhere. |
-| **Q5** | No `.pre-commit-config.yaml`. CI covers it, so the gap is local-only. |
 
 **Q8 is `not-a-defect`, but it uncovered a new latent bug** — CWD-relative template opens
 swallowed by a bare `except:` — recorded as §5.9 with a recommendation.
@@ -108,7 +107,7 @@ performance risks, not leaks. **S14 is the one I would still resolve before a pu
 | S13 | `deferred-contract` | iCal feed credential | **Mostly fixed (prompt 18 §1).** Comparison is `constant_time_compare`; the credential is read through a 30 s read-through cache invalidated on every `Globals` write; the import-time query is gone; and the verdict on empty is **denies (fail-closed), never "allow all"** — pinned, with a server-side warning from `get-schedule-creation-settings`. **Still open:** the credential arrives as a **query parameter**, so it lands in access logs, browser history and `Referer`. That is the frozen contract; changing how the feed authenticates needs a decision (§5.1). |
 | S14 | **`open`** | JWT HS256, no revocation | **measured open.** No blocklist, no revocation table, no `token_version` claim anywhere in `shared/`. Logout clears cookies only, so **a stolen access token survives logout and a password change**. `AutoLoginView` decodes with `verify_exp=False` and re-checks manually. This is the largest unmitigated security row. |
 | S15 | `fixed` | `files/profile_pictures/<str:path>` | **measured.** The route is still mounted at `shared/urls.py:69` (replacing it is a contract change), but `GetProfilePictureView` (`shared/tools.py:535`) now contains the supplied name inside `MEDIA_ROOT/profile_pictures` on `realpath` terms. Previously `..`, `.`, `%2e%2e`, a NUL byte or any unresolvable name reached `open()` and answered **500 HTML**, and a symlink inside the base served the internal user backup in full (measured at the time). Guard: `tests/test_shared_files.py`. |
-| | S16 | `fixed` | `prompts/developmentdb_backup.sql` | **measured fixed this session.** The dump was tracked from `a0746db` and contained the single `shared_user` row `root` (`is_superuser=t`) with a real `pbkdf2` hash. It had **never been pushed** — `git merge-base --is-ancestor a0746db origin/master` exited 1 — so nothing had leaked. Untracking alone would not have been enough (the blob stays in `a0746db`), so history was rewritten: `git bundle` backup of the old history, `git filter-repo --path … --invert-paths` over 191 commits, then `reflog expire` + `gc --prune=now --aggressive`. **Verified:** no commit references the path, and a scan of *every* blob in the object database for `pbkdf2:` returns **zero hits**. `origin/master` is still an ancestor of HEAD, so the unpushed commits remain a fast-forward. The file is kept on disk and gitignored, because 13 source/doc files cite it as the measured evidence base. Commit `0d9c5e6`. **Residual: rotate the `root` password** — removal from git does not un-leak a hash that sat in plaintext since 2025-05-25. |
+| S16 | `fixed` | `prompts/developmentdb_backup.sql` | **measured fixed this session.** The dump was tracked from `a0746db` and contained the single `shared_user` row `root` (`is_superuser=t`) with a real `pbkdf2` hash. It had **never been pushed** — `git merge-base --is-ancestor a0746db origin/master` exited 1 — so nothing had leaked. Untracking alone would not have been enough (the blob stays in `a0746db`), so history was rewritten: `git bundle` backup of the old history, `git filter-repo --path … --invert-paths` over 191 commits, then `reflog expire` + `gc --prune=now --aggressive`. **Verified:** no commit references the path, and a scan of *every* blob in the object database for `pbkdf2:` returns **zero hits**. `origin/master` is still an ancestor of HEAD, so the unpushed commits remain a fast-forward. The file is kept on disk and gitignored, because 13 source/doc files cite it as the measured evidence base. Commit `0d9c5e6`. **Residual: rotate the `root` password** — removal from git does not un-leak a hash that sat in plaintext since 2025-05-25. |
 ---
 
 ## 3. C — correctness
@@ -152,7 +151,7 @@ ones marked **measured** and downgraded the rest where the evidence did not hold
 | C31 | `fixed` (read side) | `ToolQualification` duplicates | **carried.** Prompt 16 §4.6. `get_qualified_resources` de-duplicates now (`scheduling/utils.py:1257,1462`) — harmless under the default `uuid_sorted` (`intersect1d` de-duplicates) but the gated `previous_id` order would have repeated the same tool. **The database-level uniqueness constraint on `(category_id, object_id)` is still NOT added** — duplicates remain creatable; only the read path is protected. See §5.8. |
 | C32 | `fixed` | `get_prefix_list` `IndexError` at bit 26 | **measured.** Guarded via `ACCESS_MASK_BITS = 32` / `PREFIX_ALPHABET`; an unmappable mask raises a diagnosed `ValueError` instead of a bare 500. Guard: `tests/test_runsheets_contract.py:612`. (The race/exhaustion half is C2, still `open`.) |
 | C33 | `fixed` | module-level `Globals` query / cache / worker construction | **carried + measured.** Prompt 15 §2-3. The `Globals` query, `cache.set` and the worker/updater construction all moved behind lazy `get_worker()`/`get_updater()` + a `scheduler_run_in_progress()` probe. Importing `scheduling.views` issues **0 queries** (measured on reload *and* cold import). The feed password is no longer frozen at process start. |
-| | C34 | **`open`** | `File(file=f, ...)` inside a `with` block | **measured open.** `shared/backup.py:499` wraps an on-disk file in `File(file=f, ...)` while still inside the `with` that opened it; `ContentFile` is used nowhere in the repo. Whether this is a latent bug depends on when Django reads the file object, and nobody has tested it. Low severity — it is the backup path, not a request path — but it is unverified either way. |
+| C34 | **`open`** | `File(file=f, ...)` inside a `with` block | **measured open.** `shared/backup.py:499` wraps an on-disk file in `File(file=f, ...)` while still inside the `with` that opened it; `ContentFile` is used nowhere in the repo. Whether this is a latent bug depends on when Django reads the file object, and nobody has tested it. Low severity — it is the backup path, not a request path — but it is unverified either way. |
 ---
 
 ## 4. Q — quality / maintainability
@@ -163,10 +162,10 @@ ones marked **measured** and downgraded the rest where the evidence did not hold
 | Q2 | `deferred-approved` | error taxonomy | **measured.** `scheduling` has a real taxonomy — `scheduling/exceptions.py::SchedulingError` (`SchedulerInitializationError`, `NoTimeIntervalsError`, `NoStepsToScheduleError`, `ScheduleItemWriteError`) plus narrowed handlers and the local `AUTH_ERRORS`/`LOOKUP_ERRORS` tuples. `resources` and `runsheets` carry the same vocabulary. **`shared` does not** — 45 bare `except:` (S7). Repo-wide convergence is therefore partial and deliberately so. |
 | Q3 | `fixed` | no `LOGGING` | **measured.** `LOGGING` is configured at `backend/settings/base.py:381` with a `console` handler, a `rotating_file` handler at `<repo>/logs/azura.log` (5 MiB × 5) and an explicit `azura` logger; root `INFO`, `django.request` `ERROR`. Guard: `tests/test_settings.py::test_logging_has_console_rotating_file_and_the_azura_logger`. Format carries `%(process)d`, so a worker, a mule and a forked run child are distinguishable in one log. **No credentials are formatted into records.** |
 | Q4 | `fixed` | mypy configs | **measured.** `mypy.cfg` and `mypy.build.cfg` consolidated into `[tool.mypy]` in `pyproject.toml` and the stale files deleted (Phase 7 T2). mypy now **runs**: **455 errors across 48 files**, recorded not fixed — prompts/19 §2 says explicitly "Do not attempt to type 10,000 lines." See §6. |
-| Q5 | **`open`** | linter / formatter / pre-commit | **measured, half done.** `ruff check` → `All checks passed!` exit 0; `ruff format --check` → `148 files already formatted` exit 0. **But there is no `.pre-commit-config.yaml`** anywhere in the repo or its parent (verified: both `ls` calls fail). CI enforces the same two commands, so the gap is local-only — a contributor can still commit unformatted code. |
+| Q5 | `fixed` | linter / formatter / pre-commit | **measured.** `ruff check` → `All checks passed!` exit 0; `ruff format --check .` → `149 files already formatted` exit 0; and `.pre-commit-config.yaml` now sits at the repository root, so the same two gates run before a commit instead of only after a push. Guard/measurement: `pre-commit run --all-files` → both hooks `Passed`; the hooks were confirmed to bite by staging a file with an unused import and bad formatting — `ruff check` failed with `F401` and `ruff format --check` with `1 file would be reformatted`, exit 1 (probe deleted afterwards). Dev tool declared in `requirements-dev.txt`; enable per clone with `pre-commit install`. |
 | Q6 | `fixed` | no CI | **measured.** `.github/workflows/backend-ci.yml` exists (5,181 bytes) and **no CI existed anywhere before Phase 7**. Runs `ruff check`, `ruff format --check`, `manage.py check`, `makemigrations --check --dry-run`, `pytest -q`; PostgreSQL 18 service container; Python 3.14; concurrency cancel-in-progress; failure-only pytest log artifact. **No deploy step, no secrets** — both required by prompts/19 §6. All five commands verified locally. |
 | Q7 | `fixed` | `default_auto_field` inconsistent | **measured.** All four AppConfigs declare `default_auto_field = "django.db.models.BigAutoField"` (`shared/apps.py:5`, `resources/apps.py:5`, `runsheets/apps.py:5`, `scheduling/apps.py:5`). Guard: `tests/test_structure.py::test_default_auto_field_declared_consistently` — it AST-walks every `apps.py` and asserts the set of values is exactly one. |
-| | Q8 | `not-a-defect` | `shared/html/*.html` template resolution | **measured, and the recorded claim is wrong.** The comment at `backend/settings/base.py` and the test at `tests/test_settings.py:613-616` assert that `shared/html/*.html` "resolves through the app-dirs loader". **It does not.** `APP_DIRS` searches `<app>/templates/`; there is no `shared/templates/` and no `template_dir` on `SharedConfig`. Loading `activation.html`, `shared/html/activation.html` and `shared/activation.html` all raise `TemplateDoesNotExist` — measured. **Q8 is `not-a-defect` because these templates were never resolved through `TEMPLATES` at all**; they are read by direct filesystem path (`shared/serializers.py:82,101,138,170`; `shared/views.py:156,595`; `shared/tools.py:289`). **But that reading uncovered a real latent bug — see §5.9.** |
+| Q8 | `not-a-defect` | `shared/html/*.html` template resolution | **measured, and the recorded claim is wrong.** The comment at `backend/settings/base.py` and the test at `tests/test_settings.py:613-616` assert that `shared/html/*.html` "resolves through the app-dirs loader". **It does not.** `APP_DIRS` searches `<app>/templates/`; there is no `shared/templates/` and no `template_dir` on `SharedConfig`. Loading `activation.html`, `shared/html/activation.html` and `shared/activation.html` all raise `TemplateDoesNotExist` — measured. **Q8 is `not-a-defect` because these templates were never resolved through `TEMPLATES` at all**; they are read by direct filesystem path (`shared/serializers.py:82,101,138,170`; `shared/views.py:156,595`; `shared/tools.py:289`). **But that reading uncovered a real latent bug — see §5.9.** |
 ---
 
 ## 5. Contract decisions deferred by earlier prompts, with my recommendation
@@ -184,6 +183,7 @@ them changes frozen behaviour or carries a destructive risk.
 | 5.6 | C21 | Normalise `Step.notes` / `Step.stop_groups` from JSON-strings to true JSON? | **No.** It changes the wire response — the client decodes twice today. The current behaviour is correct and tested. Record the decision so nobody "fixes" it later. |
 | 5.7 | C23 | Enable `SCHEDULER_RESOURCE_ORDER = "previous_id"`? | **Decide on merit, not by drift.** The default reproduces today's behaviour exactly, so flipping it changes *which tool a lab gets* — a behavioural change to scheduling output. If deterministic sheet order is what the lab expects, enable it behind a staging run and compare schedules first. |
 | 5.8 | C31 | Add the database uniqueness constraint on `ToolQualification(category_id, object_id)`? | **Yes.** Duplicates remain creatable today; only the read path de-duplicates. A constraint plus a data-repair migration is the real fix, and it also protects any future read path that forgets to de-duplicate. |
+| 5.9 | Q8, S7 | **The email templates are read by a CWD-relative path, and in `ActivateView` the failure is swallowed.** `shared/utils.py:182` (`html_body`) and `shared/serializers.py:82,101,138,170` open `"shared/html/*.html"` relative to the **current working directory**, not to `BASE_DIR`. **Measured:** with the CWD anywhere else, `html_body("shared/html/reset.html", {})` raises `FileNotFoundError: [Errno 2] No such file or directory: 'shared/html/reset.html'`. `uwsgi.ini` sets `chdir = /home/uwsgi/backend/`, so today it happens to work; anything that changes the launch directory — a systemd unit without `WorkingDirectory`, a management command run from elsewhere, a container with a different `WORKDIR` — breaks every email. Most of them break **loudly**: `PasswordResetRequestView.put` (`shared/views.py:634-655`) has no handler around `self.send_email()`, so the `FileNotFoundError` escapes DRF as a 500 with a traceback. The part that makes it a defect rather than a deployment quirk is `ActivateView.get` (`shared/views.py:572-607`): the `send_html_email()` call sits inside a `try:` whose handler is a bare `except: pass` (line 604), so the same exception is swallowed **after `user.is_active = True` has already been saved** (line 590) and the browser is served `<html><body>Account activation failed.</body></html>` for an account that *is* active — a failure page, no "you are activated" mail, and nothing logged. `EmailVerificationView.get` (`shared/views.py:610-631`) has the identical swallow shape, though its block opens no template. | **Yes — fix it, and it needs no contract decision.** Resolve the path from `BASE_DIR` (or move the five templates under `shared/templates/` and render them through the `TEMPLATES` loader, which is what `settings.py` and `tests/test_settings.py:613-616` already claim happens — see Q8). The response the frontend sees does not change: `ActivateView` still answers HTML either way. Narrowing the two handlers to the exceptions they can actually raise is the same change §5.2 defers, but here it is what turns a silent success-reporting-failure into a log line, so it is the highest-value pair in `shared/` — and `shared/views.py:65` already proves an unannotated `except: raise` survives ruff, so the vocabulary can be widened incrementally. Until it is fixed, the on-call diagnosis and the interim fix (launch the process with the repository root as CWD) are recorded in `docs/oncall.md` §5.6. |
 ---
 
 ## 6. Phase 7 additions — what this phase measured, and what it left open
@@ -228,9 +228,13 @@ it by lengthening the literal; the test would stop testing what it tests.
 
 Phase 7 T2 consolidated `mypy.cfg` and `mypy.build.cfg` into `[tool.mypy]` in
 `pyproject.toml`, deleted the stale files, and got mypy running for the first time in this
-repo's history. **455 errors across 48 files.** Recorded, not fixed: prompts/19 §2 says
-"Do not attempt to type 10,000 lines", and scoping `disallow_untyped_defs` to the Phase 3-6
-modules was not achievable in the time available. **This is the largest single block of known
+repo's history. **455 errors across 48 files** (re-measured 2026-12-17 while reviewing this
+ledger: `Found 455 errors in 48 files (checked 107 source files)`, unchanged). Recorded, not
+fixed: prompts/19 §2 says "Do not attempt to type 10,000 lines", and scoping
+`disallow_untyped_defs` to the Phase 3-6 modules was not achievable in the time available —
+though the *declaration* of that scope is in place (`[tool.mypy]` per-module overrides hold
+`shared` / `resources` / `runsheets` / `scheduling` to `disallow_untyped_defs = true` and keep
+`backend` / tests / scripts permissive). **This is the largest single block of known
 unaddressed work in the repository.**
 
 ### 6.4 uwsgi is not declared and not installed
@@ -290,6 +294,35 @@ One measured subtlety worth recording: **ruff's E722 does not fire on `except: r
 on a bare except that swallows. That is why `shared/views.py:65` carries no `noqa` while the
 other 45 do, and why `ruff check --select E722 shared/views.py` passes.
 
+Before/after, because prompts/19 §2 asks for the counts: the Phase 0 starter ruleset
+(`E9`, `F`, `B`) reported **112 findings**; widening `select` to
+`E`, `F`, `W`, `B`, `C4`, `SIM`, `UP`, `RET`, `PIE`, `RUF` raised that to **857**; the tree is
+now at **0** (`All checks passed!`, exit 0) with the targeted exemptions above and per-site
+refusals annotated in the source. Every fix is in `ced0255`, and the formatting landed
+separately in `1bcdf68` as the prompt requires.
+
+### 6.9 pip-audit — added, run, and clean
+
+`pip-audit` is declared in `requirements-dev.txt` (dev-only: it audits the manifest, it is not
+imported). Commands:
+
+```sh
+.venv/bin/pip-audit --strict -r requirements.txt      # the runtime manifest
+.venv/bin/pip-audit --strict -r requirements-dev.txt  # dev + CI tooling
+```
+
+**Findings, in order:**
+
+| Scan | Result | Disposition |
+|---|---|---|
+| `requirements.txt` at the time it was added (pillow **12.3.0**) | **42 known vulnerabilities in pillow**, every one fixed in 13.0.0; no 12.x patch release closes any of them, so the `Pillow>=11,<13` bound in `requirements.in` was the only thing keeping a vulnerable version installable. | Fixed: `>=11,<13` → `>=13,<14`, recompiled; `pillow==12.3.0 → 13.0.0` is the only pin change in `requirements.txt`. A **major** bump, so it was raised and approved before applying (prompts/19 §2). Pillow is a real runtime dependency here, not a transitive one — `shared/models.py:18` declares `models.ImageField` and `shared/utils.py:33` imports PIL to sniff image magic bytes — so it was verified, not assumed: `tests/test_shared_files.py` 71 passed (sniffing, re-encode, EXIF stripping, decompression-bomb and format-refusal), full suite unchanged, `manage.py check` clean (the `fields.E210` guard). Commit `0b09dc9`. |
+| `requirements.txt` today | **`No known vulnerabilities found`**, exit 0 | Clean. Re-measured 2026-12-17 while reviewing this ledger. |
+| `requirements-dev.txt` today | **`No known vulnerabilities found`**, exit 0 | Clean. Re-measured 2026-12-17. |
+
+What that does **not** cover: vulnerabilities in packages installed outside both manifests —
+which in this deployment means **uwsgi** (§6.4). `pip-audit` audits a resolved Python
+environment, and uwsgi is not in one.
+
 ---
 
 ## 7. Verification matrix — real output, prompts/19 §7
@@ -303,11 +336,19 @@ came, not paraphrased.
 | 2 | `manage.py makemigrations --check --dry-run` | `No changes detected` | **0** |
 | 3 | `pytest -q` | `1133 passed, 11 warnings in 113.52s (0:01:53)` | **0** |
 | 4 | `ruff check .` | `All checks passed!` | **0** |
-| 5 | `ruff format --check .` | `148 files already formatted` | **0** |
+| 5 | `ruff format --check .` | `149 files already formatted` | **0** |
 | 6 | `pytest -q --collect-only \| tail -3` | `1133 tests collected in 0.85s` | **0** |
 | 7 | `grep -rnE '^\s*print\(' --include='*.py'` | **30** — `tests/test_settings.py` 4, `scripts/schema_diff.py` 26. **Zero in app code.** | 0 |
 | 8 | `grep -rnE 'except\s*:' --include='*.py'` | **104 raw hits**; 45 are real bare `except:` in code (all in `shared/`, all `noqa`-annotated), the rest are comments, docstrings and tests | 0 |
 | 9 | `grep -rnE 'extractall\(\)\|pickle\.load\|django\.setup\(\)'` | see below | 0 |
+| 10 | `pip-audit --strict -r requirements.txt` | `No known vulnerabilities found` (§6.9) | **0** |
+| 11 | `pip-audit --strict -r requirements-dev.txt` | `No known vulnerabilities found` (§6.9) | **0** |
+| 12 | `pre-commit run --all-files`, from the **repo root** | `backend: ruff check … Passed`, `backend: ruff format --check … Passed` (Q5, §6.8) | **0** |
+
+Rows 10-12 were re-run on 2026-12-17 while reviewing this ledger, together with rows 1-6
+(`0` issues, no migration drift, **1133 passed**, `All checks passed!`, **149 files already
+formatted**) — they are listed here because Q5 and pip-audit were the two prompts/19 §2 items
+that had no deliverable when the phase's commits landed.
 
 Command 9 in full, because the answer matters:
 

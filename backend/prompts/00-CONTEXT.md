@@ -81,19 +81,31 @@ collected, because `pyproject.toml` sets `testpaths = ["tests"]`.
   `manage.py showmigrations shared resources runsheets scheduling` printed `(no migrations)` for all
   four apps. The deployed database still **records 13 migration names for these apps** while only 4
   exist on disk — see §9 (2026-12-08) and `docs/migration-runbook.md` §4.
-- Git state (re-checked 2026-12-08): branch `master` at the **Phase 2 commit**, **ahead 5** of
-  `origin/master` (`https://github.com/slierp/Azura-ELN.git`), sitting on the v1.34 clone `6d94286`.
-  The six local commits are `a0746db` (Phase 0), `1f4c335` (Phase 0 audit), `e37c797` (Phase 1),
-  `71923ca` (documentation), the Phase 2 commit and the Phase 3a commit — **all unpushed**, so the S16 decision
-  about `prompts/developmentdb_backup.sql` (added in `a0746db`) still gates the next `git push`;
-  Phase 3a publishes nothing new, and the tree is clean with `backend/settings_local.py`
-  (`.gitignore:16`) and `backend/files/backups/*` (`:14`) still ignored. Now present in this
-  checkout: `tests/` (incl. `tests/test_shared_contract.py`, `tests/test_shared_tokens.py`,
-  `tests/fixtures/`), `docs/migration-runbook.md`, `docs/api/shared.md`, `docs/backup-duplication.md`,
-  `scripts/schema_diff.py`, the four committed
-  `*/migrations/` packages, the `backend/settings/` package,
-  `backend/settings_local.example.py`, `requirements*.txt`, `pyproject.toml`.
-  Still **absent**: `backend/files/`, `shared/backup.py`.
+- Git state (re-checked 2026-12-17, after Phase 7): branch `master` at the Phase 7 tip
+  (`18aa713`), **ahead 53** of `origin/master`
+  (`https://github.com/slierp/Azura-ELN.git`), still sitting on the v1.34 clone `6d94286`.
+  Everything from Phase 0 onward is **unpushed**. **S16 is remediated** (commit `0d9c5e6`):
+  `prompts/developmentdb_backup.sql` was purged from history with `git filter-repo` and the
+  blob is gone from the object database (verified: no blob contains `pbkdf2:`); the file stays
+  on disk, now gitignored, because 13 source/doc files cite it as measured evidence. So a
+  `git push` no longer publishes a `pg_dump` — the only residual action is rotating the
+  superuser password (`docs/ledger.md` §5.4). Because history was rewritten, `origin/master`
+  must still be an ancestor of HEAD before the next push; verify with
+  `git merge-base --is-ancestor origin/master HEAD`.
+  The tree is clean, with `backend/backend/settings_local.py` (root `.gitignore:16`) and
+  `backend/files/backups/*` (`:14`) ignored. Note the patterns are written from the **repo
+  root** (`/home/ronald/git/Azura-ELN`), so the local settings file resolves to
+  `backend/backend/settings_local.py` — the `backend/settings_local.py` spelling used in some
+  docs is the path *inside* this working directory.
+  Now present in this checkout: `tests/` (23 files, 1133 collected tests), the whole `docs/`
+  set listed in prompts/19 §5 (incl. `ledger.md`, `deployment.md`, `oncall.md`,
+  `api/{shared,resources,runsheets,scheduling}.md`), `shared/backup.py`, `scripts/schema_diff.py`,
+  the four committed `*/migrations/` packages, the `backend/settings/` package,
+  `backend/settings_local.example.py`, `requirements*.txt`, `pyproject.toml` (now holding the
+  consolidated `[tool.mypy]` — `mypy.cfg` / `mypy.build.cfg` are deleted), and outside this
+  working directory, at the repo root: `.github/workflows/backend-ci.yml` (CI) and
+  `.pre-commit-config.yaml`.
+  Still **absent**: `backend/files/` (MEDIA_ROOT is created on demand).
 - Database: PostgreSQL. Django 6.1 requires **PostgreSQL 15+**. The dev database server is
   **`192.168.2.25:5432`** — a different machine on the LAN (this host is 192.168.2.5). Re-probed
   read-only through Django on 2026-12-07: connection **OK**; `ENGINE =
@@ -111,12 +123,17 @@ collected, because `pyproject.toml` sets `testpaths = ["tests"]`.
 
 ## 3. `.gitignore` contents (relevant)
 
+There are two: the **repo root** `/home/ronald/git/Azura-ELN/.gitignore` (patterns below are
+written from there, so they read `backend/…`) and `backend/.gitignore` (`logs/`,
+`staticfiles/`, `.tmp/`). Root file, as of 2026-12-17:
+
 ```
 .vs  *.pyc  *.pyo  __pycache__  .mypy_cache
-migrations                          <-- ALL migration dirs are untracked
+**/migrations/*.pyc                 <-- NOT a bare `migrations` pattern any more (B9)
 backend/files/backups/*
 backend/files/profile_pictures/*
-backend/backend/settings_local.py   <-- local settings file is expected but never imported
+backend/backend/settings_local.py   <-- real secrets; imported last by every flavour
+backend/prompts/developmentdb_backup.sql   <-- S16: purged from history, never re-add
 build  dist  .angular
 ```
 
@@ -124,8 +141,12 @@ Note: `.venv` is **not** in the repo `.gitignore` (an earlier revision of this d
 was). It is excluded by the `.gitignore` file `venv` generates inside `.venv/` itself —
 `git status --ignored` shows `!! .venv/`.
 
-Two consequences: (a) migrations must be reconstructed or recovered, (b) `settings_local.py`
-is a convention the settings module does not actually implement yet — Phase 1 fixes that.
+State (re-checked 2026-12-17): the bare `migrations` pattern is gone and the four apps'
+migrations are tracked source (B9 closed); `backend/backend/settings_local.py` **is** the
+convention now and every flavour re-imports it last inside `try/except ImportError`
+(Phase 1) — which is why it must be **absent on a server**, or its dev key overrides
+`AZURA_SECRET_KEY` (`docs/deployment.md` §4.4, §10 W009); and the `pg_dump` row is the Phase 7
+S16 remediation — the file is kept on disk as evidence but must never be tracked again.
 
 ## 4. Frozen API contract
 
@@ -142,6 +163,14 @@ The following are **contract**. Changing any of them breaks the frontend.
 
 **Before touching any view, list every endpoint it serves and the shape it returns.** If you
 cannot prove the shape is preserved, do not change the view.
+
+**The one deliberate exception, and it is infrastructure, not contract.** Phase 7 (prompts/19 §4)
+added `GET /healthz` at the **root** of `backend/urls.py` — a read-only `SELECT 1` probe answering
+200/503 for a load balancer or watchdog. It is mounted outside `api/` precisely so the frozen
+surface above was never edited: no existing client sees it, no `/api/` path, verb, or body
+changed. Guard: `tests/test_healthz.py` (including the test that pins its registration at the
+root, so it cannot silently be moved under `api/`). Nothing else may be added to `backend/urls.py`
+under this exemption.
 
 ## 5. Repo map with sizes
 
@@ -235,7 +264,7 @@ Severity: **B**locks running · **C**orrectness · **S**ecurity · **Q**uality/m
 | S4 | `shared/` auth | Email verification / password-reset tokens: verify entropy, expiry, single-use invalidation, constant-time comparison. |
 | S5 | profile picture upload | Path built from user-supplied filename without sanitisation → path traversal; stored under a web-servable path. |
 | S6 | `scheduling` `/feed` | Returns schedule data with **insufficient authentication / ownership scoping**. **Addressed as far as the frozen contract allows 2026-12-17 (prompt 18 §1/§5):** the credential is compared in constant time now, and the feed has **no session** - per-caller prefix scoping is structurally impossible. The exposure (every `ToolItem`/`WaitItem`, every prefix, the sheet's name as "Owner", tool area, runsheet link) is measured and pinned in `docs/schedule-items.md` §5; the structural fix - per-consumer tokens with a prefix mask - is proposed there (§6), not implemented (schema change + frontend coordination, prompt 18 §0). |
-| S7 | broad `except:` across all apps | Swallows auth and integrity errors, hides attacks, corrupts the audit trail. **`scheduling` closed 2026-12-16 (prompt 17 §7):** the ~33 bare `except:` in `views.py` plus `services.py` and `mule.py` (6) are narrowed to two locally-defined tuples (`AUTH_ERRORS`, `LOOKUP_ERRORS`; precedent `resources/views.py` — importing `runsheets.views` would re-export every view through its `__init__`); several handlers turned a **database error into "authentication failed"** — the two are separated now, and the status-code change is flagged: a DB error during a lookup answers 500 instead of the route's 404/401 wording, the mislabelling was the defect; every input the contract pins keeps its status and body (`tests/test_scheduling_contract.py`, no test edited). `resources`/`runsheets` carry none (prompts 09/14); `shared`'s **48** remain (recorded in `docs/api/shared.md` §8). |
+| S7 | broad `except:` across all apps | Swallows auth and integrity errors, hides attacks, corrupts the audit trail. **`scheduling` closed 2026-12-16 (prompt 17 §7):** the ~33 bare `except:` in `views.py` plus `services.py` and `mule.py` (6) are narrowed to two locally-defined tuples (`AUTH_ERRORS`, `LOOKUP_ERRORS`; precedent `resources/views.py` — importing `runsheets.views` would re-export every view through its `__init__`); several handlers turned a **database error into "authentication failed"** — the two are separated now, and the status-code change is flagged: a DB error during a lookup answers 500 instead of the route's 404/401 wording, the mislabelling was the defect; every input the contract pins keeps its status and body (`tests/test_scheduling_contract.py`, no test edited). `resources`/`runsheets` carry none (prompts 09/14); `shared`'s remain — **45 by measurement in Phase 7** (`shared/views.py` 22, `shared/tools.py` 20, `shared/serializers.py` 2, `shared/utils.py` 1; the earlier figure of 48 counted a commented-out handler), every one annotated `# noqa: E722` and recorded in `docs/api/shared.md` §8. |
 | S8 | `uwsgi/uwsgi.ini` | Review `harakiri`, `vacuum`, `chmod`, privileges, and static-file serving assumptions. |
 | **S9** | `shared/views.py:369-375, 456-465` | **CRITICAL — forgeable 2FA handoff token.** The `user_id` blob passed from `LoginView` to `LoginOTPView` is Fernet-encrypted with a key derived from `year + month + day`. Keyspace is ~100 values and today's key is computable from the source. Anyone can mint a blob for any user UUID, reducing `LoginOTPView` to a **pure TOTP oracle** with no attempt limit, no lockout and no consumed-token tracking → full authentication bypass. Also uncaught `InvalidToken` → 500, and `getattr(user,'is_staff')` on a `None` user → 500. Prompt 05 §3.0. |
 | **S10** | `shared/assistant.py:234`, `resources/assistant.py:97`, `runsheets/assistant.py:97` | **CRITICAL — `tar.extractall()` with no `filter=` on an uploaded archive.** On Python 3.12 the default is `fully_trusted`, so `..` members, absolute paths and symlinks let a client-supplied tar write anywhere the uwsgi user can write, including the source tree → code execution. Prompt 06 §1.1. |
@@ -244,7 +273,7 @@ Severity: **B**locks running · **C**orrectness · **S**ecurity · **Q**uality/m
 | **S13** | `scheduling/views.py:638-643`, `shared/models.py:47` | iCal feed is a single global plaintext password, compared with `==`, arriving as a **query parameter** (so it lands in access logs and `Referer`), cached at process import, and empty is its default value — determine whether empty means "allow all". Prompt 18 §1. **CLOSED except the arrival path (prompt 18 §1, 2026-12-17):** the comparison is `constant_time_compare`; the credential is read through a 30 s read-through cache invalidated on every `Globals` write (rotation takes effect immediately - prompt 15 removed the import-time query, prompt 18 the per-request query); **the verdict on empty: empty denies (fail-closed), never "allow all"** - pinned, and `get-schedule-creation-settings` logs a server-side warning while the feed is disabled. The query-parameter arrival (logs/history/`Referer`) is the frozen contract and stays: changing it is a change to how the feed authenticates (prompt 18 §0) - the per-consumer-token proposal is `docs/schedule-items.md` §6. The feed still exposes every prefix (S6). |
 | **S14** | `shared/views.py:263-324` | JWT HS256 with no revocation: logout clears cookies only, so a stolen access token survives logout and password change. `AutoLoginView` decodes with `verify_exp=False` and re-checks manually. |
 | **S15** | `shared/urls.py:34` + `shared/tools.py:422` | `files/profile_pictures/<str:path>` — `<str:path>` admits `..`; if joined onto `MEDIA_ROOT` the traversal target of interest is `backups/`. Prompt 07 §1. |
-| **S16** | `prompts/developmentdb_backup.sql`, committed in `a0746db` (Phase 0) | **A real `pg_dump` is now in git.** One `shared_user` row — superuser `root` / `info@azura-eln.com` with a `pbkdf2_sha256$870000$…` hash (`otp_base32` is `NULL`, `shared_globals.ical_password` empty) — plus dev datasets for every app table and the full `django_migrations` history. `origin` is `https://github.com/slierp/Azura-ELN.git` and `a0746db` is **local only** (`master` ahead 1), so nothing is published yet — but the next `git push` publishes it. Decide before pushing: drop the file, or keep it as Phase 2 evidence with `shared_user` redacted. §9 has the details. |
+| **S16** | `prompts/developmentdb_backup.sql`, committed in `a0746db` (Phase 0) | **A real `pg_dump` is now in git.** One `shared_user` row — superuser `root` / `info@azura-eln.com` with a `pbkdf2_sha256$870000$…` hash (`otp_base32` is `NULL`, `shared_globals.ical_password` empty) — plus dev datasets for every app table and the full `django_migrations` history. `origin` is `https://github.com/slierp/Azura-ELN.git` and `a0746db` is **local only** (`master` ahead 1), so nothing is published yet — but the next `git push` publishes it. Decide before pushing: drop the file, or keep it as Phase 2 evidence with `shared_user` redacted. §9 has the details. **CLOSED 2026-12-17 (Phase 7, commit `0d9c5e6`).** It never was pushed, and untracking alone would not have sufficed (the blob lives in `a0746db`), so history was rewritten: `git bundle` backup, `git filter-repo --path … --invert-paths`, `reflog expire` + `gc --prune=now`. Verified: no commit references the path and **no blob in the object database contains `pbkdf2:`**. The file stays on disk (13 source/doc files cite it as their evidence base) and is now root-`.gitignore`d. **Residual: rotate the `root` password** — removing it from git does not un-leak a hash that sat in plaintext since 2025-05-25. Ledger row: `docs/ledger.md` S16 / §5.4. |
 
 ### 6.3 Correctness
 
@@ -290,13 +319,13 @@ Severity: **B**locks running · **C**orrectness · **S**ecurity · **Q**uality/m
 | ID | Note |
 |---|---|
 | Q1 | `runsheets/views.py` is 1,288 lines. `scheduling/utils.py` is 1,640 with **~497 lines (32%) of dead code inside `"""..."""` string literals** at 1048–1240, 1262–1305, 1307–1411, 1413–1502, 1504–1573 — commented-out pre-Cython duplicates of the mixin methods. **RESOLVED 2026-12-15 (prompt 15, commits C/D):** the dead string-literal blocks are removed — `scheduling/utils.py` **1694 → 1156** (538 lines, 0 insertions), MRO re-verified, suite 1037 passed. Q1's line numbers and ~497 estimate are stale (pre-commit-A, undercounted) — authoritative ranges: `docs/scheduling-map.md` §7. (The `runsheets/views.py` 1,288-line half was already split into a package in prompt 12.) |
-| Q2 | Broad `except:` / `except Exception: pass` throughout; no error taxonomy. **`scheduling` has a taxonomy (prompts 16+17):** `scheduling/exceptions.py::SchedulingError` (`SchedulerInitializationError`, `NoTimeIntervalsError`, `NoStepsToScheduleError`, `ScheduleItemWriteError`; prompt 16) plus narrowed handlers and the local `AUTH_ERRORS`/`LOOKUP_ERRORS` tuples in `views.py`/`services.py`/`mule.py` (prompt 17). Repo-wide still open — `shared` carries the bulk (48 bare `except:`). |
-| Q3 | No `LOGGING` configuration at all. |
-| Q4 | `mypy.cfg` and `mypy.build.cfg` exist but mypy is not installed and the code does not pass it. |
-| Q5 | No linter, no formatter, no pre-commit config. |
-| Q6 | No CI. |
-| Q7 | `default_auto_field` set inconsistently (`scheduling/apps.py` sets it; others rely on it). |
-| Q8 | `shared/html/` templates are loaded by path — verify `TEMPLATES` dirs still resolve after the settings split. |
+| Q2 | Broad `except:` / `except Exception: pass` throughout; no error taxonomy. **`scheduling` has a taxonomy (prompts 16+17):** `scheduling/exceptions.py::SchedulingError` (`SchedulerInitializationError`, `NoTimeIntervalsError`, `NoStepsToScheduleError`, `ScheduleItemWriteError`; prompt 16) plus narrowed handlers and the local `AUTH_ERRORS`/`LOOKUP_ERRORS` tuples in `views.py`/`services.py`/`mule.py` (prompt 17). Repo-wide still open — `shared` carries the bulk (**45** bare `except:` by Phase 7 measurement, the earlier 48 counted a commented-out handler; all now `# noqa: E722`). |
+| Q3 | No `LOGGING` configuration at all. **CLOSED (Phase 1 / verified Phase 7):** `backend/settings/base.py:381` — `console` + `rotating_file` (`<repo>/logs/azura.log`, 5 MiB × 5, all env-tunable), root `INFO`, `django.request` `ERROR`, explicit `azura` logger, and `%(process)d` in the format so a worker, a mule and a forked run child are separable in one file. No credentials are formatted into records. Guard: `tests/test_settings.py::test_logging_has_console_rotating_file_and_the_azura_logger`. |
+| Q4 | `mypy.cfg` and `mypy.build.cfg` exist but mypy is not installed and the code does not pass it. **CLOSED as far as the config goes (Phase 7 T2, commit `36696a4`):** both files deleted, one `[tool.mypy]` in `pyproject.toml` (the two differed only in `ignore_errors`, i.e. one existed to hide the other), `python_version` corrected 3.10 → 3.14 and the dead `files = *.py` glob replaced by explicit directories. mypy now **runs** in CI-adjacent dev tooling: **455 errors in 48 files**, recorded and deliberately not fixed (prompts/19 §2 forbids typing 10,000 lines in this phase); `disallow_untyped_defs = true` is declared for `shared`/`resources`/`runsheets`/`scheduling` and the legacy areas are permissive. Ledger: `docs/ledger.md` Q4 / §6.3. |
+| Q5 | No linter, no formatter, no pre-commit config. **CLOSED (Phase 7):** ruff widened to `E,F,W,B,C4,SIM,UP,RET,PIE,RUF` and driven **112 → 857 → 0 findings** (`ced0255`) with targeted, reasoned exemptions — `docs/ledger.md` §6.8; `ruff format` landed in its own commit (`1bcdf68`), `ruff format --check .` → 149 files already formatted; and `.pre-commit-config.yaml` (repo root) runs both gates locally (`pre-commit run --all-files` → Passed; confirmed to fail on a deliberately bad file). |
+| Q6 | No CI. **CLOSED (Phase 7 T6, commit `57de751`):** `.github/workflows/backend-ci.yml` at the repo root — `ruff check`, `ruff format --check`, `manage.py check`, `makemigrations --check --dry-run`, `pytest -q`, on a PostgreSQL 18 service container with Python 3.14. **No deploy step and no secrets**, both required by prompts/19 §6. The migration-drift step is meaningful only because Phase 2 made migrations tracked source. |
+| Q7 | `default_auto_field` set inconsistently (`scheduling/apps.py` sets it; others rely on it). **REFUTED (Phase 0 audit):** all four `apps.py` declare `default_auto_field = "django.db.models.BigAutoField"`; pinned by `tests/test_structure.py::test_default_auto_field_declared_consistently`. |
+| Q8 | `shared/html/` templates are loaded by path — verify `TEMPLATES` dirs still resolve after the settings split. **MEASURED, and the premise is wrong (Phase 7):** they never resolved through `TEMPLATES` — there is no `shared/templates/`, and loading `activation.html` / `shared/html/activation.html` / `shared/activation.html` all raise `TemplateDoesNotExist`. They are read by direct filesystem open (`shared/utils.py:182`, `shared/serializers.py:82,101,138,170`). So Q8 is not a defect — but those opens are **CWD-relative**, and `ActivateView` swallows the resulting `FileNotFoundError` into a "activation failed" page for an account that was activated. That is a real latent bug: `docs/ledger.md` §5.9 (with the fix recommendation and the on-call symptom table, `docs/oncall.md` §5.6). |
 
 ## 7. Cython — treat as optional
 

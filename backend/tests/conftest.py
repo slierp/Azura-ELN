@@ -6,11 +6,15 @@ wires the suite onto a **real PostgreSQL database** through pytest-django.
 Two things are pinned here, and both matter because the developer database
 (`localhostdb`) lives on a server shared with other machines (00-CONTEXT §2):
 
-1. **Flavour.** `pyproject.toml` keeps `DJANGO_SETTINGS_MODULE = "backend.settings"`
-   (prompt 02 §4.3 requires that exact value to keep resolving, and
-   `tests/test_settings.py:265` guards its presence). `backend.settings` is the flavour
-   shim, which reads `AZURA_SETTINGS_FLAVOUR` — so the test flavour is selected here
-   with `setdefault`, and `AZURA_SETTINGS_FLAVOUR=dev python -m pytest` still wins.
+1. **Flavour.** `pyproject.toml` names `DJANGO_SETTINGS_MODULE = "backend.settings.test"`
+   directly, and has to: pytest-django forces the settings import inside
+   `pytest_load_initial_conftests`, i.e. before this file is imported, so the flavour cannot be
+   selected from a conftest (prompts/03 §8; pinned by `tests/test_settings.py:366`).
+   `backend.settings` — the flavour shim, which reads `AZURA_SETTINGS_FLAVOUR` — still resolves
+   for `manage.py` / `wsgi.py` / `asgi.py` (pinned at `tests/test_settings.py:361`), and the
+   `setdefault` below keeps the test flavour selected when someone overrides
+   `DJANGO_SETTINGS_MODULE` to the shim on the command line; an explicit
+   `AZURA_SETTINGS_FLAVOUR=dev python -m pytest` still wins either way.
 2. **Test database name.** `backend/settings/test.py` maps `AZURA_TEST_DB_NAME` onto
    `DATABASES["default"]["TEST"]["NAME"]`. Re-applying the pin in `pytest_configure`
    keeps it independent of settings-module import order, and the guard below refuses a

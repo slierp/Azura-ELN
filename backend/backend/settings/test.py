@@ -6,10 +6,12 @@ iterations makes any auth test CPU-bound), locmem email so nothing can reach the
 network, and console-only logging so a test run does not leave log files behind.
 
 No fail-fast guards here, unlike prod.py: a test run must not depend on the deployment
-environment. ``pyproject.toml`` deliberately still pins
-``DJANGO_SETTINGS_MODULE = "backend.settings"`` (prompts/02 §4.3 requires that value to
-keep working), so the dev flavour is what pytest gets by default; opt into this one with
-``AZURA_SETTINGS_FLAVOUR=test``.
+environment. ``pyproject.toml`` names this module directly
+(``DJANGO_SETTINGS_MODULE = "backend.settings.test"``) because pytest-django imports the
+settings inside ``pytest_load_initial_conftests``, before ``tests/conftest.py`` exists — the
+flavour cannot be selected from a conftest. ``backend.settings`` (the flavour shim, and the
+value ``manage.py`` / ``wsgi.py`` / ``asgi.py`` use) still resolves for every non-pytest entry
+point, so ``AZURA_SETTINGS_FLAVOUR`` keeps choosing the flavour there.
 
 Phase 2 (prompt 03) is where the scratch database gets wired in: set
 ``AZURA_TEST_DB_NAME`` and never let a test run point at ``localhostdb``.
