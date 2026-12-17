@@ -23,7 +23,8 @@ from scheduling.models import RecurringAutomaticUpdate, SchedulingEventLog
 from scheduling.services import UpdateProcess
 from apscheduler.schedulers.background import BackgroundScheduler
 import time
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, UTC
+import contextlib
 
 logger = logging.getLogger("azura.scheduling")
 
@@ -45,7 +46,7 @@ def perform_update():
     # ignored here too; it now propagates to run()'s per-cycle guard, which
     # logs it and keeps the loop alive.
 
-    form = {}    
+    form = {}
     form['update_now'] = True
     form['include_ongoing'] = recur_instance.include_ongoing
     form['clear_all'] = recur_instance.clear_all
@@ -63,7 +64,7 @@ def perform_update():
     # running - it is the "ran" record the missed-update check reads, and a
     # failed start must not look like a run. (`recur_instance.save()` above
     # bumps the `auto_now` edit stamp; this is the separate one.)
-    RecurringAutomaticUpdate.objects.filter(pk=1).update(last_run=datetime.now(timezone.utc))
+    RecurringAutomaticUpdate.objects.filter(pk=1).update(last_run=datetime.now(UTC))
 
 # run update after unexpected delay but pretend the update time was as it was supposed to be
 def perform_delayed_update(update_date):
@@ -77,7 +78,7 @@ def perform_delayed_update(update_date):
     except RecurringAutomaticUpdate.DoesNotExist:
         return
 
-    form = {}    
+    form = {}
     form['update_now'] = False
     form['update_date'] = update_date
     form['include_ongoing'] = recur_instance.include_ongoing
@@ -93,7 +94,7 @@ def perform_delayed_update(update_date):
         return
 
     # Prompt 17 §6: see perform_update - stamp only after a successful start.
-    RecurringAutomaticUpdate.objects.filter(pk=1).update(last_run=datetime.now(timezone.utc))
+    RecurringAutomaticUpdate.objects.filter(pk=1).update(last_run=datetime.now(UTC))
 
 def check_updates():
 
@@ -102,15 +103,13 @@ def check_updates():
         recur_instance = RecurringAutomaticUpdate.objects.get(pk=1)
 
         # cull scheduling logbook to within time limit
-        time_limit = datetime.now(timezone.utc) - timedelta(days=14)
-        SchedulingEventLog.objects.filter(last_event__lt=time_limit).delete()         
+        time_limit = datetime.now(UTC) - timedelta(days=14)
+        SchedulingEventLog.objects.filter(last_event__lt=time_limit).delete()
     except RecurringAutomaticUpdate.DoesNotExist:
         return
 
-    try: # remove any previous job
+    with contextlib.suppress(JobLookupError):  # remove any previous job
         background_scheduler.remove_job('perform_update')
-    except JobLookupError:
-        pass
 
     if not recur_instance.enable:
         return
@@ -148,9 +147,9 @@ def check_updates():
     day_names = ['mon','tue','wed','thu','fri','sat','sun'] # apscheduler has sunday = 0 so switch to names
     for i,x in enumerate(reverse_list):
 
-        if not x == '1':
+        if x != '1':
             continue
-        
+
         if len(week_days):
             week_days += ','
 
@@ -175,10 +174,10 @@ def check_updates():
     check_missed_update = False
 
     # check if update was supposed to happen earlier today and if not done, do it now
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     # insert time when update should have been done
-    update_today = now.replace(hour=recur_instance.update_time.hour,minute=0,second=random_delay,microsecond=0,tzinfo=timezone.utc)
+    update_today = now.replace(hour=recur_instance.update_time.hour,minute=0,second=random_delay,microsecond=0,tzinfo=UTC)
 
     # Prompt 17 §6: `reverse_list` holds one **character** per day, so the mask
     # test is a comparison with '1'. The old `if not reverse_list[...]:` was
@@ -213,7 +212,7 @@ def check_updates():
 
 def run():
 
-    while True:    
+    while True:
         # Prompt 17 §6/§7: `check_updates()` used to be called bare. Anything
         # unexpected - a database outage, the old week_days=0 CronTrigger
         # ValueError - propagated out of run() and uwsgi respawned the mule:
@@ -246,21 +245,15 @@ background_scheduler.start()
 # orphaned anyway - cooperative stop is the only stop this design has - but the
 # normal path now terminates cleanly instead of leaking.
 def _shutdown_mule(signum, frame):
-    try:
+    with contextlib.suppress(Exception):
         updater.shutdown() # sets the exit event the child polls
-    except Exception:
-        pass
 
-    try:
+    with contextlib.suppress(Exception):
         if updater.is_alive():
             updater.join(timeout=5) # cooperative; the child checks the event per interval
-    except Exception:
-        pass
 
-    try:
+    with contextlib.suppress(Exception):
         background_scheduler.shutdown(wait=False)
-    except Exception:
-        pass
 
     sys.exit(0)
 

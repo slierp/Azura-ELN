@@ -311,7 +311,7 @@ def _job_lock_key(scope: str) -> int:
     between a worker and the restore child; a digest does not. The key is kept below
     2**63 so both 32-bit halves are representable the way PostgreSQL stores them.
     """
-    digest = hashlib.blake2b(f"azura-backup-{scope}".encode("utf-8"), digest_size=8).digest()
+    digest = hashlib.blake2b(f"azura-backup-{scope}".encode(), digest_size=8).digest()
     return int.from_bytes(digest, "big") >> 1
 
 
@@ -626,9 +626,8 @@ class BackupService:
         # check's intent (per-item error dicts) and works with both shapes.
         item_errors = serializer.errors.values() if isinstance(serializer.errors, dict) else serializer.errors
         for error in item_errors:
-            if len(error):
-                if not any(key in error for key in domain.integrity_ignore):
-                    raise BackupIntegrityError('Backup file integrity check failed! ' + str(error))
+            if len(error) and not any(key in error for key in domain.integrity_ignore):
+                raise BackupIntegrityError('Backup file integrity check failed! ' + str(error))
 
     def _restore_domain(self, domain: BackupDomain, payload: list) -> None:
         """One domain of the archive written back to the database.

@@ -43,7 +43,7 @@ from scheduling.models import ScheduleCreationSettings, ToolItem, WaitItem
 from scheduling.serializers import ToolItemSchedulingSerializer, WaitItemSchedulingSerializer, ToolItemSerializer, WaitItemSerializer, SchedulingEventLogSerializer
 from scheduling.data import globe_areas, timezones
 from shared.models import Globals
-from datetime import datetime, date, time, timedelta, timezone
+from datetime import datetime, date, time, timedelta, UTC
 
 from django.conf import settings as django_settings
 from django.db import transaction
@@ -59,9 +59,9 @@ import numpy.typing as npt
 import pandas as pd
 #pd.set_option('use_inf_as_na', True)
 
-from typing import cast
 
-import json, uuid
+import json
+import uuid
 
 from itertools import chain
 from .utils_mixin import WorkerProcessMixIn
@@ -113,7 +113,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
     tool_load_max: pd.core.frame.DataFrame
     operator_load: pd.core.frame.DataFrame
     operator_load_max: pd.core.frame.DataFrame
-    
+
     tool_load_np: npt.NDArray[np.bool_]
     tool_load_max_np: npt.NDArray[np.bool_]
     tool_ids: list[uuid.UUID]
@@ -145,7 +145,9 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
     resource_order_maps: dict[int, dict[uuid.UUID, tuple[int, str]]]
     deterministic_resource_order: bool
 
-    def __init__(self, args: dict = {}):
+    def __init__(self, args: dict | None = None):
+        if args is None:
+            args = {}
         mp.Process.__init__(self)
         self.exit: mp.synchronize.Event = mp.Event()
 
@@ -189,7 +191,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
                 area_timezones.append(split[1])
 
         area_timezones = sorted(area_timezones)
-        zone = area_timezones[global_settings.timezone];
+        zone = area_timezones[global_settings.timezone]
         self.timezone_frontend: str = globe_area + '/' + zone
 
         # for testing all timezones
@@ -209,7 +211,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         try:
             instance = ScheduleCreationSettings.objects.get(pk=1)
         except ScheduleCreationSettings.DoesNotExist:
-            raise SchedulerInitializationError("Not able to retrieve schedule creation settings!")
+            raise SchedulerInitializationError("Not able to retrieve schedule creation settings!") from None
 
         # copy settings
         self.selected_ids: list[uuid.UUID] = args['selected_ids']
@@ -250,10 +252,10 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
 
         # calculate schedule start date; round up to the nearest interval
         time_interval: timedelta = self.time_interval
-        utcnow: datetime = datetime.now(timezone.utc) # ensure that both utcnow instances in next line are exactly equal
-        utcnow = utcnow.replace(tzinfo=timezone.utc) # make timezone aware  
-        minimal: datetime = datetime.min # earliest possible datetime        
-        minimal = minimal.replace(tzinfo=timezone.utc)
+        utcnow: datetime = datetime.now(UTC) # ensure that both utcnow instances in next line are exactly equal
+        utcnow = utcnow.replace(tzinfo=UTC) # make timezone aware
+        minimal: datetime = datetime.min # earliest possible datetime
+        minimal = minimal.replace(tzinfo=UTC)
 
         if self.schedule_start_now: # round up to the nearest interval
             self.start_date = utcnow + ((minimal - utcnow) % time_interval)
@@ -264,10 +266,10 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         self.start_date = datetime.fromtimestamp(self.start_date.timestamp(),ZoneInfo(self.timezone_frontend))
 
         # create datetime object with correct time(); use time() function only; not date
-        start_date: datetime = datetime.now(timezone.utc)
-        start_date = start_date.replace(hour=self.start_time.hour,minute=self.start_time.minute,second=0,microsecond=0,tzinfo=timezone.utc)
+        start_date: datetime = datetime.now(UTC)
+        start_date = start_date.replace(hour=self.start_time.hour,minute=self.start_time.minute,second=0,microsecond=0,tzinfo=UTC)
         self.daily_start_time = minimal + round((start_date - minimal) / time_interval) * time_interval # round time to the nearest interval (do not round up)
-        end_date = start_date.replace(hour=self.end_time.hour,minute=self.end_time.minute,second=0,microsecond=0,tzinfo=timezone.utc)
+        end_date = start_date.replace(hour=self.end_time.hour,minute=self.end_time.minute,second=0,microsecond=0,tzinfo=UTC)
         self.daily_end_time = minimal + round((end_date - minimal) / time_interval) * time_interval # round time to the nearest interval (do not round up)
 
         # sanity check
@@ -275,7 +277,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             self.start_time = self.end_time # disable daily start/end time
 
         self.business_block_enable: bool = False
-        if (not self.start_time == self.end_time) and self.business_block:
+        if (self.start_time != self.end_time) and self.business_block:
             self.business_block_enable = True
 
         #print(self.start_time)
@@ -322,7 +324,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
 
         if self.debug:
             logger.debug("[%s] shutdown initiated", self.name)
-        
+
         try:
             event_form = {}
             event_form['message'] = 'Scheduler stop signal received'
@@ -349,7 +351,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             return
 
         try: # semd error messages to SchedulingEventLogSerializer
-            self.run_scheduling()           
+            self.run_scheduling()
         except Exception as error_message:
 
             event_form = {}
@@ -428,11 +430,12 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
 
         if event_serializer.is_valid():
             event_serializer.save()
-        
-        if self.enable_timer: self.time_elapsed: timedelta = timedelta(minutes=0)
+
+        if self.enable_timer:
+            self.time_elapsed: timedelta = timedelta(minutes=0)
 
         # timer for overall operation
-        exec_start: datetime = datetime.now(timezone.utc)
+        exec_start: datetime = datetime.now(UTC)
 
         ### Get some work done ###
 
@@ -445,25 +448,25 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         self.create_intervals()
 
         # get resource information and process it
-        self.process_resources()        
+        self.process_resources()
 
         # get runsheet information and process it
         self.all_steps: pd.DataFrame
-        
+
         if self.strict_prioritization:
             self._all_steps: pd.DataFrame
 
         self.process_runsheets()
 
         interval_index: int = 0
-        self.selected_id_index: int = 0 # runsheet indexer that is used in case of strict prioritization             
+        self.selected_id_index: int = 0 # runsheet indexer that is used in case of strict prioritization
 
         # once a day, check if any remaining unscheduled steps
         check_unscheduled_day: date = self.intervals[0].date()
 
         # while shutdown function has not been called and intervals is not empty
         while not self.exit.is_set(): # loop over intervals with inner loop for all_steps
-                        
+
             # skip interval if outside business hours or selected weekdays
             if self.intervals_df['enabled'].iat[interval_index]:
 
@@ -472,7 +475,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
 
             # stop loop if no more unscheduled steps; saves a lot of time with few steps and long schedule period
             # check once daily
-            if not check_unscheduled_day == self.intervals[interval_index].date():
+            if check_unscheduled_day != self.intervals[interval_index].date():
 
                 check_unscheduled_day = self.intervals[interval_index].date()
 
@@ -487,7 +490,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
                     if new_sheet_loaded:
                         interval_index = 0 # start interval loop again
                         continue
-                    
+
                     break
 
             # stop loop if all intervals are done
@@ -524,7 +527,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
 
         # prepare steps for conversion to schedule items
         tool_steps = self.all_steps.copy()
-        tool_steps['object_type'] = 0 
+        tool_steps['object_type'] = 0
         tool_steps['object_id'] = tool_steps['tool_id']
         tool_steps['start'] = tool_steps['start'].map(datetime.isoformat)
         tool_steps['stop'] = tool_steps['stop'].map(datetime.isoformat)
@@ -533,7 +536,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
                                               'qualified_operators'])
 
         operator_steps = self.all_steps.copy()
-        operator_steps['object_type'] = 1 
+        operator_steps['object_type'] = 1
         operator_steps['object_id'] = operator_steps['operator_id']
         operator_steps['start'] = operator_steps['start'].map(datetime.isoformat)
         operator_steps['stop'] = operator_steps['stop'].map(datetime.isoformat)
@@ -564,7 +567,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
 
             single_row_dict = tool_steps.loc[tool_step].to_dict()
 
-            if not single_row_dict['object_id'] == uuid.UUID(int=0):
+            if single_row_dict['object_id'] != uuid.UUID(int=0):
                 tool_items.append(single_row_dict)
 
         operator_items = []
@@ -575,7 +578,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
 
             single_row_dict = operator_steps.loc[operator_step].to_dict()
 
-            if not single_row_dict['object_id'] == uuid.UUID(int=0):
+            if single_row_dict['object_id'] != uuid.UUID(int=0):
                 operator_items.append(single_row_dict)
 
         wait_items = []
@@ -628,8 +631,8 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             # Prompt 16 §9: the single `last_update` bump that used to ride
             # along inside every `AbstractItem.save()` (C26). `bulk_create`
             # bypasses `save()`, so the bump is one statement here instead.
-            ScheduleCreationSettings.objects.filter(pk=1).update(last_update=datetime.now(timezone.utc))
-        
+            ScheduleCreationSettings.objects.filter(pk=1).update(last_update=datetime.now(UTC))
+
         ### Work is finished ###
 
         if self.debug:
@@ -654,8 +657,8 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         event_form['business_block'] = self.business_block
         #event_form['replace_existing'] = self.replace_existing # maybe add later to log
 
-        time_elapsed_total = datetime.now(timezone.utc) - exec_start
-        event_form['run_time'] = '{}'.format(time_elapsed_total)
+        time_elapsed_total = datetime.now(UTC) - exec_start
+        event_form['run_time'] = f'{time_elapsed_total}'
 
         runsheets = json.dumps(self.all_steps['code'].unique().tolist())
         event_form['runsheets'] = runsheets
@@ -701,12 +704,12 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         while not self.exit.is_set(): # while shutdown function has not been called
 
             interval = (self.start_date + timedelta(minutes = self.time_interval_int*index))
-            
+
             self.intervals.append(interval)
 
             index += 1
             next_interval = (interval + timedelta(minutes = self.time_interval_int))
-            
+
             # if we arrive on new day in next cycle
             if index_date.date() < next_interval.date():
                 index_duration += 1
@@ -732,36 +735,36 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         #tool_serializer = ToolSerializer(tools_query, many=True)
         #tools: pd.core.frame.DataFrame = pd.DataFrame(list(tool_serializer.data))
         tools: pd.core.frame.DataFrame = pd.DataFrame(list(tools_query.values()))
-     
+
         operators_query = Tool.objects.filter(active=True).filter(object_type=1).order_by('id')
-        #operator_serializer = ToolSerializer(operators_query, many=True)        
+        #operator_serializer = ToolSerializer(operators_query, many=True)
         #operators: pd.core.frame.DataFrame = pd.DataFrame(list(operator_serializer.data))
         operators: pd.core.frame.DataFrame = pd.DataFrame(list(operators_query.values()))
 
         #tools['id'] = tools['id'].map(lambda x: uuid.UUID(x))  #tools['id'].apply(lambda x: uuid.UUID(x)) # id not correctly loaded as uuid
         #operators['id'] = operators['id'].map(lambda x: uuid.UUID(x)) # id not correctly loaded as uuid
 
-        qualifications_query = ToolQualification.objects.order_by('id') 
-        #qualification_serializer = ToolQualificationSerializer(qualifications_query, many=True)        
+        qualifications_query = ToolQualification.objects.order_by('id')
+        #qualification_serializer = ToolQualificationSerializer(qualifications_query, many=True)
         #qualifications: pd.core.frame.DataFrame = pd.DataFrame(list(qualification_serializer.data)) # both ids correctly loaded as uuid
         qualifications: pd.core.frame.DataFrame = pd.DataFrame(list(qualifications_query.values('category_id_id','object_id_id','object_id__object_type'))) # both ids correctly loaded as uuid
         qualifications.rename(columns = {'category_id_id':'category_id','object_id_id':'object_id','object_id__object_type':'object_type'}, inplace = True)
 
         categories_query = ProcessCategory.objects.filter(active=True).order_by('id')
-        #category_serializer = ProcessCategorySerializer(categories_query, many=True)        
+        #category_serializer = ProcessCategorySerializer(categories_query, many=True)
         #categories: pd.core.frame.DataFrame = pd.DataFrame(list(category_serializer.data)) # id not correctly loaded as uuid; parent_id is correctly loaded
         categories: pd.core.frame.DataFrame = pd.DataFrame(list(categories_query.values()))
         categories.rename(columns = {'parent_id_id':'parent_id'}, inplace = True)
 
         # convert ids to uuid
         #categories['id'] = categories['id'].map(lambda x: uuid.UUID(x))
-        
+
         # load items but filter out pre-existing schedule items for to-be-scheduled runsheets that are not user bookings
         # replace_existing is dealt with in the calling view or updater
         tool_query = ToolItem.objects.exclude(step_id__header_id__id__in=self.selected_ids, user_booking=False).order_by('id')
-        tool_items_serializer = ToolItemSchedulingSerializer(tool_query, many=True)  
+        tool_items_serializer = ToolItemSchedulingSerializer(tool_query, many=True)
         wait_query = WaitItem.objects.exclude(step_id__header_id__id__in=self.selected_ids, user_booking=False).order_by('id')
-        wait_items_serializer = WaitItemSchedulingSerializer(wait_query, many=True)  
+        wait_items_serializer = WaitItemSchedulingSerializer(wait_query, many=True)
         items: pd.core.frame.DataFrame = pd.DataFrame(list(chain(tool_items_serializer.data,wait_items_serializer.data)))
         #items: pd.core.frame.DataFrame = pd.DataFrame(list(chain(tool_query.values('object_id_id','block','object_id__object_type'),wait_query.values())))
 
@@ -845,8 +848,8 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         intervals_df['enabled'] = intervals_df['enabled'] & intervals_df['isoweekday']
 
         # apply disabled intervals to load_max dataframes
-        tool_load_max.loc[intervals_df['enabled'] == False] = 0
-        operator_load_max.loc[intervals_df['enabled'] == False] = 0
+        tool_load_max.loc[intervals_df['enabled'] == False] = 0  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
+        operator_load_max.loc[intervals_df['enabled'] == False] = 0  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
 
         # Alter max load according to scheduled items
         object_type: int = 0
@@ -859,7 +862,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         tool_load_columns = set(tool_load_max.keys())
         operator_load_columns = set(operator_load_max.keys())
 
-        for i,row in items.iterrows():
+        for _i,row in items.iterrows():
 
             object_type = row['object_type']
             object_id = row['object_id']
@@ -911,7 +914,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             resource_id: position for position, resource_id in enumerate(operator_ids)
         }
 
-        self.tool_lock: npt.NDArray[np.int16] = tool_lock.to_numpy()        
+        self.tool_lock: npt.NDArray[np.int16] = tool_lock.to_numpy()
         self.operator_lock: npt.NDArray[np.int16] = operator_lock.to_numpy()
 
         self.intervals_df = intervals_df.drop(columns=['isoweekday'])
@@ -949,7 +952,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         # still honour the exit flag.
 
         # apply weekday selection
-        availability_set = resources['availability_set'] == True if len(resources) else None
+        availability_set = resources['availability_set'] == True if len(resources) else None  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
         weekday_resources = resources[availability_set] if availability_set is not None else resources
 
         if len(resources) and len(weekday_resources):
@@ -1074,13 +1077,12 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             header = headers_query[headers_match].reset_index(drop=True)
             header = header.drop(columns=['id'])
 
-            if not header['state'].iat[0] == HeaderState.ACTIVE: # do not add inactive runsheets
+            if header['state'].iat[0] != HeaderState.ACTIVE: # do not add inactive runsheets
                 index += 1
 
                 if index >= len(self.selected_ids):
                     break
-                else:
-                    continue
+                continue
 
             groups_match = groups_query['header_id'] == selected_id
             groups = groups_query[groups_match].reset_index(drop=True)
@@ -1094,8 +1096,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
 
                 if index >= len(self.selected_ids):
                     break
-                else:
-                    continue
+                continue
             # check and simplify need for resources and dependency
             # Prompt 16 §6.4: normalise the four capability/need pairs to
             # concrete booleans. The columns are NOT NULL at the schema level
@@ -1145,7 +1146,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             # deal with group selectors 0 to 3
 
             # row selectors
-            withoutgroupselection = steps['groups'] == False
+            withoutgroupselection = steps['groups'] == False  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             method_none = steps['selection_method'] == 0
             method_odd = steps['selection_method'] == 2
             method_even = steps['selection_method'] == 3
@@ -1214,7 +1215,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
             steps.loc[steps[withlowerthanzero].index,'duration'] = timedelta(minutes=0)
 
             # set duration to zero if groups selection enabled but no samples selected
-            withgroupselection = (steps['groups'] == True) & (steps['amount'] == 0)
+            withgroupselection = (steps['groups'] == True) & (steps['amount'] == 0)  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             steps.loc[steps[withgroupselection].index,'duration'] = timedelta(minutes=0)
 
             steps = steps.drop(columns=['time_fixed','time_per_batch','batch_size','time','time_delta','time_delta_sign',
@@ -1245,7 +1246,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         zero_duration_steps_selector = all_steps['duration'] == timedelta(minutes=0)
 
         far_away_date = self.start_date + timedelta(days=365)
-        far_away_date = far_away_date.replace(tzinfo=timezone.utc)
+        far_away_date = far_away_date.replace(tzinfo=UTC)
         all_steps.loc[zero_duration_steps_selector & not_stopped_selector,'stop'] = far_away_date
 
         # set duration of stopped steps to zero, so they will be ignored
@@ -1283,7 +1284,7 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
         # every problem is recorded in SchedulingEventLog as well.
         trees: list[list[uuid.UUID]] = []
         category_problems: list[str] = []
-        for step_id_value, category_name in zip(all_steps['step_id'], all_steps['process_category']):
+        for step_id_value, category_name in zip(all_steps['step_id'], all_steps['process_category'], strict=False):
             trees.append(self.get_category_tree(category_name, step_id=step_id_value,
                                                 problems=category_problems))
         all_steps['tree'] = trees
@@ -1352,9 +1353,8 @@ class WorkerProcess(mp.Process,WorkerProcessMixIn):
                 deselect_next_runsheet = self._all_steps['header_id'] != self.selected_ids[self.selected_id_index]
                 self._all_steps = self._all_steps[deselect_next_runsheet] # remove next runsheet from copy
                 return True
-            else:
-                self._all_steps = pd.concat([self._all_steps,self.all_steps],ignore_index=True) # copy newly made steps
-                return False
+            self._all_steps = pd.concat([self._all_steps,self.all_steps],ignore_index=True) # copy newly made steps
+            return False
 
         return False
 

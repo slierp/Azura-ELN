@@ -111,9 +111,9 @@ class Step(AbstractStep):
         ]
 
 class BackupInternal(models.Model): # always stays on server
-    headers = models.FileField(blank=True, null=True,upload_to='backups') 
-    groups = models.FileField(blank=True, null=True,upload_to='backups') 
-    steps = models.FileField(blank=True, null=True,upload_to='backups') 
+    headers = models.FileField(blank=True, null=True,upload_to='backups')
+    groups = models.FileField(blank=True, null=True,upload_to='backups')
+    steps = models.FileField(blank=True, null=True,upload_to='backups')
     last_update = models.DateTimeField(auto_now=True)
 
 class BackupExternal(models.Model): # can be imported/exported; file protected by encryption

@@ -41,6 +41,7 @@ from pathlib import Path
 import pytest
 from django.conf import settings
 from django.test import Client
+from datetime import UTC
 
 API = "/api/"
 ROUTE = "files/profile_pictures/"
@@ -81,12 +82,12 @@ def cookie_header_for(user, **claim_overrides):
     """The access cookie, minted the way `LoginMixin.make_jwt` does — the same shape
     tests/test_shared_auth.py::cookie_header and tests/test_backup.py settled on."""
     import jwt
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     payload = {
         "id": str(user.id),
         "tag": user.name,
-        "exp": (datetime.now(timezone.utc) + timedelta(hours=8)).timestamp(),
+        "exp": (datetime.now(UTC) + timedelta(hours=8)).timestamp(),
         "stf": False,
         "spr": False,
         "res": False,
@@ -309,7 +310,7 @@ def test_a_served_picture_carries_the_headers_the_frontend_needs(user, media):
     assert response.status_code == 200, body_of(response)[:200]
     assert response["Content-Type"] == "image/png"
     assert response["Content-Disposition"] == 'inline; filename="boss-at-example-com.png"'
-    assert response["Cache-Control"] == ("private, max-age=%d" % settings.PROFILE_PICTURE_CACHE_MAX_AGE)
+    assert response["Cache-Control"] == f"private, max-age={settings.PROFILE_PICTURE_CACHE_MAX_AGE}"
     assert response["X-Content-Type-Options"] == "nosniff"
 
     served = (media / "profile_pictures" / "boss-at-example-com.png").read_bytes()
@@ -574,7 +575,7 @@ def test_an_upload_lands_under_the_name_this_code_generated(user, upload_media):
     assert user.profile_picture.name == f"profile_pictures/{GENERATED_NAME}", user.profile_picture.name
     assert [p.name for p in Path(upload_media / "profile_pictures").iterdir()] == [GENERATED_NAME]
     # Nothing anywhere else under MEDIA_ROOT appeared - `backups/` is untouched.
-    assert media_tree(upload_media) == sorted(before + [f"profile_pictures/{GENERATED_NAME}"]), media_tree(upload_media)
+    assert media_tree(upload_media) == sorted([*before, f"profile_pictures/{GENERATED_NAME}"]), media_tree(upload_media)
 
     # The client's own name is nowhere in the tree, and the bytes are a real image
     # that §1's read route can serve back as `image/png`.
@@ -1779,7 +1780,7 @@ def test_nothing_in_the_tree_consumes_fileserver_path_yet():
 #
 # `shared/urls.py:28-30` mounts the same view on `send-message`, `get-messages` and
 # `delete-message`, and the class implements `post` (send), `get` (list) and `put`
-# (delete). All nine route×verb cells are live (measured 2026-12-10, authenticated);
+# (delete). All nine route-x-verb cells are live (measured 2026-12-10, authenticated);
 # `DELETE`/`PATCH` are the only 405s. So "restrict the verb" is not available (prompts/07
 # §5.1 and `docs/api/shared.md` §4).
 #
@@ -1820,7 +1821,7 @@ def test_the_three_message_routes_are_the_same_class_and_only_two_verbs_are_405(
             response = getattr(client, verb)(API + route)
             assert (response.status_code, json_of(response)) == (
                 405,
-                {"detail": 'Method "%s" not allowed.' % verb.upper()},
+                {"detail": f'Method "{verb.upper()}" not allowed.'},
             ), (route, verb)
 
 

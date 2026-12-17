@@ -26,7 +26,7 @@ containing both a comma and a quote.
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 import pytest
@@ -45,8 +45,8 @@ GOLDEN_CSV = GOLDEN_DIR / "utilization.csv"
 PRE_PROMPT14_CSV = GOLDEN_DIR / "utilization.pre-prompt14.csv"
 
 API = "/api/"
-NOW = datetime(2026, 1, 15, 10, 30, tzinfo=timezone.utc)
-SENTINEL = datetime(1990, 1, 1, tzinfo=timezone.utc)
+NOW = datetime(2026, 1, 15, 10, 30, tzinfo=UTC)
+SENTINEL = datetime(1990, 1, 1, tzinfo=UTC)
 
 REPORT_FLAGS = ("include_all", "category", "recipe", "code", "author", "title", "amount",
                 "duration", "tool", "operator")
@@ -58,7 +58,7 @@ REPORT_HEADER = ("Experiment sheet,Category,Recipe,Equipment utilization,"
 def report_body(**overrides):
     """A complete, valid `get-utilization-data` body: every flag on, February 2026."""
     body = {"year": 2026, "month": 2}
-    body.update({flag: True for flag in REPORT_FLAGS})
+    body.update(dict.fromkeys(REPORT_FLAGS, True))
     body.update(overrides)
 
     return body
@@ -66,9 +66,9 @@ def report_body(**overrides):
 
 def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
     """A `Header` row with every date supplied by hand (the columns are not nullable)."""
-    fields = dict(code=code, title=f"title{code}", prefix=prefix, name=owner, state=state,
-                  created=NOW, last_update=NOW, earliest_date=NOW, completion_date=NOW,
-                  activation_date=NOW, filenames={})
+    fields = {"code": code, "title": f"title{code}", "prefix": prefix, "name": owner, "state": state,
+                  "created": NOW, "last_update": NOW, "earliest_date": NOW, "completion_date": NOW,
+                  "activation_date": NOW, "filenames": {}}
     fields.update(overrides)
 
     return Header.objects.create(**fields)
@@ -76,15 +76,15 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
 
 def make_step(header, previous_id=0, **overrides):
     """A `Step` row in the state `add-step` leaves a new step in (sentinel start/stop)."""
-    fields = dict(header_id=header, previous_id=previous_id, process_category="cat",
-                  process_recipe="rec", prefix=header.prefix, start=SENTINEL, stop=SENTINEL)
+    fields = {"header_id": header, "previous_id": previous_id, "process_category": "cat",
+                  "process_recipe": "rec", "prefix": header.prefix, "start": SENTINEL, "stop": SENTINEL}
     fields.update(overrides)
 
     return Step.objects.create(**fields)
 
 
-FINISHED = dict(operator_start="opn", operator_stop="opn", tool=True, tool_needed=True,
-                operator=True, operator_needed=True)
+FINISHED = {"operator_start": "opn", "operator_stop": "opn", "tool": True, "tool_needed": True,
+                "operator": True, "operator_needed": True}
 
 GROUPS_A_B = json.dumps([{"label": "A", "description": "", "sample_type": "", "size": 5},
                          {"label": "B", "description": "", "sample_type": "", "size": 7}])
@@ -98,31 +98,31 @@ def report_fixture():
     Globals.objects.update_or_create(pk=1, defaults={"globe_area": 6, "timezone": 0})
 
     sheet = make_header(code=200, owner="opn", prefix="A", budget_code="BUD-1")
-    make_step(sheet, 0, start=datetime(2026, 2, 2, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 2, 9, 0, tzinfo=timezone.utc), **FINISHED)
+    make_step(sheet, 0, start=datetime(2026, 2, 2, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 2, 9, 0, tzinfo=UTC), **FINISHED)
     # a multi-day duration, and the one row whose tool capability is off
-    make_step(sheet, 1, start=datetime(2026, 2, 3, 22, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 6, 1, 30, tzinfo=timezone.utc),
+    make_step(sheet, 1, start=datetime(2026, 2, 3, 22, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 6, 1, 30, tzinfo=UTC),
               operator_start="opn", operator_stop="opn", tool=False, tool_needed=False,
               operator=True, operator_needed=True)
 
     # an empty `budget_code`, a numeric owner code, a category holding a comma and a quote
     numeric = make_header(code=201, owner="1234", prefix="B", budget_code="")
     make_step(numeric, 0, process_category='a,"b,c',
-              start=datetime(2026, 2, 4, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 4, 9, 0, tzinfo=timezone.utc),
+              start=datetime(2026, 2, 4, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 4, 9, 0, tzinfo=UTC),
               stop_groups=None, **FINISHED)
-    make_step(numeric, 1, start=datetime(2026, 2, 5, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 5, 9, 0, tzinfo=timezone.utc),
+    make_step(numeric, 1, start=datetime(2026, 2, 5, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 5, 9, 0, tzinfo=UTC),
               stop_groups="", **FINISHED)
-    make_step(numeric, 2, start=datetime(2026, 2, 6, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 6, 9, 0, tzinfo=timezone.utc),
+    make_step(numeric, 2, start=datetime(2026, 2, 6, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 6, 9, 0, tzinfo=UTC),
               stop_groups=GROUPS_A_B, **FINISHED)
     # the month boundary: 23:59:59 local, then 23:59:59.5 local
-    make_step(numeric, 3, start=datetime(2026, 2, 28, 21, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 28, 22, 59, 59, tzinfo=timezone.utc), **FINISHED)
-    make_step(numeric, 4, start=datetime(2026, 2, 27, 21, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 28, 22, 59, 59, 500000, tzinfo=timezone.utc), **FINISHED)
+    make_step(numeric, 3, start=datetime(2026, 2, 28, 21, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 28, 22, 59, 59, tzinfo=UTC), **FINISHED)
+    make_step(numeric, 4, start=datetime(2026, 2, 27, 21, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 28, 22, 59, 59, 500000, tzinfo=UTC), **FINISHED)
 
     return {"sheet": sheet, "numeric": numeric}
 
@@ -360,8 +360,8 @@ def test_a_step_spanning_the_month_boundary_is_reported_in_neither_month(report_
     test exists so that a future "fix" has to be deliberate.
     """
     spanning = make_header(code=202, owner="opn", prefix="C")
-    make_step(spanning, 0, start=datetime(2026, 2, 27, 9, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 3, 2, 9, 0, tzinfo=timezone.utc), **FINISHED)
+    make_step(spanning, 0, start=datetime(2026, 2, 27, 9, 0, tzinfo=UTC),
+              stop=datetime(2026, 3, 2, 9, 0, tzinfo=UTC), **FINISHED)
 
     assert "C202" not in (csv_text(report_body()) or "")
     assert "C202" not in (csv_text(report_body(month=3)) or "")
@@ -391,11 +391,11 @@ def test_an_unfinished_step_is_never_reported(report_fixture):
         assert dict(cursor.fetchall()) == {"operator_start": "NO", "operator_stop": "NO"}
 
     header = make_header(code=203, owner="opn", prefix="D")
-    make_step(header, 0, start=datetime(2026, 2, 9, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 9, 9, 0, tzinfo=timezone.utc))          # never started
+    make_step(header, 0, start=datetime(2026, 2, 9, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 9, 9, 0, tzinfo=UTC))          # never started
     make_step(header, 1, operator_start="opn",
-              start=datetime(2026, 2, 9, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 9, 9, 0, tzinfo=timezone.utc))          # started only
+              start=datetime(2026, 2, 9, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 9, 9, 0, tzinfo=UTC))          # started only
 
     assert "D203" not in (csv_text(report_body()) or "")
 
@@ -453,11 +453,11 @@ def test_a_row_that_cannot_be_decoded_does_not_zero_the_rows_after_it(report_fix
     import logging
 
     sheet = report_fixture["sheet"]
-    bad = make_step(sheet, 2, start=datetime(2026, 2, 7, 8, 0, tzinfo=timezone.utc),
-                    stop=datetime(2026, 2, 7, 9, 0, tzinfo=timezone.utc),
+    bad = make_step(sheet, 2, start=datetime(2026, 2, 7, 8, 0, tzinfo=UTC),
+                    stop=datetime(2026, 2, 7, 9, 0, tzinfo=UTC),
                     stop_groups=json.dumps([{"label": "A"}]), **FINISHED)   # no `size`
-    make_step(sheet, 3, start=datetime(2026, 2, 8, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 8, 9, 0, tzinfo=timezone.utc),
+    make_step(sheet, 3, start=datetime(2026, 2, 8, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 8, 9, 0, tzinfo=UTC),
               stop_groups=json.dumps([{"label": "B", "size": 4}]), **FINISHED)
 
     with caplog.at_level(logging.WARNING, logger="azura.runsheets"):
@@ -506,7 +506,7 @@ def test_a_two_slash_zone_survives_the_round_trip(monkeypatch):
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
     monkeypatch.setattr(data, "timezones",
-                        list(data.timezones) + ["America/Argentina/Buenos_Aires"])
+                        [*list(data.timezones), "America/Argentina/Buenos_Aires"])
 
     zones = area_timezones("America")
     assert "Argentina/Buenos_Aires" in zones, zones
@@ -639,7 +639,7 @@ def _legacy_scheduler_selection(selection_method, selected_groups, group_count):
                           "selected_groups": [selected_groups]})
 
     # --- lines 904-912, verbatim ---
-    withoutgroupselection = steps['groups'] == False
+    withoutgroupselection = steps['groups'] == False  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
     method_none = steps['selection_method'] == 0
     method_odd = steps['selection_method'] == 2
     method_even = steps['selection_method'] == 3
@@ -832,8 +832,8 @@ def test_the_report_cost_is_two_queries_whatever_the_sheet_count(report_fixture)
             Step(header_id=sheet, previous_id=position, process_category="cat",
                  process_recipe="rec", prefix="A", operator_start="opn", operator_stop="opn",
                  tool=True, tool_needed=True, operator=True, operator_needed=True,
-                 start=datetime(2026, 2, 10, 8, 0, tzinfo=timezone.utc),
-                 stop=datetime(2026, 2, 10, 9, 0, tzinfo=timezone.utc))
+                 start=datetime(2026, 2, 10, 8, 0, tzinfo=UTC),
+                 stop=datetime(2026, 2, 10, 9, 0, tzinfo=UTC))
             for position in range(100)])
 
     assert Step.objects.count() == 5000 + 7

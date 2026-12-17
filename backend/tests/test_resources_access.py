@@ -40,6 +40,7 @@ from django.test.utils import CaptureQueriesContext
 from resources import views as resources_views
 from resources.models import ProcessCategory
 from resources.views import RestrictedCategoriesMixin, get_prefix_list
+from datetime import UTC
 
 API = "/api/"
 
@@ -405,7 +406,7 @@ def test_a_restricted_controller_cannot_build_a_step_from_a_hidden_category(clie
     (`runsheets/views.py:20` already imported from `resources.views`); **no other
     `runsheets` file is edited here**, prompt 13 coordinates that app. `Step.objects`
     stays empty."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from runsheets.models import Header, Step
 
@@ -414,11 +415,11 @@ def test_a_restricted_controller_cannot_build_a_step_from_a_hidden_category(clie
     # or the route's own prefix gate (`runsheets/views.py:755-759`) answers first.
     header = Header.objects.create(code=900101, title="hidden door", prefix="B",
                                    name=resource_users["user_b"].name,
-                                   created=datetime.now(timezone.utc),
-                                   last_update=datetime.now(timezone.utc),
-                                   earliest_date=datetime.now(timezone.utc),
-                                   completion_date=datetime.now(timezone.utc),
-                                   activation_date=datetime.now(timezone.utc))
+                                   created=datetime.now(UTC),
+                                   last_update=datetime.now(UTC),
+                                   earliest_date=datetime.now(UTC),
+                                   completion_date=datetime.now(UTC),
+                                   activation_date=datetime.now(UTC))
 
     response = client_for(resource_users["user_b"], stf=True).post(
         "/api/add-step",

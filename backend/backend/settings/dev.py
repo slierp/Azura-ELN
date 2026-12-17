@@ -9,7 +9,7 @@ the old flat settings had no email configuration at all - see base.py).
 redirect, insecure SECRET_KEY, DEBUG True). Those warnings are what prod.py fixes.
 """
 
-from backend.settings.base import *  # noqa: F401,F403
+from backend.settings.base import *
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -35,7 +35,7 @@ INTERNAL_IPS = ["127.0.0.1"]
 
 # Last word again: a settings_local.py DEBUG / ALLOWED_HOSTS / CORS choice must survive
 # this module's `from .base import *`.
-try:
-    from backend.settings_local import *  # noqa: F401,F403
+try:  # noqa: SIM105 - pinned as ast.Try by tests/test_settings.py (prompts/02 4.2)
+    from backend.settings_local import *
 except ImportError:
     pass

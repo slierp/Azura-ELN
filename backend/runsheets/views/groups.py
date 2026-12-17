@@ -30,7 +30,7 @@ from ._base import (AUTH_ERRORS, HeaderMixin, require_draft, require_prefix_allo
 ### Views for sample groups ###
 class AddGroupView(APIView,HeaderMixin):
 
-    def post(self,request):       
+    def post(self,request):
 
         try:
             payload = check_authentication(request)
@@ -181,7 +181,7 @@ class DeleteGroupView(APIView,HeaderMixin):
 
                 self.update(header_instance)
             except DatabaseError:
-                raise ParseError('Error during group deletion!')
+                raise ParseError('Error during group deletion!') from None
 
         groups = Group.objects.filter(header_id=header_instance.id).order_by('id')
         group_serializer = GroupSerializer(groups, many=True)

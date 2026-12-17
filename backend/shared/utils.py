@@ -182,7 +182,7 @@ def html_body(template_path, replacements):
     relative to the CWD exactly as they were (`docs/api/shared.md` §8 lists the quirk
     rather than silently changing which files are read).
     """
-    with open(template_path, "rt") as template_file:
+    with open(template_path) as template_file:
         email_body = template_file.read()
 
     for placeholder, value in replacements.items():
@@ -215,8 +215,8 @@ def send_html_email(template_path, subject, replacements, destinations):
 
     try:
         email.send()
-    except: # REFUSED narrowing - see docs/api/shared.md §8
-        raise APIException('Email dispatch failed!')
+    except: # REFUSED narrowing - see docs/api/shared.md §8  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+        raise APIException('Email dispatch failed!') from None
 
 
 # ----------------------------------------------------------------------------------
@@ -333,7 +333,7 @@ def note_login_failure(request, user, reason):
     # Operand order pinned by prompts/18's DoD grep gate (the gate scans the
     # tree for equality comparisons written against settings attributes);
     # the comparison itself is unchanged.
-    if settings.AUTH_LOGIN_FAILURE_LIMIT == attempts:
+    if attempts == settings.AUTH_LOGIN_FAILURE_LIMIT:
         logger.info("auth event=login_failures_exceeded user=%s ip=%s limit=%s",
                     code, request_ip(request), settings.AUTH_LOGIN_FAILURE_LIMIT)
 

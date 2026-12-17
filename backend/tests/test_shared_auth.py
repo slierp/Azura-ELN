@@ -27,7 +27,7 @@ import base64
 import json
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 import pytest
 import pyotp
@@ -165,7 +165,7 @@ def auth_cookie(user, **claim_overrides):
 
     payload = {
         "id": str(user.id), "tag": user.name,
-        "exp": (datetime.now(timezone.utc) + timedelta(hours=8)).timestamp(),
+        "exp": (datetime.now(UTC) + timedelta(hours=8)).timestamp(),
         "stf": user.is_staff, "spr": user.is_superuser,
         "res": user.restrict_access, "acc": user.runsheet_access,
     }
@@ -180,7 +180,7 @@ def auto_cookie(user, seconds=4 * 7 * 24 * 3600, oid=None):
 
     payload = {
         "oid": str(oid) if oid is not None else str(user.openid),
-        "exp": (datetime.now(timezone.utc) + timedelta(seconds=seconds)).timestamp(),
+        "exp": (datetime.now(UTC) + timedelta(seconds=seconds)).timestamp(),
     }
     return {settings.AUTO_LOGIN_COOKIE: jwt.encode(payload, settings.SECRET_KEY,
                                                            algorithm="HS256")}
@@ -212,7 +212,7 @@ def date_scheme_blob(user_id, day_offset=0):
     """
     from cryptography.fernet import Fernet
 
-    current = datetime.now(timezone.utc) + timedelta(days=day_offset)
+    current = datetime.now(UTC) + timedelta(days=day_offset)
     date_int = current.year + current.month + current.day
     raw = date_int.to_bytes(32, "big")
     for key in (base64.b64encode(raw), base64.urlsafe_b64encode(raw),
@@ -418,16 +418,16 @@ def test_cookie_attributes_are_deliberate_not_inherited(users):
     assert session["httponly"] is True
     assert session["samesite"] == "Strict"
     assert session["secure"] is True
-    assert settings.AUTH_LOGIN_COOKIE_MAX_AGE == int(session["max-age"])
+    assert int(session["max-age"]) == settings.AUTH_LOGIN_COOKIE_MAX_AGE
 
     signal = response.cookies[settings.COOKIE]
     assert signal["httponly"] == "", "the frontend has to read the signal cookie"
     assert signal["samesite"] == "Strict"
-    assert settings.AUTH_LOGIN_COOKIE_MAX_AGE == int(signal["max-age"])
+    assert int(signal["max-age"]) == settings.AUTH_LOGIN_COOKIE_MAX_AGE
 
     auto = response.cookies[settings.AUTO_LOGIN_COOKIE]
     assert auto["httponly"] is True
-    assert settings.AUTH_AUTO_LOGIN_COOKIE_MAX_AGE == int(auto["max-age"])
+    assert int(auto["max-age"]) == settings.AUTH_AUTO_LOGIN_COOKIE_MAX_AGE
 
 
 @pytest.mark.django_db
@@ -440,7 +440,7 @@ def test_login_failures_are_logged_with_code_and_ip_but_never_a_secret(users, is
 
     events = isolated_cache_and_log
     failures = [line for line in events if "event=login_failure " in line]
-    assert settings.AUTH_LOGIN_FAILURE_LIMIT == len(failures), failures
+    assert len(failures) == settings.AUTH_LOGIN_FAILURE_LIMIT, failures
     assert any("event=login_failures_exceeded" in line for line in events), events
     assert all("aaaa" in line for line in failures), failures  # the user code, not the email
     for line in events:

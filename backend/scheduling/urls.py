@@ -18,6 +18,6 @@ urlpatterns = [
     path('update-schedule', UpdateScheduleView.as_view()),
     path('get-schedule-data', GetScheduleDataView.as_view()),
     path('get-event-log-data', GetScheduleEventLog.as_view()),
-    path('clear-event-log-data', ClearScheduleEventLog.as_view()), 
-    path('ical-feed', EventFeed()),      
+    path('clear-event-log-data', ClearScheduleEventLog.as_view()),
+    path('ical-feed', EventFeed()),
 ]

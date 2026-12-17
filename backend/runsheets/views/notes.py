@@ -44,7 +44,7 @@ class AddNoteView(APIView):
         if not len(note_text):
             raise ParseError('Empty note not permitted!')
 
-        note_text = re.sub(CLEANHTML, '', note_text) # remove HTML tags        
+        note_text = re.sub(CLEANHTML, '', note_text) # remove HTML tags
 
         name = payload['tag']
 
@@ -54,7 +54,7 @@ class AddNoteView(APIView):
         with transaction.atomic():
             step_instance = locked_row_or_not_found(Step, 'Object not found!', id=step_id)
 
-            if len(getattr(step_instance,'operator_stop')):
+            if len(step_instance.operator_stop):
                 raise ParseError('Edit not permitted for finished step!')
 
             if payload['res']:
@@ -65,7 +65,7 @@ class AddNoteView(APIView):
                     json_object = json.loads(step_instance.notes)
                 except (TypeError, ValueError): # prompt 13 §6: `None`, a raw list or an
                                                 # unparseable string are the input failures
-                    raise ParseError('JSON storage error!')
+                    raise ParseError('JSON storage error!') from None
             else:
                 json_object = []
 
@@ -76,7 +76,7 @@ class AddNoteView(APIView):
                 step_instance.save()
             except (TypeError, ValueError): # prompt 13 §6: a DB outage now surfaces as a 500,
                                             # not as a JSON error; the dumps TypeError stays 400
-                raise ParseError('Error saving JSON object!')
+                raise ParseError('Error saving JSON object!') from None
 
         return Response(step_instance.notes,status=status.HTTP_200_OK)
 
@@ -91,7 +91,7 @@ class DeleteNoteView(APIView):
         # allow delete note maker and experiment sheet owner
 
         step_id = request.data['id']
-        note_index = request.data['note_index']       
+        note_index = request.data['note_index']
 
         # prompt 13 §5 (commit E): as `add-note`, the whole read-modify-write runs under
         # the step row's lock; the owner fallback's Header read is a plain SELECT and
@@ -99,7 +99,7 @@ class DeleteNoteView(APIView):
         with transaction.atomic():
             step_instance = locked_row_or_not_found(Step, 'Object not found!', id=step_id)
 
-            if len(getattr(step_instance,'operator_stop')):
+            if len(step_instance.operator_stop):
                 raise ParseError('Edit not permitted for finished step!')
 
             if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
@@ -109,7 +109,7 @@ class DeleteNoteView(APIView):
                 json_object = json.loads(step_instance.notes)
             except (TypeError, ValueError): # prompt 13 §6: no truthiness guard here, so
                                             # `notes=None` lands as TypeError, not AttributeError
-                raise ParseError('JSON storage error!')
+                raise ParseError('JSON storage error!') from None
 
             if not len(json_object) > note_index:
                 raise ParseError('Note to be deleted not found!')
@@ -131,6 +131,6 @@ class DeleteNoteView(APIView):
                 step_instance.notes = json.dumps(json_object)
                 step_instance.save()
             except (TypeError, ValueError): # prompt 13 §6: as above - a DB outage is a 500 now
-                raise ParseError('Error saving JSON object!')
+                raise ParseError('Error saving JSON object!') from None
 
         return Response(step_instance.notes,status=status.HTTP_200_OK)

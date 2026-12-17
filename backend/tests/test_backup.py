@@ -32,6 +32,7 @@ from pathlib import Path
 import pytest
 from django.conf import settings
 from django.test import Client
+from datetime import UTC
 
 API = "/api/"
 
@@ -74,11 +75,11 @@ def cookie_header_for(user, **claim_overrides):
     """
     import jwt
 
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     payload = {
         "id": str(user.id), "tag": user.name,
-        "exp": (datetime.now(timezone.utc) + timedelta(hours=8)).timestamp(),
+        "exp": (datetime.now(UTC) + timedelta(hours=8)).timestamp(),
         "stf": user.is_staff, "spr": user.is_superuser,
         "res": user.restrict_access, "acc": user.runsheet_access,
     }
@@ -530,9 +531,8 @@ def deserialisers_in(source_path):
             holder = getattr(node.func, "value", None)
             if attribute in ("load", "loads") and getattr(holder, "id", "") == "pickle":
                 pickles.append(node)
-            if attribute == "extractall":
-                if "filter" not in {keyword.arg for keyword in node.keywords}:
-                    unfiltered.append(node)
+            if attribute == "extractall" and "filter" not in {keyword.arg for keyword in node.keywords}:
+                unfiltered.append(node)
     return pickles, unfiltered
 
 

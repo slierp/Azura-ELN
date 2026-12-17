@@ -13,7 +13,7 @@ Routes in this module (docs/api/runsheets.md §3.1): `create-header`, `create-ra
 import random
 import re
 import string
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from django.conf import settings
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
@@ -45,10 +45,10 @@ class CreateHeaderView(APIView):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        name = payload['tag']       
+        name = payload['tag']
 
         form_data = request.data
-       
+
         code_copy = form_data['code_copy']
         del form_data['code_copy']
 
@@ -86,7 +86,7 @@ class CreateHeaderView(APIView):
 
         # `now` / `ceil` are computed once, outside the retry of §1: losing a code race
         # must not shift the hour the sheet starts at.
-        now = datetime.now(timezone.utc).replace(second=0,microsecond=0) # current time without (micro)seconds
+        now = datetime.now(UTC).replace(second=0,microsecond=0) # current time without (micro)seconds
         ceil = now.replace(minute=0) + timedelta(hours=1) # nearest hour in the future
 
         # A snapshot, not the working dict: `write()` is re-run after a code collision
@@ -126,7 +126,7 @@ class CreateHeaderView(APIView):
                 groups = Group.objects.filter(header_id=original_header_id).order_by('id').values()
                 for group in groups:
                     group_instance_data = group
-                    
+
                     del group_instance_data['id']
 
                     group_instance_data.update({
@@ -194,6 +194,7 @@ class CreateHeaderView(APIView):
                     raise APIException(str(serializer.errors))
 
                 return new_code
+            return None
 
         return_id = create_header_atomically(lambda: write(next_header_code()))
 
@@ -215,11 +216,11 @@ class CreateRandomHeadersView(APIView):
         try:
             max_headers = int(request.data)
         except (TypeError, ValueError):
-            raise APIException('Invalid input!')
+            raise APIException('Invalid input!') from None
 
-        name = payload['tag']    
+        name = payload['tag']
 
-        now = datetime.now(timezone.utc).replace(second=0,microsecond=0) # current time without (micro)seconds
+        now = datetime.now(UTC).replace(second=0,microsecond=0) # current time without (micro)seconds
         ceil = now.replace(minute=0) + timedelta(hours=1) # nearest hour in the future
 
         # The retried unit (s1): allocate, write, commit - or lose the code race
@@ -229,7 +230,7 @@ class CreateRandomHeadersView(APIView):
             while True:
 
                 no_headers += 1
-            
+
                 if no_headers > max_headers:
                     break
 
@@ -268,7 +269,7 @@ class CreateRandomHeadersView(APIView):
                 group_form = {}
                 group_form['header_id'] = new_header_id
 
-                for i in range(random.randint(0, 52)):
+                for _ in range(random.randint(0, 52)):
                     form_copy = {}
                     form_copy = group_form.copy()
                     form_copy['label'] = random.choice(string.ascii_uppercase)
@@ -280,7 +281,7 @@ class CreateRandomHeadersView(APIView):
                     if serializer.is_valid():
                         serializer.save()
                     else:
-                        raise APIException(str(serializer.errors))            
+                        raise APIException(str(serializer.errors))
 
                 # create random steps by copying existing steps in a random way
                 steps = Step.objects.values()
@@ -345,7 +346,7 @@ class GetHeadersView(APIView):
         filter_user = request.data['filter_user']
 
         if filter_age: # calculate filter date
-            filter_date = datetime.now(timezone.utc)
+            filter_date = datetime.now(UTC)
             try:
                 filter_date = filter_date.replace(year=filter_date.year - 1)
             except ValueError: # must be 29th of February
@@ -434,7 +435,7 @@ class EditHeader(APIView):
         if payload['res']: # in case user no longer has access to prefix of own runsheet
             require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
 
-        old_state = getattr(header_instance,'state')
+        old_state = header_instance.state
 
         form = {}
         keys = ['title','budget_code','description','involved','earliest_date','completion_date','priority','state','filenames'] # keys that are allowed to be edited
@@ -458,7 +459,7 @@ class EditHeader(APIView):
         if 'description' in form:
             form['description'] = re.sub(CLEANHTML, '', form['description']) # remove HTML tags
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         form['last_update'] = now
 
 # Do not disallow minutes in UTC timezone because some timezones have 30 min or 45 min offsets
@@ -470,9 +471,8 @@ class EditHeader(APIView):
 #            split = form['completion_date'].split(':',1)
 #            form['completion_date'] = split[0] + ':00'
 
-        if 'state' in form: # if header was newly set to active then update activation date
-            if form['state'] == HeaderState.ACTIVE and old_state != HeaderState.ACTIVE:
-                form['activation_date'] = now
+        if 'state' in form and form['state'] == HeaderState.ACTIVE and old_state != HeaderState.ACTIVE:
+            form['activation_date'] = now
 
         serializer = HeaderSerializer(header_instance, data=form, partial=True)
 
@@ -506,7 +506,7 @@ class ReassignHeader(APIView):
             require_prefix_allowed(get_prefix_list(staff_instance.runsheet_access), header_instance.prefix)
 
         # exception for staff
-        if not getattr(staff_instance,'is_staff'):
+        if not staff_instance.is_staff:
             require_sheet_owner(payload, header_instance)
 
         to_user = row_or_not_found(User, 'User account of new owner not found!', name=request.data['to_user'])
@@ -539,9 +539,8 @@ class DeleteHeader(APIView):
         staff_instance = row_or_not_found(User, 'User not found!', id=payload['id'])
 
         # exception for staff
-        if not getattr(staff_instance,'is_staff'):
-            if payload['tag'] != header_instance.name:
-                raise AuthenticationFailed('Not owner of runsheet!')
+        if not staff_instance.is_staff and payload['tag'] != header_instance.name:
+            raise AuthenticationFailed('Not owner of runsheet!')
 
         if staff_instance.restrict_access:
             require_prefix_allowed(get_prefix_list(staff_instance.runsheet_access), header_instance.prefix)

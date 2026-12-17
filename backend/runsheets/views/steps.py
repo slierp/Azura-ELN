@@ -20,7 +20,7 @@ the frozen twelve-key pin and the commit-F tripwire were rewritten for.
 `docs/runsheets-split-plan.md`).
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from django.db import transaction
 
@@ -116,7 +116,7 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
                 recipe = ProcessRecipe.objects.filter(id=selected_recipe_id).first()
             except (TypeError, ValueError): # prompt 13 §6: only an unparseable id raises here;
                                             # a missing row answers None, which §3 (commit F) owns
-                raise NotFound('Recipe not found!')
+                raise NotFound('Recipe not found!') from None
 
             # prompt 13 §3 (commit F): the other half of that comment - a well-formed
             # but nonexistent id answers None, and everything below then crashed:
@@ -166,7 +166,7 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
             resource_data['time'] = category.time
             resource_data['chain'] = category.chain
 
-            form = dict()
+            form = {}
             form.update(resource_data)
             form['header_id'] = header_id
             form['previous_id'] = previous_id
@@ -205,9 +205,9 @@ class EditStepView(APIView,HeaderMixin):
             if key in request.data:
                 form[key] = request.data[key]
 
-        if 'dependency_needed' in form and 'chain_needed' in form:
-            if form['dependency_needed'] and form['chain_needed']:
-                raise ParseError('Dependency and chain functions cannot both be active!')
+        if ('dependency_needed' in form and 'chain_needed' in form
+                and form['dependency_needed'] and form['chain_needed']):
+            raise ParseError('Dependency and chain functions cannot both be active!')
 
         # prompt 13 §3 (commit F): selection_method is a 0..5 selector - the scheduler
         # reads 0-3 as row picks and 4-5 as bitmasks (scheduling/utils.py:901-936),
@@ -293,18 +293,18 @@ class StartStopStepView(APIView):
 
             header_id = header_instance.id
 
-            operator_start = getattr(step_instance,'operator_start')
-            operator_stop = getattr(step_instance,'operator_stop')
+            operator_start = step_instance.operator_start
+            operator_stop = step_instance.operator_stop
 
             if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
                 require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
             if not operator_start:
-                step_instance.start = datetime.now(timezone.utc)
+                step_instance.start = datetime.now(UTC)
                 step_instance.operator_start = payload['tag']
                 step_instance.save()
             elif not operator_stop:
-                step_instance.stop = datetime.now(timezone.utc)
+                step_instance.stop = datetime.now(UTC)
                 step_instance.operator_stop = payload['tag']
 
                 if step_instance.groups:
@@ -336,8 +336,8 @@ class CancelStartView(APIView):
             if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
                 require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
 
-            operator_start = getattr(step_instance,'operator_start')
-            operator_stop = getattr(step_instance,'operator_stop')
+            operator_start = step_instance.operator_start
+            operator_stop = step_instance.operator_stop
 
             if operator_start and not operator_stop:
                 step_instance.operator_start = ''
@@ -361,8 +361,8 @@ class DeleteStep(APIView,HeaderMixin):
         step_instance = row_or_not_found(Step, 'Step object not found!', id=step_id)
 
         # only allow delete if step has not finished already
-        operator_stop = getattr(step_instance,'operator_stop')
-        
+        operator_stop = step_instance.operator_stop
+
         if operator_stop:
             raise ParseError('Deletion not allowed when step has already finished!')
 

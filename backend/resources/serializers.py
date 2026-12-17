@@ -107,7 +107,7 @@ class ProcessRecipeSerializer(serializers.ModelSerializer[ProcessRecipe]):
             try:
                 decoded = json.loads(value)
             except ValueError:
-                raise serializers.ValidationError('custom_settings must be a JSON array or null!')
+                raise serializers.ValidationError('custom_settings must be a JSON array or null!') from None
             if isinstance(decoded, list):
                 logger.warning("integrity event=custom_settings_decoded_on_write rows=1")
                 return decoded
@@ -212,7 +212,7 @@ class ToolQualificationSerializer(serializers.ModelSerializer[ToolQualification]
         fields = ['id','object_type','object_id','category_id']
 
 class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
-  last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")   
+  last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")
 
   class Meta:
         model = BackupInternal
@@ -254,7 +254,7 @@ class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
     return value
 
 class BackupExternalSerializer(serializers.ModelSerializer[BackupExternal]):
-  last_update = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")   
+  last_update = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
 
   class Meta:
         model = BackupExternal
@@ -269,7 +269,7 @@ class BackupExternalSerializer(serializers.ModelSerializer[BackupExternal]):
 
 class BackupEventLogSerializer(serializers.ModelSerializer[BackupEventLog]):
     last_event = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
-    
+
     class Meta:
         model = BackupEventLog
         fields = '__all__'

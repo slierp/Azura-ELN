@@ -10,7 +10,6 @@ from django.core.mail import EmailMessage
 from django.db import transaction
 from django.urls import reverse
 from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
 from .utils import email_token_generator, logger, token_generator
 from .utils import profile_picture_upload_name, reencode_profile_picture
 
@@ -42,23 +41,21 @@ class UserSerializer(serializers.ModelSerializer[User]):
             "runsheet_access": {"required": False, "allow_null": True},
             'otp_base32': {'write_only': True}, # one time password will not be returned
         }
-        
+
     def validate_email(self,value):
 
         query = User.objects.filter(email__iexact=value).first()
 
-        if not query is None:
-            if not str(query.id) == self.initial_data['id']: # str() conversion due to UUID format
-                raise serializers.ValidationError("Email field must be unique in a case-insensitive way")
+        if query is not None and not str(query.id) == self.initial_data['id']: # str() conversion due to UUID format
+            raise serializers.ValidationError("Email field must be unique in a case-insensitive way")
 
         return value
 
     def validate_name(self,value):
         query = User.objects.filter(name__iexact=value).first()
 
-        if not query is None:
-            if not str(query.id) == self.initial_data['id']: # str() conversion due to UUID format
-                raise serializers.ValidationError("Name field must be unique in a case-insensitive way")
+        if query is not None and not str(query.id) == self.initial_data['id']: # str() conversion due to UUID format
+            raise serializers.ValidationError("Name field must be unique in a case-insensitive way")
 
         return value
 
@@ -67,8 +64,8 @@ class UserSerializer(serializers.ModelSerializer[User]):
     def create(self, validated_data):
 
         # test sending email first
-        file = open("shared/html/activation.html", "rt")
-        email_body = file.read()
+        with open("shared/html/activation.html", encoding="utf-8") as file:
+            email_body = file.read()
         email_subject='Activate account'
 
         email = EmailMessage(
@@ -78,16 +75,16 @@ class UserSerializer(serializers.ModelSerializer[User]):
             ['nobody@azura-eln.com'],
         )
 
-        email.content_subtype = "html" 
+        email.content_subtype = "html"
 
         try:
             email.send()
-        except:
-            raise APIException('Email dispatch failed!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Email dispatch failed!') from None
 
         # test sending email first
-        file = open("shared/html/verification.html", "rt")
-        email_body = file.read()
+        with open("shared/html/verification.html", encoding="utf-8") as file:
+            email_body = file.read()
         email_subject='Registration and email address verification'
 
         email = EmailMessage(
@@ -97,12 +94,12 @@ class UserSerializer(serializers.ModelSerializer[User]):
             ['nobody@azura-eln.com'],
         )
 
-        email.content_subtype = "html" 
+        email.content_subtype = "html"
 
         try:
             email.send()
-        except:
-            raise APIException('Email dispatch failed!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Email dispatch failed!') from None
 
         password = validated_data.pop('password', None)
         instance = self.Meta.model(**validated_data)
@@ -123,8 +120,8 @@ class UserSerializer(serializers.ModelSerializer[User]):
 
         email_subject='Activate account'
 
-        file = open("shared/html/activation.html", "rt")
-        email_body = file.read()
+        with open("shared/html/activation.html", encoding="utf-8") as file:
+            email_body = file.read()
         email_body = email_body.replace('$HOME',settings.HOME)
         email_body = email_body.replace('$NAME',instance.name)
         email_body = email_body.replace('$EMAIL',instance.email)
@@ -139,7 +136,7 @@ class UserSerializer(serializers.ModelSerializer[User]):
             superusers_emails, #[settings.ADMIN_EMAIL],
         )
 
-        email.content_subtype = "html" 
+        email.content_subtype = "html"
 
         def dispatch_activation_link(email=email):
             """§3.6: deferred to commit time, so a rolled-back registration cannot notify
@@ -156,8 +153,8 @@ class UserSerializer(serializers.ModelSerializer[User]):
 
         email_subject='Registration and email address verification'
 
-        file = open("shared/html/verification.html", "rt")
-        email_body = file.read()
+        with open("shared/html/verification.html", encoding="utf-8") as file:
+            email_body = file.read()
         email_body = email_body.replace('$HOME',settings.HOME)
         email_body = email_body.replace('$NAME',instance.name)
         email_body = email_body.replace('$URL',verify_url)
@@ -179,7 +176,7 @@ class UserSerializer(serializers.ModelSerializer[User]):
 
         transaction.on_commit(dispatch_verification_email)
 
-        return instance 
+        return instance
 
 class UserBackupSerializer(serializers.ModelSerializer[User]):
 
@@ -287,7 +284,7 @@ class ProfilePictureSerializer(serializers.ModelSerializer[User]):
 
 
 class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
-  last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M") 
+  last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")
 
   class Meta:
         model = BackupInternal
@@ -301,7 +298,7 @@ class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
     return value
 
 class BackupExternalSerializer(serializers.ModelSerializer[BackupExternal]):
-  last_update = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")    
+  last_update = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
 
   class Meta:
         model = BackupExternal
@@ -316,7 +313,7 @@ class BackupExternalSerializer(serializers.ModelSerializer[BackupExternal]):
 
 class BackupEventLogSerializer(serializers.ModelSerializer[BackupEventLog]):
     last_event = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
-    
+
     class Meta:
         model = BackupEventLog
         fields = '__all__'

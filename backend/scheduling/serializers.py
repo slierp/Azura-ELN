@@ -82,7 +82,7 @@ class SchedulingEventLogSerializer(serializers.ModelSerializer[SchedulingEventLo
     schedule_start = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
     start_time = serializers.TimeField(required=False,format="%H:%M")
     end_time = serializers.TimeField(required=False,format="%H:%M")
-    
+
     class Meta:
         model = SchedulingEventLog
         fields = '__all__'

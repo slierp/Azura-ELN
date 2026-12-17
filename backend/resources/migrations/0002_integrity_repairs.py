@@ -63,7 +63,6 @@ def repair_rows(apps, schema_editor):
 
 def no_reverse(apps, schema_editor):
     """The repairs are not undone: normalising a row back to a corrupt value is never wanted."""
-    pass
 
 
 class Migration(migrations.Migration):

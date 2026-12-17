@@ -8,7 +8,7 @@ from .serializers import UserSerializer, SingleUserSerializer, GlobalsSerializer
 from .models import User, Globals, Message
 from django.shortcuts import get_object_or_404
 from django.db import transaction
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from .views import check_authentication, authentication_failed, check_authentication_superuser
 from .utils import get_globals, isvalidEmail, send_html_email
 from .utils import logger, request_ip, resolve_profile_picture_path, profile_picture_content_type, inline_content_disposition
@@ -19,13 +19,14 @@ import re
 CLEANHTML = re.compile('<.*?>')
 
 from rest_framework import status
-    
+import contextlib
+
 class ProfileView(APIView):
 
     def get(self, request):
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         user = User.objects.filter(id=payload['id']).first()
@@ -36,21 +37,17 @@ class ProfileView(APIView):
     def put(self, request):
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         # only allow setting first_name and last_name
         form = {}
 
-        try:
+        with contextlib.suppress(BaseException):
             form.update({'first_name': request.data['first_name']})
-        except:
-            pass
 
-        try:
+        with contextlib.suppress(BaseException):
             form.update({'last_name': request.data['last_name']})
-        except:
-            pass
 
         user = get_object_or_404(User, id=payload['id']) # get user based on id in token
         serializer = SingleUserSerializer(user, data=form, partial=True) # update field
@@ -61,18 +58,18 @@ class ProfileView(APIView):
             raise APIException(str(serializer.errors))
 
         return Response(status=status.HTTP_200_OK)
-    
+
 class GetProfilesView(APIView):
 
     def get(self, request):
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         check_authentication_superuser(payload)
 
-        users = User.objects.order_by('name') 
+        users = User.objects.order_by('name')
         user_serializer = UserSerializer(users, many=True)
 
         return Response(user_serializer.data, status=status.HTTP_200_OK)
@@ -82,10 +79,10 @@ class GetActiveProfilesView(APIView):
     def get(self, request):
         try:
             check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
-        users = User.objects.filter(is_active=True).order_by('name') 
+        users = User.objects.filter(is_active=True).order_by('name')
         serializer = ActiveUserSerializer(users, many=True)
 
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -94,18 +91,18 @@ class EditProfileView(APIView):
     def put(self, request):
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         check_authentication_superuser(payload)
 
-        if not 'id' in request.data:
+        if 'id' not in request.data:
             raise APIException('No user id provided!')
-        
+
         try:
             user_instance = User.objects.get(pk=request.data['id'])
-        except:
-            raise NotFound('User not found!')       
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise NotFound('User not found!') from None
 
         form = {} # only allow listed keys to be overwritten
         keys = ['id','name','email','is_active','is_staff','is_superuser','email_verified','restrict_access','runsheet_access']
@@ -129,21 +126,20 @@ class EditProfileView(APIView):
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data, status=status.HTTP_200_OK)
-        else:
-            response = Response()
-            response.status_code = 500
-            response.data = {
-                "detail": [str(serializer.errors)]
-            }
+        response = Response()
+        response.status_code = 500
+        response.data = {
+            "detail": [str(serializer.errors)]
+        }
 
-            return response
+        return response
 
 class DeleteProfileView(APIView):
-    def put(self, request):        
+    def put(self, request):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         check_authentication_superuser(payload)
@@ -181,7 +177,7 @@ class GetGlobalsView(APIView):
 
         try:
             check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         try:
@@ -190,7 +186,7 @@ class GetGlobalsView(APIView):
 
             # also send timestamp from django, so frontend does not have to use browser time
             response = Response(serializer.data, status=status.HTTP_200_OK)
-            response.data['time'] = datetime.now(timezone.utc)
+            response.data['time'] = datetime.now(UTC)
             return response
         except Globals.DoesNotExist: # was a bare `except:` - only the query above can fail
             return Response(status=status.HTTP_200_OK)
@@ -221,15 +217,13 @@ class EditGlobalsView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         check_authentication_superuser(payload)
 
-        try: # only one Globals object so get first one
+        with contextlib.suppress(Globals.DoesNotExist):  # only one Globals object so get first one
             instance = get_globals()
-        except Globals.DoesNotExist:
-            pass
 
         if 'instance' in locals(): # edit if globals already exists
             serializer = GlobalsSerializer(instance, data=request.data, partial=True)
@@ -252,14 +246,14 @@ class TestEmailView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         check_authentication_superuser(payload)
 
         try:
             email = request.data['email']
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return ParseError('Required fields not present!')
 
         if not isvalidEmail(email):
@@ -320,7 +314,7 @@ class MessageView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         form = {}
@@ -328,8 +322,8 @@ class MessageView(APIView):
         try:
             form['to_user'] = request.data['to_user']
             form['message'] = request.data['message']
-        except:
-            raise APIException('Invalid input!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Invalid input!') from None
 
         if not form['message']:
             raise APIException('Message is empty!')
@@ -341,8 +335,8 @@ class MessageView(APIView):
 
             try: # check that user is still superuser in database
                 to_user = User.objects.get(name=form['to_user'])
-            except:
-                raise NotFound('User not found!')
+            except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+                raise NotFound('User not found!') from None
 
             form['to_user_id'] = to_user.id
             form['new_message'] = True
@@ -386,7 +380,7 @@ class MessageView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         messages = Message.objects.filter(to_user_id__exact=payload['id']).order_by('-date').all()
@@ -399,13 +393,13 @@ class MessageView(APIView):
                 break
 
         serializer = MessageSerializer(messages, many=True)
-        
+
         response = Response()
 
         # set new_message cookie to false
-        expiration = datetime.now(timezone.utc) + timedelta(hours=8)
+        expiration = datetime.now(UTC) + timedelta(hours=8)
         response.set_cookie(key='new_message', value=new_message, httponly=False, samesite='strict', secure=True,expires=expiration)
-        
+
         response.data = serializer.data
         response.status=status.HTTP_200_OK
 
@@ -415,13 +409,13 @@ class MessageView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         try:
             message_id = request.data
-        except:
-            raise APIException('Invalid input!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Invalid input!') from None
 
         message = get_object_or_404(Message, id=message_id)
 
@@ -438,7 +432,7 @@ class TimeView(APIView):
         # no user authentication required
         response = Response()
         response.data = {}
-        response.data['time'] = datetime.now(timezone.utc)
+        response.data['time'] = datetime.now(UTC)
         response.status = status.HTTP_200_OK
         return response
 
@@ -448,7 +442,7 @@ class EditProfilePictureView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         user = get_object_or_404(User, id=payload['id'])
@@ -500,7 +494,7 @@ class DeleteProfilePictureView(APIView):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         user = get_object_or_404(User, id=payload['id'])
@@ -532,7 +526,7 @@ class GetProfilePictureView(APIView):
 
         try:
             check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         target = resolve_profile_picture_path(path)
@@ -549,7 +543,10 @@ class GetProfilePictureView(APIView):
             raise Http404 from None
 
         try:
-            handle = open(target, "rb")
+            # The handle must stay OPEN past this block: FileResponse owns it and streams
+            # it to uwsgi's filewrapper. Wrapping in `with` would close the file before a
+            # single byte is sent, so SIM115 is refused here (prompts/07 §1).
+            handle = open(target, "rb")  # noqa: SIM115
         except OSError: # the row can be replaced between the check and the open
             logger.info("files event=profile_picture_refused reason=open_failed ip=%s",
                         request_ip(request))
@@ -559,7 +556,6 @@ class GetProfilePictureView(APIView):
         # even more efficient would be apache, but that is currently not as secure as through django
         response = FileResponse(handle, content_type=content_type)
         response["Content-Disposition"] = inline_content_disposition(target)
-        response["Cache-Control"] = ("private, max-age=%d"
-                                     % settings.PROFILE_PICTURE_CACHE_MAX_AGE)
+        response["Cache-Control"] = f"private, max-age={settings.PROFILE_PICTURE_CACHE_MAX_AGE}"
         response["X-Content-Type-Options"] = "nosniff"
         return response

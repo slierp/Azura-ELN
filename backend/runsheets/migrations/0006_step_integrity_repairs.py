@@ -55,7 +55,6 @@ def repair_and_report(apps, schema_editor):
 def no_reverse(apps, schema_editor):
     """The repair is not undone: putting a 0 batch size back is never wanted, and
     the report half writes nothing."""
-    pass
 
 
 class Migration(migrations.Migration):

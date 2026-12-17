@@ -9,7 +9,7 @@ urlpatterns = [
     path('register', RegisterView.as_view()),
     path('admin-register', AdminRegisterView.as_view()),
     path('login', LoginView.as_view()),
-    path('auto-login', AutoLoginView.as_view()),    
+    path('auto-login', AutoLoginView.as_view()),
     path('login-otp', LoginOTPView.as_view()),
     path('user_profile', ProfileView.as_view()),
     path('logout', LogoutView.as_view()),

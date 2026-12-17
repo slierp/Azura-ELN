@@ -6,7 +6,7 @@ from .views import AddNoteView, DeleteNoteView, GetUtilizationData, DeleteGroupV
 from .services import CreateInternalBackupView, BackupStatusView, RestoreBackupView, CreateExternalBackupView, ExternalBackupView, GetBackupEventLog, ClearBackupEventLog
 
 urlpatterns = [
-    path('create-header', CreateHeaderView.as_view()), 
+    path('create-header', CreateHeaderView.as_view()),
     path('create-random-headers', CreateRandomHeadersView.as_view()),
     path('get-headers', GetHeadersView.as_view()),
     path('update-header', UpdateSingleHeader.as_view()),

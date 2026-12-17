@@ -50,9 +50,9 @@ def row_or_not_found(model, message, **lookups):
     try:
         return model.objects.get(**lookups)
     except model.DoesNotExist:
-        raise NotFound(message)
+        raise NotFound(message) from None
     except LOOKUP_ERRORS:
-        raise NotFound(message)
+        raise NotFound(message) from None
 
 
 def body_flag(request, key):
@@ -123,7 +123,7 @@ class CreateSampleTypeView(APIView):
         else:
             raise APIException(str(serializer.errors))
 
-        objects = SampleType.objects.order_by('name') 
+        objects = SampleType.objects.order_by('name')
         serializer = SampleTypeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -136,9 +136,9 @@ class GetSampleTypesView(APIView):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        objects = SampleType.objects.order_by('name') 
+        objects = SampleType.objects.order_by('name')
 
-        if request.data == True:
+        if request.data == True:  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             objects = objects.filter(active=True)
 
         serializer = SampleTypeSerializer(objects, many=True)
@@ -171,7 +171,7 @@ class EditSampleTypesView(APIView):
 
             renumber_previous_ids(SampleType)
 
-        objects = SampleType.objects.order_by('name') 
+        objects = SampleType.objects.order_by('name')
         serializer = SampleTypeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -202,7 +202,7 @@ class DeleteSampleTypeView(APIView):
             instance.delete()
             renumber_previous_ids(SampleType)
 
-        objects = SampleType.objects.order_by('name') 
+        objects = SampleType.objects.order_by('name')
         serializer = SampleTypeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -242,7 +242,7 @@ class CreateProcessCategoryView(APIView):
         serializer = ProcessCategorySerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class RestrictedCategoriesMixin(object):
+class RestrictedCategoriesMixin:
 
     """Category access control (defect C1, prompt 09).
 
@@ -371,7 +371,7 @@ class GetProcessCategoriesView(APIView,RestrictedCategoriesMixin):
 
         objects = ProcessCategory.objects.order_by('name').select_related('parent_id')
 
-        if request.data == True:
+        if request.data == True:  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             objects = objects.filter(active=True)
 
         if payload['res']: # if user has prefix restrictions, exclude restricted categories
@@ -529,7 +529,7 @@ class CreateProcessRecipeView(APIView,RestrictedCategoriesMixin):
         else:
             raise APIException(str(serializer.errors))
 
-        objects = ProcessRecipe.objects.filter(category_id=category_id).order_by('name') 
+        objects = ProcessRecipe.objects.filter(category_id=category_id).order_by('name')
         serializer = ProcessRecipeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -543,7 +543,7 @@ class GetProcessRecipesView(APIView,RestrictedCategoriesMixin):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        items = ProcessRecipe.objects.filter(active=True).order_by('name') 
+        items = ProcessRecipe.objects.filter(active=True).order_by('name')
 
         if payload['res']: # if user has prefix restrictions, exclude restricted recipes
             categories = ProcessCategory.objects.all()
@@ -563,7 +563,7 @@ class GetProcessRecipesView(APIView,RestrictedCategoriesMixin):
 
         category_id = request.data['category_id']
 
-        items = ProcessRecipe.objects.filter(category_id=category_id).order_by('name') 
+        items = ProcessRecipe.objects.filter(category_id=category_id).order_by('name')
 
         if payload['res']: # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
@@ -616,7 +616,7 @@ class EditProcessRecipesView(APIView,RestrictedCategoriesMixin):
 
             renumber_previous_ids(ProcessRecipe, group={'category_id': category_id})
 
-        objects = ProcessRecipe.objects.filter(category_id=category_id).order_by('name') 
+        objects = ProcessRecipe.objects.filter(category_id=category_id).order_by('name')
         serializer = ProcessRecipeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -693,7 +693,7 @@ class GetToolsView(APIView):
 
         objects = Tool.objects.filter(object_type=0).order_by('name')
 
-        if request.data == True:
+        if request.data == True:  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             objects = objects.filter(active=True)
 
         serializer = ToolSerializer(objects, many=True)
@@ -812,7 +812,7 @@ class GetOperatorsView(APIView):
 
         objects = Tool.objects.filter(object_type=1).order_by('name')
 
-        if request.data == True:
+        if request.data == True:  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             objects = objects.filter(active=True)
 
         serializer = ToolSerializer(objects, many=True)
@@ -954,7 +954,7 @@ class CreateQualificationView(APIView,RestrictedCategoriesMixin):
             except IntegrityError:
                 logger.warning("integrity event=qualification_duplicate_rejected "
                                "category=%s object=%s", category_id, object_id)
-                raise APIException('Duplicate items found!')
+                raise APIException('Duplicate items found!') from None
         else:
             raise APIException(str(serializer.errors))
 

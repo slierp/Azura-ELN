@@ -29,7 +29,7 @@ from scheduling.locks import scheduler_run_in_progress
 from resources.serializers import ToolSerializer
 from resources.models import Tool
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import logging
 import uuid
 
@@ -253,7 +253,7 @@ class GetScheduleCreationView(APIView):
         del prioritized_headers[50:]
 
         # run headers through serializer to get standard data format
-        header_serializer = HeaderSerializer(prioritized_headers, many=True) 
+        header_serializer = HeaderSerializer(prioritized_headers, many=True)
         header_data = header_serializer.data
 
         # limit included header information in case of runsheet access restrictions
@@ -262,7 +262,8 @@ class GetScheduleCreationView(APIView):
 
         for header in header_data:
             unwanted = set(header) - set(keys)
-            for unwanted_key in unwanted: del header[unwanted_key]
+            for unwanted_key in unwanted:
+                del header[unwanted_key]
 
         response = Response()
         response.status_code = 200
@@ -288,19 +289,19 @@ class EditPriorityListView(APIView):
         selected_ids = []
 
         try:
-            for index, request_id in enumerate(request.data['selected_ids']): # convert to uuid
+            for _, request_id in enumerate(request.data['selected_ids']): # convert to uuid
                 selected_ids.append(uuid.UUID(request_id))
         except (KeyError, TypeError, ValueError):
             # Prompt 17 §7: was a bare `except:` - the pinned 'Invalid input!'
             # now covers only the input shapes it can actually come from: a
             # missing key, a non-iterable body, a malformed UUID string.
-            raise ParseError('Invalid input!')
+            raise ParseError('Invalid input!') from None
 
         if not len(selected_ids):
-            raise ParseError('No experiment sheets selected!')   
+            raise ParseError('No experiment sheets selected!')
 
         if not (len(set(selected_ids)) == len(selected_ids)):
-            raise ParseError('Experiment sheet list contains duplicates! Only one instance allowed!') 
+            raise ParseError('Experiment sheet list contains duplicates! Only one instance allowed!')
 
         # Prompt 17 §4.3: a restricted session may not prioritise a sheet it
         # cannot see - the placement would then be readable back through
@@ -329,7 +330,7 @@ class EditPriorityListView(APIView):
                 form = {}
                 form['header_id'] = selected_id
                 form['order'] = index
-                    
+
                 serializer = SchedulingPriorityItemSerializer(data=form)
 
                 if serializer.is_valid():
@@ -360,7 +361,7 @@ class CreateScheduleView(APIView):
         # frontend sees one "already ongoing" signal no matter where the work runs.
         if scheduler_run_in_progress():
             raise APIException('Work on schedule is already ongoing!')
-        
+
         ### 1. try to save settings ###
 
         form_data = request.data
@@ -381,8 +382,8 @@ class CreateScheduleView(APIView):
         # start_time != end_time). The convention is "equal bounds mean no
         # restriction", documented in docs/schedule-jobs.md §5.
         if form['start_time'] == form['end_time']:
-            form['business_block'] = False;
- 
+            form['business_block'] = False
+
         # Prompt 17 §7: the `locals()` trick around a bare `except:` is gone -
         # only the missing settings row is expected, and a database outage now
         # propagates instead of silently scheduling without saved settings.
@@ -391,7 +392,7 @@ class CreateScheduleView(APIView):
             serializer = ScheduleCreationSerializer(instance, data=form, partial=True)
         else:
             serializer = ScheduleCreationSerializer(data=form, partial=True)
-        
+
         if serializer.is_valid():
             serializer.save()
         else:
@@ -404,7 +405,7 @@ class CreateScheduleView(APIView):
         priority_headers_list = list(priority_list_query.values_list('header_id', flat=True))
 
         if not serializer.data['replace_existing']: # remove header_ids for scheduling if they should not be replaced
-            
+
             delete_list = []
             for priority_id in priority_headers_list:
                 tool_count = ToolItem.objects.filter(step_id__header_id=priority_id).filter(user_booking=False).count()
@@ -428,14 +429,14 @@ class CreateScheduleView(APIView):
             # Prompt 17 §7: was a bare `except:` - the pinned refusal stays,
             # but the cause is now in the log instead of nowhere.
             logger.exception("worker initialization failed")
-            raise APIException('Schedule initialization was not successful!')
-        
+            raise APIException('Schedule initialization was not successful!') from None
+
         try:
             worker.start()
         except Exception:
             logger.exception("worker start failed")
-            raise APIException('Schedule work was not successful!')
-            
+            raise APIException('Schedule work was not successful!') from None
+
         return Response(status=status.HTTP_200_OK)
 
 class StopSignalView(APIView):
@@ -500,7 +501,7 @@ class ClearScheduleView(APIView):
 
         form = request.data
         clear_switch = form['clear_switch']
-        filter_date = datetime.now(timezone.utc)
+        filter_date = datetime.now(UTC)
 
         if clear_switch == 0: # clear all
             tool_items = ToolItem.objects.all()
@@ -558,18 +559,18 @@ class EditItemView(APIView):
                 item_instance = ToolItem.objects.get(id=item_id)
             elif object_type == 2:
                 item_instance = WaitItem.objects.get(id=item_id)
-        except (KeyError, ToolItem.DoesNotExist, WaitItem.DoesNotExist) + LOOKUP_ERRORS:
+        except (KeyError, ToolItem.DoesNotExist, WaitItem.DoesNotExist, *LOOKUP_ERRORS):
             # Prompt 17 §7: was a bare `except:` - a database outage was
             # reported as "not found". A missing key, a malformed id and a
             # missing row all keep the pinned 404; a database error propagates.
             # (The tuple is concatenated rather than nested: an except clause
             # cannot nest tuples, so `LOOKUP_ERRORS` stays the single source.)
-            raise NotFound('Schedule item not found!')
+            raise NotFound('Schedule item not found!') from None
 
         try:
             user_instance = User.objects.get(id=payload['id'])
         except User.DoesNotExist:
-            raise NotFound('User not found!')
+            raise NotFound('User not found!') from None
 
         # Prompt 18 §2.2: the old comparison `payload['id'] != item.user_id`
         # set the JWT's string claim against a UUID column, which Python
@@ -578,7 +579,7 @@ class EditItemView(APIView):
         # are normalised to strings now; the refusal status (DRF
         # AuthenticationFailed -> 403) and wording are unchanged. An item
         # with no owner is nobody's to edit unless staff.
-        if not getattr(user_instance,'is_staff'):
+        if not user_instance.is_staff:
             owner = item_instance.user_id
             if owner is None or str(owner) != str(payload['id']):
                 raise AuthenticationFailed('Not owner of item and not a controller!')
@@ -600,7 +601,7 @@ class EditItemView(APIView):
             serializer = ToolItemSerializer(item_instance, data=form, partial=True)
         elif object_type == 2:
             serializer = WaitItemSerializer(item_instance, data=form, partial=True)
-        
+
         if serializer.is_valid():
             # Prompt 18 §2.4: validate the effective (post-edit) interval - a
             # body may carry only `object_id` (a move to another tool), in
@@ -642,18 +643,18 @@ class DeleteItemView(APIView):
                 item_instance = ToolItem.objects.get(id=item_id)
             elif object_type == 2:
                 item_instance = WaitItem.objects.get(id=item_id)
-        except (KeyError, ToolItem.DoesNotExist, WaitItem.DoesNotExist) + LOOKUP_ERRORS:
+        except (KeyError, ToolItem.DoesNotExist, WaitItem.DoesNotExist, *LOOKUP_ERRORS):
             # Prompt 17 §7: see EditItemView - same narrowing, same pinned 404.
-            raise NotFound('Schedule item not found!')
+            raise NotFound('Schedule item not found!') from None
 
         try:
             user_instance = User.objects.get(id=payload['id'])
         except User.DoesNotExist:
-            raise NotFound('User not found!')
+            raise NotFound('User not found!') from None
 
         # Prompt 18 §2.2: same string-vs-UUID fix and same refusal wording as
         # EditItemView; status codes preserved (403 for a non-owner).
-        if not getattr(user_instance,'is_staff'):
+        if not user_instance.is_staff:
             owner = item_instance.user_id
             if owner is None or str(owner) != str(payload['id']):
                 raise AuthenticationFailed('Not owner of item or controller!')
@@ -682,19 +683,19 @@ class AddItemView(APIView):
         try:
             user_instance = User.objects.get(id=payload['id'])
         except User.DoesNotExist:
-            raise NotFound('User not found!')     
+            raise NotFound('User not found!') from None
 
         form = {} # only allow listed keys to be added
         keys = ['start','stop','object_type','object_id','code','user_booking','previous_id']
 
         for key in keys:
             if key in request.data:
-                form[key] = request.data[key]       
+                form[key] = request.data[key]
 
         if form['user_booking']:
             form['user_id'] = payload['id']
             form['user_booking'] = True
-        elif getattr(user_instance,'is_staff'):
+        elif user_instance.is_staff:
             # Prompt 18 §2: a staff non-user booking has no owner. The old
             # `form['user_id'] = 0` failed the serializer's UUID validation
             # (`0` is not a UUID), so this branch answered the route's
@@ -708,14 +709,14 @@ class AddItemView(APIView):
             raise ParseError('Not allowed to make non-user booking as non-controller!')
 
         step = Step.objects.filter(header_id__code=form['code']).filter(previous_id=form['previous_id']).first()
-        
+
         try:
             form['step_id'] = step.id
         except (KeyError, AttributeError):
             # Prompt 17 §7: was a bare `except:` - a missing 'code' key in the
             # body and a missing step both keep the pinned 404; a database
             # error now propagates instead of answering "not found".
-            raise NotFound('Experiment sheet and/or step not found!')
+            raise NotFound('Experiment sheet and/or step not found!') from None
 
         # Prompt 18 §2.3: a restricted session may not book a step outside
         # its prefixes - the claim-based restriction prompts 12/17 enforce on
@@ -833,7 +834,7 @@ class UpdateScheduleView(APIView):
 
         for key in keys:
             if key in form_data:
-                form[key] = form_data[key]    
+                form[key] = form_data[key]
 
         form['clear_old'] = 0 # turn off clearing of old items
         form['clear_all'] = form['update_clear_all']
@@ -851,7 +852,7 @@ class UpdateScheduleView(APIView):
             # the cause goes to the log. (`update_now`/`update_date`/
             # `update_clear_all` KeyErrors above stay HTML 500, as pinned.)
             logger.exception("could not start the schedule update")
-            raise APIException('Starting work on schedule update was not successful!')
+            raise APIException('Starting work on schedule update was not successful!') from None
 
         return Response(status=status.HTTP_200_OK)
 
@@ -868,7 +869,7 @@ class GetScheduleDataView(APIView):
             settings = ScheduleCreationSettings.objects.get(pk=1)
             setting_serializer = ScheduleCreationSerializer(settings)
         except ScheduleCreationSettings.DoesNotExist:
-            raise APIException("No schedule created yet!")
+            raise APIException("No schedule created yet!") from None
 
         # Prompt 17 §7: the N+1 of prompt 15 (C4) - every serialised item walks
         # `step_id.header_id` (name/prefix/code) and, for tool items, `object_id`
@@ -883,7 +884,7 @@ class GetScheduleDataView(APIView):
             .order_by('step_id__header_id__code')
         wait_item_serializer = WaitItemSerializer(wait_items, many=True)
 
-        time = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        time = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
         tools = Tool.objects.filter(active=True).filter(object_type=0).order_by('name')
         tool_serializer = ToolSerializer(tools, many=True)
@@ -957,7 +958,7 @@ class ClearScheduleEventLog(APIView):
         events.delete()
 
         return Response(status=status.HTTP_200_OK)
-    
+
 class EventFeed(ICalFeed):
 
     # http://localhost:8000/api/ical-feed?password
@@ -982,7 +983,7 @@ class EventFeed(ICalFeed):
             # reported as "settings unavailable". Only the missing row is
             # expected; a database error now propagates as a 500 (the pinned
             # HTML-500 shape of this route is unchanged either way).
-            raise NotFound('Calendar feed settings unavailable!')
+            raise NotFound('Calendar feed settings unavailable!') from None
 
         if not ical_password:
             raise NotFound('Calendar feed is not enabled!')
@@ -992,8 +993,8 @@ class EventFeed(ICalFeed):
         # prefix stripped - and every refusal status above are the frozen
         # contract; only the comparison is new.
         if constant_time_compare(query_password, ical_password):
-            return super(EventFeed, self).__call__(request, *args, **kwargs)
-        
+            return super().__call__(request, *args, **kwargs)
+
         raise AuthenticationFailed('Incorrect password!')
 
     def items(self):
@@ -1008,13 +1009,13 @@ class EventFeed(ICalFeed):
             WaitItem.objects.select_related('step_id__header_id').order_by('-start')))
 
     def item_guid(self, item):
-        return "{}{}".format(item.id, settings.DOMAIN)
+        return f"{item.id}{settings.DOMAIN}"
 
     def item_title(self, item):
 
         if item.object_type < 2:
             return "{}".format(item.prefix + str(item.code) + " #" + str(item.previous_id+1) + " " + item.tool_name)
-        
+
         return "{}".format(item.prefix + str(item.code) + " #" + str(item.previous_id+1) + " Wait")
 
     def item_description(self, item):
@@ -1029,18 +1030,18 @@ class EventFeed(ICalFeed):
     def item_link(self, item):
         if settings.DOMAIN == 'localhost:4200':
             return "http://" + settings.DOMAIN + "/experiments/sheet/" + str(item.code) + "/."
-        
-        return "https://" + settings.DOMAIN + "/en/experiments/sheet/" + str(item.code) + "/."    
-    
+
+        return "https://" + settings.DOMAIN + "/en/experiments/sheet/" + str(item.code) + "/."
+
     def item_location(self, item):
         if item.object_type < 2:
-            return item.area 
-        
-        return ""        
-           
+            return item.area
+
+        return ""
+
 
     def item_class(self, item):
         if item.user_booking:
             return "User booking"
-        
+
         return ""

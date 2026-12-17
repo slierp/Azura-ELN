@@ -33,7 +33,8 @@ What is *not* tested here, and why:
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, UTC
+from typing import ClassVar
 
 import pytest
 from django.db import connection
@@ -50,8 +51,8 @@ UNKNOWN_STATE_BODY = '{"detail":"Unknown experiment sheet state!"}'
 BAD_TRANSITION_BODY = '{"detail":"Experiment sheet state transition is not allowed!"}'
 HTML500 = "HTML500"
 
-NOW = datetime(2026, 1, 15, 10, 30, tzinfo=timezone.utc)
-SENTINEL = datetime(1990, 1, 1, tzinfo=timezone.utc)
+NOW = datetime(2026, 1, 15, 10, 30, tzinfo=UTC)
+SENTINEL = datetime(1990, 1, 1, tzinfo=UTC)
 
 
 def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
@@ -62,9 +63,9 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
     """
     from runsheets.models import Header
 
-    fields = dict(code=code, title=f"title{code}", prefix=prefix, name=owner, state=state,
-                  created=NOW, last_update=NOW, earliest_date=NOW, completion_date=NOW,
-                  activation_date=NOW, filenames={})
+    fields = {"code": code, "title": f"title{code}", "prefix": prefix, "name": owner, "state": state,
+                  "created": NOW, "last_update": NOW, "earliest_date": NOW, "completion_date": NOW,
+                  "activation_date": NOW, "filenames": {}}
     fields.update(overrides)
     return Header.objects.create(**fields)
 
@@ -72,8 +73,8 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
 def make_step(header, previous_id=0, **overrides):
     from runsheets.models import Step
 
-    fields = dict(header_id=header, previous_id=previous_id, process_category="cat",
-                  process_recipe="rec", prefix=header.prefix, start=SENTINEL, stop=SENTINEL)
+    fields = {"header_id": header, "previous_id": previous_id, "process_category": "cat",
+                  "process_recipe": "rec", "prefix": header.prefix, "start": SENTINEL, "stop": SENTINEL}
     fields.update(overrides)
     return Step.objects.create(**fields)
 
@@ -113,7 +114,7 @@ def edit_body(header, **overrides):
 class ExplodingSerializer:
     """A serializer stand-in that validates and then fails on the way to the database."""
 
-    data = {}
+    data: ClassVar[dict] = {}
 
     def is_valid(self):
         return True
@@ -292,12 +293,12 @@ def test_the_state_domain_and_the_transition_table_are_pinned():
                                  state_is_known, transition_is_legal)
 
     assert [int(state) for state in HeaderState] == [0, 1, 2]
-    assert STATE_DOMAIN == frozenset({0, 1, 2})
-    assert LEGAL_TRANSITIONS == {
+    assert frozenset({0, 1, 2}) == STATE_DOMAIN
+    assert {
         HeaderState.DRAFT: frozenset({0, 1, 2}),
         HeaderState.ACTIVE: frozenset({1, 2}),
         HeaderState.CLOSED: frozenset({2}),
-    }
+    } == LEGAL_TRANSITIONS
     # reflexive on purpose: `edit-header` sends the whole sheet, so re-sending the stored
     # state is an ordinary edit and must keep answering 200 (contract §12)
     for state in HeaderState:
@@ -513,8 +514,8 @@ def test_delete_group_clears_the_selection_bit_of_every_unfinished_step(resource
     open_step = make_step(header, previous_id=0, selection_method=1, selected_groups=0b001)
     finished = make_step(header, previous_id=1, selection_method=1, selected_groups=0b001,
                          operator_start="opn", operator_stop="opn",
-                         start=datetime(2026, 1, 5, 9, 0, tzinfo=timezone.utc),
-                         stop=datetime(2026, 1, 5, 10, 0, tzinfo=timezone.utc))
+                         start=datetime(2026, 1, 5, 9, 0, tzinfo=UTC),
+                         stop=datetime(2026, 1, 5, 10, 0, tzinfo=UTC))
     client = client_for(resource_users["user_open"])
 
     response = post_json(client, "delete-group", group.id)
@@ -607,7 +608,7 @@ def test_the_anonymous_wall_survives_the_narrowed_except(resource_users, setting
 
     # an expired one: ExpiredSignatureError, a PyJWTError subclass
     expired = jwt.encode({"id": str(resource_users["user_open"].id), "tag": "opn",
-                          "exp": (datetime.now(timezone.utc) - timedelta(hours=1)).timestamp(),
+                          "exp": (datetime.now(UTC) - timedelta(hours=1)).timestamp(),
                           "stf": False, "spr": False, "res": False, "acc": 0},
                          settings.SECRET_KEY, algorithm="HS256")
     response = call({"Cookie": f"{settings.HTTP_ONLY_COOKIE}=" + expired})
@@ -682,7 +683,7 @@ def test_group_ordering_is_stable_over_200_rows(resource_users, client_for):
     from runsheets.models import Group
 
     header = make_header(code=130, owner="opn", state=0)
-    made = [Group.objects.create(header_id=header, label="%03d" % index, size=1)
+    made = [Group.objects.create(header_id=header, label=f"{index:03d}", size=1)
             for index in range(200)]
 
     # a query that does not ask for an order still gets one

@@ -50,7 +50,7 @@ Where `tests/test_scheduling_contract.py` pins the HTTP surface of the app and
 
 import inspect
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -59,7 +59,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
 API = "/api/"
-UTC = timezone.utc
+UTC = UTC
 
 # The refusal bodies the routes answer (prompt 17's vocabulary, unchanged).
 EDIT_REFUSED = '{"detail":"Not owner of item and not a controller!"}'

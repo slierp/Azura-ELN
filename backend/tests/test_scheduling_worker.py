@@ -38,11 +38,11 @@ previous non-booking rows of the selected headers before writing).
 
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 import pytest
 
-UTC = timezone.utc
+UTC = UTC
 
 # The frozen start of `scheduling_fixture`: Thursday 2026-01-15 08:00 UTC = 09:00 local.
 FROZEN_START_UTC = datetime(2026, 1, 15, 8, 0, tzinfo=UTC)
@@ -211,7 +211,7 @@ def test_dependency_needed_gate_is_the_last_dependency_false_step(scheduling_fix
     behind them until they are scheduled."""
     fx = scheduling_fixture
     header = make_header(104, "D")
-    step_a = make_step(header, 0, fx["categories"]["beta"].name,
+    make_step(header, 0, fx["categories"]["beta"].name,
                        tool=True, tool_needed=True)  # the gate: dep-false, blocks behind
     make_step(header, 1, fx["categories"]["beta"].name,
               tool=True, tool_needed=True,
@@ -310,7 +310,6 @@ def test_resource_selection_gate(scheduling_fixture, settings):
     from scheduling.exceptions import SchedulerInitializationError
     from scheduling.utils import WorkerProcess
 
-    fx = scheduling_fixture
     category = ProcessCategory.objects.create(name="gate-cat")
     ids = {
         "u_a": uuid.UUID("00000000-0000-0000-0000-00000000000a"),

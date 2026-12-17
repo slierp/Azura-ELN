@@ -9,7 +9,7 @@ callers over, guard for guard.
 """
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 import jwt
 from django.core.exceptions import ValidationError
@@ -52,9 +52,9 @@ def row_or_not_found(model, message, **lookups):
     try:
         return model.objects.get(**lookups)
     except model.DoesNotExist:
-        raise NotFound(message)
+        raise NotFound(message) from None
     except LOOKUP_ERRORS:
-        raise NotFound(message)
+        raise NotFound(message) from None
 
 
 def locked_row_or_not_found(model, message, **lookups):
@@ -78,9 +78,9 @@ def locked_row_or_not_found(model, message, **lookups):
     try:
         return model.objects.select_for_update().get(**lookups)
     except model.DoesNotExist:
-        raise NotFound(message)
+        raise NotFound(message) from None
     except LOOKUP_ERRORS:
-        raise NotFound(message)
+        raise NotFound(message) from None
 
 
 def require_sheet_owner(payload, header_instance):
@@ -91,7 +91,7 @@ def require_sheet_owner(payload, header_instance):
 
 def require_draft(header_instance):
     """Guard 2: the layout is frozen the moment the sheet leaves `DRAFT` (§2)."""
-    if getattr(header_instance, 'state') != HeaderState.DRAFT:
+    if header_instance.state != HeaderState.DRAFT:
         raise ParseError('Experiment sheet is not in draft mode!')
 
 
@@ -188,8 +188,8 @@ def create_header_atomically(write):
     raise APIException('Experiment sheet code is in use, please retry!')
 
 
-class HeaderMixin(object):
+class HeaderMixin:
 
     def update(self,header_instance): # save to update 'last update'; do not use serializer as there is no new data
-        header_instance.last_update = datetime.now(timezone.utc).astimezone().isoformat()
+        header_instance.last_update = datetime.now(UTC).astimezone().isoformat()
         header_instance.save()

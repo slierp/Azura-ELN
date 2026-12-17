@@ -15,7 +15,7 @@ from .utils import (get_globals, globals_enforce_2fa, isvalidEmail, send_html_em
                     issue_handoff, read_handoff, consume_handoff, count_auth_attempt,
                     note_login_failure, request_ip, token_is_spent,
                     token_generator, email_token_generator, password_token_generator)
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 #import urllib.request
 # `import json` dropped here (lint sweep): this module's one reference to the name `json`
 # is line 109, `json = {'otp_auth_url': otp_auth_url}` - a plain local dict that shadows
@@ -97,10 +97,10 @@ def authentication_failed(request):
     for cookie in request.COOKIES:
         if cookie != settings.AUTO_LOGIN_COOKIE:
             response.delete_cookie(cookie)
-    
+
     return response
 
-class OTPMixin(object):
+class OTPMixin:
 
     def generate_otp(self,email,otp_base32):
 
@@ -112,7 +112,7 @@ class OTPMixin(object):
 
         return Response(json,status=status.HTTP_200_OK)
 
-class PasswordResetRequestMixin(object):
+class PasswordResetRequestMixin:
 
     def send_email(self,user,locale='en',test=False):
 
@@ -153,8 +153,8 @@ class RegisterView(APIView,OTPMixin):
             form['email'] = request.data['email']
             form['username'] = request.data['email']
             form['password'] = request.data['password']
-        except:
-            raise APIException('Invalid input!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Invalid input!') from None
 
         if not isvalidEmail(form['email']): # first custom check of email format validity
             raise APIException('Not a valid email address!')
@@ -164,8 +164,8 @@ class RegisterView(APIView,OTPMixin):
 
         try: # check of password complexity; defined by AUTH_PASSWORD_VALIDATORS in settings.py
             validate_password(form['password'],form['email'])
-        except:
-            raise APIException('Password does not meet the requirements!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Password does not meet the requirements!') from None
 
         form['otp_base32'] = pyotp.random_base32() # generate QR code
 
@@ -194,7 +194,7 @@ class AdminRegisterView(APIView,PasswordResetRequestMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         check_authentication_superuser(payload)
@@ -204,13 +204,10 @@ class AdminRegisterView(APIView,PasswordResetRequestMixin):
         try:
             form['name'] = request.data['name']
             form['email'] = request.data['email']
-        except:
-            raise APIException('Invalid input!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Invalid input!') from None
 
-        if 'locale' in request.data:
-            locale = request.data['locale']
-        else:
-            locale = 'en'
+        locale = request.data.get('locale', 'en')
 
         if not isvalidEmail(form['email']): # first custom check of email format validity
             raise APIException('Not a valid email address!')
@@ -227,12 +224,12 @@ class AdminRegisterView(APIView,PasswordResetRequestMixin):
 
         try:
             user = User.objects.get(email=form['email'])
-        except:
-            raise NotFound('User not found!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise NotFound('User not found!') from None
 
         return self.send_email(user,locale,False) # will send password reset link
 
-class LoginMixin(object):
+class LoginMixin:
 
     def make_jwt(self, user, staff, superuser, auto_login=False, token_expiration=None):
 
@@ -247,10 +244,10 @@ class LoginMixin(object):
             cookie_value = settings.COOKIE_VALUE_ADMIN
 
         if token_expiration is None:
-            expiration = datetime.now(timezone.utc) + timedelta(seconds=settings.AUTH_LOGIN_COOKIE_MAX_AGE) # token valid for 8 hours
+            expiration = datetime.now(UTC) + timedelta(seconds=settings.AUTH_LOGIN_COOKIE_MAX_AGE) # token valid for 8 hours
         else:
             expiration = datetime.fromtimestamp(token_expiration)
-            
+
         payload = {
             'id': str(user.id),
             'tag': user.name,
@@ -271,17 +268,17 @@ class LoginMixin(object):
                 new_message = 'true'
                 break
 
-        response = Response()    
+        response = Response()
 
         # store token in cookie; only accessible to backend due to httponly
         # §3.4: attributes set deliberately on every cookie; names untouched.
         response.set_cookie(key=settings.HTTP_ONLY_COOKIE, value=token, httponly=True, samesite='Strict',
                             secure=settings.AUTH_COOKIE_SECURE, max_age=settings.AUTH_LOGIN_COOKIE_MAX_AGE)
-        
+
         # set cookie to signal frontend user is logged in
         response.set_cookie(key=settings.COOKIE, value=cookie_value, httponly=False, samesite='Strict',
                             secure=settings.AUTH_COOKIE_SECURE, max_age=settings.AUTH_LOGIN_COOKIE_MAX_AGE)
-        
+
         # set cookie to signal frontend that user has received a new message or not
         response.set_cookie(key='new_message', value=new_message, httponly=False, samesite='Strict',
                             secure=settings.AUTH_COOKIE_SECURE, max_age=settings.AUTH_LOGIN_COOKIE_MAX_AGE)
@@ -293,7 +290,7 @@ class LoginMixin(object):
         if not auto_login:
             return response
 
-        auto_expiration = datetime.now(timezone.utc) + timedelta(seconds=settings.AUTH_AUTO_LOGIN_COOKIE_MAX_AGE) # token valid for 4 weeks
+        auto_expiration = datetime.now(UTC) + timedelta(seconds=settings.AUTH_AUTO_LOGIN_COOKIE_MAX_AGE) # token valid for 4 weeks
 
         auto_payload = {
             'oid': str(user.openid),
@@ -302,11 +299,11 @@ class LoginMixin(object):
 
         auto_token = jwt.encode(auto_payload, settings.SECRET_KEY, algorithm='HS256')
 
-        # store token in cookie; only accessible to backend due to httponly        
+        # store token in cookie; only accessible to backend due to httponly
         response.set_cookie(key=settings.AUTO_LOGIN_COOKIE, value=auto_token, httponly=True, samesite='Strict',
                             secure=settings.AUTH_COOKIE_SECURE, max_age=settings.AUTH_AUTO_LOGIN_COOKIE_MAX_AGE)
 
-        return response        
+        return response
 
 class LoginView(APIView, LoginMixin):
 
@@ -315,20 +312,20 @@ class LoginView(APIView, LoginMixin):
         try:
             email = request.data['email']
             password = request.data['password']
-            auto_login_request = request.data['auto_login']            
-        except:
-            raise APIException('Invalid input!')
+            auto_login_request = request.data['auto_login']
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Invalid input!') from None
 
         if email is None or password is None or auto_login_request is None:
             raise AuthenticationFailed('Invalid input!')
 
         try:
             user = User.objects.filter(email=email).first()
-            staff = getattr(user,'is_staff')
-            superuser = getattr(user,'is_superuser')            
-        except:
-            raise AuthenticationFailed('User account not found!')
-        
+            staff = user.is_staff
+            superuser = user.is_superuser
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise AuthenticationFailed('User account not found!') from None
+
         if user is None: # §3.7: `.first()` answers None; attribute access below used to 500
             note_login_failure(request, None, 'user_not_found')
             raise AuthenticationFailed('User account not found!')
@@ -375,7 +372,7 @@ class LoginView(APIView, LoginMixin):
 
         return self.make_jwt(user,staff,superuser, auto_login)
 
-class AutoLoginView(APIView, LoginMixin):   
+class AutoLoginView(APIView, LoginMixin):
     def put(self, request):
 
         # §3.8: the body used to be logged whole, and on this endpoint it *is* the session
@@ -397,16 +394,16 @@ class AutoLoginView(APIView, LoginMixin):
                                 options={"require": ['oid','exp']}) # nasty: algorithmS for decode
         except jwt.ExpiredSignatureError:
             logger.info("auth event=auto_login_token_expired")
-            raise AuthenticationFailed('Token is expired!')
+            raise AuthenticationFailed('Token is expired!') from None
         except jwt.InvalidTokenError:
             logger.info("auth event=auto_login_token_invalid")
-            raise AuthenticationFailed('Token not valid!')
+            raise AuthenticationFailed('Token not valid!') from None
 
         try:
             user = User.objects.filter(openid=payload['oid']).first()
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             logger.info("auth event=auto_login_user_unreadable")
-            raise AuthenticationFailed('User not found!')
+            raise AuthenticationFailed('User not found!') from None
 
         if user is None: # §3.7: an unknown openid used to raise AttributeError -> HTTP 500
             logger.info("auth event=auto_login_unknown_openid")
@@ -418,15 +415,14 @@ class AutoLoginView(APIView, LoginMixin):
         if user.email_verified is False:
             raise AuthenticationFailed('Email address not verified!')
 
-        staff = getattr(user,'is_staff')
-        superuser = getattr(user,'is_superuser')
+        staff = user.is_staff
+        superuser = user.is_superuser
 
         # check if 2FA enforced by default or by global settings
         # exception for superuser that has empty otp_base32
-        if not superuser or user.otp_base32 is not None:
-            # §3.9: fail closed on a missing Globals row, and swallow 2FA problems only
-            if globals_enforce_2fa() and not user.openid_2fa:
-                raise AuthenticationFailed('Two-factor authentication not verified for automatic login!')
+        # §3.9: fail closed on a missing Globals row, and swallow 2FA problems only
+        if (not superuser or user.otp_base32 is not None) and globals_enforce_2fa() and not user.openid_2fa:
+            raise AuthenticationFailed('Two-factor authentication not verified for automatic login!')
 
         # proceed without 2FA
         logger.info("auth event=auto_login_success user=%s ip=%s", user.name, request_ip(request))
@@ -440,10 +436,10 @@ class LoginOTPView(APIView, LoginMixin):
 
         try:
             encrypted_id = request.data['user_id']
-            otp = request.data['otp']  
-            auto_login_request = request.data['auto_login']    
-        except:
-            raise APIException('Invalid input!')
+            otp = request.data['otp']
+            auto_login_request = request.data['auto_login']
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Invalid input!') from None
 
         if encrypted_id is None or otp is None or auto_login_request is None:
             raise AuthenticationFailed('Invalid input!')
@@ -469,8 +465,8 @@ class LoginOTPView(APIView, LoginMixin):
                         user.name, request_ip(request), attempts, settings.AUTH_OTP_MAX_ATTEMPTS)
             raise AuthenticationFailed('Two-factor authentication not verified!')
 
-        staff = getattr(user,'is_staff')
-        superuser = getattr(user,'is_superuser')
+        staff = user.is_staff
+        superuser = user.is_superuser
 
         auto_login = False
         if type(auto_login_request) is bool and auto_login_request:
@@ -493,7 +489,7 @@ class LoginOTPView(APIView, LoginMixin):
         # on a user's clock drift; 1 means the check accepts the current step plus one step
         # either side, i.e. **±30 s**. What actually bounds brute force is the per-user
         # attempt cap plus the single-use handoff token above.
-        if not totp.verify(otp, for_time=datetime.now(timezone.utc), valid_window=1):
+        if not totp.verify(otp, for_time=datetime.now(UTC), valid_window=1):
             raise AuthenticationFailed('Two-factor authentication not verified!')
 
         user.openid_2fa = True # indicate that 2fa has been passed
@@ -550,7 +546,7 @@ class ActivateView(APIView):
             html = "<html><body>Account has been activated. The user was informed by email.</body></html>"
             return HttpResponse(html)
 
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             pass
 
         return HttpResponse(html)
@@ -573,7 +569,7 @@ class EmailVerificationView(APIView):
 
             return redirect('https://' + settings.HOME)
 
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             pass
 
         return HttpResponse(html)
@@ -584,23 +580,20 @@ class PasswordResetRequestView(APIView,PasswordResetRequestMixin):
 
         try:
             email = request.data['email']
-        except:
-            raise NotFound('Invalid input!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise NotFound('Invalid input!') from None
 
-        if 'locale' in request.data:
-            locale = request.data['locale']
-        else:
-            locale = 'en'
+        locale = request.data.get('locale', 'en')
 
         try:
             user = User.objects.get(email=email)
-        except:
-            raise NotFound('User not found!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise NotFound('User not found!') from None
 
-        if getattr(user,'is_superuser'):
+        if user.is_superuser:
             raise AuthenticationFailed('Password reset request not allowed for superuser!')
 
-        if getattr(user,'is_staff'):
+        if user.is_staff:
             raise AuthenticationFailed('Password reset request not allowed for controller! Contact admin for reset.')
 
         return self.send_email(user,locale,False)
@@ -611,25 +604,22 @@ class AdminPasswordResetRequestView(APIView,PasswordResetRequestMixin):
 
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         check_authentication_superuser(payload)
 
         try:
             email = request.data['email']
-        except:
-            raise NotFound('Invalid input!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise NotFound('Invalid input!') from None
 
-        if 'locale' in request.data:
-            locale = request.data['locale']
-        else:
-            locale = 'en'
+        locale = request.data.get('locale', 'en')
 
         try:
             user = User.objects.get(email=email)
-        except:
-            raise NotFound('User not found!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise NotFound('User not found!') from None
 
         return self.send_email(user,locale,False)
 
@@ -648,13 +638,13 @@ class PasswordResetView(APIView,OTPMixin):
 
         try:
             id = force_str(urlsafe_base64_decode(uidb64))
-        except:
-            raise APIException('Could not read user information!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Could not read user information!') from None
 
         try:
             user = User.objects.get(pk=id)
-        except:
-            raise NotFound('User not found!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise NotFound('User not found!') from None
 
         # token will be valid up to three days
         if not password_token_generator.check_token(user, token):
@@ -671,8 +661,8 @@ class PasswordResetView(APIView,OTPMixin):
 
         try: # second custom check of password complexity; defined by AUTH_PASSWORD_VALIDATORS in settings.py
             validate_password(password1,user.email)
-        except:
-            raise APIException('Password does not meet the requirements!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise APIException('Password does not meet the requirements!') from None
 
         # do not do 2FA if it is not enforced in global settings
         try:
@@ -683,7 +673,7 @@ class PasswordResetView(APIView,OTPMixin):
                 user.save()
 
                 return Response(status=status.HTTP_200_OK)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             pass
 
         user.otp_base32 = pyotp.random_base32() # generate new QR code
@@ -698,18 +688,18 @@ class ResendTokenView(APIView,LoginMixin):
     def get(self, request):
         try:
             payload = check_authentication(request)
-        except:
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
             return authentication_failed(request)
 
         check_authentication_superuser(payload)
 
         try: # check that user is still superuser in database
             user = User.objects.get(id=payload['id'])
-        except:
-            raise AuthenticationFailed('User not found!')
+        except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            raise AuthenticationFailed('User not found!') from None
 
-        staff = getattr(user,'is_staff')
-        superuser = getattr(user,'is_superuser')
+        staff = user.is_staff
+        superuser = user.is_superuser
 
         if superuser is False:
             raise AuthenticationFailed('Not superuser!')

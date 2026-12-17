@@ -51,7 +51,7 @@ otherwise re-raise inside the test.
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 import pytest
 from django.test import Client
@@ -173,8 +173,8 @@ def matches(response, marker):
 @pytest.mark.django_db
 def test_verb_table_is_pinned():
     """The mounted paths and their verbs are exactly the table above (a verb change fails)."""
-    assert sorted(route_patterns()) == sorted(list(EXPECTED_VERB_TABLE) + ["ical-feed"])
-    assert mounted_verbs() == {route: verbs for route, verbs in EXPECTED_VERB_TABLE.items()}
+    assert sorted(route_patterns()) == sorted([*list(EXPECTED_VERB_TABLE), "ical-feed"])
+    assert mounted_verbs() == dict(EXPECTED_VERB_TABLE.items())
 
 
 @pytest.mark.django_db
@@ -317,7 +317,7 @@ def test_get_schedule_creation_settings_with_priority_list(resource_users, sessi
     from runsheets.models import Header
     from scheduling.models import SchedulingPriorityItem
 
-    now = datetime(2026, 1, 15, tzinfo=timezone.utc)
+    now = datetime(2026, 1, 15, tzinfo=UTC)
     header = Header.objects.create(code=1, title="t", name="opn", prefix="A",
                                    state=HeaderState.ACTIVE, created=now, last_update=now,
                                    earliest_date=now, completion_date=now, activation_date=now)

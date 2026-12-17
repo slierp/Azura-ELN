@@ -51,6 +51,7 @@ import logging
 
 import psycopg
 from django.conf import settings
+import contextlib
 
 logger = logging.getLogger("azura.scheduling")
 
@@ -117,10 +118,8 @@ def release_scheduler_lock(connection) -> None:
         logger.warning("scheduler lock: unlock failed; closing the connection anyway",
                        exc_info=True)
     finally:
-        try:
+        with contextlib.suppress(psycopg.Error):
             connection.close()
-        except psycopg.Error:
-            pass
 
 
 def scheduler_run_in_progress() -> bool:
@@ -145,7 +144,5 @@ def scheduler_run_in_progress() -> bool:
             return not cursor.fetchone()[0]
     finally:
         # Closing the session releases the lock if this probe happened to take it.
-        try:
+        with contextlib.suppress(psycopg.Error):
             connection.close()
-        except psycopg.Error:
-            pass

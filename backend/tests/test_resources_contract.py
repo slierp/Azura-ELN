@@ -201,7 +201,7 @@ def test_unimplemented_verb_answers_405_before_any_authentication(route, verb, r
     anonymous = Client(raise_request_exception=False)
     anonymous_response = getattr(anonymous, verb)(API + route)
     assert anonymous_response.status_code == 405
-    assert body_of(anonymous_response) == '{"detail":"Method \\"%s\\" not allowed."}' % verb.upper()
+    assert body_of(anonymous_response) == f'{{"detail":"Method \\"{verb.upper()}\\" not allowed."}}'
 
     staff = client_for(resource_users["controller"])
     staff_response = getattr(staff, verb)(API + route)
@@ -475,13 +475,13 @@ def test_process_category_writes(client_for, resource_users, category_tree):
     created = client.post(API + "create-processcategory",
                           data=json.dumps({"name": "zeta"}), content_type="application/json")
     assert created.status_code == 200, body_of(created)[:160]
-    assert [row["name"] for row in json.loads(body_of(created))] == all_names + ["zeta"]
+    assert [row["name"] for row in json.loads(body_of(created))] == [*all_names, "zeta"]
 
     edited = client.put(API + "edit-processcategories",
                         data=json.dumps([{"id": str(category_tree["Other"].id), "active": False}]),
                         content_type="application/json")
     assert edited.status_code == 200, body_of(edited)[:160]
-    assert [row["name"] for row in json.loads(body_of(edited))] == all_names + ["zeta"]
+    assert [row["name"] for row in json.loads(body_of(edited))] == [*all_names, "zeta"]
 
     deleted = client.put(API + "delete-processcategory",
                          data=json.dumps({"category_id": str(category_tree["OtherChild"].id)}),

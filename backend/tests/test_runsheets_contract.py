@@ -81,7 +81,7 @@ Known defects pinned, not fixed (they belong to prompt 11 §6 and later phases):
 import csv
 import io
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 import uuid
 
 import pytest
@@ -108,10 +108,10 @@ HTML500 = "HTML500"  # stands for Django's "Server Error (500)" page
 
 # The sentinel add-step / create-header(copy) / create-random-headers write into
 # Step.start and Step.stop to mean "not started yet" (views.py:814-815, 153-154, 293-295).
-SENTINEL = datetime(1990, 1, 1, tzinfo=timezone.utc)
+SENTINEL = datetime(1990, 1, 1, tzinfo=UTC)
 SENTINEL_TEXT = "1990-01-01T00:00"
 
-NOW = datetime(2026, 1, 15, 10, 30, tzinfo=timezone.utc)
+NOW = datetime(2026, 1, 15, 10, 30, tzinfo=UTC)
 
 
 # The 28 mounted paths and the verbs their view classes implement (measured, and
@@ -217,9 +217,9 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
     """
     from runsheets.models import Header
 
-    fields = dict(code=code, title=f"title{code}", prefix=prefix, name=owner, state=state,
-                  created=NOW, last_update=NOW, earliest_date=NOW, completion_date=NOW,
-                  activation_date=NOW, filenames={})
+    fields = {"code": code, "title": f"title{code}", "prefix": prefix, "name": owner, "state": state,
+                  "created": NOW, "last_update": NOW, "earliest_date": NOW, "completion_date": NOW,
+                  "activation_date": NOW, "filenames": {}}
     fields.update(overrides)
     return Header.objects.create(**fields)
 
@@ -228,8 +228,8 @@ def make_step(header, previous_id=0, **overrides):
     """A `Step` row in the state `add-step` leaves a new step in (sentinel start/stop)."""
     from runsheets.models import Step
 
-    fields = dict(header_id=header, previous_id=previous_id, process_category="cat",
-                  process_recipe="rec", prefix=header.prefix, start=SENTINEL, stop=SENTINEL)
+    fields = {"header_id": header, "previous_id": previous_id, "process_category": "cat",
+                  "process_recipe": "rec", "prefix": header.prefix, "start": SENTINEL, "stop": SENTINEL}
     fields.update(overrides)
     return Step.objects.create(**fields)
 
@@ -407,7 +407,7 @@ def test_expired_or_foreign_cookie_fails_closed(resource_users, session_headers,
     assert (response.status_code, body_of(response)) == (401, AUTH_FAILED_BODY)
 
     payload = {"id": str(resource_users["user_open"].id), "tag": "opn",
-               "exp": datetime.now(timezone.utc).timestamp() + 3600,
+               "exp": datetime.now(UTC).timestamp() + 3600,
                "stf": False, "spr": False, "res": False, "acc": 0}
     forged = {"Cookie": f"{settings.HTTP_ONLY_COOKIE}=" + jwt.encode(
         payload, "not-the-secret-key", algorithm="HS256")}
@@ -721,8 +721,8 @@ def test_create_header_copy_resets_the_run_but_not_the_layout(resource_users, cl
     make_step(original, previous_id=0,
               notes=json.dumps([{"name": "opn", "user_id": "x", "text": "keep me"}]))
     make_step(original, previous_id=1, operator_start="opn", operator_stop="opn",
-              start=datetime(2026, 1, 5, 9, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 1, 5, 10, 0, tzinfo=timezone.utc))
+              start=datetime(2026, 1, 5, 9, 0, tzinfo=UTC),
+              stop=datetime(2026, 1, 5, 10, 0, tzinfo=UTC))
     client = client_for(resource_users["user_open"])
 
     response = put_json(client, "create-header", {"code_copy": 20, "copy_notes": False,
@@ -1067,7 +1067,7 @@ def test_finished_means_operator_stop_not_the_stop_date(resource_users, client_f
 
     # date without operator: untouched by the guards
     dated = make_step(header, previous_id=2, process_recipe="dated",
-                      stop=datetime(2026, 2, 1, 9, 0, tzinfo=timezone.utc))
+                      stop=datetime(2026, 2, 1, 9, 0, tzinfo=UTC))
     assert post_json(client, "delete-step", dated.id).status_code == 200
 
 
@@ -1242,10 +1242,10 @@ def test_startstop_step_is_a_three_state_toggle_without_ownership_check(resource
 def test_cancelstart_step_only_undoes_a_started_but_unstopped_step(resource_users, client_for):
     header = make_header(code=61, owner="opn")
     started = make_step(header, previous_id=0, operator_start="opn",
-                        start=datetime(2026, 2, 1, 8, 0, tzinfo=timezone.utc))
+                        start=datetime(2026, 2, 1, 8, 0, tzinfo=UTC))
     done = make_step(header, previous_id=1, operator_start="opn", operator_stop="opn",
-                     start=datetime(2026, 2, 1, 8, 0, tzinfo=timezone.utc),
-                     stop=datetime(2026, 2, 1, 9, 0, tzinfo=timezone.utc))
+                     start=datetime(2026, 2, 1, 8, 0, tzinfo=UTC),
+                     stop=datetime(2026, 2, 1, 9, 0, tzinfo=UTC))
     untouched = make_step(header, previous_id=2)
     client = client_for(resource_users["user_open"])
 
@@ -1254,7 +1254,7 @@ def test_cancelstart_step_only_undoes_a_started_but_unstopped_step(resource_user
     assert Step.objects.get(id=started.id).operator_start == ""
     # the start *date* is left where it was; only the operator name is cleared
     assert Step.objects.get(id=started.id).start == datetime(2026, 2, 1, 8, 0,
-                                                             tzinfo=timezone.utc)
+                                                             tzinfo=UTC)
 
     post_json(client, "cancelstart-step", done.id)
     assert Step.objects.get(id=done.id).operator_start == "opn"
@@ -1410,7 +1410,7 @@ def test_edit_header_requires_all_nine_keys_because_it_indexes_the_body(resource
 def test_edit_header_stamps_activation_date_only_on_the_way_into_active(resource_users,
                                                                        client_for):
     header = make_header(code=81, owner="opn", state=0,
-                         activation_date=datetime(2026, 1, 1, tzinfo=timezone.utc))
+                         activation_date=datetime(2026, 1, 1, tzinfo=UTC))
     client = client_for(resource_users["user_open"])
     body = dict(EDIT_HEADER_BODY, id=str(header.id))
 
@@ -1418,8 +1418,8 @@ def test_edit_header_stamps_activation_date_only_on_the_way_into_active(resource
     activated = post_json(client, "edit-header", into_active)
     assert activated.status_code == 200, body_of(activated)[:300]
     stamp = datetime.strptime(json.loads(body_of(activated))["activation_date"],
-                              "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc)
-    assert abs(stamp - datetime.now(timezone.utc)) < timedelta(minutes=2)
+                              "%Y-%m-%dT%H:%M").replace(tzinfo=UTC)
+    assert abs(stamp - datetime.now(UTC)) < timedelta(minutes=2)
 
     # already active: another edit keeps the original activation date, but bumps last_update
     post_json(client, "edit-header", dict(into_active, title="renamed"))
@@ -1565,10 +1565,10 @@ def test_get_utilization_data_returns_a_json_encoded_csv(resource_users, client_
     make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
               operator_start="opn", operator_stop="opn", tool=True, tool_needed=True,
               operator=True, operator_needed=True,
-              start=datetime(2026, 2, 10, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 10, 9, 0, tzinfo=timezone.utc))
+              start=datetime(2026, 2, 10, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 10, 9, 0, tzinfo=UTC))
     staff = client_for(resource_users["controller"])
-    body = {key: True for key in UTILIZATION_KEYS}
+    body = dict.fromkeys(UTILIZATION_KEYS, True)
     body.update({"month": 2, "year": 2026})
 
     response = put_json(staff, "get-utilization-data", body)
@@ -1591,13 +1591,13 @@ def test_get_utilization_data_sample_amount_is_the_frozen_group_sizes(resource_u
     make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
               operator_start="opn", operator_stop="opn", groups=True,
               stop_groups=json.dumps([{"label": "A", "size": 5}, {"label": "B", "size": 7}]),
-              start=datetime(2026, 2, 11, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 11, 9, 30, tzinfo=timezone.utc))
+              start=datetime(2026, 2, 11, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 11, 9, 30, tzinfo=UTC))
     make_step(header, previous_id=1, process_category="cat", process_recipe="rec",
               operator_start="opn", operator_stop="opn",
-              start=datetime(2026, 2, 11, 10, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 11, 11, 0, tzinfo=timezone.utc))
-    body = {key: True for key in UTILIZATION_KEYS}
+              start=datetime(2026, 2, 11, 10, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 11, 11, 0, tzinfo=UTC))
+    body = dict.fromkeys(UTILIZATION_KEYS, True)
     body.update({"month": 2, "year": 2026})
 
     csv_text = json.loads(body_of(put_json(client_for(resource_users["controller"]),
@@ -1620,10 +1620,10 @@ def test_get_utilization_data_month_window_and_empty_result(resource_users, clie
     header = make_header(code=202, owner="opn", prefix="A")
     make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
               operator_start="opn", operator_stop="opn",
-              start=datetime(2026, 2, 27, 9, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 28, 10, 0, tzinfo=timezone.utc))
+              start=datetime(2026, 2, 27, 9, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 28, 10, 0, tzinfo=UTC))
     staff = client_for(resource_users["controller"])
-    body = {key: True for key in UTILIZATION_KEYS}
+    body = dict.fromkeys(UTILIZATION_KEYS, True)
 
     inside = put_json(staff, "get-utilization-data", dict(body, month=2, year=2026))
     assert inside.status_code == 200 and "A202," in json.loads(body_of(inside))
@@ -1656,10 +1656,10 @@ def test_get_utilization_data_validates_the_report_body_with_the_apps_envelope(
     header = make_header(code=203, owner="opn", prefix="A")
     make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
               operator_start="opn", operator_stop="opn",
-              start=datetime(2026, 2, 10, 8, 0, tzinfo=timezone.utc),
-              stop=datetime(2026, 2, 10, 9, 0, tzinfo=timezone.utc))
+              start=datetime(2026, 2, 10, 8, 0, tzinfo=UTC),
+              stop=datetime(2026, 2, 10, 9, 0, tzinfo=UTC))
     staff = client_for(resource_users["controller"])
-    body = {key: True for key in UTILIZATION_KEYS}
+    body = dict.fromkeys(UTILIZATION_KEYS, True)
     body.update({"month": 2, "year": 2026})
 
     refused = INVALID_REPORT_BODY
@@ -1851,15 +1851,13 @@ def test_step_start_and_stop_are_required_without_default():
 
 @pytest.mark.django_db
 def test_creating_a_header_or_step_without_dates_raises_at_the_database():
-    with pytest.raises(IntegrityError):
-        with transaction.atomic():
-            Header.objects.create(code=300, title="no dates", name="opn")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Header.objects.create(code=300, title="no dates", name="opn")
 
     header = make_header(code=301, owner="opn")
-    with pytest.raises(IntegrityError):
-        with transaction.atomic():
-            Step.objects.create(header_id=header, previous_id=0, process_category="cat",
-                                process_recipe="rec", prefix="A")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Step.objects.create(header_id=header, previous_id=0, process_category="cat",
+                            process_recipe="rec", prefix="A")
 
 
 @pytest.mark.django_db
@@ -1872,7 +1870,7 @@ def test_the_only_sentinel_in_this_app_is_1990_on_the_step_dates(resource_users,
     header = make_header(code=302, owner="opn")
     make_step(header, previous_id=0)
 
-    assert datetime(1990, 1, 1, tzinfo=timezone.utc) == SENTINEL
+    assert datetime(1990, 1, 1, tzinfo=UTC) == SENTINEL
     for name in HEADER_DATE_FIELDS:
         value = getattr(Header.objects.get(id=header.id), name)
         assert value.year > 1989, name

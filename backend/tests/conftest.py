@@ -24,6 +24,7 @@ with no reachable database the DB-backed tests fail and everything else stays gr
 import os
 
 import pytest
+from datetime import UTC
 
 # Dedicated scratch database for the test run (prompts/03 §3). Created and dropped by
 # pytest-django; it is never a name that holds real data.
@@ -200,7 +201,7 @@ def session_headers():
     row so a claim cannot drift from the user it stands for.
     """
     import jwt
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     from django.conf import settings
 
@@ -208,7 +209,7 @@ def session_headers():
         payload = {
             "id": str(user.id),
             "tag": user.name,
-            "exp": (datetime.now(timezone.utc) + timedelta(hours=8)).timestamp(),
+            "exp": (datetime.now(UTC) + timedelta(hours=8)).timestamp(),
             "stf": user.is_staff,
             "spr": user.is_superuser,
             "res": user.restrict_access,
@@ -270,7 +271,7 @@ def scheduling_fixture():
     scheduler's fresh connection.
     """
     import random
-    from datetime import datetime, time, timedelta, timezone
+    from datetime import datetime, time, timedelta
 
     from django.conf import settings
 
@@ -298,7 +299,7 @@ def scheduling_fixture():
     ToolQualification.objects.create(category_id=cat_beta, object_id=tool_beta)
     ToolQualification.objects.create(category_id=cat_gamma, object_id=oper_gamma)
 
-    frozen_start = datetime(2026, 1, 15, 8, 0, tzinfo=timezone.utc)  # a Thursday
+    frozen_start = datetime(2026, 1, 15, 8, 0, tzinfo=UTC)  # a Thursday
     schedule_settings = ScheduleCreationSettings.objects.create(
         id=1, start_time=time(0, 0), end_time=time(0, 0), week_days=31,
         schedule_duration=1, schedule_start_now=False, business_block=True,
@@ -326,10 +327,10 @@ def scheduling_fixture():
         return [Group.objects.create(header_id=header, label=lbl, size=1,
                                      prefix=header.prefix) for lbl in ("G1", "G2")]
 
-    groups_one = make_groups(header_one)
-    groups_two = make_groups(header_two)
+    make_groups(header_one)
+    make_groups(header_two)
 
-    sentinel = datetime(1990, 1, 1, tzinfo=timezone.utc)  # the "not started" marker
+    sentinel = datetime(1990, 1, 1, tzinfo=UTC)  # the "not started" marker
     half_hour = timedelta(minutes=30)
 
     def make_step(header, previous_id, category, tool=False, tool_needed=False,

@@ -21,6 +21,7 @@ Exit code: 0 when the two schemas are identical, 1 when they differ, 2 on misuse
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 from pathlib import Path
@@ -218,8 +219,8 @@ def diff(a: dict, b: dict, la: str, lb: str) -> int:
         pa, pb = a["primary_keys"].get(table), b["primary_keys"].get(table)
         if pa is None or pb is None:
             where = lb if pa is None else la
-            print(f"  {table:<38} {'?':<12} {str(pa and pa[1]):<20} "
-                  f"{str(pb and pb[1]):<20} MISSING in {where}")
+            print(f"  {table:<38} {'?':<12} {pa and pa[1]!s:<20} "
+                  f"{pb and pb[1]!s:<20} MISSING in {where}")
             differences += 1
             continue
         same = pa[1] == pb[1]
@@ -322,10 +323,8 @@ def main(argv=None) -> int:
         settings.DATABASES[alias] = {**base, "NAME": name, "TEST": {}}
     # The connection handler caches the settings it was built from; drop the cache so
     # the two new aliases are picked up. Ignored if Django's internals change.
-    try:
+    with contextlib.suppress(AttributeError):  # pragma: no cover - depends on Django internals
         del connections.settings
-    except AttributeError:  # pragma: no cover - depends on Django internals
-        pass
 
     try:
         a = introspect(connections["schema_a"], args.a)

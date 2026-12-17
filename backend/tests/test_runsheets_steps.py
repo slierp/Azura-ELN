@@ -47,14 +47,14 @@ the before/after counts.
 """
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 import pytest
 
 API = "/api/"
 
-NOW = datetime(2026, 1, 15, 10, 30, tzinfo=timezone.utc)
-SENTINEL = datetime(1990, 1, 1, tzinfo=timezone.utc)
+NOW = datetime(2026, 1, 15, 10, 30, tzinfo=UTC)
+SENTINEL = datetime(1990, 1, 1, tzinfo=UTC)
 SENTINEL_TEXT = "1990-01-01T00:00"
 
 # The two payloads the fixture writes as double-encoded JSON strings (§1's verdict:
@@ -66,9 +66,9 @@ STOP_GROUP_PAYLOAD = [{"label": "A", "size": 5}]
 def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
     from runsheets.models import Header
 
-    fields = dict(code=code, title=f"title{code}", prefix=prefix, name=owner, state=state,
-                  created=NOW, last_update=NOW, earliest_date=NOW, completion_date=NOW,
-                  activation_date=NOW, filenames={})
+    fields = {"code": code, "title": f"title{code}", "prefix": prefix, "name": owner, "state": state,
+                  "created": NOW, "last_update": NOW, "earliest_date": NOW, "completion_date": NOW,
+                  "activation_date": NOW, "filenames": {}}
     fields.update(overrides)
     return Header.objects.create(**fields)
 
@@ -76,8 +76,8 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
 def make_step(header, previous_id=0, **overrides):
     from runsheets.models import Step
 
-    fields = dict(header_id=header, previous_id=previous_id, process_category="cat",
-                  process_recipe="rec", prefix=header.prefix, start=SENTINEL, stop=SENTINEL)
+    fields = {"header_id": header, "previous_id": previous_id, "process_category": "cat",
+                  "process_recipe": "rec", "prefix": header.prefix, "start": SENTINEL, "stop": SENTINEL}
     fields.update(overrides)
     return Step.objects.create(**fields)
 
@@ -232,8 +232,8 @@ def test_get_runsheet_data_full_response_snapshot(resource_users, client_for):
         make_step(header, previous_id=1, tool=True, tool_needed=True, operator=True,
                   operator_needed=True, groups=True, selection_method=2,
                   selected_groups=0b11,
-                  start=datetime(2026, 2, 1, 8, 0, tzinfo=timezone.utc),
-                  stop=datetime(2026, 2, 1, 9, 30, tzinfo=timezone.utc),
+                  start=datetime(2026, 2, 1, 8, 0, tzinfo=UTC),
+                  stop=datetime(2026, 2, 1, 9, 30, tzinfo=UTC),
                   operator_start="opn", operator_stop="ua",
                   notes=json.dumps(NOTE_PAYLOAD),
                   time_fixed=timedelta(minutes=30),
@@ -535,7 +535,7 @@ def test_a_note_written_mid_stop_cannot_unstop_the_step(resource_users, client_f
         wait_for_blocked_step_writer()  # B is blocked on the row; its read (pre-E) or
                                         # the lock wait (post-E) is as forced as it gets
         locked.operator_stop = "opn"
-        locked.stop = datetime.now(timezone.utc)
+        locked.stop = datetime.now(UTC)
         locked.save()
     # leaving the atomic block commits the stop; only then can B finish
 

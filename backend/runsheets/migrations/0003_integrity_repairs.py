@@ -41,7 +41,6 @@ def repair_rows(apps, schema_editor):
 
 def no_reverse(apps, schema_editor):
     """The repair is not undone: re-breaking a sheet's ordinals is never wanted."""
-    pass
 
 
 class Migration(migrations.Migration):

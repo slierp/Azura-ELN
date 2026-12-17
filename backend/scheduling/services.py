@@ -38,7 +38,7 @@ from scheduling.utils import SCHEDULE_INTERVAL_MINUTES, WorkerProcess
 
 logger = logging.getLogger("azura.scheduling")
 
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, UTC
 
 import numpy as np
 import numpy.typing as npt
@@ -56,9 +56,19 @@ class UpdateProcess(WorkerProcess):
     # Prompt 17: `include_ongoing` is read from the update form (§6) and
     # `_scheduler_lock` is the advisory-lock connection `run()` holds for the
     # whole update (§3); `run_scheduling` reuses it instead of re-acquiring.
-    __slots__ = ("exit", "name", "debug", "update_now", "update_date", "clear_all",
-                 "clear_old", "enable_timer", "include_ongoing", "_scheduler_lock")
-    
+    __slots__ = (
+        "_scheduler_lock",
+        "clear_all",
+        "clear_old",
+        "debug",
+        "enable_timer",
+        "exit",
+        "include_ongoing",
+        "name",
+        "update_date",
+        "update_now",
+    )
+
     def __init__(self, args=()):
         mp.Process.__init__(self)
         self.exit: mp.synchronize.Event = mp.Event()
@@ -82,12 +92,12 @@ class UpdateProcess(WorkerProcess):
         self.read_update_args(args)
 
     def read_update_args(self, args) -> None:
-        
+
         self.update_now: bool = args['update_now']
 
         if not self.update_now:
             self.update_date: datetime = args['update_date']
-            self.update_date = self.update_date.replace(tzinfo=timezone.utc)
+            self.update_date = self.update_date.replace(tzinfo=UTC)
 
         self.clear_all: bool = args['clear_all']
         self.clear_old: bool = args['clear_old']
@@ -126,7 +136,7 @@ class UpdateProcess(WorkerProcess):
                 return
 
             try: # semd error messages to SchedulingEventLogSerializer
-                self.run_update()           
+                self.run_update()
             except Exception as error_message:
 
                 event_form = {}
@@ -146,7 +156,7 @@ class UpdateProcess(WorkerProcess):
     #@typechecked
     def run_update(self) -> None:
 
-        django.db.connections.close_all() # child processes need to start new connections       
+        django.db.connections.close_all() # child processes need to start new connections
 
         # check for proper initialization
         if not hasattr(self, 'timezone_frontend') or not hasattr(self, 'update_now'):
@@ -162,10 +172,10 @@ class UpdateProcess(WorkerProcess):
         # not a second literal that could drift from the worker's grid.)
         time_interval_int: int = SCHEDULE_INTERVAL_MINUTES # minutes
         time_interval: timedelta = timedelta(minutes=time_interval_int)
-        utcnow: datetime = datetime.now(timezone.utc) # ensure that both utcnow instances in next line are exactly equal
-        utcnow = utcnow.replace(tzinfo=timezone.utc) # make intervals timezone aware
+        utcnow: datetime = datetime.now(UTC) # ensure that both utcnow instances in next line are exactly equal
+        utcnow = utcnow.replace(tzinfo=UTC) # make intervals timezone aware
         minimal: datetime = datetime.min # earliest possible datetime
-        minimal = minimal.replace(tzinfo=timezone.utc)
+        minimal = minimal.replace(tzinfo=UTC)
 
         if self.update_now:
             self.update_date = utcnow + ((minimal - utcnow) % time_interval)
@@ -179,10 +189,10 @@ class UpdateProcess(WorkerProcess):
                     'step_id__header_id__id','step_id__previous_id','start','stop')
         items = pd.DataFrame(list(chain(tool_query,wait_query)))
         items = items.rename(columns={'step_id__header_id__id': 'header_id','step_id__previous_id': 'previous_id'})
-        
+
         if not len(items):
-            return        
-            
+            return
+
         scheduled_ids: npt.NDArray[np.generic] = items.header_id.unique()
 
         # create dataframe with all steps from all scheduled_ids
@@ -190,7 +200,7 @@ class UpdateProcess(WorkerProcess):
         # get headers associated with scheduled_ids
         header_query = Header.objects.filter(id__in=scheduled_ids).all().values('id','priority','activation_date')
         all_headers = pd.DataFrame(list(header_query))
-           
+
         # get steps associated with each header; order does not matter
         step_query = Step.objects.filter(header_id__in=scheduled_ids).all().values(
                 'id','header_id','previous_id','operator_start','operator_stop','start','stop')
@@ -278,7 +288,7 @@ class UpdateProcess(WorkerProcess):
                 tool_items.delete()
                 wait_items = WaitItem.objects.filter(user_booking=False).all()
                 wait_items.delete()
-                
+
                 to_be_rescheduled = []
                 to_be_rescheduled.extend(scheduled_ids)
 
@@ -303,7 +313,7 @@ class UpdateProcess(WorkerProcess):
         # header_ids that are to be rescheduled and are in the priority list; these come first
         in_priority_list = [x for x in priority_list_data if x in to_be_rescheduled]
 
-        # header_ids that are to be rescheduled and are not in the priority list; these come second     
+        # header_ids that are to be rescheduled and are not in the priority list; these come second
         not_in_priority_list = [x for x in to_be_rescheduled if x not in priority_list_data]
 
         # sort runsheets that were not in the priority list according to user requested priority

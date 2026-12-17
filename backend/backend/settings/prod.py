@@ -9,9 +9,9 @@ Serving behind a TLS-terminating proxy? Set AZURA_SECURE_PROXY_SSL_HEADER
 (see below) or SECURE_SSL_REDIRECT will bounce the proxy's plaintext hop in a loop.
 """
 
-from django.core.exceptions import ImproperlyConfigured  # noqa: E402
+from django.core.exceptions import ImproperlyConfigured
 
-from backend.settings.base import *  # noqa: E402,F401,F403
+from backend.settings.base import *
 
 DEBUG = False
 
@@ -101,7 +101,7 @@ CORS_ALLOWED_ORIGINS = env_list("AZURA_CORS_ALLOWED_ORIGINS", [])
 EMAIL_BACKEND = env("AZURA_EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
 
 # Re-import so a settings_local.py override survives every assignment above.
-try:
-    from backend.settings_local import *  # noqa: E402,F401,F403
+try:  # noqa: SIM105 - pinned as ast.Try by tests/test_settings.py (prompts/02 4.2)
+    from backend.settings_local import *
 except ImportError:
     pass

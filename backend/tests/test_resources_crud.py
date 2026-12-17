@@ -672,7 +672,7 @@ def test_concurrent_creates_cannot_both_take_one_position(resource_rows):
             with own_transaction.atomic(using="default"):
                 saved = Tool.objects.create(name=f"race-{index:02d}", object_type=0)
                 renumber_previous_ids(Tool, instance=saved)
-        except Exception as error:  # noqa: BLE001 - the error *is* the result
+        except Exception as error:
             errors.append(error)
         finally:
             own.close()
@@ -738,7 +738,7 @@ def test_renumbering_locks_its_group_and_holds_a_row_lock_on_the_rows_it_numbers
                     cursor.execute("set lock_timeout = '200'")
                     cursor.execute(statement)
                     outcomes["rows"] = cursor.fetchall()
-            except Exception as error:  # noqa: BLE001 - the error *is* the result
+            except Exception as error:
                 outcomes["error"] = error
             finally:
                 own.close()
@@ -774,7 +774,7 @@ def test_renumbering_locks_its_group_and_holds_a_row_lock_on_the_rows_it_numbers
                     with own.cursor() as cursor:
                         cursor.execute("set lock_timeout = '200'")
                     renumber_previous_ids(Tool, group={"object_type": 0})
-            except Exception as error:  # noqa: BLE001 - the error *is* the result
+            except Exception as error:
                 outcomes["error"] = error
             finally:
                 own.close()

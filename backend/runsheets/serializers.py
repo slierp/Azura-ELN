@@ -95,7 +95,7 @@ class UtilizationRequestSerializer(serializers.Serializer):
 
 
 class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
-  last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")   
+  last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")
 
   class Meta:
         model = BackupInternal
@@ -124,7 +124,7 @@ class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
     return value
 
 class BackupExternalSerializer(serializers.ModelSerializer[BackupExternal]):
-  last_update = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")   
+  last_update = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
 
   class Meta:
         model = BackupExternal
@@ -140,7 +140,7 @@ class BackupExternalSerializer(serializers.ModelSerializer[BackupExternal]):
 
 class BackupEventLogSerializer(serializers.ModelSerializer[BackupEventLog]):
     last_event = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
-    
+
     class Meta:
         model = BackupEventLog
         fields = '__all__'

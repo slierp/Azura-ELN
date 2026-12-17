@@ -54,14 +54,14 @@ class GetRunsheetData(APIView,RestrictedCategoriesMixin):
 
         category_serializer = ProcessCategorySerializer(categories, many=True)
 
-        recipes = ProcessRecipe.objects.filter(active=True).order_by('id') 
+        recipes = ProcessRecipe.objects.filter(active=True).order_by('id')
 
         if payload['res']: # if user has prefix restrictions, exclude restricted recipes
             recipes = recipes.exclude(category_id__in=excluded_categories)
 
         recipe_serializer = ProcessRecipeSerializer(recipes, many=True)
 
-        sampletypes = SampleType.objects.filter(active=True).order_by('id') 
+        sampletypes = SampleType.objects.filter(active=True).order_by('id')
         sampletype_serializer = SampleTypeSerializer(sampletypes, many=True)
 
         response = Response()

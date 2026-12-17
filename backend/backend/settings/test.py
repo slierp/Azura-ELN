@@ -15,7 +15,7 @@ Phase 2 (prompt 03) is where the scratch database gets wired in: set
 ``AZURA_TEST_DB_NAME`` and never let a test run point at ``localhostdb``.
 """
 
-from backend.settings.base import *  # noqa: F401,F403
+from backend.settings.base import *
 
 # Self-describing flavour label. pyproject.toml names this module directly for pytest,
 # which bypasses the shim in backend/settings/__init__.py that sets FLAVOUR for every
@@ -67,7 +67,7 @@ LOGGING = {
 }
 
 # Last word to the local overrides, as in every other flavour.
-try:
-    from backend.settings_local import *  # noqa: F401,F403
+try:  # noqa: SIM105 - pinned as ast.Try by tests/test_settings.py (prompts/02 4.2)
+    from backend.settings_local import *
 except ImportError:
     pass

@@ -32,8 +32,8 @@ _REQUESTED_FLAVOUR = os.environ.get("AZURA_SETTINGS_FLAVOUR", "dev")
 FLAVOUR = {"prod": "prod", "test": "test"}.get(_REQUESTED_FLAVOUR, "dev")
 
 if FLAVOUR == "prod":
-    from backend.settings.prod import *  # noqa: F401,F403
+    from backend.settings.prod import *
 elif FLAVOUR == "test":
-    from backend.settings.test import *  # noqa: F401,F403
+    from backend.settings.test import *
 else:
-    from backend.settings.dev import *  # noqa: F401,F403
+    from backend.settings.dev import *

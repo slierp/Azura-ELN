@@ -20,9 +20,56 @@ target-version = "py314"   # host interpreter is Python 3.14.4
 # "max 165" figure in prompts/00-CONTEXT.md §9 was wrong. 120 is the intended target
 # going forward; E501 is NOT in `select`, so nothing fails today.
 line-length = 120
-exclude = [".venv", "build", "dist", "__pycache__", ".mypy_cache"]
+exclude = [".venv", "build", "dist", "__pycache__", ".mypy_cache", ".tmp", "staticfiles"]
 
 [tool.ruff.lint]
-# Start with error-prone rules only. Mass-reformatting rule sets (I, UP, Q, ...)
-# are deliberate follow-ups, not Phase 0 scope.
-select = ["E9", "F", "B"]
+# Phase 7 (prompts/19-phase-7-quality-deploy.md §2) widens the Phase 0 starter
+# (`E9`, `F`, `B`) to the full set the prompt asks for. `I` (isort) is deliberately
+# NOT selected: the codebase's import blocks are hand-ordered around `django.setup()`
+# and Cython annotations, and sorting them is a mechanical change with no defect to
+# justify it.
+select = ["E", "F", "W", "B", "C4", "SIM", "UP", "RET", "PIE", "RUF"]
+
+# E501 (line-too-long) is delegated to `ruff format`, which wraps to `line-length = 120`
+# and runs in its own commit (prompts/19 §2). Ruff's own guidance is to leave E501 to the
+# formatter: the two disagree on exactly which lines are breakable, and selecting E501 on
+# top of the formatter produces a rule that fires on lines the formatter just accepted.
+# This is an explicit, documented delegation - not a blanket ignore of the rule family.
+ignore = ["E501"]
+
+# Targeted, reasoned exemptions — NOT blanket ignores. Every entry names the rule,
+# the files it applies to, and why the rule does not fit there. Adding a new entry
+# requires a reason; see docs/ledger.md §"Ruff exemptions".
+[tool.ruff.lint.per-file-ignores]
+# F405 (undefined-local-with-import-star-usage): the settings package's whole design is
+# `base.py` holding every value and each flavour doing `from backend.settings.base import *`
+# (backend/settings/__init__.py docstring, prompts/02 §4). Ruff's suggested fix - declare
+# `__all__` in base.py - would RESTRICT what those star imports export, silently dropping
+# settings that flavours re-read. The star import is the architecture, not an accident.
+# F403 is the same architecture seen from the import line itself ("star import used;
+# unable to detect undefined names") and is ignored for the same reason.
+"backend/settings/*.py" = ["F405", "F403"]
+# E402 (module-import-not-at-top-of-file): `scheduling` modules must import in the order
+# they do. utils_mixin.py's Cython annotations and utils.py's module-level constants are
+# read by later imports, and mule.py needs `django.setup()` before Django models. Sorting
+# them is a real import-order change for a style rule.
+"scheduling/*.py" = ["E402"]
+# E402: same reason in one file per app - runsheets/models.py and resources/views.py carry
+# a module docstring plus a domain declaration that later imports depend on.
+"runsheets/models.py" = ["E402"]
+"resources/views.py" = ["E402"]
+"shared/tools.py" = ["E402"]
+# RUF012 (mutable-class-default): every one of these is a Django model field or a DRF
+# serializer field declared as a class attribute - the framework's documented idiom. Ruff
+# wants `typing.ClassVar`, and for Django models that annotation would make the metaclass
+# STOP COLLECTING THE FIELD (django/db/models/base.py excludes ClassVar annotations), i.e.
+# the "fix" deletes the column. Generated migrations are ruff's own output and are not
+# hand-edited.
+"*/models.py" = ["RUF012"]
+"*/serializers.py" = ["RUF012"]
+"*/migrations/*.py" = ["RUF012", "E501"]
+# E501 (line-too-long) is owned by `ruff format`, which is configured at 120 and runs
+# separately (prompts/19 §2: "Add ruff format ... in one commit"). Selecting E501 here
+# would double-report what the formatter already enforces. Kept out explicitly so the
+# choice is visible rather than an oversight.
+# (See the note under [tool.ruff.lint] below.)

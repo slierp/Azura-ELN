@@ -37,7 +37,7 @@ ext_modules=[
     Extension("runsheets.serializers", ["runsheets/serializers.py"]),
     Extension("runsheets.services", ["runsheets/services.py"]),
     Extension("runsheets.tests", ["runsheets/tests.py"]),
-    Extension("runsheets.urls", ["runsheets/urls.py"]),  
+    Extension("runsheets.urls", ["runsheets/urls.py"]),
     Extension("runsheets.utilization", ["runsheets/utilization.py"]),
     # Prompt 12 §6: runsheets/views.py became the `runsheets/views/` package. Each new
     # module needs its own Extension or a Cython deployment ships it as plain source
@@ -58,7 +58,7 @@ ext_modules=[
     Extension("resources.services", ["resources/services.py"]),
     Extension("resources.tests", ["resources/tests.py"]),
     Extension("resources.urls", ["resources/urls.py"]),
-    Extension("resources.views", ["resources/views.py"]), 
+    Extension("resources.views", ["resources/views.py"]),
 ]
 
 for ext in ext_modules:

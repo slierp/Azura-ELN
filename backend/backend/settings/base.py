@@ -468,8 +468,8 @@ AZURA_DEFAULT_TIMEZONE = env("AZURA_DEFAULT_TIMEZONE", "Europe/Amsterdam")
 # clobber an operator override with `from .base import *`.
 # ------------------------------------------------------------------------------------
 
-try:
-    from backend.settings_local import *  # noqa: F401,F403
+try:  # noqa: SIM105 - pinned as ast.Try by tests/test_settings.py (prompts/02 4.2)
+    from backend.settings_local import *
 except ImportError:
     pass
 

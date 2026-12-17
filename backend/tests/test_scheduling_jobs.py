@@ -26,7 +26,7 @@ The names referenced from `docs/schedule-jobs.md` must keep existing:
 """
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from types import SimpleNamespace
 
 import pytest
@@ -34,7 +34,7 @@ from django.test import Client
 
 API = "/api/"
 
-UTC = timezone.utc
+UTC = UTC
 
 # The frozen start of `scheduling_fixture`: Thursday 2026-01-15 08:00 UTC.
 FROZEN_START_UTC = datetime(2026, 1, 15, 8, 0, tzinfo=UTC)

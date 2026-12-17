@@ -129,14 +129,14 @@ class ToolItem(AbstractItem):
     @property
     def object_type(self):
         return self.object_id.object_type
-    
+
     @property
     def tool_name(self):
-        return self.object_id.name    
-    
+        return self.object_id.name
+
     @property
     def area(self):
-        return self.object_id.area      
+        return self.object_id.area
 
 class WaitItem(AbstractItem):
     object_type = models.PositiveSmallIntegerField(default=2) # wait

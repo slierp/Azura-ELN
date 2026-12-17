@@ -124,7 +124,7 @@ def _declared_dev_distributions() -> set[str]:
 
 def test_requirements_txt_exists_and_is_nonempty():
     text = (REPO / "requirements.txt").read_text(encoding="utf-8")
-    pins = [l for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    pins = [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
     assert pins, "requirements.txt has no package lines"
 
 
@@ -331,7 +331,7 @@ def test_database_engine_driver_is_declared():
         for node in ast.walk(tree):
             if not isinstance(node, ast.Dict):
                 continue
-            for key, value in zip(node.keys, node.values):
+            for key, value in zip(node.keys, node.values, strict=False):
                 if isinstance(key, ast.Constant) and key.value == "ENGINE":
                     engine = _engine_literal(value)
                     if engine:

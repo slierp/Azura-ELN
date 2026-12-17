@@ -197,7 +197,7 @@ def _sample_amounts(frame: pd.DataFrame) -> tuple[list, int]:
     return amounts, failed
 
 
-class UtilizationWorker(object):
+class UtilizationWorker:
     """Builds the monthly utilisation CSV. State: `timezone_frontend` only."""
 
     def process_utilization_data(self, form_data):

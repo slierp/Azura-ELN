@@ -111,11 +111,11 @@ class ToolQualification(models.Model): # backup DOES NOT restore original pk
         return self.object_id.object_type
 
 class BackupInternal(models.Model): # always stays on server
-    sampletypes = models.FileField(blank=True, null=True,upload_to='backups') 
-    categories = models.FileField(blank=True, null=True,upload_to='backups') 
-    recipes = models.FileField(blank=True, null=True,upload_to='backups') 
-    tools = models.FileField(blank=True, null=True,upload_to='backups') 
-    qualifications = models.FileField(blank=True, null=True,upload_to='backups') 
+    sampletypes = models.FileField(blank=True, null=True,upload_to='backups')
+    categories = models.FileField(blank=True, null=True,upload_to='backups')
+    recipes = models.FileField(blank=True, null=True,upload_to='backups')
+    tools = models.FileField(blank=True, null=True,upload_to='backups')
+    qualifications = models.FileField(blank=True, null=True,upload_to='backups')
     last_update = models.DateTimeField(auto_now=True)
 
 class BackupExternal(models.Model): # can be imported/exported; file protected by encryption

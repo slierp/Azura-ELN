@@ -241,7 +241,7 @@ def select_group_flags_batch(selection_methods, selected_groups, group_count: in
     return flags
 
 
-class GroupsWorker(object):
+class GroupsWorker:
     """Freezes the groups a step consumed into `Step.stop_groups` when it is stopped."""
 
     def process_groups_data(self, step_instance):
