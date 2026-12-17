@@ -16,7 +16,7 @@ from runsheets.models import Header, Step
 from runsheets.enums import HeaderState
 from runsheets.serializers import HeaderSerializer
 from itertools import chain
-from scheduling.models import ScheduleCreationSettings, ToolItem, WaitItem, RecurringAutomaticUpdate, SchedulingEventLog, SchedulingPriorityItem
+from scheduling.models import ScheduleCreationSettings, ToolItem, WaitItem, RecurringAutomaticUpdate, SchedulingEventLog, SchedulingPriorityItem, bump_schedule_last_update
 from shared.models import User
 from scheduling.serializers import ScheduleCreationSerializer, RecurringUpdateSerializer,\
    SchedulingEventLogSerializer, SchedulingPriorityItemSerializer, ToolItemSerializer, WaitItemSerializer
@@ -66,6 +66,11 @@ from django.conf import settings
 from urllib.parse import urlparse
 from shared.models import Globals
 from django.core.cache import cache
+# Prompt 18 §1.1: the shared credential is compared in constant time.
+from django.utils.crypto import constant_time_compare
+# Prompt 18 §1.4: the cached credential is invalidated when the Globals row
+# is written, so a rotation through `edit-globals` takes effect immediately.
+from django.db.models.signals import post_delete, post_save
 
 # B7 / C33 fix (prompts/02-phase-1-settings.md SS6.2): this module used to run
 #   try:
@@ -80,18 +85,57 @@ from django.core.cache import cache
 # It is now read on demand through the accessor below, which keeps the cache warm.
 FEED_PASSWORD_CACHE_KEY = 'feed_password'
 
+# Prompt 18 §1.4: the read-through TTL. The old accessor queried the row on
+# every read and refreshed the cache as a side effect - a calendar client
+# polling the feed cost one Globals query per request, and the cached copy
+# was never read back. Now the cache is the first read: a hit costs no query,
+# a miss costs one and is stored for the TTL below. Rotation through
+# `edit-globals` does not wait for the TTL - the receiver wired under the
+# accessor deletes the key on every Globals write - so the TTL only bounds
+# credential changes that bypass the ORM (direct SQL) and the staleness a
+# cached copy can have in the per-process LocMemCache.
+FEED_PASSWORD_CACHE_TTL_SECONDS = 30
+
 
 def get_feed_password():
-    """Read the iCal feed password from the single Globals row, on demand (no import I/O).
+    """The iCal feed password, read through a short-TTL read-through cache.
 
-    Refreshes the cache key on every read, so anything that later wants the cached value
-    without a query can use cache.get(FEED_PASSWORD_CACHE_KEY). Whatever the ORM raises
-    (DoesNotExist, database errors) propagates to the caller unchanged, so the exception
-    handling - and therefore every response body and status code - stays as it was.
+    Cache hit -> the cached value, no query. Miss -> one `Globals` query, the
+    value cached for `FEED_PASSWORD_CACHE_TTL_SECONDS`, and the value
+    returned. An empty password is a legitimate cached value: `cache.get`
+    answers `''` (not `None`) for it, so the fail-closed "feed is not
+    enabled" branch in `EventFeed.__call__` is reached without a query while
+    the value stays empty. Whatever the ORM raises on a miss (DoesNotExist,
+    database errors) propagates to the caller unchanged, so the exception
+    handling - and therefore every response body and status code - stays as
+    it was.
     """
+    cached = cache.get(FEED_PASSWORD_CACHE_KEY)
+    if cached is not None:
+        return cached
+
     globals_instance = Globals.objects.get(pk=1)
-    cache.set(FEED_PASSWORD_CACHE_KEY, globals_instance.ical_password)
+    cache.set(FEED_PASSWORD_CACHE_KEY, globals_instance.ical_password,
+              FEED_PASSWORD_CACHE_TTL_SECONDS)
     return globals_instance.ical_password
+
+
+def _invalidate_feed_password_cache(sender, **kwargs):
+    """Prompt 18 §1.4: keep the cached credential in step with the row.
+
+    `edit-globals` writes through the ORM, so a rotation - or a deletion of
+    the row - drops the cached value immediately instead of leaving running
+    processes accepting the old password "until restart" (S13's fourth
+    complaint). Connected explicitly below rather than via stacked
+    `@receiver` decorators, so exactly these two signals and this one sender
+    are wired. A Globals write that happens before this module is imported (a
+    management command that never loads the URLconf) is covered by the TTL.
+    """
+    cache.delete(FEED_PASSWORD_CACHE_KEY)
+
+
+post_save.connect(_invalidate_feed_password_cache, sender=Globals)
+post_delete.connect(_invalidate_feed_password_cache, sender=Globals)
 
 
 # Prompt 15 §2/§3 (defects C16, C17, C33): `worker` and `updater` used to be plain
@@ -155,6 +199,22 @@ class GetScheduleCreationView(APIView):
             # Prompt 17 §7: was a bare `except:` - a database outage was
             # reported as "no settings". Only the missing row is expected.
             pass
+
+        # Prompt 18 §1.5: an empty `Globals.ical_password` (the column's
+        # default) makes the iCal feed deny every request - fail-closed, the
+        # safe reading, but it also means the feature is silently off. This
+        # staff endpoint owns the schedule settings, so it is the natural
+        # place to say so. Server-side log only: a client-visible warning
+        # would be a response-shape change, which prompts/18 §0 gates behind
+        # approval. A missing Globals row warns the same way; a database
+        # error propagates, like the settings query above.
+        try:
+            feed_password = get_feed_password()
+        except Globals.DoesNotExist:
+            logger.warning("ical feed disabled: no Globals row (pk=1)")
+        else:
+            if not feed_password:
+                logger.warning("ical feed disabled: Globals.ical_password is unset")
 
         # Prompt 17 §4.3: a restricted session may not read (or prioritise) a
         # sheet outside its prefix - placing one in the priority list would
@@ -511,9 +571,23 @@ class EditItemView(APIView):
         except User.DoesNotExist:
             raise NotFound('User not found!')
 
+        # Prompt 18 §2.2: the old comparison `payload['id'] != item.user_id`
+        # set the JWT's string claim against a UUID column, which Python
+        # answers "unequal" for every input - so a non-staff user could not
+        # edit even their own booking (fail-closed, but broken). Both sides
+        # are normalised to strings now; the refusal status (DRF
+        # AuthenticationFailed -> 403) and wording are unchanged. An item
+        # with no owner is nobody's to edit unless staff.
         if not getattr(user_instance,'is_staff'):
-            if payload['id'] != getattr(item_instance,'user_id'):
+            owner = item_instance.user_id
+            if owner is None or str(owner) != str(payload['id']):
                 raise AuthenticationFailed('Not owner of item and not a controller!')
+
+        # Prompt 18 §2.3: prefix restriction on the write path (same guard
+        # and vocabulary as AddItemView).
+        prefix_list = get_prefix_list(payload['acc']) if payload['res'] else None
+        if prefix_list is not None and item_instance.step_id.header_id.prefix not in prefix_list:
+            raise AuthenticationFailed('Access denied because of experiment sheet prefix!')
 
         form = {} # only allow listed keys to be overwritten
         keys = ['id','start','stop','object_id']
@@ -528,10 +602,23 @@ class EditItemView(APIView):
             serializer = WaitItemSerializer(item_instance, data=form, partial=True)
         
         if serializer.is_valid():
-            if serializer.validated_data['start'] >= serializer.validated_data['stop']:
+            # Prompt 18 §2.4: validate the effective (post-edit) interval - a
+            # body may carry only `object_id` (a move to another tool), in
+            # which case the times are the instance's and the edit is fine
+            # (today such a body crashes with a KeyError -> HTML 500). An
+            # omitted bound falls back to the instance's; a body that ends up
+            # without two real instants, or with a start that is not before
+            # the stop, is the route's invalid-time refusal, not a crash.
+            # (An explicit null bound never reaches here - the serializer
+            # rejects it first, as it always did.)
+            start = serializer.validated_data.get('start', item_instance.start)
+            stop = serializer.validated_data.get('stop', item_instance.stop)
+            if start is None or stop is None or start >= stop:
                 raise APIException('Invalid start/stop times!')
 
             serializer.save()
+            # Prompt 18 §2.7: see AddItemView.
+            bump_schedule_last_update()
         else:
             raise APIException(str(serializer.errors))
 
@@ -564,11 +651,22 @@ class DeleteItemView(APIView):
         except User.DoesNotExist:
             raise NotFound('User not found!')
 
+        # Prompt 18 §2.2: same string-vs-UUID fix and same refusal wording as
+        # EditItemView; status codes preserved (403 for a non-owner).
         if not getattr(user_instance,'is_staff'):
-            if payload['id'] != getattr(item_instance,'user_id'):
+            owner = item_instance.user_id
+            if owner is None or str(owner) != str(payload['id']):
                 raise AuthenticationFailed('Not owner of item or controller!')
 
+        # Prompt 18 §2.3: prefix restriction on the write path (same guard
+        # and vocabulary as AddItemView).
+        prefix_list = get_prefix_list(payload['acc']) if payload['res'] else None
+        if prefix_list is not None and item_instance.step_id.header_id.prefix not in prefix_list:
+            raise AuthenticationFailed('Access denied because of experiment sheet prefix!')
+
         item_instance.delete()
+        # Prompt 18 §2.7: see AddItemView.
+        bump_schedule_last_update()
 
         return Response(status=status.HTTP_200_OK)
 
@@ -597,7 +695,14 @@ class AddItemView(APIView):
             form['user_id'] = payload['id']
             form['user_booking'] = True
         elif getattr(user_instance,'is_staff'):
-            form['user_id'] = 0
+            # Prompt 18 §2: a staff non-user booking has no owner. The old
+            # `form['user_id'] = 0` failed the serializer's UUID validation
+            # (`0` is not a UUID), so this branch answered the route's
+            # `APIException(str(serializer.errors))` 500 on every attempt -
+            # staff could not make non-user bookings through this endpoint at
+            # all. NULL is what the column means by "no owner" (the model
+            # comment: "some items will have an owner, some will not").
+            form['user_id'] = None
             form['user_booking'] = False
         else:
             raise ParseError('Not allowed to make non-user booking as non-controller!')
@@ -612,6 +717,18 @@ class AddItemView(APIView):
             # error now propagates instead of answering "not found".
             raise NotFound('Experiment sheet and/or step not found!')
 
+        # Prompt 18 §2.3: a restricted session may not book a step outside
+        # its prefixes - the claim-based restriction prompts 12/17 enforce on
+        # the read paths, applied here to the write path with the same
+        # refusal vocabulary as `runsheets/views/_base.py::require_prefix_allowed`
+        # (importing that module would pull the whole runsheets view package
+        # in, so the guard is repeated - prompt 17's reason). The step's 404
+        # above stays first. The category-level half stays deferred
+        # (docs/schedule-jobs.md §8).
+        prefix_list = get_prefix_list(payload['acc']) if payload['res'] else None
+        if prefix_list is not None and step.header_id.prefix not in prefix_list:
+            raise AuthenticationFailed('Access denied because of experiment sheet prefix!')
+
         object_type = request.data['object_type']
 
         if object_type == 0 or object_type == 1:
@@ -620,10 +737,22 @@ class AddItemView(APIView):
             serializer = WaitItemSerializer(data=form, partial=True)
 
         if serializer.is_valid():
-            if serializer.validated_data['start'] >= serializer.validated_data['stop']:
+            # Prompt 18 §2.4: `start`/`stop` are nullable on the model, but the
+            # serializers reject an explicit null ("This field may not be
+            # null.") - what used to crash was a body that *omits* a bound:
+            # `validated_data['start']` raised KeyError -> HTML 500. Omitted
+            # bounds are now the route's own invalid-time refusal. A row the
+            # scheduler would silently skip (`start >= end`, the "sanity check"
+            # in process_resources) is refused at write time instead.
+            start = serializer.validated_data.get('start')
+            stop = serializer.validated_data.get('stop')
+            if start is None or stop is None or start >= stop:
                 raise APIException('Invalid start/stop times!')
 
             serializer.save()
+            # Prompt 18 §2.7: the `last_update` stamp the UI polls - one
+            # statement, after the write (see models.py for why not signals).
+            bump_schedule_last_update()
         else:
             raise APIException(str(serializer.errors))
 
@@ -858,7 +987,11 @@ class EventFeed(ICalFeed):
         if not ical_password:
             raise NotFound('Calendar feed is not enabled!')
 
-        if query_password == ical_password:
+        # Prompt 18 §1.1: constant-time comparison of the shared secret
+        # (S13). The arrival path - the entire query string, no `password=`
+        # prefix stripped - and every refusal status above are the frozen
+        # contract; only the comparison is new.
+        if constant_time_compare(query_password, ical_password):
             return super(EventFeed, self).__call__(request, *args, **kwargs)
         
         raise AuthenticationFailed('Incorrect password!')

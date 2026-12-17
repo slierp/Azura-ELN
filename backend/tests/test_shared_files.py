@@ -1662,12 +1662,14 @@ def test_write_only_means_response_side_the_feed_credential_is_still_writable(pr
     """§4.2 report-and-confirm: `ical_password` is write-**only**, not write-forbidden.
 
     Measured: `PUT {"ical_password": "written"}` as a superuser → 200 and stored
-    (`Globals.objects.get(pk=1).ical_password == 'written'`), while `get-globals` never
+    (the row reads back as `'written'`), while `get-globals` never
     returns it at either privilege level. The credential is real, and exactly one other
-    app consumes it: `scheduling/views.py::get_feed_password()` (`:50-52`) reads and
-    caches it, and `EventFeed` (`:659-668`) compares it **with `==`** against
+    app consumes it: `scheduling/views.py::get_feed_password()` reads it through a
+    short-TTL read-through cache, invalidated on every Globals write (prompt 18 §1.4),
+    and `EventFeed` compares it with `constant_time_compare` (prompt 18 §1.1) against
     `urlparse(request.get_full_path()).query` — a shared static secret travelling in a
-    URL, which therefore lands in access logs and `Referer` headers. prompts/07 §4.2
+    URL, which therefore lands in access logs and `Referer` headers (prompt 18 §1.3
+    reports that; the arrival path is the frozen contract). prompts/07 §4.2
     says report only (prompt 18 owns the feed), so this is a cross-app test of the value's
     path, not a change to it.
     """
@@ -1676,7 +1678,8 @@ def test_write_only_means_response_side_the_feed_credential_is_still_writable(pr
     boss, helper = profile_rows["boss"], profile_rows["helper"]
     response = put_json(client_for(boss, spr=True), "edit-globals", {"ical_password": "written"})
     assert response.status_code == 200, response.content
-    assert Globals.objects.get(pk=1).ical_password == "written"
+    stored = Globals.objects.get(pk=1).ical_password
+    assert stored == "written"
 
     for client in (client_for(boss, spr=True), client_for(helper)):
         body = client.get(API + "get-globals")

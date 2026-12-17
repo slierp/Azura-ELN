@@ -114,26 +114,13 @@ class AbstractItem(models.Model):
     def previous_id(self):
         return self.step_id.previous_id
 
-    def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)  # Call the "real" save method
-
-        # Prompt 17 §7: the settings bump is best-effort bookkeeping - a missing
-        # settings row is not an error here (the worker raises its own
-        # SchedulerInitializationError for that) - but a database failure is no
-        # longer silently swallowed, the way the bare `except:` did.
-        try:
-            ScheduleCreationSettings.objects.get(pk=1).save(update_fields = ['last_update'])
-        except ScheduleCreationSettings.DoesNotExist:
-            pass
-
-    def delete(self, *args, **kwargs):
-        super().delete(*args, **kwargs)  # Call the "real" delete method
-
-        # Prompt 17 §7: see `save` above.
-        try:
-            ScheduleCreationSettings.objects.get(pk=1).save(update_fields = ['last_update'])
-        except ScheduleCreationSettings.DoesNotExist:
-            pass
+    # Prompt 18 §2.7: the `ScheduleCreationSettings.last_update` bump that
+    # used to ride along inside `save()` / `delete()` - one extra SELECT+UPDATE
+    # per row write (defect C26's last share; prompt 16 closed the scheduler's
+    # bulk-write share) - is now `bump_schedule_last_update()` below, called
+    # once after each item endpoint's write. The model methods are gone: the
+    # stamp belongs to the request, not to the row event (see the helper's
+    # comment for why not `post_save`/`post_delete` signals).
 
 class ToolItem(AbstractItem):
     object_id = models.ForeignKey(Tool,on_delete=models.CASCADE)
@@ -153,3 +140,35 @@ class ToolItem(AbstractItem):
 
 class WaitItem(AbstractItem):
     object_type = models.PositiveSmallIntegerField(default=2) # wait
+
+
+# --------------------------------------------------------------------------------------
+# Prompt 18 §2.7 (defect C26's last share): the `ScheduleCreationSettings.last_update`
+# bump. It used to ride along inside `AbstractItem.save()` / `.delete()` - an extra
+# SELECT+UPDATE per row write. Prompt 16 already moved the scheduler's bulk write-back
+# off that path (`bulk_create` + one explicit statement, utils.py "Prompt 16 §9");
+# this closes the model-method half.
+#
+# Why not `post_save`/`post_delete` signals - the first option the prompt offers:
+# signals fire **per instance**, and connecting them disables Django's fast-delete for
+# these models (`deletion.py::can_fast_delete` refuses a model with signal listeners,
+# deletion.py:231). A cascade (Header/Step delete) or a queryset delete
+# (`clear-schedule`, the updater's deletes) would then instantiate every item row and
+# bump once per row - reintroducing exactly the per-row cost C26 measured, and changing
+# today's behaviour (neither path bumps today). "Once per request" is what the three
+# item endpoints need, and what the prompt's second option - one statement after the
+# view's write - gives exactly, with no listener side effects. Pinned in
+# tests/test_scheduling_items.py (bump after add/edit/delete; no bump after a queryset
+# delete or a cascade).
+# --------------------------------------------------------------------------------------
+
+def bump_schedule_last_update():
+    """Stamp the settings row's `last_update` - one statement, best-effort.
+
+    A missing settings row is not an error here (the worker raises its own
+    SchedulerInitializationError for that); `filter().update()` cannot even raise
+    DoesNotExist, and a database failure propagates, as prompt 17's narrowing kept it.
+    `last_update` is the stamp the UI polls: it changes exactly when an item endpoint
+    writes or deletes an item.
+    """
+    ScheduleCreationSettings.objects.filter(pk=1).update(last_update=timezone.now())

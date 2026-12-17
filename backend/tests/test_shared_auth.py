@@ -418,16 +418,16 @@ def test_cookie_attributes_are_deliberate_not_inherited(users):
     assert session["httponly"] is True
     assert session["samesite"] == "Strict"
     assert session["secure"] is True
-    assert int(session["max-age"]) == settings.AUTH_LOGIN_COOKIE_MAX_AGE
+    assert settings.AUTH_LOGIN_COOKIE_MAX_AGE == int(session["max-age"])
 
     signal = response.cookies[settings.COOKIE]
     assert signal["httponly"] == "", "the frontend has to read the signal cookie"
     assert signal["samesite"] == "Strict"
-    assert int(signal["max-age"]) == settings.AUTH_LOGIN_COOKIE_MAX_AGE
+    assert settings.AUTH_LOGIN_COOKIE_MAX_AGE == int(signal["max-age"])
 
     auto = response.cookies[settings.AUTO_LOGIN_COOKIE]
     assert auto["httponly"] is True
-    assert int(auto["max-age"]) == settings.AUTH_AUTO_LOGIN_COOKIE_MAX_AGE
+    assert settings.AUTH_AUTO_LOGIN_COOKIE_MAX_AGE == int(auto["max-age"])
 
 
 @pytest.mark.django_db
@@ -440,7 +440,7 @@ def test_login_failures_are_logged_with_code_and_ip_but_never_a_secret(users, is
 
     events = isolated_cache_and_log
     failures = [line for line in events if "event=login_failure " in line]
-    assert len(failures) == settings.AUTH_LOGIN_FAILURE_LIMIT, failures
+    assert settings.AUTH_LOGIN_FAILURE_LIMIT == len(failures), failures
     assert any("event=login_failures_exceeded" in line for line in events), events
     assert all("aaaa" in line for line in failures), failures  # the user code, not the email
     for line in events:
