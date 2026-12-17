@@ -42,8 +42,7 @@ from django.db import connection
 API = "/api/"
 
 # shared/views.py::authentication_failed and the refusals the header routes share.
-AUTH_FAILED_BODY = ('{"detail":["Login credentials expired or not accepted! Please log out '
-                    'and in again!"]}')
+AUTH_FAILED_BODY = '{"detail":["Login credentials expired or not accepted! Please log out and in again!"]}'
 PREFIX_BODY = '{"detail":"Access denied because of experiment sheet prefix!"}'
 NOT_OWNER_BODY = '{"detail":"Not owner of experiment sheet!"}'
 DRAFT_BODY = '{"detail":"Experiment sheet is not in draft mode!"}'
@@ -63,9 +62,19 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
     """
     from runsheets.models import Header
 
-    fields = {"code": code, "title": f"title{code}", "prefix": prefix, "name": owner, "state": state,
-                  "created": NOW, "last_update": NOW, "earliest_date": NOW, "completion_date": NOW,
-                  "activation_date": NOW, "filenames": {}}
+    fields = {
+        "code": code,
+        "title": f"title{code}",
+        "prefix": prefix,
+        "name": owner,
+        "state": state,
+        "created": NOW,
+        "last_update": NOW,
+        "earliest_date": NOW,
+        "completion_date": NOW,
+        "activation_date": NOW,
+        "filenames": {},
+    }
     fields.update(overrides)
     return Header.objects.create(**fields)
 
@@ -73,8 +82,15 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
 def make_step(header, previous_id=0, **overrides):
     from runsheets.models import Step
 
-    fields = {"header_id": header, "previous_id": previous_id, "process_category": "cat",
-                  "process_recipe": "rec", "prefix": header.prefix, "start": SENTINEL, "stop": SENTINEL}
+    fields = {
+        "header_id": header,
+        "previous_id": previous_id,
+        "process_category": "cat",
+        "process_recipe": "rec",
+        "prefix": header.prefix,
+        "start": SENTINEL,
+        "stop": SENTINEL,
+    }
     fields.update(overrides)
     return Step.objects.create(**fields)
 
@@ -101,10 +117,17 @@ def marker_of(response):
 
 # The nine keys `edit-header` indexes without a guard: a test that wants to reach the
 # state machine has to send all of them or it measures the KeyError instead (§12 there).
-EDIT_HEADER_BODY = {"title": "t", "budget_code": "b", "description": "<b>d</b>",
-                    "involved": "i", "earliest_date": "2026-03-01T08:00",
-                    "completion_date": "2026-03-05T16:00", "priority": 2, "state": 0,
-                    "filenames": {}}
+EDIT_HEADER_BODY = {
+    "title": "t",
+    "budget_code": "b",
+    "description": "<b>d</b>",
+    "involved": "i",
+    "earliest_date": "2026-03-01T08:00",
+    "completion_date": "2026-03-05T16:00",
+    "priority": 2,
+    "state": 0,
+    "filenames": {},
+}
 
 
 def edit_body(header, **overrides):
@@ -127,9 +150,9 @@ class ExplodingSerializer:
 # §1 - allocating `Header.code`.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
-def test_create_header_retries_after_losing_the_code_race(resource_users, client_for,
-                                                          monkeypatch):
+def test_create_header_retries_after_losing_the_code_race(resource_users, client_for, monkeypatch):
     """The race that used to answer 500 now answers 200 with the next code (F1).
 
     The collision is injected where the race produces it: a row claiming the code
@@ -166,8 +189,7 @@ def test_create_header_retries_after_losing_the_code_race(resource_users, client
 
     monkeypatch.setattr(headers_module, "HeaderCreationSerializer", racing_serializer)
     client = client_for(resource_users["user_open"])
-    response = put_json(client, "create-header", {"code_copy": 0, "copy_notes": False,
-                                                  "title": "raced", "prefix": "A"})
+    response = put_json(client, "create-header", {"code_copy": 0, "copy_notes": False, "title": "raced", "prefix": "A"})
 
     assert response.status_code == 200, body_of(response)[:300]
     # The retry re-reads the maximum *after* the rollback, and the injected row rolled
@@ -214,11 +236,9 @@ def test_create_header_copy_is_one_transaction(resource_users, client_for, monke
     Group.objects.create(header_id=original, label="A", size=5)
     Group.objects.create(header_id=original, label="B", size=7)
 
-    monkeypatch.setattr(headers_module, "GroupSerializer",
-                        lambda *a, **k: ExplodingSerializer())
+    monkeypatch.setattr(headers_module, "GroupSerializer", lambda *a, **k: ExplodingSerializer())
     client = client_for(resource_users["user_open"])
-    response = put_json(client, "create-header", {"code_copy": 10, "copy_notes": False,
-                                                  "title": "copy", "prefix": "A"})
+    response = put_json(client, "create-header", {"code_copy": 10, "copy_notes": False, "title": "copy", "prefix": "A"})
 
     assert response.status_code == 500, body_of(response)[:300]
     assert Header.objects.filter(code=11).count() == 0, "the sheet survived its own failure"
@@ -227,8 +247,7 @@ def test_create_header_copy_is_one_transaction(resource_users, client_for, monke
 
 
 @pytest.mark.django_db
-def test_a_failed_random_batch_leaves_no_sheets_at_all(resource_users, client_for, settings,
-                                                       monkeypatch):
+def test_a_failed_random_batch_leaves_no_sheets_at_all(resource_users, client_for, settings, monkeypatch):
     """§5: the batch is one transaction, so a failure half-way leaves nothing behind."""
     from runsheets.models import Header
     from runsheets.views import headers as headers_module
@@ -258,15 +277,13 @@ def test_create_random_headers_starts_every_sheet_active(resource_users, client_
     assert response.status_code == 200, body_of(response)[:300]
     codes = sorted(header.code for header in Header.objects.exclude(code=0))
     assert codes == [1, 2, 3], codes
-    assert set(Header.objects.exclude(code=0).values_list("state", flat=True)) == {
-        int(HeaderState.ACTIVE)}
+    assert set(Header.objects.exclude(code=0).values_list("state", flat=True)) == {int(HeaderState.ACTIVE)}
     # the scheduler's own read of the table agrees with what the batch wrote
     assert Header.objects.filter(state=HeaderState.ACTIVE).count() == 4
 
 
 @pytest.mark.django_db
-def test_create_random_headers_crashes_when_there_are_no_steps_to_copy(resource_users,
-                                                                        client_for, settings):
+def test_create_random_headers_crashes_when_there_are_no_steps_to_copy(resource_users, client_for, settings):
     """Defect found while writing this file, **not** fixed by prompt 12 - reported.
 
     The batch builds each sheet by copying random existing steps
@@ -287,10 +304,10 @@ def test_create_random_headers_crashes_when_there_are_no_steps_to_copy(resource_
 # §2 - `Header.state`: the domain, the table, and the two refusals.
 # --------------------------------------------------------------------------------------
 
+
 def test_the_state_domain_and_the_transition_table_are_pinned():
     """The table in `docs/runsheet-states.md` is this table, and vice versa."""
-    from runsheets.enums import (HeaderState, LEGAL_TRANSITIONS, STATE_DOMAIN,
-                                 state_is_known, transition_is_legal)
+    from runsheets.enums import HeaderState, LEGAL_TRANSITIONS, STATE_DOMAIN, state_is_known, transition_is_legal
 
     assert [int(state) for state in HeaderState] == [0, 1, 2]
     assert frozenset({0, 1, 2}) == STATE_DOMAIN
@@ -335,8 +352,7 @@ def test_edit_header_refuses_a_state_the_app_has_no_name_for(resource_users, cli
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("from_state,to_state", [(1, 0), (2, 0), (2, 1)])
-def test_edit_header_refuses_forbidden_transitions(resource_users, client_for, from_state,
-                                                   to_state):
+def test_edit_header_refuses_forbidden_transitions(resource_users, client_for, from_state, to_state):
     """`ACTIVE -> DRAFT` resurrects a sheet the scheduler has read; `CLOSED -> *` does too."""
 
     header = make_header(code=91, owner="opn", state=from_state)
@@ -351,8 +367,7 @@ def test_edit_header_refuses_forbidden_transitions(resource_users, client_for, f
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("from_state,to_state", [(0, 1), (0, 2), (1, 1), (1, 2)])
-def test_edit_header_still_answers_200_for_every_legal_transition(resource_users, client_for,
-                                                                   from_state, to_state):
+def test_edit_header_still_answers_200_for_every_legal_transition(resource_users, client_for, from_state, to_state):
     """The refusals are new behaviour for calls that corrupted state, never for legal ones."""
     header = make_header(code=92, owner="opn", state=from_state)
     client = client_for(resource_users["user_open"])
@@ -365,8 +380,7 @@ def test_edit_header_still_answers_200_for_every_legal_transition(resource_users
 
 
 @pytest.mark.django_db
-def test_the_draft_guards_name_the_same_state_the_scheduler_filters_on(resource_users,
-                                                                       client_for):
+def test_the_draft_guards_name_the_same_state_the_scheduler_filters_on(resource_users, client_for):
     """§2: one enum, read by both ends - `edit-header` writes it, the layout routes gate on it."""
     from runsheets.enums import HeaderState
 
@@ -386,6 +400,7 @@ def test_the_draft_guards_name_the_same_state_the_scheduler_filters_on(resource_
 # §3.3 - the source of a copy, and the prefixes a copy carries.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
 def test_copying_from_a_prefix_the_caller_may_not_read_is_refused(resource_users, client_for):
     """`code_copy` was a read of any sheet in the database (prompt 12 §3.3).
@@ -398,8 +413,9 @@ def test_copying_from_a_prefix_the_caller_may_not_read_is_refused(resource_users
     source = make_header(code=30, owner="opn", prefix="B", state=1)
     client = client_for(resource_users["user_open"], res=True, acc=0b101)  # A and C
 
-    response = put_json(client, "create-header", {"code_copy": 30, "copy_notes": False,
-                                                  "title": "exfil", "prefix": "C"})
+    response = put_json(
+        client, "create-header", {"code_copy": 30, "copy_notes": False, "title": "exfil", "prefix": "C"}
+    )
 
     assert (response.status_code, body_of(response)) == (403, PREFIX_BODY)
     assert Header.objects.filter(code=31).count() == 0, "the refused copy was made anyway"
@@ -416,8 +432,9 @@ def test_a_copy_carries_the_destination_prefix_not_the_source_one(resource_users
     make_step(source, previous_id=0)
     client = client_for(resource_users["user_open"], res=True, acc=0b111)  # A, B and C
 
-    response = put_json(client, "create-header", {"code_copy": 40, "copy_notes": False,
-                                                  "title": "relabelled", "prefix": "C"})
+    response = put_json(
+        client, "create-header", {"code_copy": 40, "copy_notes": False, "title": "relabelled", "prefix": "C"}
+    )
 
     assert response.status_code == 200, body_of(response)[:300]
     copy = Header.objects.get(code=41)
@@ -439,8 +456,7 @@ def test_reassign_cannot_be_used_to_launder_a_prefix(resource_users, client_for)
     header = make_header(code=50, owner="opn", prefix="A", state=1)
     client = client_for(resource_users["user_open"])
 
-    response = post_json(client, "reassign-header", {"header_id": str(header.id),
-                                                     "to_user": "ub"})
+    response = post_json(client, "reassign-header", {"header_id": str(header.id), "to_user": "ub"})
 
     assert (response.status_code, body_of(response)) == (403, PREFIX_BODY)
     header.refresh_from_db()
@@ -450,6 +466,7 @@ def test_reassign_cannot_be_used_to_launder_a_prefix(resource_users, client_for)
 # --------------------------------------------------------------------------------------
 # §4 - groups: ordering, atomicity, and the delete-group bitmask verdict.
 # --------------------------------------------------------------------------------------
+
 
 def test_group_ordering_is_declared_on_the_model_and_is_the_primary_key():
     """§4.2: `Group.id` is the bit position of `Step.selected_groups`, so it is a contract."""
@@ -465,8 +482,7 @@ def test_group_ordering_survives_a_query_that_does_not_ask_for_it(resource_users
     from runsheets.models import Group
 
     header = make_header(code=60, owner="opn", state=0)
-    made = [Group.objects.create(header_id=header, label=label, size=1)
-            for label in ("A", "B", "C", "D")]
+    made = [Group.objects.create(header_id=header, label=label, size=1) for label in ("A", "B", "C", "D")]
     Group.objects.filter(id=made[1].id).delete()
     fifth = Group.objects.create(header_id=header, label="E", size=1)
 
@@ -486,10 +502,14 @@ def test_edit_groups_rolls_the_whole_body_back(resource_users, client_for):
     client = client_for(resource_users["user_open"])
 
     # `size` is a PositiveSmallIntegerField: 99999 fails validation on the second group
-    response = put_json(client, "edit-groups", [
-        {"id": first.id, "header_id": str(header.id), "label": "renamed", "size": 2},
-        {"id": second.id, "header_id": str(header.id), "label": "renamed", "size": 99999},
-    ])
+    response = put_json(
+        client,
+        "edit-groups",
+        [
+            {"id": first.id, "header_id": str(header.id), "label": "renamed", "size": 2},
+            {"id": second.id, "header_id": str(header.id), "label": "renamed", "size": 99999},
+        ],
+    )
 
     assert response.status_code == 500, body_of(response)[:300]
     first.refresh_from_db()
@@ -499,8 +519,7 @@ def test_edit_groups_rolls_the_whole_body_back(resource_users, client_for):
 
 
 @pytest.mark.django_db
-def test_delete_group_clears_the_selection_bit_of_every_unfinished_step(resource_users,
-                                                                        client_for):
+def test_delete_group_clears_the_selection_bit_of_every_unfinished_step(resource_users, client_for):
     """§4.5 verdict: no step is left pointing at a deleted group's bit.
 
     `selection_method` goes to 0 with `selected_groups`, and only unfinished steps are
@@ -512,10 +531,16 @@ def test_delete_group_clears_the_selection_bit_of_every_unfinished_step(resource
     group = Group.objects.create(header_id=header, label="A", size=1)
     # bit 0 is group 'A'; both steps select it
     open_step = make_step(header, previous_id=0, selection_method=1, selected_groups=0b001)
-    finished = make_step(header, previous_id=1, selection_method=1, selected_groups=0b001,
-                         operator_start="opn", operator_stop="opn",
-                         start=datetime(2026, 1, 5, 9, 0, tzinfo=UTC),
-                         stop=datetime(2026, 1, 5, 10, 0, tzinfo=UTC))
+    finished = make_step(
+        header,
+        previous_id=1,
+        selection_method=1,
+        selected_groups=0b001,
+        operator_start="opn",
+        operator_stop="opn",
+        start=datetime(2026, 1, 5, 9, 0, tzinfo=UTC),
+        stop=datetime(2026, 1, 5, 10, 0, tzinfo=UTC),
+    )
     client = client_for(resource_users["user_open"])
 
     response = post_json(client, "delete-group", group.id)
@@ -532,11 +557,11 @@ def test_delete_group_clears_the_selection_bit_of_every_unfinished_step(resource
 # §5 - the delete cascade and its query count.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
 @pytest.mark.django_db
 @pytest.mark.parametrize("groups,steps", [(5, 20), (2, 5)])
-def test_delete_header_cost_does_not_grow_with_the_sheet(resource_users, client_for, groups,
-                                                         steps):
+def test_delete_header_cost_does_not_grow_with_the_sheet(resource_users, client_for, groups, steps):
     """§5, measured: the cascade is constant-cost, and the scheduler's rows go with it.
 
     The same measurement at two shapes (26 rows and 8 rows) is the point: a per-row query
@@ -580,6 +605,7 @@ def test_the_two_shapes_cost_the_same_number_of_queries():
 # §6 - the narrowed `except:` families.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
 def test_the_anonymous_wall_survives_the_narrowed_except(resource_users, settings):
     """§6: narrowing `except:` must not move the 401 - all three paths it still catches."""
@@ -589,28 +615,41 @@ def test_the_anonymous_wall_survives_the_narrowed_except(resource_users, setting
     from django.test import Client
 
     make_header(code=110, owner="opn", state=0)
-    list_body = {"page_number": 1, "page_size": 10, "search": "", "filter_state": False,
-                 "filter_age": False, "filter_user": False}
+    list_body = {
+        "page_number": 1,
+        "page_size": 10,
+        "search": "",
+        "filter_state": False,
+        "filter_age": False,
+        "filter_user": False,
+    }
 
     def call(headers, route="create-header", body=None):
         client = Client(headers=headers, raise_request_exception=False)
-        return put_json(client, route, body or {"code_copy": 0, "copy_notes": False,
-                                                "title": "t", "prefix": "A"})
+        return put_json(client, route, body or {"code_copy": 0, "copy_notes": False, "title": "t", "prefix": "A"})
 
     # no cookie at all: `check_authentication` re-raises bare -> RuntimeError
     response = call({})
     assert (response.status_code, body_of(response)) == (401, AUTH_FAILED_BODY)
 
     # a cookie that is not a token at all: PyJWTError
-    response = call({"Cookie": f"{settings.HTTP_ONLY_COOKIE}=not-a-token"},
-                    route="get-headers", body=list_body)
+    response = call({"Cookie": f"{settings.HTTP_ONLY_COOKIE}=not-a-token"}, route="get-headers", body=list_body)
     assert (response.status_code, body_of(response)) == (401, AUTH_FAILED_BODY)
 
     # an expired one: ExpiredSignatureError, a PyJWTError subclass
-    expired = jwt.encode({"id": str(resource_users["user_open"].id), "tag": "opn",
-                          "exp": (datetime.now(UTC) - timedelta(hours=1)).timestamp(),
-                          "stf": False, "spr": False, "res": False, "acc": 0},
-                         settings.SECRET_KEY, algorithm="HS256")
+    expired = jwt.encode(
+        {
+            "id": str(resource_users["user_open"].id),
+            "tag": "opn",
+            "exp": (datetime.now(UTC) - timedelta(hours=1)).timestamp(),
+            "stf": False,
+            "spr": False,
+            "res": False,
+            "acc": 0,
+        },
+        settings.SECRET_KEY,
+        algorithm="HS256",
+    )
     response = call({"Cookie": f"{settings.HTTP_ONLY_COOKIE}=" + expired})
     assert (response.status_code, body_of(response)) == (401, AUTH_FAILED_BODY)
 
@@ -619,13 +658,20 @@ def test_the_anonymous_wall_survives_the_narrowed_except(resource_users, setting
 # §7 of the prompt: prefix filtering per user, the prefix-change escape, 200-row ordering.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
 def test_get_headers_filters_by_prefix_for_each_of_the_three_users(resource_users, client_for):
     """The prompt-08 fixture users, read through the one `get_prefix_list` in `shared`."""
     for code, prefix in ((1, "A"), (2, "B"), (3, "C")):
         make_header(code=code, owner="opn", prefix=prefix)
-    list_body = {"page_number": 1, "page_size": 10, "search": "", "filter_state": False,
-                 "filter_age": False, "filter_user": False}
+    list_body = {
+        "page_number": 1,
+        "page_size": 10,
+        "search": "",
+        "filter_state": False,
+        "filter_age": False,
+        "filter_user": False,
+    }
 
     def codes_of(user, **claims):
         response = put_json(client_for(user, **claims), "get-headers", list_body)
@@ -683,16 +729,16 @@ def test_group_ordering_is_stable_over_200_rows(resource_users, client_for):
     from runsheets.models import Group
 
     header = make_header(code=130, owner="opn", state=0)
-    made = [Group.objects.create(header_id=header, label=f"{index:03d}", size=1)
-            for index in range(200)]
+    made = [Group.objects.create(header_id=header, label=f"{index:03d}", size=1) for index in range(200)]
 
     # a query that does not ask for an order still gets one
-    assert [group.id for group in Group.objects.filter(header_id=header)] == [
-        group.id for group in made]
+    assert [group.id for group in Group.objects.filter(header_id=header)] == [group.id for group in made]
     # and so does the response the editor is built on
-    response = put_json(client_for(resource_users["user_open"]), "edit-groups",
-                        [{"id": group.id, "header_id": str(header.id), "label": "x"}
-                         for group in made[:52]])
+    response = put_json(
+        client_for(resource_users["user_open"]),
+        "edit-groups",
+        [{"id": group.id, "header_id": str(header.id), "label": "x"} for group in made[:52]],
+    )
     assert response.status_code == 200, body_of(response)[:300]
     # `GroupSerializer` answers `id` as an int (unlike `header_id`, which is a UUID string)
     ids = [row["id"] for row in json.loads(body_of(response))]

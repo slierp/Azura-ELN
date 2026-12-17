@@ -2,5 +2,5 @@ from django.apps import AppConfig
 
 
 class RunsheetsConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'runsheets'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "runsheets"

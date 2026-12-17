@@ -114,9 +114,7 @@ def baseline():
         return obj
 
     # --- shared -------------------------------------------------------------------
-    user = add(User.objects.create_user(
-        email="baseline@example.com", name="base", username="baseline", password="x"
-    ))
+    user = add(User.objects.create_user(email="baseline@example.com", name="base", username="baseline", password="x"))
     # Phase 3d (prompt 07 §4) seeds this singleton at pk=1 inside
     # `shared/migrations/0002_globals_singleton.py`, so in every migrated database
     # (this fixture runs after `migrate`) the row already exists and a second
@@ -144,15 +142,17 @@ def baseline():
     add(ResourceEventLog.objects.create(message="baseline row"))
 
     # --- runsheets ----------------------------------------------------------------
-    header = add(Header.objects.create(
-        code=900001,
-        title="baseline runsheet",
-        created=now,
-        last_update=now,
-        earliest_date=now,
-        completion_date=now,
-        activation_date=now,
-    ))
+    header = add(
+        Header.objects.create(
+            code=900001,
+            title="baseline runsheet",
+            created=now,
+            last_update=now,
+            earliest_date=now,
+            completion_date=now,
+            activation_date=now,
+        )
+    )
     group = add(Group.objects.create(header_id=header, label="A1"))
     step = add(Step.objects.create(header_id=header, start=now, stop=now))
     add(RunsheetInternal.objects.create())
@@ -171,9 +171,16 @@ def baseline():
 
     # Keep the objects the FK assertions need reachable by name.
     context = {
-        "user": user, "category": category, "tool": tool, "operator": operator,
-        "sample_type": sample_type, "header": header, "group": group, "step": step,
-        "tool_item": tool_item, "wait_item": wait_item,
+        "user": user,
+        "category": category,
+        "tool": tool,
+        "operator": operator,
+        "sample_type": sample_type,
+        "header": header,
+        "group": group,
+        "step": step,
+        "tool_item": tool_item,
+        "wait_item": wait_item,
     }
     return created, context
 
@@ -219,9 +226,7 @@ def test_every_app_declares_an_applied_initial_migration():
     by_app: dict[str, list[str]] = {}
     for app, name in rows:
         by_app.setdefault(app, []).append(name)
-    assert set(APPS) <= set(by_app), (
-        f"apps with no recorded migration: {sorted(set(APPS) - set(by_app))}"
-    )
+    assert set(APPS) <= set(by_app), f"apps with no recorded migration: {sorted(set(APPS) - set(by_app))}"
     for app in APPS:
         assert "0001_initial" in by_app[app], f"{app}: no 0001_initial applied"
 
@@ -235,10 +240,7 @@ AUTO_CREATED_THROUGH_TABLES = {"shared_user_groups", "shared_user_user_permissio
 def test_every_application_table_exists():
     """The 28 application tables must physically exist — `migrate --check` cannot say that."""
     with connection.cursor() as cursor:
-        cursor.execute(
-            "select table_name from information_schema.tables "
-            "where table_schema = 'public'"
-        )
+        cursor.execute("select table_name from information_schema.tables where table_schema = 'public'")
         present = {row[0] for row in cursor.fetchall()}
     expected = {model._meta.db_table for _, model in _app_models()}
     assert len(expected) == sum(EXPECTED_MODEL_COUNTS.values())
@@ -268,11 +270,7 @@ def test_one_row_of_every_model_round_trips(baseline):
     for obj in created:
         by_model[type(obj)] = by_model.get(type(obj), 0) + 1
     registered = {model for _, model in _app_models()}
-    missing = sorted(
-        f"{model._meta.app_label}.{model.__name__}"
-        for model in registered
-        if model not in by_model
-    )
+    missing = sorted(f"{model._meta.app_label}.{model.__name__}" for model in registered if model not in by_model)
     assert not missing, f"the baseline created no row for: {missing}"
     assert len(registered) == sum(EXPECTED_MODEL_COUNTS.values())
     for obj in created:
@@ -295,8 +293,7 @@ def test_primary_key_types_match_what_the_models_declare():
         expected = "uuid" if pk.get_internal_type() == "UUIDField" else "bigint"
         if actual != expected:
             problems.append(
-                f"{label}.{model.__name__} ({model._meta.db_table}.{pk.attname}): "
-                f"expected {expected}, found {actual}"
+                f"{label}.{model.__name__} ({model._meta.db_table}.{pk.attname}): expected {expected}, found {actual}"
             )
     assert not problems, "primary key type mismatch:\n  " + "\n  ".join(problems)
 
@@ -348,14 +345,11 @@ def test_step_has_no_stray_name_column_c22_is_false(baseline):
     model_fields = {field.name for field in Step._meta.fields}
     assert "process_category" in model_fields
     assert "name" not in model_fields, (
-        "Step now has a second `name` field: the chained assignment at "
-        "runsheets/models.py:52 is binding after all."
+        "Step now has a second `name` field: the chained assignment at runsheets/models.py:52 is binding after all."
     )
     columns = _column_types("runsheets_step")
     assert "process_category" in columns
-    assert "name" not in columns, (
-        f"runsheets_step has a `name` column in the database; columns are {sorted(columns)}"
-    )
+    assert "name" not in columns, f"runsheets_step has a `name` column in the database; columns are {sorted(columns)}"
     assert Step.objects.get().process_category == ""
 
 
@@ -369,7 +363,11 @@ FIELDS_REQUIRING_EXPLICIT_VALUES = {
     "resources.ToolQualification": ("category_id", "object_id"),
     "runsheets.Group": ("header_id",),
     "runsheets.Header": (
-        "activation_date", "code", "completion_date", "created", "earliest_date",
+        "activation_date",
+        "code",
+        "completion_date",
+        "created",
+        "earliest_date",
         "last_update",
     ),
     "runsheets.Step": ("header_id", "start", "stop"),
@@ -385,7 +383,11 @@ FIELDS_REQUIRING_EXPLICIT_VALUES = {
 # and 00-CONTEXT.md §6.3 in the same commit.
 C30_DATE_COLUMNS_WITHOUT_DEFAULT = {
     "runsheets.Header": (
-        "activation_date", "completion_date", "created", "earliest_date", "last_update",
+        "activation_date",
+        "completion_date",
+        "created",
+        "earliest_date",
+        "last_update",
     ),
     "runsheets.Step": ("start", "stop"),
     "scheduling.SchedulingEventLog": ("schedule_start",),
@@ -401,8 +403,7 @@ def test_fields_that_need_explicit_values_are_recorded():
             found[f"{label}.{model.__name__}"] = names
     assert found == FIELDS_REQUIRING_EXPLICIT_VALUES, (
         "the set of model fields that must be supplied explicitly has changed; "
-        "measured now:\n  "
-        + "\n  ".join(f"{key}: {value}" for key, value in sorted(found.items()))
+        "measured now:\n  " + "\n  ".join(f"{key}: {value}" for key, value in sorted(found.items()))
     )
 
 
@@ -413,14 +414,12 @@ def test_c30_date_columns_still_have_no_default():
         model = apps.get_app_config(label).get_model(model_name)
         columns = _column_types(model._meta.db_table)
         missing = [
-            column for column in expected_columns
+            column
+            for column in expected_columns
             if column not in columns or columns[column] != "timestamp with time zone"
         ]
         assert not missing, f"{dotted}: unexpected date columns {missing}"
-        still_required = [
-            column for column in expected_columns
-            if column in _required_without_default(model)
-        ]
+        still_required = [column for column in expected_columns if column in _required_without_default(model)]
         assert tuple(still_required) == expected_columns, (
             f"{dotted}: C30 status changed - {still_required} vs {expected_columns}. "
             "If the columns gained null=True or a default, update this guard and "

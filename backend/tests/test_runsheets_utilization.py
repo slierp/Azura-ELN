@@ -36,8 +36,7 @@ from django.test.utils import CaptureQueriesContext
 from runsheets.group_selection import GroupsWorker, select_group_flags
 from runsheets.models import Group, Header, Step
 from runsheets.utilization import UtilizationWorker, month_window
-from shared.data import (FALLBACK_TIMEZONE, TimezoneResolutionError, area_timezones,
-                         resolve_timezone)
+from shared.data import FALLBACK_TIMEZONE, TimezoneResolutionError, area_timezones, resolve_timezone
 from shared.models import Globals
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
@@ -48,11 +47,23 @@ API = "/api/"
 NOW = datetime(2026, 1, 15, 10, 30, tzinfo=UTC)
 SENTINEL = datetime(1990, 1, 1, tzinfo=UTC)
 
-REPORT_FLAGS = ("include_all", "category", "recipe", "code", "author", "title", "amount",
-                "duration", "tool", "operator")
+REPORT_FLAGS = (
+    "include_all",
+    "category",
+    "recipe",
+    "code",
+    "author",
+    "title",
+    "amount",
+    "duration",
+    "tool",
+    "operator",
+)
 
-REPORT_HEADER = ("Experiment sheet,Category,Recipe,Equipment utilization,"
-                 "Operator utilization,Duration,Title,Owner,Budget code,Sample amount")
+REPORT_HEADER = (
+    "Experiment sheet,Category,Recipe,Equipment utilization,"
+    "Operator utilization,Duration,Title,Owner,Budget code,Sample amount"
+)
 
 
 def report_body(**overrides):
@@ -66,9 +77,19 @@ def report_body(**overrides):
 
 def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
     """A `Header` row with every date supplied by hand (the columns are not nullable)."""
-    fields = {"code": code, "title": f"title{code}", "prefix": prefix, "name": owner, "state": state,
-                  "created": NOW, "last_update": NOW, "earliest_date": NOW, "completion_date": NOW,
-                  "activation_date": NOW, "filenames": {}}
+    fields = {
+        "code": code,
+        "title": f"title{code}",
+        "prefix": prefix,
+        "name": owner,
+        "state": state,
+        "created": NOW,
+        "last_update": NOW,
+        "earliest_date": NOW,
+        "completion_date": NOW,
+        "activation_date": NOW,
+        "filenames": {},
+    }
     fields.update(overrides)
 
     return Header.objects.create(**fields)
@@ -76,18 +97,37 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
 
 def make_step(header, previous_id=0, **overrides):
     """A `Step` row in the state `add-step` leaves a new step in (sentinel start/stop)."""
-    fields = {"header_id": header, "previous_id": previous_id, "process_category": "cat",
-                  "process_recipe": "rec", "prefix": header.prefix, "start": SENTINEL, "stop": SENTINEL}
+    fields = {
+        "header_id": header,
+        "previous_id": previous_id,
+        "process_category": "cat",
+        "process_recipe": "rec",
+        "prefix": header.prefix,
+        "start": SENTINEL,
+        "stop": SENTINEL,
+    }
     fields.update(overrides)
 
     return Step.objects.create(**fields)
 
 
-FINISHED = {"operator_start": "opn", "operator_stop": "opn", "tool": True, "tool_needed": True,
-                "operator": True, "operator_needed": True}
+FINISHED = {
+    "operator_start": "opn",
+    "operator_stop": "opn",
+    "tool": True,
+    "tool_needed": True,
+    "operator": True,
+    "operator_needed": True,
+}
 
-GROUPS_A_B = json.dumps([{"label": "A", "description": "", "sample_type": "", "size": 5},
-                         {"label": "B", "description": "", "sample_type": "", "size": 7}])
+GROUPS_A_B = json.dumps(
+    [
+        {"label": "A", "description": "", "sample_type": "", "size": 5},
+        {"label": "B", "description": "", "sample_type": "", "size": 7},
+    ]
+)
+
+
 @pytest.fixture
 def report_fixture():
     """The §1 fixture, and the `Globals` row the window is computed from.
@@ -98,31 +138,65 @@ def report_fixture():
     Globals.objects.update_or_create(pk=1, defaults={"globe_area": 6, "timezone": 0})
 
     sheet = make_header(code=200, owner="opn", prefix="A", budget_code="BUD-1")
-    make_step(sheet, 0, start=datetime(2026, 2, 2, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 2, 9, 0, tzinfo=UTC), **FINISHED)
+    make_step(
+        sheet, 0, start=datetime(2026, 2, 2, 8, 0, tzinfo=UTC), stop=datetime(2026, 2, 2, 9, 0, tzinfo=UTC), **FINISHED
+    )
     # a multi-day duration, and the one row whose tool capability is off
-    make_step(sheet, 1, start=datetime(2026, 2, 3, 22, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 6, 1, 30, tzinfo=UTC),
-              operator_start="opn", operator_stop="opn", tool=False, tool_needed=False,
-              operator=True, operator_needed=True)
+    make_step(
+        sheet,
+        1,
+        start=datetime(2026, 2, 3, 22, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 6, 1, 30, tzinfo=UTC),
+        operator_start="opn",
+        operator_stop="opn",
+        tool=False,
+        tool_needed=False,
+        operator=True,
+        operator_needed=True,
+    )
 
     # an empty `budget_code`, a numeric owner code, a category holding a comma and a quote
     numeric = make_header(code=201, owner="1234", prefix="B", budget_code="")
-    make_step(numeric, 0, process_category='a,"b,c',
-              start=datetime(2026, 2, 4, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 4, 9, 0, tzinfo=UTC),
-              stop_groups=None, **FINISHED)
-    make_step(numeric, 1, start=datetime(2026, 2, 5, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 5, 9, 0, tzinfo=UTC),
-              stop_groups="", **FINISHED)
-    make_step(numeric, 2, start=datetime(2026, 2, 6, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 6, 9, 0, tzinfo=UTC),
-              stop_groups=GROUPS_A_B, **FINISHED)
+    make_step(
+        numeric,
+        0,
+        process_category='a,"b,c',
+        start=datetime(2026, 2, 4, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 4, 9, 0, tzinfo=UTC),
+        stop_groups=None,
+        **FINISHED,
+    )
+    make_step(
+        numeric,
+        1,
+        start=datetime(2026, 2, 5, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 5, 9, 0, tzinfo=UTC),
+        stop_groups="",
+        **FINISHED,
+    )
+    make_step(
+        numeric,
+        2,
+        start=datetime(2026, 2, 6, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 6, 9, 0, tzinfo=UTC),
+        stop_groups=GROUPS_A_B,
+        **FINISHED,
+    )
     # the month boundary: 23:59:59 local, then 23:59:59.5 local
-    make_step(numeric, 3, start=datetime(2026, 2, 28, 21, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 28, 22, 59, 59, tzinfo=UTC), **FINISHED)
-    make_step(numeric, 4, start=datetime(2026, 2, 27, 21, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 28, 22, 59, 59, 500000, tzinfo=UTC), **FINISHED)
+    make_step(
+        numeric,
+        3,
+        start=datetime(2026, 2, 28, 21, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 28, 22, 59, 59, tzinfo=UTC),
+        **FINISHED,
+    )
+    make_step(
+        numeric,
+        4,
+        start=datetime(2026, 2, 27, 21, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 28, 22, 59, 59, 500000, tzinfo=UTC),
+        **FINISHED,
+    )
 
     return {"sheet": sheet, "numeric": numeric}
 
@@ -134,12 +208,14 @@ def csv_text(body):
 
 def put_report(client, body):
     """The same report through the route, i.e. after the JSON renderer wrapped it."""
-    return client.put(API + "get-utilization-data", data=json.dumps(body),
-                      content_type="application/json")
+    return client.put(API + "get-utilization-data", data=json.dumps(body), content_type="application/json")
+
+
 # --------------------------------------------------------------------------------------
 # 1. The golden CSV: byte equality, line endings, and the documented diff against the
 #    snapshot taken before this prompt touched the code.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db
 def test_the_report_is_the_golden_csv_byte_for_byte(report_fixture):
@@ -168,20 +244,17 @@ def test_the_line_terminator_is_pinned_to_lf(report_fixture):
 
     assert "\r" not in text, "a CR survived: the line terminator is not pinned"
     assert text.endswith("\n")
-    assert len(text.splitlines()) == 8      # header + the seven fixture rows
+    assert len(text.splitlines()) == 8  # header + the seven fixture rows
 
 
 @pytest.mark.django_db
-def test_the_endpoint_returns_the_golden_csv_through_the_json_renderer(report_fixture,
-                                                                       resource_users,
-                                                                       client_for):
+def test_the_endpoint_returns_the_golden_csv_through_the_json_renderer(report_fixture, resource_users, client_for):
     """The wire shape is unchanged: a JSON-encoded CSV string, 200, `application/json`."""
     response = put_report(client_for(resource_users["controller"]), report_body())
 
     assert response.status_code == 200
     assert response["Content-Type"] == "application/json"
-    assert json.loads(response.content.decode("utf-8")).encode("utf-8") == \
-        GOLDEN_CSV.read_bytes()
+    assert json.loads(response.content.decode("utf-8")).encode("utf-8") == GOLDEN_CSV.read_bytes()
 
 
 def test_the_snapshot_difference_is_exactly_the_two_fixes():
@@ -222,8 +295,7 @@ def test_the_snapshot_difference_is_exactly_the_two_fixes():
     assert all("." not in row["Duration"] for row in before_rows), before_rows
 
     before = [row.replace(".000000", "") for row in raw_before]
-    after = [row.replace(".000000", "") for row in raw_after
-             if "59:59.500000" not in row]
+    after = [row.replace(".000000", "") for row in raw_after if "59:59.500000" not in row]
     assert len(after) == len(before), (len(before), len(after))
 
     changed = []
@@ -241,6 +313,7 @@ def test_the_snapshot_difference_is_exactly_the_two_fixes():
 # --------------------------------------------------------------------------------------
 # 2. Columns, quoting and the two dtype claims of §1.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db
 def test_the_column_set_and_their_order_are_unchanged(report_fixture):
@@ -306,24 +379,46 @@ def test_the_report_flags_drop_their_own_columns(report_fixture):
     """
     body = report_body(include_all=False)
 
-    none_on = csv_text(dict(body, category=False, recipe=False, code=False, author=False,
-                            title=False, amount=False, duration=False, tool=False,
-                            operator=False)).splitlines()[0]
+    none_on = csv_text(
+        dict(
+            body,
+            category=False,
+            recipe=False,
+            code=False,
+            author=False,
+            title=False,
+            amount=False,
+            duration=False,
+            tool=False,
+            operator=False,
+        )
+    ).splitlines()[0]
     assert none_on == "Experiment sheet"
 
-    only_amount = csv_text(dict(body, category=False, recipe=False, code=False,
-                                author=False, title=False, amount=True, duration=False,
-                                tool=False, operator=False)).splitlines()[0]
+    only_amount = csv_text(
+        dict(
+            body,
+            category=False,
+            recipe=False,
+            code=False,
+            author=False,
+            title=False,
+            amount=True,
+            duration=False,
+            tool=False,
+            operator=False,
+        )
+    ).splitlines()[0]
     assert only_amount == "Experiment sheet,Sample amount"
 
     everything_but_owner = csv_text(dict(body, author=False)).splitlines()[0]
-    assert everything_but_owner.split(",") == [column for column in REPORT_HEADER.split(",")
-                                               if column != "Owner"]
+    assert everything_but_owner.split(",") == [column for column in REPORT_HEADER.split(",") if column != "Owner"]
 
 
 # --------------------------------------------------------------------------------------
 # 3. §4: the window, its boundary, and the rows it does not admit.
 # --------------------------------------------------------------------------------------
+
 
 def test_month_window_is_half_open_and_rolls_the_year():
     """`[first instant of the month, first instant of the next month)`."""
@@ -331,8 +426,7 @@ def test_month_window_is_half_open_and_rolls_the_year():
 
     zone = ZoneInfo("Europe/Amsterdam")
 
-    assert month_window(2026, 2, zone) == (datetime(2026, 2, 1, tzinfo=zone),
-                                           datetime(2026, 3, 1, tzinfo=zone))
+    assert month_window(2026, 2, zone) == (datetime(2026, 2, 1, tzinfo=zone), datetime(2026, 3, 1, tzinfo=zone))
     assert month_window(2026, 12, zone)[1] == datetime(2027, 1, 1, tzinfo=zone)
     assert month_window(2024, 2, zone)[1] == datetime(2024, 3, 1, tzinfo=zone)
 
@@ -360,8 +454,13 @@ def test_a_step_spanning_the_month_boundary_is_reported_in_neither_month(report_
     test exists so that a future "fix" has to be deliberate.
     """
     spanning = make_header(code=202, owner="opn", prefix="C")
-    make_step(spanning, 0, start=datetime(2026, 2, 27, 9, 0, tzinfo=UTC),
-              stop=datetime(2026, 3, 2, 9, 0, tzinfo=UTC), **FINISHED)
+    make_step(
+        spanning,
+        0,
+        start=datetime(2026, 2, 27, 9, 0, tzinfo=UTC),
+        stop=datetime(2026, 3, 2, 9, 0, tzinfo=UTC),
+        **FINISHED,
+    )
 
     assert "C202" not in (csv_text(report_body()) or "")
     assert "C202" not in (csv_text(report_body(month=3)) or "")
@@ -369,12 +468,12 @@ def test_a_step_spanning_the_month_boundary_is_reported_in_neither_month(report_
 
 @pytest.mark.django_db
 def test_an_empty_month_is_none_and_the_route_answers_it_without_a_content_type(
-        report_fixture, resource_users, client_for):
+    report_fixture, resource_users, client_for
+):
     """The empty-result contract: `None` from the worker, an empty body, no Content-Type."""
     assert csv_text(report_body(month=7, year=2019)) is None
 
-    response = put_report(client_for(resource_users["controller"]),
-                          report_body(month=7, year=2019))
+    response = put_report(client_for(resource_users["controller"]), report_body(month=7, year=2019))
 
     assert response.status_code == 200
     assert response.content == b""
@@ -391,11 +490,16 @@ def test_an_unfinished_step_is_never_reported(report_fixture):
         assert dict(cursor.fetchall()) == {"operator_start": "NO", "operator_stop": "NO"}
 
     header = make_header(code=203, owner="opn", prefix="D")
-    make_step(header, 0, start=datetime(2026, 2, 9, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 9, 9, 0, tzinfo=UTC))          # never started
-    make_step(header, 1, operator_start="opn",
-              start=datetime(2026, 2, 9, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 9, 9, 0, tzinfo=UTC))          # started only
+    make_step(
+        header, 0, start=datetime(2026, 2, 9, 8, 0, tzinfo=UTC), stop=datetime(2026, 2, 9, 9, 0, tzinfo=UTC)
+    )  # never started
+    make_step(
+        header,
+        1,
+        operator_start="opn",
+        start=datetime(2026, 2, 9, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 9, 9, 0, tzinfo=UTC),
+    )  # started only
 
     assert "D203" not in (csv_text(report_body()) or "")
 
@@ -404,6 +508,7 @@ def test_an_unfinished_step_is_never_reported(report_fixture):
 # 4. §2 / C27: the sample amount, and what a bad row is allowed to cost.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
 def test_the_sample_amount_is_the_sum_of_the_frozen_group_sizes(report_fixture):
     """The column that was always `0`: `5 + 7` from the step's `stop_groups`."""
@@ -411,12 +516,12 @@ def test_the_sample_amount_is_the_sum_of_the_frozen_group_sizes(report_fixture):
     import io
 
     rows = list(csv.DictReader(io.StringIO(csv_text(report_body()))))
-    amounts = sorted(row["Sample amount"] for row in rows
-                     if row["Experiment sheet"] == "B201")
+    amounts = sorted(row["Sample amount"] for row in rows if row["Experiment sheet"] == "B201")
 
     assert amounts == ["0", "0", "0", "0", "12"], amounts
-    assert all(row["Sample amount"] == "0" for row in rows
-               if row["Experiment sheet"] == "A200"), "no step of that sheet froze groups"
+    assert all(row["Sample amount"] == "0" for row in rows if row["Experiment sheet"] == "A200"), (
+        "no step of that sheet froze groups"
+    )
 
 
 @pytest.mark.django_db
@@ -442,8 +547,7 @@ def test_stop_groups_written_as_a_real_list_are_still_read(report_fixture):
 
 
 @pytest.mark.django_db
-def test_a_row_that_cannot_be_decoded_does_not_zero_the_rows_after_it(report_fixture,
-                                                                     caplog):
+def test_a_row_that_cannot_be_decoded_does_not_zero_the_rows_after_it(report_fixture, caplog):
     """C27: one bare `except: pass` wrapped the whole loop, so row 3 killed rows 3..N.
 
     Now the failure is per row: the bad row is zeroed, named in the log by step id, and
@@ -453,12 +557,22 @@ def test_a_row_that_cannot_be_decoded_does_not_zero_the_rows_after_it(report_fix
     import logging
 
     sheet = report_fixture["sheet"]
-    bad = make_step(sheet, 2, start=datetime(2026, 2, 7, 8, 0, tzinfo=UTC),
-                    stop=datetime(2026, 2, 7, 9, 0, tzinfo=UTC),
-                    stop_groups=json.dumps([{"label": "A"}]), **FINISHED)   # no `size`
-    make_step(sheet, 3, start=datetime(2026, 2, 8, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 8, 9, 0, tzinfo=UTC),
-              stop_groups=json.dumps([{"label": "B", "size": 4}]), **FINISHED)
+    bad = make_step(
+        sheet,
+        2,
+        start=datetime(2026, 2, 7, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 7, 9, 0, tzinfo=UTC),
+        stop_groups=json.dumps([{"label": "A"}]),
+        **FINISHED,
+    )  # no `size`
+    make_step(
+        sheet,
+        3,
+        start=datetime(2026, 2, 8, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 8, 9, 0, tzinfo=UTC),
+        stop_groups=json.dumps([{"label": "B", "size": 4}]),
+        **FINISHED,
+    )
 
     with caplog.at_level(logging.WARNING, logger="azura.runsheets"):
         rows = csv_text(report_body()).splitlines()[1:]
@@ -466,8 +580,7 @@ def test_a_row_that_cannot_be_decoded_does_not_zero_the_rows_after_it(report_fix
     sheet_rows = {row.split(",")[-1] for row in rows if row.startswith("A200,")}
     assert "4" in sheet_rows, "the row after the bad one lost its number"
 
-    events = [record.message for record in caplog.records
-              if "sample_amount" in record.message]
+    events = [record.message for record in caplog.records if "sample_amount" in record.message]
     assert any(f"step={bad.id}" in event for event in events), events
     assert any("rows=1 of=" in event for event in events), events
 
@@ -494,6 +607,7 @@ def test_no_warning_at_all_escapes_the_report(report_fixture):
 # 5. §3 / C29: timezone resolution.
 # --------------------------------------------------------------------------------------
 
+
 def test_a_two_slash_zone_survives_the_round_trip(monkeypatch):
     """§3.1: `split('/')[1]` then `area + '/' + that` rebuilds `America/Argentina`.
 
@@ -505,20 +619,18 @@ def test_a_two_slash_zone_survives_the_round_trip(monkeypatch):
     import shared.data as data
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-    monkeypatch.setattr(data, "timezones",
-                        [*list(data.timezones), "America/Argentina/Buenos_Aires"])
+    monkeypatch.setattr(data, "timezones", [*list(data.timezones), "America/Argentina/Buenos_Aires"])
 
     zones = area_timezones("America")
     assert "Argentina/Buenos_Aires" in zones, zones
     assert "Argentina" not in zones, "the remainder was truncated again"
 
-    resolved = resolve_timezone(data.globe_areas.index("America"),
-                                zones.index("Argentina/Buenos_Aires"))
+    resolved = resolve_timezone(data.globe_areas.index("America"), zones.index("Argentina/Buenos_Aires"))
     assert resolved == "America/Argentina/Buenos_Aires"
-    ZoneInfo(resolved)                       # a real zone, so ZoneInfo will not raise
+    ZoneInfo(resolved)  # a real zone, so ZoneInfo will not raise
 
     with pytest.raises(ZoneInfoNotFoundError):
-        ZoneInfo("America/Argentina")        # what the old reconstruction produced
+        ZoneInfo("America/Argentina")  # what the old reconstruction produced
 
 
 def test_every_shipped_entry_is_a_real_zone():
@@ -541,8 +653,14 @@ def test_resolve_timezone_refuses_an_index_that_is_not_there():
     """§3.2: the old code raised a bare `IndexError` that nothing around it caught."""
     import shared.data as data
 
-    for arguments in [(len(data.globe_areas), 0), (-1, 0), (0, len(area_timezones("Africa"))),
-                      (0, -1), (None, 0), (0, None)]:
+    for arguments in [
+        (len(data.globe_areas), 0),
+        (-1, 0),
+        (0, len(area_timezones("Africa"))),
+        (0, -1),
+        (None, 0),
+        (0, None),
+    ]:
         with pytest.raises(TimezoneResolutionError):
             resolve_timezone(*arguments)
 
@@ -593,8 +711,7 @@ def test_a_missing_globals_row_falls_back_at_info_level(report_fixture, caplog):
     with caplog.at_level(logging.INFO, logger="azura.runsheets"):
         assert csv_text(report_body()) is not None
 
-    events = [record.message for record in caplog.records
-              if "timezone_fallback" in record.message]
+    events = [record.message for record in caplog.records if "timezone_fallback" in record.message]
     assert any("globals_row_missing" in event for event in events), events
 
 
@@ -635,19 +752,20 @@ def _legacy_scheduler_selection(selection_method, selected_groups, group_count):
 
     sizes = [(position + 1) * 10 for position in range(group_count)]
     groups = pd.DataFrame([sizes])
-    steps = pd.DataFrame({"groups": [True], "selection_method": [selection_method],
-                          "selected_groups": [selected_groups]})
+    steps = pd.DataFrame(
+        {"groups": [True], "selection_method": [selection_method], "selected_groups": [selected_groups]}
+    )
 
     # --- lines 904-912, verbatim ---
-    withoutgroupselection = steps['groups'] == False  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
-    method_none = steps['selection_method'] == 0
-    method_odd = steps['selection_method'] == 2
-    method_even = steps['selection_method'] == 3
+    withoutgroupselection = steps["groups"] == False  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
+    method_none = steps["selection_method"] == 0
+    method_odd = steps["selection_method"] == 2
+    method_even = steps["selection_method"] == 3
 
-    groups.iloc[groups[withoutgroupselection].index, :] = 0        # all groups
-    groups.iloc[groups[method_none].index, :] = 0                  # all groups
-    groups.iloc[groups[method_odd].index, ::2] = 0                 # odd_method
-    groups.iloc[groups[method_even].index, 1::2] = 0               # even_method
+    groups.iloc[groups[withoutgroupselection].index, :] = 0  # all groups
+    groups.iloc[groups[method_none].index, :] = 0  # all groups
+    groups.iloc[groups[method_odd].index, ::2] = 0  # odd_method
+    groups.iloc[groups[method_even].index, 1::2] = 0  # even_method
 
     # --- lines 917-959, verbatim ---
     no_steps, no_groups = len(steps), len(groups.columns)
@@ -655,17 +773,17 @@ def _legacy_scheduler_selection(selection_method, selected_groups, group_count):
 
     for i, row in steps.iterrows():
         i = int(i)
-        if row['selection_method'] != 4 and row['selection_method'] != 5:
+        if row["selection_method"] != 4 and row["selection_method"] != 5:
             flags_list[i] = [True] * no_groups
             continue
 
-        binary_list = bin(row['selected_groups'])
+        binary_list = bin(row["selected_groups"])
         reverse_list = binary_list[-1:1:-1]
         for j, value in enumerate(reverse_list):
-            if value == '1':
+            if value == "1":
                 flags_list[i][j] = True
 
-        if row['selection_method'] == 4:
+        if row["selection_method"] == 4:
             bool_array = flags_list[i]
             first_set, first, last = False, 0, 0
             for j, value in enumerate(bool_array):
@@ -694,14 +812,15 @@ def test_select_group_flags_reproduces_the_scheduler(method, group_count):
     """
     for mask in MASKS:
         if method in (4, 5) and mask.bit_length() > group_count:
-            continue        # the old code raised IndexError; see the bounds test
+            continue  # the old code raised IndexError; see the bounds test
 
         kept = _legacy_scheduler_selection(method, mask, group_count)
         expected = [size > 0 for size in kept]
         assert select_group_flags(method, mask, group_count) == expected, (
             f"method={method} mask={mask:08b} groups={group_count}: the scheduler kept "
             f"{kept}, the shared function says "
-            f"{select_group_flags(method, mask, group_count)}")
+            f"{select_group_flags(method, mask, group_count)}"
+        )
 
 
 def test_the_two_methods_where_the_old_groups_worker_was_wrong():
@@ -714,7 +833,7 @@ def test_the_two_methods_where_the_old_groups_worker_was_wrong():
     assert select_group_flags(2, 0, 4) == [False, True, False, True]
     assert select_group_flags(3, 0, 4) == [True, False, True, False]
     assert select_group_flags(1, 0, 4) == [True] * 4
-    assert select_group_flags(0, 0, 4) == [False] * 4      # "no samples", not "all"
+    assert select_group_flags(0, 0, 4) == [False] * 4  # "no samples", not "all"
 
 
 def test_a_bit_beyond_the_group_count_is_ignored_instead_of_raising():
@@ -724,10 +843,10 @@ def test_a_bit_beyond_the_group_count_is_ignored_instead_of_raising():
     the whole run. The old behaviour is reproduced here so the difference is on the record.
     """
     with pytest.raises(IndexError):
-        _legacy_scheduler_selection(5, 2 ** 40, 3)
+        _legacy_scheduler_selection(5, 2**40, 3)
 
-    assert select_group_flags(5, 2 ** 40, 3) == [False, False, False]
-    assert select_group_flags(4, 2 ** 40, 3) == [False, False, False]
+    assert select_group_flags(5, 2**40, 3) == [False, False, False]
+    assert select_group_flags(4, 2**40, 3) == [False, False, False]
     # a mask that is *partly* out of range keeps the bits that name a group
     assert select_group_flags(5, 0b101 | (1 << 40), 3) == [True, False, True]
 
@@ -744,8 +863,7 @@ def test_groups_worker_freezes_what_the_scheduler_would_schedule():
     mask = 0b1010
 
     for method in range(6):
-        step = make_step(header, previous_id=method, groups=True, selection_method=method,
-                         selected_groups=mask)
+        step = make_step(header, previous_id=method, groups=True, selection_method=method, selected_groups=mask)
         frozen_text = worker.process_groups_data(step)
         frozen = json.loads(frozen_text)
 
@@ -753,9 +871,9 @@ def test_groups_worker_freezes_what_the_scheduler_would_schedule():
         assert [group["size"] for group in frozen] == kept, method
         # id order, and the four keys the contract pins
         assert [group["label"] for group in frozen] == [
-            chr(65 + position) for position, size in enumerate(sizes) if size in kept]
-        assert all(list(group.keys()) == ["label", "description", "sample_type", "size"]
-                   for group in frozen), frozen
+            chr(65 + position) for position, size in enumerate(sizes) if size in kept
+        ]
+        assert all(list(group.keys()) == ["label", "description", "sample_type", "size"] for group in frozen), frozen
         # and it is still the double-encoded JSON string the client expects (C21)
         assert isinstance(frozen_text, str)
 
@@ -764,12 +882,13 @@ def test_groups_worker_freezes_what_the_scheduler_would_schedule():
 def test_process_groups_data_costs_one_query_whatever_the_group_count():
     """§5.4: `groups[i].label` indexed a queryset; it fetched everything, but hid it."""
     header = make_header(code=211, owner="opn", prefix="A", state=1)
-    Group.objects.bulk_create([Group(header_id=header, label=chr(65 + position), size=position)
-                               for position in range(25)])
+    Group.objects.bulk_create(
+        [Group(header_id=header, label=chr(65 + position), size=position) for position in range(25)]
+    )
     step = make_step(header, previous_id=0, groups=True, selection_method=1)
 
     worker = GroupsWorker()
-    worker.process_groups_data(step)                       # warm any plan cache
+    worker.process_groups_data(step)  # warm any plan cache
 
     with CaptureQueriesContext(connection) as context:
         frozen = json.loads(worker.process_groups_data(step))
@@ -790,16 +909,17 @@ def test_a_step_with_groups_off_freezes_the_selection_it_was_given():
     step = make_step(header, previous_id=0, groups=False, selection_method=1)
 
     assert json.loads(GroupsWorker().process_groups_data(step)) == [
-        {"label": "A", "description": "", "sample_type": "", "size": 5}]
+        {"label": "A", "description": "", "sample_type": "", "size": 5}
+    ]
 
 
 # --------------------------------------------------------------------------------------
 # 7. §4 access control and §6/§7 cost.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
-def test_the_report_ignores_the_callers_prefix_restriction(report_fixture, resource_users,
-                                                           client_for):
+def test_the_report_ignores_the_callers_prefix_restriction(report_fixture, resource_users, client_for):
     """§4: **disclosed, not fixed** - a contract decision, deferred to the owner.
 
     `get-utilization-data` is controller-only and returns `Owner`, `Budget code` and
@@ -828,21 +948,34 @@ def test_the_report_cost_is_two_queries_whatever_the_sheet_count(report_fixture)
     """
     for code in range(300, 350):
         sheet = make_header(code=code, owner="opn", prefix="A", budget_code=f"BUD-{code}")
-        Step.objects.bulk_create([
-            Step(header_id=sheet, previous_id=position, process_category="cat",
-                 process_recipe="rec", prefix="A", operator_start="opn", operator_stop="opn",
-                 tool=True, tool_needed=True, operator=True, operator_needed=True,
-                 start=datetime(2026, 2, 10, 8, 0, tzinfo=UTC),
-                 stop=datetime(2026, 2, 10, 9, 0, tzinfo=UTC))
-            for position in range(100)])
+        Step.objects.bulk_create(
+            [
+                Step(
+                    header_id=sheet,
+                    previous_id=position,
+                    process_category="cat",
+                    process_recipe="rec",
+                    prefix="A",
+                    operator_start="opn",
+                    operator_stop="opn",
+                    tool=True,
+                    tool_needed=True,
+                    operator=True,
+                    operator_needed=True,
+                    start=datetime(2026, 2, 10, 8, 0, tzinfo=UTC),
+                    stop=datetime(2026, 2, 10, 9, 0, tzinfo=UTC),
+                )
+                for position in range(100)
+            ]
+        )
 
     assert Step.objects.count() == 5000 + 7
 
     worker = UtilizationWorker()
-    worker.process_utilization_data(report_body())          # warm any plan cache
+    worker.process_utilization_data(report_body())  # warm any plan cache
 
     with CaptureQueriesContext(connection) as context:
         text = worker.process_utilization_data(report_body())
 
     assert len(context) == 3, [query["sql"] for query in context]
-    assert len(text.splitlines()) == 5008      # header + 5,000 + the fixture's seven
+    assert len(text.splitlines()) == 5008  # header + 5,000 + the fixture's seven

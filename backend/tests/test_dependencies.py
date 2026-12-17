@@ -87,11 +87,7 @@ def _scan_import_roots() -> dict[str, set[str]]:
 
 def _third_party_roots() -> set[str]:
     stdlib = set(sys.stdlib_module_names)
-    return {
-        root
-        for root in _scan_import_roots()
-        if root not in stdlib and root not in FIRST_PARTY
-    }
+    return {root for root in _scan_import_roots() if root not in stdlib and root not in FIRST_PARTY}
 
 
 def _declared_distributions(requirements: str = "requirements.txt") -> set[str]:
@@ -147,10 +143,7 @@ def test_every_third_party_import_is_declared():
                 f"{root} (dev-only, imported in {', '.join(files)}; declared in "
                 "neither requirements.txt nor requirements-dev.txt)"
             )
-    assert not undeclared, (
-        "third-party imports not declared in requirements.txt:\n  "
-        + "\n  ".join(undeclared)
-    )
+    assert not undeclared, "third-party imports not declared in requirements.txt:\n  " + "\n  ".join(undeclared)
 
 
 def test_dev_only_imports_stay_out_of_production_code():
@@ -158,11 +151,7 @@ def test_dev_only_imports_stay_out_of_production_code():
     runtime = _declared_distributions()
     offenders = []
     for root, files in sorted(_scan_import_roots().items()):
-        if (
-            root in sys.stdlib_module_names
-            or root in FIRST_PARTY
-            or root in INTENTIONALLY_UNDECLARED
-        ):
+        if root in sys.stdlib_module_names or root in FIRST_PARTY or root in INTENTIONALLY_UNDECLARED:
             continue
         distribution = _normalise(IMPORT_TO_DISTRIBUTION.get(root, root))
         if distribution in runtime:
@@ -187,8 +176,18 @@ def test_inventory_covers_known_runtime_imports():
     """Guard against the scanner silently finding nothing (e.g. broken walk)."""
     roots = _third_party_roots()
     # Spot-check a few roots that the 2026-12-06 inventory scan found.
-    for expected in {"django", "rest_framework", "pandas", "numpy", "cryptography",
-                     "jwt", "pyotp", "django_ical", "apscheduler", "cython"}:
+    for expected in {
+        "django",
+        "rest_framework",
+        "pandas",
+        "numpy",
+        "cryptography",
+        "jwt",
+        "pyotp",
+        "django_ical",
+        "apscheduler",
+        "cython",
+    }:
         assert expected in roots, f"scanner missed known import root {expected!r}"
     # Phase 3a (prompts/04-phase-3-shared.md §3.1) dropped `six`: `shared/utils.py`
     # used `six.text_type`, which *is* `str` on Python 3 (the hash-input goldens in
@@ -217,7 +216,7 @@ DJANGO_OWNED_ROOTS = {"django"}  # django.contrib.* / django.* ships with Django
 # prompt 01 §3.2 the entry goes in Phase 1, the dependency does not get added.
 INTENTIONALLY_UNDECLARED_APP_ROOTS = {
     "django_filters": "B4 - settings-only entry, imported nowhere; Phase 1 deletes "
-                      "the entry rather than declaring the package",
+    "the entry rather than declaring the package",
 }
 
 # DATABASES[...]['ENGINE'] backend suffix -> distributions that can serve it.
@@ -300,9 +299,8 @@ def test_every_installed_app_and_middleware_is_declared():
         distribution = _normalise(IMPORT_TO_DISTRIBUTION.get(root, root))
         if distribution not in declared:
             undeclared.append(f"{root} -> {distribution} (settings {', '.join(sorted(where))})")
-    assert not undeclared, (
-        "INSTALLED_APPS/MIDDLEWARE roots not declared in requirements.txt:\n  "
-        + "\n  ".join(undeclared)
+    assert not undeclared, "INSTALLED_APPS/MIDDLEWARE roots not declared in requirements.txt:\n  " + "\n  ".join(
+        undeclared
     )
 
 
@@ -341,14 +339,10 @@ def test_database_engine_driver_is_declared():
     for engine, where in sorted(engines.items()):
         drivers = DB_ENGINE_DRIVERS.get(engine.rsplit(".", 1)[-1])
         if drivers is None:
-            problems.append(
-                f"unknown ENGINE {engine!r} ({', '.join(sorted(where))}) "
-                f"- extend DB_ENGINE_DRIVERS"
-            )
+            problems.append(f"unknown ENGINE {engine!r} ({', '.join(sorted(where))}) - extend DB_ENGINE_DRIVERS")
         elif drivers and not (set(drivers) & declared):
             problems.append(
-                f"ENGINE {engine!r} needs one of {list(drivers)}; none is declared "
-                f"({', '.join(sorted(where))})"
+                f"ENGINE {engine!r} needs one of {list(drivers)}; none is declared ({', '.join(sorted(where))})"
             )
     assert not problems, "database driver not declared:\n  " + "\n  ".join(problems)
 
@@ -370,6 +364,7 @@ def test_imagefield_use_declares_pillow():
     if not uses:
         return  # no ImageField anywhere -> nothing to declare
     assert "pillow" in _declared_distributions(), (
-        "models.ImageField used at " + ", ".join(sorted(uses))
+        "models.ImageField used at "
+        + ", ".join(sorted(uses))
         + " requires Pillow, which is not declared in requirements.txt"
     )

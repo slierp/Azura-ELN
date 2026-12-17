@@ -104,7 +104,7 @@ separate commit so a reviewer can see exactly which pins were re-measured.
 `cython/setup.py` compiles modules **explicitly**, one `Extension(...)` per file:
 
 ```python
-Extension("runsheets.views", ["runsheets/views.py"]),   # becomes 8 entries
+(Extension("runsheets.views", ["runsheets/views.py"]),)  # becomes 8 entries
 ```
 
 A split that adds `views/headers.py` etc. without adding extensions leaves those modules as plain

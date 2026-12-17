@@ -79,13 +79,13 @@ from .models import Group
 # and 3 and is wrong the same way `# all groups` on line 910 is.
 # ------------------------------------------------------------------------------------
 
-SELECTION_NO_SAMPLES = 0   # no group is selected: amount 0 (and, in the scheduler, an
-                           # unschedulable step - see the module docstring)
-SELECTION_ALL = 1          # every group
-SELECTION_ODD = 2          # positions 1, 3, 5, ... (0-based) - the scheduler's odd_method
-SELECTION_EVEN = 3         # positions 0, 2, 4, ... - the scheduler's even_method
-SELECTION_RANGE = 4        # the bitmask's lowest and highest bit, taken as a range
-SELECTION_MASK = 5         # the bitmask, taken literally
+SELECTION_NO_SAMPLES = 0  # no group is selected: amount 0 (and, in the scheduler, an
+# unschedulable step - see the module docstring)
+SELECTION_ALL = 1  # every group
+SELECTION_ODD = 2  # positions 1, 3, 5, ... (0-based) - the scheduler's odd_method
+SELECTION_EVEN = 3  # positions 0, 2, 4, ... - the scheduler's even_method
+SELECTION_RANGE = 4  # the bitmask's lowest and highest bit, taken as a range
+SELECTION_MASK = 5  # the bitmask, taken literally
 
 #: The two methods whose `selected_groups` bitmask is read at all.
 MASK_METHODS = (SELECTION_RANGE, SELECTION_MASK)
@@ -248,14 +248,20 @@ class GroupsWorker:
         # One query, then a plain list: the old code indexed the queryset
         # (`groups[i].label`), which fetches the whole result set anyway and hides the
         # fact that it is one query. `order_by('id')` is the bitmask's own ordering.
-        groups = list(Group.objects.filter(header_id=step_instance.header_id).order_by('id'))
+        groups = list(Group.objects.filter(header_id=step_instance.header_id).order_by("id"))
 
-        flags = select_group_flags(step_instance.selection_method,
-                                   step_instance.selected_groups, len(groups))
+        flags = select_group_flags(step_instance.selection_method, step_instance.selected_groups, len(groups))
 
-        json_object = [{'label': group.label, 'description': group.description,
-                        'sample_type': group.sample_type, 'size': group.size}
-                       for group, selected in zip(groups, flags, strict=True) if selected]
+        json_object = [
+            {
+                "label": group.label,
+                "description": group.description,
+                "sample_type": group.sample_type,
+                "size": group.size,
+            }
+            for group, selected in zip(groups, flags, strict=True)
+            if selected
+        ]
 
         # A JSON *string* inside a JSONField (defect C21 / prompt 13 §1): the client
         # decodes twice. Changing the shape here changes the wire response, so it stays.

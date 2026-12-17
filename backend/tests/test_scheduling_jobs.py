@@ -44,6 +44,7 @@ FROZEN_START_UTC = datetime(2026, 1, 15, 8, 0, tzinfo=UTC)
 # helpers - the same shapes `tests/test_scheduling_worker.py` uses.
 # --------------------------------------------------------------------------------------
 
+
 def run_worker(selected_ids):
     from scheduling.utils import WorkerProcess
 
@@ -58,13 +59,31 @@ def item_rows():
 
     rows = []
     for item in ToolItem.objects.order_by("step_id__header_id__code", "step_id__previous_id"):
-        rows.append(("ToolItem", item.step_id.header_id.code, item.step_id.previous_id,
-                     item.object_id.name, item.start.isoformat(), item.stop.isoformat(),
-                     item.user_booking, item.user_id))
+        rows.append(
+            (
+                "ToolItem",
+                item.step_id.header_id.code,
+                item.step_id.previous_id,
+                item.object_id.name,
+                item.start.isoformat(),
+                item.stop.isoformat(),
+                item.user_booking,
+                item.user_id,
+            )
+        )
     for item in WaitItem.objects.order_by("step_id__header_id__code", "step_id__previous_id"):
-        rows.append(("WaitItem", item.step_id.header_id.code, item.step_id.previous_id,
-                     "-", item.start.isoformat(), item.stop.isoformat(),
-                     item.user_booking, item.user_id))
+        rows.append(
+            (
+                "WaitItem",
+                item.step_id.header_id.code,
+                item.step_id.previous_id,
+                "-",
+                item.start.isoformat(),
+                item.stop.isoformat(),
+                item.user_booking,
+                item.user_id,
+            )
+        )
     return rows
 
 
@@ -73,17 +92,17 @@ def sheet_rows(header):
     from scheduling.models import ToolItem, WaitItem
 
     rows = []
-    for item in ToolItem.objects.filter(step_id__header_id=header, user_booking=False) \
-            .order_by("step_id__previous_id"):
+    for item in ToolItem.objects.filter(step_id__header_id=header, user_booking=False).order_by("step_id__previous_id"):
         rows.append((item.step_id.previous_id, item.start, item.stop))
-    for item in WaitItem.objects.filter(step_id__header_id=header, user_booking=False) \
-            .order_by("step_id__previous_id"):
+    for item in WaitItem.objects.filter(step_id__header_id=header, user_booking=False).order_by("step_id__previous_id"):
         rows.append((item.step_id.previous_id, item.start, item.stop))
     return rows
+
 
 # --------------------------------------------------------------------------------------
 # §3 - mutual exclusion: the lock refuses a second run and releases itself on a crash.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db
 def test_create_schedule_refused_while_lock_held(resource_users, session_headers):
@@ -94,13 +113,10 @@ def test_create_schedule_refused_while_lock_held(resource_users, session_headers
     connection = try_acquire_scheduler_lock()
     assert connection is not None, "the scheduler lock should be free for this test"
     try:
-        client = Client(headers=session_headers(resource_users["controller"]),
-                        raise_request_exception=False)
-        response = client.put(API + "create-schedule", data=json.dumps({}),
-                              content_type="application/json")
+        client = Client(headers=session_headers(resource_users["controller"]), raise_request_exception=False)
+        response = client.put(API + "create-schedule", data=json.dumps({}), content_type="application/json")
         assert response.status_code == 500
-        assert response.content.decode() == \
-            '{"detail":"Work on schedule is already ongoing!"}'
+        assert response.content.decode() == '{"detail":"Work on schedule is already ongoing!"}'
     finally:
         release_scheduler_lock(connection)
 
@@ -115,14 +131,12 @@ def test_clear_schedule_refused_while_lock_held(resource_users, session_headers)
     connection = try_acquire_scheduler_lock()
     assert connection is not None
     try:
-        client = Client(headers=session_headers(resource_users["controller"]),
-                        raise_request_exception=False)
-        response = client.put(API + "clear-schedule",
-                              data=json.dumps({"clear_switch": 0}),
-                              content_type="application/json")
+        client = Client(headers=session_headers(resource_users["controller"]), raise_request_exception=False)
+        response = client.put(
+            API + "clear-schedule", data=json.dumps({"clear_switch": 0}), content_type="application/json"
+        )
         assert response.status_code == 500
-        assert response.content.decode() == \
-            '{"detail":"Work on schedule is ongoing!"}'
+        assert response.content.decode() == '{"detail":"Work on schedule is ongoing!"}'
         assert ToolItem.objects.count() == 0 and WaitItem.objects.count() == 0
     finally:
         release_scheduler_lock(connection)
@@ -132,8 +146,7 @@ def test_clear_schedule_refused_while_lock_held(resource_users, session_headers)
 def test_update_process_skips_when_lock_held(scheduling_fixture):
     """`UpdateProcess.run()` holds the lock for the whole update; a second run
     anywhere fails fast, logs `SKIPPED_RUN_MESSAGE`, and does no work."""
-    from scheduling.locks import (SKIPPED_RUN_MESSAGE, release_scheduler_lock,
-                                  try_acquire_scheduler_lock)
+    from scheduling.locks import SKIPPED_RUN_MESSAGE, release_scheduler_lock, try_acquire_scheduler_lock
     from scheduling.models import SchedulingEventLog, ToolItem, WaitItem
     from scheduling.services import UpdateProcess
 
@@ -141,8 +154,7 @@ def test_update_process_skips_when_lock_held(scheduling_fixture):
     assert connection is not None
     try:
         updater = UpdateProcess()
-        updater.__init__({"update_now": True, "include_ongoing": False,
-                          "clear_all": False, "clear_old": 0})
+        updater.__init__({"update_now": True, "include_ongoing": False, "clear_all": False, "clear_old": 0})
         updater.run()  # in-process; the lock is held by this test
 
         assert SchedulingEventLog.objects.filter(message=SKIPPED_RUN_MESSAGE).exists()
@@ -156,8 +168,7 @@ def test_lock_releases_when_holder_dies():
     """A scheduler process that dies (OOM, `--harakiri`, segfault) cannot block
     future runs: the session-level advisory lock releases with its connection -
     no TTL, no heartbeat, no stale lock row to clear."""
-    from scheduling.locks import (release_scheduler_lock, scheduler_run_in_progress,
-                                  try_acquire_scheduler_lock)
+    from scheduling.locks import release_scheduler_lock, scheduler_run_in_progress, try_acquire_scheduler_lock
 
     connection = try_acquire_scheduler_lock()
     assert connection is not None
@@ -169,9 +180,12 @@ def test_lock_releases_when_holder_dies():
     second = try_acquire_scheduler_lock()
     assert second is not None, "the lock must be acquirable after a crash"
     release_scheduler_lock(second)
+
+
 # --------------------------------------------------------------------------------------
 # §3 - the stop signal: nothing-running preserved; mid-run terminates consistently.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db
 def test_stop_signal_with_nothing_running(resource_users, session_headers):
@@ -179,13 +193,11 @@ def test_stop_signal_with_nothing_running(resource_users, session_headers):
     event-log row (shutdown is never called)."""
     from scheduling.models import SchedulingEventLog
 
-    client = Client(headers=session_headers(resource_users["controller"]),
-                    raise_request_exception=False)
+    client = Client(headers=session_headers(resource_users["controller"]), raise_request_exception=False)
     response = client.get(API + "stop-signal-scheduling")
 
     assert response.status_code == 200
-    assert not SchedulingEventLog.objects.filter(
-        message="Scheduler stop signal received").exists()
+    assert not SchedulingEventLog.objects.filter(message="Scheduler stop signal received").exists()
 
 
 @pytest.mark.django_db(transaction=True)
@@ -205,7 +217,7 @@ def test_stop_signal_mid_run_leaves_consistent_schedule_and_logs(scheduling_fixt
 
     worker = WorkerProcess({"selected_ids": list(fx["selected_ids"])})
     worker.shutdown()  # logs 'Scheduler stop signal received' and sets the exit event
-    worker.run()       # exit already set: create_intervals raises NoTimeIntervalsError
+    worker.run()  # exit already set: create_intervals raises NoTimeIntervalsError
 
     messages = list(SchedulingEventLog.objects.order_by("id").values_list("message", flat=True))
     assert "Scheduler stop signal received" in messages
@@ -216,6 +228,7 @@ def test_stop_signal_mid_run_leaves_consistent_schedule_and_logs(scheduling_fixt
 # --------------------------------------------------------------------------------------
 # §2 - atomicity: a failed run keeps the previous schedule; user bookings survive.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db(transaction=True)
 def test_failed_write_back_keeps_previous_schedule(scheduling_fixture, monkeypatch):
@@ -252,7 +265,9 @@ def test_user_booking_survives_reschedule(scheduling_fixture):
     run_worker(fx["selected_ids"])
 
     booking = ToolItem.objects.create(
-        step_id=fx["steps"]["s1_0"], object_id=fx["tools"]["beta"], user_booking=True,
+        step_id=fx["steps"]["s1_0"],
+        object_id=fx["tools"]["beta"],
+        user_booking=True,
         start=FROZEN_START_UTC + timedelta(hours=5),
         stop=FROZEN_START_UTC + timedelta(hours=6),
     )
@@ -264,12 +279,27 @@ def test_user_booking_survives_reschedule(scheduling_fixture):
     assert booking.start == FROZEN_START_UTC + timedelta(hours=5)
     # and the scheduled items were regenerated around it
     assert ToolItem.objects.filter(user_booking=False).count() == 3
-    assert item_rows().count(("ToolItem", 101, 0, "sched-tool-beta",
-                              "2026-01-15T08:00:00+00:00", "2026-01-15T08:30:00+00:00",
-                              False, None)) == 1
+    assert (
+        item_rows().count(
+            (
+                "ToolItem",
+                101,
+                0,
+                "sched-tool-beta",
+                "2026-01-15T08:00:00+00:00",
+                "2026-01-15T08:30:00+00:00",
+                False,
+                None,
+            )
+        )
+        == 1
+    )
+
+
 # --------------------------------------------------------------------------------------
 # §4 - priority list: uniqueness constraints and the prefix disclosure fix.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db
 def test_priority_list_unique_constraints(scheduling_fixture):
@@ -294,8 +324,7 @@ def test_priority_list_unique_constraints(scheduling_fixture):
 
 
 @pytest.mark.django_db
-def test_restricted_user_cannot_read_or_prioritise_hidden_runsheet(
-        resource_users, session_headers, scheduling_fixture):
+def test_restricted_user_cannot_read_or_prioritise_hidden_runsheet(resource_users, session_headers, scheduling_fixture):
     """The prompt 17 §4.3 disclosure, pinned fixed: a restricted session
     (`res=True, acc=0b001` -> prefix 'A') sees only its prefix in
     `get-schedule-creation-settings`, and `edit-priority-list` refuses an id
@@ -307,8 +336,7 @@ def test_restricted_user_cannot_read_or_prioritise_hidden_runsheet(
     SchedulingPriorityItem.objects.create(header_id=header_one, order=0)
     SchedulingPriorityItem.objects.create(header_id=header_two, order=1)
 
-    client = Client(headers=session_headers(resource_users["user_a"], stf=True),
-                    raise_request_exception=False)
+    client = Client(headers=session_headers(resource_users["user_a"], stf=True), raise_request_exception=False)
 
     response = client.get(API + "get-schedule-creation-settings")
     assert response.status_code == 200
@@ -318,25 +346,31 @@ def test_restricted_user_cannot_read_or_prioritise_hidden_runsheet(
     assert str(header_one.id) in body["priority_list"]
     assert str(header_two.id) not in body["priority_list"]
 
-    refused = client.put(API + "edit-priority-list",
-                         data=json.dumps({"selected_ids": [str(header_two.id)]}),
-                         content_type="application/json")
+    refused = client.put(
+        API + "edit-priority-list",
+        data=json.dumps({"selected_ids": [str(header_two.id)]}),
+        content_type="application/json",
+    )
     # prompt 12's refusal vocabulary: the prefix guard raises
     # `AuthenticationFailed`, which DRF answers with 403 - the shape the
     # runsheets contract suite pins for the identical message
     # (tests/test_runsheets_contract.py PREFIX_BODY).
     assert refused.status_code == 403
-    assert refused.json()["detail"] == \
-        "Access denied because of experiment sheet prefix!"
+    assert refused.json()["detail"] == "Access denied because of experiment sheet prefix!"
 
-    allowed = client.put(API + "edit-priority-list",
-                         data=json.dumps({"selected_ids": [str(header_one.id)]}),
-                         content_type="application/json")
+    allowed = client.put(
+        API + "edit-priority-list",
+        data=json.dumps({"selected_ids": [str(header_one.id)]}),
+        content_type="application/json",
+    )
     assert allowed.status_code == 200
+
+
 # --------------------------------------------------------------------------------------
 # §5 - settings validation: the serializer bounds, the endpoint refusal, and the
 # `schedule_start` feature that `auto_now_add` broke.
 # --------------------------------------------------------------------------------------
+
 
 def test_settings_serializer_bounds():
     """`week_days` 1..127 and `schedule_duration` 1..366 accepted; 0 and the
@@ -363,16 +397,15 @@ def test_settings_serializer_bounds():
 
 
 @pytest.mark.django_db
-def test_create_schedule_endpoint_rejects_week_days_zero(
-        resource_users, session_headers, scheduling_fixture):
+def test_create_schedule_endpoint_rejects_week_days_zero(resource_users, session_headers, scheduling_fixture):
     """The endpoint answers the pinned `APIException(str(serializer.errors))`
     shape - 500 with the field name in the body - and starts no worker."""
-    client = Client(headers=session_headers(resource_users["controller"]),
-                    raise_request_exception=False)
-    response = client.put(API + "create-schedule",
-                          data=json.dumps({"start_time": "09:00", "end_time": "17:00",
-                                           "week_days": 0}),
-                          content_type="application/json")
+    client = Client(headers=session_headers(resource_users["controller"]), raise_request_exception=False)
+    response = client.put(
+        API + "create-schedule",
+        data=json.dumps({"start_time": "09:00", "end_time": "17:00", "week_days": 0}),
+        content_type="application/json",
+    )
 
     assert response.status_code == 500
     assert "week_days" in response.content.decode()
@@ -389,23 +422,33 @@ def test_schedule_start_writable_on_create(scheduling_fixture):
     ScheduleCreationSettings.objects.filter(pk=1).delete()
     chosen = datetime(2026, 3, 1, 6, 30, tzinfo=UTC)
 
-    serializer = ScheduleCreationSerializer(data={
-        "start_time": "09:00", "end_time": "17:00", "week_days": 31,
-        "schedule_duration": 1, "schedule_start_now": False,
-        "schedule_start": "2026-03-01T06:30",
-        # the serializer declares `last_update` as a required writable field
-        # (the model's `auto_now` overwrites it on save); the create form
-        # sends it, so the direct-serializer test must too
-        "last_update": "2026-03-01T06:30",
-        "strict_prioritization": False, "business_block": True,
-        "replace_existing": True})
+    serializer = ScheduleCreationSerializer(
+        data={
+            "start_time": "09:00",
+            "end_time": "17:00",
+            "week_days": 31,
+            "schedule_duration": 1,
+            "schedule_start_now": False,
+            "schedule_start": "2026-03-01T06:30",
+            # the serializer declares `last_update` as a required writable field
+            # (the model's `auto_now` overwrites it on save); the create form
+            # sends it, so the direct-serializer test must too
+            "last_update": "2026-03-01T06:30",
+            "strict_prioritization": False,
+            "business_block": True,
+            "replace_existing": True,
+        }
+    )
     assert serializer.is_valid(), serializer.errors
     saved = serializer.save()
     saved.refresh_from_db()
     assert saved.schedule_start == chosen
+
+
 # --------------------------------------------------------------------------------------
 # §6 - the recurring update: the trigger and the `include_ongoing` guard.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db(transaction=True)
 def test_recurring_update_fires_and_changes_schedule(scheduling_fixture):
@@ -430,8 +473,7 @@ def test_recurring_update_fires_and_changes_schedule(scheduling_fixture):
       date) or that has an ongoing step; an anchor after the last frozen stop
       makes the whole fixture schedule eligible, both sheets rescheduled.
     """
-    from scheduling.models import (RecurringAutomaticUpdate,
-                                   SchedulingEventLog, ToolItem, WaitItem)
+    from scheduling.models import RecurringAutomaticUpdate, SchedulingEventLog, ToolItem, WaitItem
     from scheduling.services import UpdateProcess
 
     fx = scheduling_fixture
@@ -439,19 +481,22 @@ def test_recurring_update_fires_and_changes_schedule(scheduling_fixture):
     assert ToolItem.objects.count() == 3 and WaitItem.objects.count() == 2
 
     recur = RecurringAutomaticUpdate.objects.create(
-        pk=1, enable=True, week_days=31, include_ongoing=False,
-        clear_all=False, clear_old=1)
+        pk=1, enable=True, week_days=31, include_ongoing=False, clear_all=False, clear_old=1
+    )
 
     update_anchor = datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
-    form = {"update_now": False, "update_date": update_anchor,
-            "include_ongoing": recur.include_ongoing,
-            "clear_all": recur.clear_all, "clear_old": recur.clear_old}
+    form = {
+        "update_now": False,
+        "update_date": update_anchor,
+        "include_ongoing": recur.include_ongoing,
+        "clear_all": recur.clear_all,
+        "clear_old": recur.clear_old,
+    }
     updater = UpdateProcess()
     updater.__init__(form)
     updater.run()
 
-    items = list(ToolItem.objects.filter(user_booking=False)) + \
-        list(WaitItem.objects.filter(user_booking=False))
+    items = list(ToolItem.objects.filter(user_booking=False)) + list(WaitItem.objects.filter(user_booking=False))
     assert len(items) == 5, "the same five steps are rescheduled"
     # the fresh schedule is anchored at the update date, not the frozen start
     assert all(item.start >= update_anchor for item in items)
@@ -482,10 +527,14 @@ def test_recurring_update_respects_include_ongoing(scheduling_fixture):
     fx["steps"]["s1_0"].save()
 
     recur = RecurringAutomaticUpdate.objects.create(
-        pk=1, enable=True, week_days=31, include_ongoing=False,
-        clear_all=False, clear_old=0)
-    form = {"update_now": True, "include_ongoing": recur.include_ongoing,
-            "clear_all": recur.clear_all, "clear_old": recur.clear_old}
+        pk=1, enable=True, week_days=31, include_ongoing=False, clear_all=False, clear_old=0
+    )
+    form = {
+        "update_now": True,
+        "include_ongoing": recur.include_ongoing,
+        "clear_all": recur.clear_all,
+        "clear_old": recur.clear_old,
+    }
 
     updater = UpdateProcess()
     updater.__init__(form)
@@ -504,6 +553,8 @@ def test_recurring_update_respects_include_ongoing(scheduling_fixture):
     updater_two.run()
 
     assert all(start > FROZEN_START_UTC for _, start, _ in sheet_rows(header_one))
+
+
 @pytest.mark.django_db(transaction=True)
 def test_mule_week_days_guards_and_weekend_padding(scheduling_fixture, monkeypatch):
     """The mule's gates (prompt 17 §6): `week_days=0` and `>127` schedule
@@ -517,8 +568,8 @@ def test_mule_week_days_guards_and_weekend_padding(scheduling_fixture, monkeypat
     from scheduling.models import RecurringAutomaticUpdate
 
     RecurringAutomaticUpdate.objects.create(
-        pk=1, enable=True, week_days=0, include_ongoing=False,
-        clear_all=False, clear_old=1, update_time=dtime(4, 0))
+        pk=1, enable=True, week_days=0, include_ongoing=False, clear_all=False, clear_old=1, update_time=dtime(4, 0)
+    )
 
     # the startup catch-up would fork a real child on an unlucky wall-clock;
     # these three cases are about the gates, so it stays off...
@@ -551,8 +602,7 @@ def test_mule_week_days_guards_and_weekend_padding(scheduling_fixture, monkeypat
     monkeypatch.setattr(mule, "check_missed_update", True)
     # stamp last_run after the fake update_today so the catch-up cannot fire a
     # delayed update (which would sleep and fork) regardless of wall-clock
-    RecurringAutomaticUpdate.objects.filter(pk=1).update(
-        last_run=datetime(2026, 12, 19, 5, 0, tzinfo=UTC))
+    RecurringAutomaticUpdate.objects.filter(pk=1).update(last_run=datetime(2026, 12, 19, 5, 0, tzinfo=UTC))
 
     mule.check_updates()
     assert len(mule.background_scheduler.get_jobs()) == 1
@@ -561,6 +611,7 @@ def test_mule_week_days_guards_and_weekend_padding(scheduling_fixture, monkeypat
 # --------------------------------------------------------------------------------------
 # §6 - the mule's missed-update catch-up: who may be woken, and when.
 # --------------------------------------------------------------------------------------
+
 
 def mule_catch_up_calls(monkeypatch, now_utc, *, week_days=31, update_hour=3, last_run):
     """Run `mule.check_updates()` at a fixed wall clock and return the list of
@@ -578,9 +629,15 @@ def mule_catch_up_calls(monkeypatch, now_utc, *, week_days=31, update_hour=3, la
 
     RecurringAutomaticUpdate.objects.filter(pk=1).delete()
     RecurringAutomaticUpdate.objects.create(
-        pk=1, enable=True, week_days=week_days, include_ongoing=False,
-        clear_all=False, clear_old=0, update_time=dtime(update_hour, 0),
-        last_run=last_run)
+        pk=1,
+        enable=True,
+        week_days=week_days,
+        include_ongoing=False,
+        clear_all=False,
+        clear_old=0,
+        update_time=dtime(update_hour, 0),
+        last_run=last_run,
+    )
 
     class FakeDatetime(datetime):
         @classmethod
@@ -607,9 +664,11 @@ def test_mule_catch_up_skips_a_day_the_week_day_mask_excludes(monkeypatch):
     reschedule on a day the admin never selected."""
     fired = mule_catch_up_calls(
         monkeypatch,
-        now_utc=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),   # a Saturday
-        week_days=31, update_hour=3,
-        last_run=datetime(2026, 12, 18, 3, 0, tzinfo=UTC))    # Friday's run
+        now_utc=datetime(2026, 12, 19, 12, 0, tzinfo=UTC),  # a Saturday
+        week_days=31,
+        update_hour=3,
+        last_run=datetime(2026, 12, 18, 3, 0, tzinfo=UTC),
+    )  # Friday's run
 
     assert fired == []
 
@@ -624,9 +683,11 @@ def test_mule_catch_up_skips_until_the_planned_moment_has_passed(monkeypatch):
     items that have not finished yet as finished and reschedule their sheets."""
     fired = mule_catch_up_calls(
         monkeypatch,
-        now_utc=datetime(2026, 12, 21, 1, 0, tzinfo=UTC),    # Monday 01:00
-        week_days=31, update_hour=3,
-        last_run=datetime(2026, 12, 18, 3, 0, tzinfo=UTC))    # Friday's run
+        now_utc=datetime(2026, 12, 21, 1, 0, tzinfo=UTC),  # Monday 01:00
+        week_days=31,
+        update_hour=3,
+        last_run=datetime(2026, 12, 18, 3, 0, tzinfo=UTC),
+    )  # Friday's run
 
     assert fired == []
 
@@ -638,9 +699,11 @@ def test_mule_catch_up_fires_on_a_planned_day_after_the_planned_time(monkeypatch
     hours of Monday are covered by one run anchored at today's planned time."""
     fired = mule_catch_up_calls(
         monkeypatch,
-        now_utc=datetime(2026, 12, 21, 5, 0, tzinfo=UTC),    # Monday 05:00
-        week_days=31, update_hour=3,
-        last_run=datetime(2026, 12, 18, 3, 0, tzinfo=UTC))    # Friday's run
+        now_utc=datetime(2026, 12, 21, 5, 0, tzinfo=UTC),  # Monday 05:00
+        week_days=31,
+        update_hour=3,
+        last_run=datetime(2026, 12, 18, 3, 0, tzinfo=UTC),
+    )  # Friday's run
 
     assert len(fired) == 1, "the missed update must still be caught up"
     update_date = fired[0]
@@ -658,8 +721,10 @@ def test_mule_catch_up_leaves_a_day_already_covered_alone(monkeypatch):
     not run the update twice."""
     fired = mule_catch_up_calls(
         monkeypatch,
-        now_utc=datetime(2026, 12, 21, 3, 5, tzinfo=UTC),    # Monday 03:05
-        week_days=31, update_hour=3,
-        last_run=datetime(2026, 12, 21, 3, 0, tzinfo=UTC))    # today's run
+        now_utc=datetime(2026, 12, 21, 3, 5, tzinfo=UTC),  # Monday 03:05
+        week_days=31,
+        update_hour=3,
+        last_run=datetime(2026, 12, 21, 3, 0, tzinfo=UTC),
+    )  # today's run
 
     assert fired == []

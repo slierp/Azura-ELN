@@ -62,10 +62,10 @@ as "this is the first step"**. `scheduling/utils.py:813` loads steps with `.orde
 `scheduling/utils.py:862-866` collapses capability/user-toggle pairs:
 
 ```python
-steps['tool_needed']       = steps['tool']              & steps['tool_needed']
-steps['operator_needed']   = steps['operator']          & steps['operator_needed']
-steps['dependency_needed'] = steps['dependency']        & steps['dependency_needed']
-steps['chain_needed']      = steps['chain']             & steps['chain_needed']
+steps["tool_needed"] = steps["tool"] & steps["tool_needed"]
+steps["operator_needed"] = steps["operator"] & steps["operator_needed"]
+steps["dependency_needed"] = steps["dependency"] & steps["dependency_needed"]
+steps["chain_needed"] = steps["chain"] & steps["chain_needed"]
 ```
 
 Both operands must be non-null booleans or the result is `None`, which then breaks the truth tests in

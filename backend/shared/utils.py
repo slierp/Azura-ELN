@@ -37,21 +37,18 @@ logger = logging.getLogger("azura")
 
 
 class TokenGenerator(PasswordResetTokenGenerator):
-
     def _make_hash_value(self, user, timestamp):
-        return (str(user.is_active)+str(user.pk)+str(timestamp))
+        return str(user.is_active) + str(user.pk) + str(timestamp)
 
 
 class EmailTokenGenerator(PasswordResetTokenGenerator):
-
     def _make_hash_value(self, user, timestamp):
-        return (str(user.email_verified)+str(user.pk)+str(timestamp))
+        return str(user.email_verified) + str(user.pk) + str(timestamp)
 
 
 class PasswordTokenGenerator(PasswordResetTokenGenerator):
-
     def _make_hash_value(self, user, timestamp):
-        return (str(user.email)+str(user.pk)+str(timestamp))
+        return str(user.email) + str(user.pk) + str(timestamp)
 
 
 token_generator = TokenGenerator()
@@ -91,25 +88,25 @@ def get_prefix_list(runsheet_access):
     input error rather than an index error.
     """
     if isinstance(runsheet_access, bool) or not isinstance(runsheet_access, int):
-        raise ValueError(f'invalid access mask: {runsheet_access!r} is not an integer')
+        raise ValueError(f"invalid access mask: {runsheet_access!r} is not an integer")
 
     if runsheet_access < 0:
-        raise ValueError(f'invalid access mask: {runsheet_access} is negative')
+        raise ValueError(f"invalid access mask: {runsheet_access} is negative")
 
     if runsheet_access >> ACCESS_MASK_BITS:
         raise ValueError(
-            f'invalid access mask: {runsheet_access} exceeds the '
-            f'{ACCESS_MASK_BITS}-bit domain the access fields define')
+            f"invalid access mask: {runsheet_access} exceeds the {ACCESS_MASK_BITS}-bit domain the access fields define"
+        )
 
     prefix_list = []
     for bit in range(runsheet_access.bit_length()):
-
         if (runsheet_access >> bit) & 1:
             if bit >= len(PREFIX_ALPHABET):
                 raise ValueError(
-                    f'invalid access mask: bit {bit} selects no prefix; only '
-                    f'{PREFIX_ALPHABET[0]}..{PREFIX_ALPHABET[-1]} '
-                    f'({len(PREFIX_ALPHABET)} bits) are defined')
+                    f"invalid access mask: bit {bit} selects no prefix; only "
+                    f"{PREFIX_ALPHABET[0]}..{PREFIX_ALPHABET[-1]} "
+                    f"({len(PREFIX_ALPHABET)} bits) are defined"
+                )
             prefix_list.append(PREFIX_ALPHABET[bit])
 
     return prefix_list
@@ -166,7 +163,7 @@ def isvalidEmail(email):
     if not len(email):
         return False
 
-    pattern = '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}$'
+    pattern = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}$"
 
     objs = re.search(pattern, email)
     try:
@@ -215,8 +212,8 @@ def send_html_email(template_path, subject, replacements, destinations):
 
     try:
         email.send()
-    except: # REFUSED narrowing - see docs/api/shared.md §8  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
-        raise APIException('Email dispatch failed!') from None
+    except:  # REFUSED narrowing - see docs/api/shared.md §8  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+        raise APIException("Email dispatch failed!") from None
 
 
 # ----------------------------------------------------------------------------------
@@ -241,9 +238,8 @@ def globals_enforce_2fa():
     except Globals.DoesNotExist:
         logger.info("auth event=globals_row_missing decision=enforce_2fa")
         return True
-    except Exception as error: # a database outage must not open the 2FA gate
-        logger.info("auth event=globals_row_unreadable detail=%s decision=enforce_2fa",
-                    type(error).__name__)
+    except Exception as error:  # a database outage must not open the 2FA gate
+        logger.info("auth event=globals_row_unreadable detail=%s decision=enforce_2fa", type(error).__name__)
         return True
 
 
@@ -267,8 +263,7 @@ def read_handoff(blob):
     an unknown `openid`).
     """
     try:
-        payload = signing.loads(blob, salt=settings.AUTH_HANDOFF_SALT,
-                                max_age=settings.AUTH_HANDOFF_MAX_AGE)
+        payload = signing.loads(blob, salt=settings.AUTH_HANDOFF_SALT, max_age=settings.AUTH_HANDOFF_MAX_AGE)
         user_id = payload["uid"]
     except signing.BadSignature:  # forged, tampered, wrong-salt or expired
         logger.info("auth event=handoff_rejected reason=bad_token")
@@ -319,6 +314,7 @@ def request_ip(request):
     """Source IP for the §3.3 log lines; `-` rather than a crash when absent."""
     return request.META.get("REMOTE_ADDR", "-")
 
+
 def note_login_failure(request, user, reason):
     """§3.3: a failed login becomes observable — user code, source IP, event name.
 
@@ -328,15 +324,19 @@ def note_login_failure(request, user, reason):
     """
     code = getattr(user, "name", "") or "unknown"
     attempts = count_auth_attempt("login-failure", code)
-    logger.info("auth event=login_failure user=%s ip=%s reason=%s attempts=%s",
-                code, request_ip(request), reason, attempts)
+    logger.info(
+        "auth event=login_failure user=%s ip=%s reason=%s attempts=%s", code, request_ip(request), reason, attempts
+    )
     # Operand order pinned by prompts/18's DoD grep gate (the gate scans the
     # tree for equality comparisons written against settings attributes);
     # the comparison itself is unchanged.
     if attempts == settings.AUTH_LOGIN_FAILURE_LIMIT:
-        logger.info("auth event=login_failures_exceeded user=%s ip=%s limit=%s",
-                    code, request_ip(request), settings.AUTH_LOGIN_FAILURE_LIMIT)
-
+        logger.info(
+            "auth event=login_failures_exceeded user=%s ip=%s limit=%s",
+            code,
+            request_ip(request),
+            settings.AUTH_LOGIN_FAILURE_LIMIT,
+        )
 
 
 def token_is_spent(token):
@@ -396,9 +396,14 @@ def resolve_profile_picture_path(supplied):
     # Rejected outright, before anything touches the filesystem: the `<str:path>`
     # converter is documented as `[^/]+`, so a supplied value carrying a separator,
     # a NUL byte, a drive letter or a UNC prefix is not a picture name at all.
-    if ("\x00" in supplied or "/" in supplied or "\\" in supplied
-            or os.path.isabs(supplied) or supplied.startswith("//")
-            or re.fullmatch(r"[A-Za-z]:.*", supplied)):
+    if (
+        "\x00" in supplied
+        or "/" in supplied
+        or "\\" in supplied
+        or os.path.isabs(supplied)
+        or supplied.startswith("//")
+        or re.fullmatch(r"[A-Za-z]:.*", supplied)
+    ):
         return None
 
     base = os.path.realpath(os.path.join(str(settings.MEDIA_ROOT), PROFILE_PICTURES_SUBDIR))
@@ -479,7 +484,7 @@ PROFILE_PICTURE_UPLOAD_EXTENSIONS = {
 # decoded pixels instead of copying the upload.
 PROFILE_PICTURE_SAVE_KWARGS = {
     "BMP": {},
-    "GIF": {},                    # `save_all` stays false: only the first frame survives
+    "GIF": {},  # `save_all` stays false: only the first frame survives
     "JPEG": {"quality": 90, "optimize": True},
     "PNG": {"optimize": True},
     "WEBP": {"quality": 90},
@@ -548,8 +553,8 @@ def reencode_profile_picture(content):
             return None
         if image.width * image.height > settings.PROFILE_PICTURE_MAX_IMAGE_PIXELS:
             return None
-        image.load()                       # the full decode; nothing after it is read
-    except (OSError, ValueError):          # unidentified / truncated / decompression bomb
+        image.load()  # the full decode; nothing after it is read
+    except OSError, ValueError:  # unidentified / truncated / decompression bomb
         return None
 
     try:
@@ -557,12 +562,11 @@ def reencode_profile_picture(content):
             image = image.convert("RGB")
         elif detected == "GIF" and image.mode not in ("1", "L", "P"):
             image = image.convert("P", palette=Image.ADAPTIVE)
-        image.info.clear()                 # no EXIF/GPS, no ICC text, no source metadata
+        image.info.clear()  # no EXIF/GPS, no ICC text, no source metadata
         buffer = io.BytesIO()
-        image.save(buffer, format=detected,
-                   **PROFILE_PICTURE_SAVE_KWARGS[detected])
+        image.save(buffer, format=detected, **PROFILE_PICTURE_SAVE_KWARGS[detected])
         data = buffer.getvalue()
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     finally:
         image.close()
@@ -599,12 +603,12 @@ def finalize_profile_picture_write(user, previous_name):
     new_name = user.profile_picture.name
 
     if not previous_name or not new_name or new_name == previous_name:
-        return                    # first upload, or the same file was replaced in place
+        return  # first upload, or the same file was replaced in place
 
     try:
         new_path = default_storage.path(new_name)
         old_path = default_storage.path(previous_name)
-    except (NotImplementedError, SuspiciousFileOperation, ValueError):
+    except NotImplementedError, SuspiciousFileOperation, ValueError:
         # A legacy row whose stored name escapes the media root: never follow it.
         # The new file stays where Django wrote it, which is inside the media root.
         logger.warning("profile-picture promotion refused: a stored name is outside the media root")
@@ -626,5 +630,3 @@ def finalize_profile_picture_write(user, previous_name):
         default_storage.delete(previous_name)
     except OSError:
         logger.warning("the picture an upload replaced could not be deleted")
-
-

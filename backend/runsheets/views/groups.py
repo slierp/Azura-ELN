@@ -23,14 +23,19 @@ from shared.views import authentication_failed, check_authentication
 from ..integrity import lock_header
 from ..models import Group, Header, Step
 from ..serializers import GroupSerializer
-from ._base import (AUTH_ERRORS, HeaderMixin, require_draft, require_prefix_allowed,
-                    require_sheet_owner, row_or_not_found)
+from ._base import (
+    AUTH_ERRORS,
+    HeaderMixin,
+    require_draft,
+    require_prefix_allowed,
+    require_sheet_owner,
+    row_or_not_found,
+)
 
 
 ### Views for sample groups ###
-class AddGroupView(APIView,HeaderMixin):
-
-    def post(self,request):
+class AddGroupView(APIView, HeaderMixin):
+    def post(self, request):
 
         try:
             payload = check_authentication(request)
@@ -38,25 +43,25 @@ class AddGroupView(APIView,HeaderMixin):
             return authentication_failed(request)
 
         # only allow add group if user owns associated header
-        header_id = request.data['header_id']
+        header_id = request.data["header_id"]
 
-        header_instance = row_or_not_found(Header, 'Object not found!', id=header_id)
+        header_instance = row_or_not_found(Header, "Object not found!", id=header_id)
 
         require_sheet_owner(payload, header_instance)
 
         require_draft(header_instance)
 
-        if payload['res']:
-            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
+        if payload["res"]:
+            require_prefix_allowed(get_prefix_list(payload["acc"]), header_instance.prefix)
 
         groups = Group.objects.filter(header_id=header_id)
         count = groups.count()
 
         if count >= 52:
-            raise APIException('Maximum number of groups reached!')
+            raise APIException("Maximum number of groups reached!")
 
         form = request.data
-        form['prefix'] = header_instance.prefix
+        form["prefix"] = header_instance.prefix
 
         # create new group
         serializer = GroupSerializer(data=form)
@@ -69,13 +74,14 @@ class AddGroupView(APIView,HeaderMixin):
         self.update(header_instance)
 
         # return stored group objects
-        groups = Group.objects.filter(header_id=header_id).order_by('id')
+        groups = Group.objects.filter(header_id=header_id).order_by("id")
         group_serializer = GroupSerializer(groups, many=True)
 
         return Response(group_serializer.data, status=status.HTTP_200_OK)
 
-class EditGroupsView(APIView,HeaderMixin):
-    def put(self,request):
+
+class EditGroupsView(APIView, HeaderMixin):
+    def put(self, request):
 
         try:
             payload = check_authentication(request)
@@ -83,21 +89,21 @@ class EditGroupsView(APIView,HeaderMixin):
             return authentication_failed(request)
 
         # check that all groups have the same header_id
-        header_id = request.data[0]['header_id']
+        header_id = request.data[0]["header_id"]
 
         for group in request.data:
-            if group['header_id'] != header_id:
-                raise ParseError('Inconsistent data!')
+            if group["header_id"] != header_id:
+                raise ParseError("Inconsistent data!")
 
         # only allow edit if user owns associated header
-        header_instance = row_or_not_found(Header, 'Experiment sheet object not found!', id=header_id)
+        header_instance = row_or_not_found(Header, "Experiment sheet object not found!", id=header_id)
 
         require_sheet_owner(payload, header_instance)
 
         require_draft(header_instance)
 
-        if payload['res']:
-            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
+        if payload["res"]:
+            require_prefix_allowed(get_prefix_list(payload["acc"]), header_instance.prefix)
 
         # Prompt 12 s4.4: the loop below writes every group of the sheet from a body the
         # user assembled in a browser tab. Group N of N+1 failing validation left the
@@ -107,10 +113,10 @@ class EditGroupsView(APIView,HeaderMixin):
         with transaction.atomic():
             for group in request.data:
                 # get group based on id in request; only updates if group already exists
-                group_instance = get_object_or_404(Group, id=group['id'])
+                group_instance = get_object_or_404(Group, id=group["id"])
 
-                request_data = {} # only allow listed keys
-                keys = ['label','description','sample_type','size']
+                request_data = {}  # only allow listed keys
+                keys = ["label", "description", "sample_type", "size"]
 
                 for key in keys:
                     if key in group:
@@ -126,12 +132,13 @@ class EditGroupsView(APIView,HeaderMixin):
         self.update(header_instance)
 
         # return stored group objects
-        groups = Group.objects.filter(header_id=header_id).order_by('id')
+        groups = Group.objects.filter(header_id=header_id).order_by("id")
         group_serializer = GroupSerializer(groups, many=True)
 
         return Response(group_serializer.data, status=status.HTTP_200_OK)
 
-class DeleteGroupView(APIView,HeaderMixin):
+
+class DeleteGroupView(APIView, HeaderMixin):
     def post(self, request):
 
         try:
@@ -141,7 +148,7 @@ class DeleteGroupView(APIView,HeaderMixin):
 
         group_id = request.data
 
-        group_instance = row_or_not_found(Group, 'Group object not found!', id=group_id)
+        group_instance = row_or_not_found(Group, "Group object not found!", id=group_id)
 
         header_instance = group_instance.header_id
 
@@ -150,8 +157,8 @@ class DeleteGroupView(APIView,HeaderMixin):
 
         require_draft(header_instance)
 
-        if payload['res']:
-            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
+        if payload["res"]:
+            require_prefix_allowed(get_prefix_list(payload["acc"]), header_instance.prefix)
 
         # Prompt 12 s4.5, verdict from the measurement: this route does **not** leave a
         # dangling bitmask. `Step.selected_groups` is cleared to 0 - and `selection_method`
@@ -175,14 +182,16 @@ class DeleteGroupView(APIView,HeaderMixin):
             header_instance = lock_header(header_instance)
             try:
                 # delete group selection for runsheets
-                Step.objects.filter(header_id=header_instance.id).filter(operator_stop__exact='').update(selection_method=0,selected_groups=0)
+                Step.objects.filter(header_id=header_instance.id).filter(operator_stop__exact="").update(
+                    selection_method=0, selected_groups=0
+                )
 
                 group_instance.delete()
 
                 self.update(header_instance)
             except DatabaseError:
-                raise ParseError('Error during group deletion!') from None
+                raise ParseError("Error during group deletion!") from None
 
-        groups = Group.objects.filter(header_id=header_instance.id).order_by('id')
+        groups = Group.objects.filter(header_id=header_instance.id).order_by("id")
         group_serializer = GroupSerializer(groups, many=True)
         return Response(group_serializer.data, status=status.HTTP_200_OK)

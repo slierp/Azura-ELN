@@ -81,7 +81,7 @@ and old backups unreadable by new code**, so:
 `shared/assistant.py:24` and `:38`:
 
 ```python
-backup_encryption_key = base64.b64encode(settings.BACKUP_ENCRYPTION_KEY.to_bytes(32, 'big'))
+backup_encryption_key = base64.b64encode(settings.BACKUP_ENCRYPTION_KEY.to_bytes(32, "big"))
 fernet = Fernet(backup_encryption_key)
 ```
 

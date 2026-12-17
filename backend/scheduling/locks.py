@@ -95,8 +95,7 @@ def try_acquire_scheduler_lock():
             cursor.execute("SELECT pg_try_advisory_lock(%s)", (SCHEDULING_LOCK_KEY,))
             acquired = cursor.fetchone()[0]
     except psycopg.Error:
-        logger.exception("scheduler lock: could not reach the database; refusing to run "
-                         "without mutual exclusion")
+        logger.exception("scheduler lock: could not reach the database; refusing to run without mutual exclusion")
         return None
 
     if not acquired:
@@ -115,8 +114,7 @@ def release_scheduler_lock(connection) -> None:
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_unlock(%s)", (SCHEDULING_LOCK_KEY,))
     except psycopg.Error:
-        logger.warning("scheduler lock: unlock failed; closing the connection anyway",
-                       exc_info=True)
+        logger.warning("scheduler lock: unlock failed; closing the connection anyway", exc_info=True)
     finally:
         with contextlib.suppress(psycopg.Error):
             connection.close()
@@ -134,8 +132,7 @@ def scheduler_run_in_progress() -> bool:
     try:
         connection = _dedicated_connection()
     except psycopg.Error:
-        logger.warning("scheduler lock probe: database unreachable; assuming idle",
-                       exc_info=True)
+        logger.warning("scheduler lock probe: database unreachable; assuming idle", exc_info=True)
         return False
 
     try:

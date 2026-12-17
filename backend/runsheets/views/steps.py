@@ -39,8 +39,15 @@ from ..group_selection import GroupsWorker
 from ..integrity import lock_header, renumber_sheet
 from ..models import Header, Step
 from ..serializers import StepSerializer
-from ._base import (AUTH_ERRORS, HeaderMixin, locked_row_or_not_found, require_draft,
-                    require_prefix_allowed, require_sheet_owner, row_or_not_found)
+from ._base import (
+    AUTH_ERRORS,
+    HeaderMixin,
+    locked_row_or_not_found,
+    require_draft,
+    require_prefix_allowed,
+    require_sheet_owner,
+    row_or_not_found,
+)
 
 groups_worker = GroupsWorker()
 
@@ -53,42 +60,43 @@ groups_worker = GroupsWorker()
 # pair stores a flag the step never honours - a footgun the write path now refuses.
 # `(needed_field, capability_field)`; the refusal names the capability.
 NEEDED_CAPABILITY_PAIRS = (
-    ('tool_needed', 'tool'),
-    ('operator_needed', 'operator'),
-    ('dependency_needed', 'dependency'),
-    ('chain_needed', 'chain'),
+    ("tool_needed", "tool"),
+    ("operator_needed", "operator"),
+    ("dependency_needed", "dependency"),
+    ("chain_needed", "chain"),
 )
 
 
 ### Views for process steps ###
 
-class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
-    def post(self,request):
+
+class AddStepView(APIView, RestrictedCategoriesMixin, HeaderMixin):
+    def post(self, request):
 
         try:
             payload = check_authentication(request)
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        request_data = {} # only allow listed keys
-        keys = ['header_id','selected_recipe_id']
+        request_data = {}  # only allow listed keys
+        keys = ["header_id", "selected_recipe_id"]
 
         for key in keys:
             if key in request.data:
                 request_data[key] = request.data[key]
 
         # only allow add step if user owns associated header
-        header_id = request_data['header_id']
-        selected_recipe_id = request_data['selected_recipe_id']
+        header_id = request_data["header_id"]
+        selected_recipe_id = request_data["selected_recipe_id"]
 
-        header_instance = row_or_not_found(Header, 'Object not found!', id=header_id)
+        header_instance = row_or_not_found(Header, "Object not found!", id=header_id)
 
         require_sheet_owner(payload, header_instance)
 
         require_draft(header_instance)
 
-        if payload['res']:
-            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
+        if payload["res"]:
+            require_prefix_allowed(get_prefix_list(payload["acc"]), header_instance.prefix)
 
         with transaction.atomic():
             # prompt 13 §2/§4: the header-row lock serialises every writer of this
@@ -100,7 +108,7 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
             header_steps_count = Step.objects.filter(header_id=header_id).count()
 
             if header_steps_count >= 128:
-                raise ParseError('Maximum number of steps reached!')
+                raise ParseError("Maximum number of steps reached!")
 
             # repair anything an earlier racy add-step left behind; a healthy sheet
             # costs one locking SELECT and zero writes.
@@ -114,9 +122,9 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
             # copy step settings from selected recipe
             try:
                 recipe = ProcessRecipe.objects.filter(id=selected_recipe_id).first()
-            except (TypeError, ValueError): # prompt 13 §6: only an unparseable id raises here;
-                                            # a missing row answers None, which §3 (commit F) owns
-                raise NotFound('Recipe not found!') from None
+            except TypeError, ValueError:  # prompt 13 §6: only an unparseable id raises here;
+                # a missing row answers None, which §3 (commit F) owns
+                raise NotFound("Recipe not found!") from None
 
             # prompt 13 §3 (commit F): the other half of that comment - a well-formed
             # but nonexistent id answers None, and everything below then crashed:
@@ -124,13 +132,15 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
             # (also a 500). The unparseable-id branch above already answered this;
             # the missing row gets the same 404.
             if recipe is None:
-                raise NotFound('Recipe not found!')
+                raise NotFound("Recipe not found!")
 
-            if payload['res']: # if user has prefix restrictions, check for restricted categories
-                categories = ProcessCategory.objects.order_by('id')
-                excluded_categories = self.getRestrictedCategories(categories,payload)
-                if category_id_text(recipe.category_id) in excluded_categories: # normalised: an FK instance is never pk text
-                    raise APIException('No access to category that the recipe belongs to!')
+            if payload["res"]:  # if user has prefix restrictions, check for restricted categories
+                categories = ProcessCategory.objects.order_by("id")
+                excluded_categories = self.getRestrictedCategories(categories, payload)
+                if (
+                    category_id_text(recipe.category_id) in excluded_categories
+                ):  # normalised: an FK instance is never pk text
+                    raise APIException("No access to category that the recipe belongs to!")
 
             # prompt 13 §3 (commit F): the step copies its capability flags from the
             # recipe's category, so a category deactivated after its recipes were
@@ -141,38 +151,38 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
             # sees this check.
             category = recipe.category_id
             if not category.active:
-                raise ParseError('Category is not active!')
+                raise ParseError("Category is not active!")
 
             serializer = ProcessRecipeSerializer(recipe)
             resource_data = serializer.data
-            resource_data['process_recipe'] = recipe.name
-            del resource_data['id']
-            del resource_data['name']
-            del resource_data['active']
+            resource_data["process_recipe"] = recipe.name
+            del resource_data["id"]
+            del resource_data["name"]
+            del resource_data["active"]
 
-            #try:
+            # try:
             #    category = ProcessCategory.objects.filter(id=resource_data['category_id']).first()
-            #except:
+            # except:
             #    raise NotFound('Category not found!')
 
-            del resource_data['category_id']
-            resource_data['process_category'] = category.name
-            resource_data['tool'] = category.tool
-            resource_data['tool_needed'] = category.tool # turn on if function available
-            resource_data['operator'] = category.operator
-            resource_data['operator_needed'] = category.operator # turn on if function available
-            resource_data['groups'] = category.groups
-            resource_data['dependency'] = category.dependency
-            resource_data['time'] = category.time
-            resource_data['chain'] = category.chain
+            del resource_data["category_id"]
+            resource_data["process_category"] = category.name
+            resource_data["tool"] = category.tool
+            resource_data["tool_needed"] = category.tool  # turn on if function available
+            resource_data["operator"] = category.operator
+            resource_data["operator_needed"] = category.operator  # turn on if function available
+            resource_data["groups"] = category.groups
+            resource_data["dependency"] = category.dependency
+            resource_data["time"] = category.time
+            resource_data["chain"] = category.chain
 
             form = {}
             form.update(resource_data)
-            form['header_id'] = header_id
-            form['previous_id'] = previous_id
-            form['start'] = '1990-01-01T00:00:00'
-            form['stop'] = '1990-01-01T00:00:00'
-            form['prefix'] = header_instance.prefix
+            form["header_id"] = header_id
+            form["previous_id"] = previous_id
+            form["start"] = "1990-01-01T00:00:00"
+            form["stop"] = "1990-01-01T00:00:00"
+            form["prefix"] = header_instance.prefix
 
             # create new step
             serializer = StepSerializer(data=form)
@@ -184,11 +194,12 @@ class AddStepView(APIView,RestrictedCategoriesMixin,HeaderMixin):
 
             self.update(header_instance)
 
-        steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
+        steps = Step.objects.filter(header_id=header_id).order_by("previous_id")
         step_serializer = StepSerializer(steps, many=True)
         return Response(step_serializer.data, status=status.HTTP_200_OK)
 
-class EditStepView(APIView,HeaderMixin):
+
+class EditStepView(APIView, HeaderMixin):
     def post(self, request):
 
         try:
@@ -196,18 +207,33 @@ class EditStepView(APIView,HeaderMixin):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        form = {} # only allow listed keys
-        keys = ['id','tool_needed','operator_needed','selection_method',
-                'selected_groups','customization_needed','custom_settings','dependency_needed',
-                'time_delta','time_delta_sign','chain_needed','protocol']
+        form = {}  # only allow listed keys
+        keys = [
+            "id",
+            "tool_needed",
+            "operator_needed",
+            "selection_method",
+            "selected_groups",
+            "customization_needed",
+            "custom_settings",
+            "dependency_needed",
+            "time_delta",
+            "time_delta_sign",
+            "chain_needed",
+            "protocol",
+        ]
 
         for key in keys:
             if key in request.data:
                 form[key] = request.data[key]
 
-        if ('dependency_needed' in form and 'chain_needed' in form
-                and form['dependency_needed'] and form['chain_needed']):
-            raise ParseError('Dependency and chain functions cannot both be active!')
+        if (
+            "dependency_needed" in form
+            and "chain_needed" in form
+            and form["dependency_needed"]
+            and form["chain_needed"]
+        ):
+            raise ParseError("Dependency and chain functions cannot both be active!")
 
         # prompt 13 §3 (commit F): selection_method is a 0..5 selector - the scheduler
         # reads 0-3 as row picks and 4-5 as bitmasks (scheduling/utils.py:901-936),
@@ -215,13 +241,13 @@ class EditStepView(APIView,HeaderMixin):
         # scheduling every sample. Refuse at the door, before the row is fetched.
         # Non-int values are left to the serializer so today's answer for them does
         # not move.
-        selection_method = form.get('selection_method')
+        selection_method = form.get("selection_method")
         if isinstance(selection_method, int) and not 0 <= selection_method <= 5:
-            raise ParseError('Selection method is out of range!')
+            raise ParseError("Selection method is out of range!")
 
-        step_id = form['id']
+        step_id = form["id"]
 
-        step_instance = row_or_not_found(Step, 'Object not found!', id=step_id)
+        step_instance = row_or_not_found(Step, "Object not found!", id=step_id)
 
         # only allow edit if user owns header
         header_instance = step_instance.header_id
@@ -230,8 +256,8 @@ class EditStepView(APIView,HeaderMixin):
 
         require_draft(header_instance)
 
-        if payload['res']:
-            require_prefix_allowed(get_prefix_list(payload['acc']), header_instance.prefix)
+        if payload["res"]:
+            require_prefix_allowed(get_prefix_list(payload["acc"]), header_instance.prefix)
 
         # prompt 13 §4 (commit E): header lock first, then the step row - the global
         # order `add-step`/`delete-group` follow, so a renumber waiting on this row can
@@ -242,7 +268,7 @@ class EditStepView(APIView,HeaderMixin):
         # stale `operator_stop`/`start`/`stop` back over the stop.
         with transaction.atomic():
             header_instance = lock_header(header_instance)
-            step_instance = locked_row_or_not_found(Step, 'Object not found!', id=step_id)
+            step_instance = locked_row_or_not_found(Step, "Object not found!", id=step_id)
 
             # prompt 13 §3 (commit G, user ruling): refuse to store a `*_needed` flag
             # whose capability twin is off. Read under the step-row lock, so the
@@ -254,8 +280,7 @@ class EditStepView(APIView,HeaderMixin):
             # commit, where the ruling that un-froze them landed.
             for needed_field, capability_field in NEEDED_CAPABILITY_PAIRS:
                 if form.get(needed_field) and not getattr(step_instance, capability_field):
-                    raise ParseError(f'{capability_field.capitalize()} function is not '
-                                     f'available for this step!')
+                    raise ParseError(f"{capability_field.capitalize()} function is not available for this step!")
 
             serializer = StepSerializer(step_instance, data=form, partial=True)
 
@@ -267,6 +292,7 @@ class EditStepView(APIView,HeaderMixin):
             self.update(header_instance)
 
         return Response(serializer.data, status=status.HTTP_200_OK)
+
 
 class StartStopStepView(APIView):
     def post(self, request):
@@ -285,36 +311,37 @@ class StartStopStepView(APIView):
         # the edge commit D's move test deferred here); the step lock serialises it
         # against the note routes' full-object saves. Header first, then step: the
         # global order (rule stated in `_base.locked_row_or_not_found`).
-        step_instance = row_or_not_found(Step, 'Object not found!', id=step_id)
+        step_instance = row_or_not_found(Step, "Object not found!", id=step_id)
 
         with transaction.atomic():
             header_instance = lock_header(step_instance.header_id)
-            step_instance = locked_row_or_not_found(Step, 'Object not found!', id=step_id)
+            step_instance = locked_row_or_not_found(Step, "Object not found!", id=step_id)
 
             header_id = header_instance.id
 
             operator_start = step_instance.operator_start
             operator_stop = step_instance.operator_stop
 
-            if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
-                require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
+            if payload["res"]:  # C16 kept verbatim: the step's prefix, not the sheet's
+                require_prefix_allowed(get_prefix_list(payload["acc"]), step_instance.prefix)
 
             if not operator_start:
                 step_instance.start = datetime.now(UTC)
-                step_instance.operator_start = payload['tag']
+                step_instance.operator_start = payload["tag"]
                 step_instance.save()
             elif not operator_stop:
                 step_instance.stop = datetime.now(UTC)
-                step_instance.operator_stop = payload['tag']
+                step_instance.operator_stop = payload["tag"]
 
                 if step_instance.groups:
                     step_instance.stop_groups = groups_worker.process_groups_data(step_instance)
 
                 step_instance.save()
 
-        steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
+        steps = Step.objects.filter(header_id=header_id).order_by("previous_id")
         step_serializer = StepSerializer(steps, many=True)
         return Response(step_serializer.data, status=status.HTTP_200_OK)
+
 
 class CancelStartView(APIView):
     def post(self, request):
@@ -331,24 +358,25 @@ class CancelStartView(APIView):
         # header lock: this route writes no sheet-level state and never asks for one,
         # so it cannot join a lock cycle (the rule lives in `_base`).
         with transaction.atomic():
-            step_instance = locked_row_or_not_found(Step, 'Object not found!', id=step_id)
+            step_instance = locked_row_or_not_found(Step, "Object not found!", id=step_id)
 
-            if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
-                require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
+            if payload["res"]:  # C16 kept verbatim: the step's prefix, not the sheet's
+                require_prefix_allowed(get_prefix_list(payload["acc"]), step_instance.prefix)
 
             operator_start = step_instance.operator_start
             operator_stop = step_instance.operator_stop
 
             if operator_start and not operator_stop:
-                step_instance.operator_start = ''
+                step_instance.operator_start = ""
                 step_instance.save()
 
         header_id = step_instance.header_id.id
-        steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
+        steps = Step.objects.filter(header_id=header_id).order_by("previous_id")
         step_serializer = StepSerializer(steps, many=True)
         return Response(step_serializer.data, status=status.HTTP_200_OK)
 
-class DeleteStep(APIView,HeaderMixin):
+
+class DeleteStep(APIView, HeaderMixin):
     def post(self, request):
 
         try:
@@ -358,25 +386,25 @@ class DeleteStep(APIView,HeaderMixin):
 
         step_id = request.data
 
-        step_instance = row_or_not_found(Step, 'Step object not found!', id=step_id)
+        step_instance = row_or_not_found(Step, "Step object not found!", id=step_id)
 
         # only allow delete if step has not finished already
         operator_stop = step_instance.operator_stop
 
         if operator_stop:
-            raise ParseError('Deletion not allowed when step has already finished!')
+            raise ParseError("Deletion not allowed when step has already finished!")
 
         header_id = step_instance.header_id.id
 
-        header_instance = row_or_not_found(Header, 'Header object not found!', id=header_id)
+        header_instance = row_or_not_found(Header, "Header object not found!", id=header_id)
 
         # only allow delete if user owns header
         require_sheet_owner(payload, header_instance)
 
         require_draft(header_instance)
 
-        if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
-            require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
+        if payload["res"]:  # C16 kept verbatim: the step's prefix, not the sheet's
+            require_prefix_allowed(get_prefix_list(payload["acc"]), step_instance.prefix)
 
         with transaction.atomic():
             # prompt 13 §2/§4: header-row lock first, so the delete and the renumber
@@ -392,38 +420,38 @@ class DeleteStep(APIView,HeaderMixin):
 
             self.update(header_instance)
 
-        steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
+        steps = Step.objects.filter(header_id=header_id).order_by("previous_id")
         step_serializer = StepSerializer(steps, many=True)
         return Response(step_serializer.data, status=status.HTTP_200_OK)
 
-class MoveStepView(APIView,HeaderMixin):
 
-    def post(self,request):
+class MoveStepView(APIView, HeaderMixin):
+    def post(self, request):
 
         try:
             payload = check_authentication(request)
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        step_id = int(request.data[0]) # step to be moved
-        move_by = int(request.data[1]) # number of steps to move up or down
+        step_id = int(request.data[0])  # step to be moved
+        move_by = int(request.data[1])  # number of steps to move up or down
 
-        step_instance = row_or_not_found(Step, 'Step object not found!', id=step_id)
+        step_instance = row_or_not_found(Step, "Step object not found!", id=step_id)
 
         if step_instance.operator_stop:
-            raise ParseError('Step movement affecting finished step not allowed!')
+            raise ParseError("Step movement affecting finished step not allowed!")
 
         header_id = step_instance.header_id.id
 
-        header_instance = row_or_not_found(Header, 'Experiment sheet object not found!', id=header_id)
+        header_instance = row_or_not_found(Header, "Experiment sheet object not found!", id=header_id)
 
         # only allow edit if user owns associated header
         require_sheet_owner(payload, header_instance)
 
         require_draft(header_instance)
 
-        if payload['res']: # C16 kept verbatim: the step's prefix, not the sheet's
-            require_prefix_allowed(get_prefix_list(payload['acc']), step_instance.prefix)
+        if payload["res"]:  # C16 kept verbatim: the step's prefix, not the sheet's
+            require_prefix_allowed(get_prefix_list(payload["acc"]), step_instance.prefix)
 
         with transaction.atomic():
             # prompt 13 §2/§4: the header-row lock is taken before the sheet is
@@ -434,39 +462,39 @@ class MoveStepView(APIView,HeaderMixin):
             # side of the race.
             header_instance = lock_header(header_instance)
 
-            steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
+            steps = Step.objects.filter(header_id=header_id).order_by("previous_id")
             step_serializer = StepSerializer(steps, many=True)
             steps_list = step_serializer.data
 
             # only keep selected fields; less writing to do later on
             for index, step in enumerate(steps_list):
-                step = { key: step[key] for key in ['id','previous_id','operator_stop'] }
+                step = {key: step[key] for key in ["id", "previous_id", "operator_stop"]}
                 steps_list[index] = step
 
             old_position = -1
 
             # check if moving id is in steps and find position
             for index, step in enumerate(steps_list):
-                if step['id'] == step_id:
+                if step["id"] == step_id:
                     old_position = index
 
             new_position = old_position + move_by
 
             if new_position < 0 or new_position >= len(steps_list):
-                raise ParseError('Step movement is out of range!')
+                raise ParseError("Step movement is out of range!")
 
             # only allow move if step itself and step after has not finished
-            if steps_list[new_position]['operator_stop']:
-                raise ParseError('Step movement affecting finished step not allowed!')
+            if steps_list[new_position]["operator_stop"]:
+                raise ParseError("Step movement affecting finished step not allowed!")
 
             steps_list.insert(new_position, steps_list.pop(old_position))
 
             # rewrite positions; previous_id needs to start at zero - the permuted
             # id list is applied as one batched UPDATE of the rows that moved
-            renumber_sheet(header_id, order=[step['id'] for step in steps_list])
+            renumber_sheet(header_id, order=[step["id"] for step in steps_list])
 
             self.update(header_instance)
 
-        steps = Step.objects.filter(header_id=header_id).order_by('previous_id')
+        steps = Step.objects.filter(header_id=header_id).order_by("previous_id")
         step_serializer = StepSerializer(steps, many=True)
         return Response(step_serializer.data, status=status.HTTP_200_OK)

@@ -4,14 +4,13 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('runsheets', '0001_initial'),
+        ("runsheets", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='group',
-            options={'ordering': ('id',)},
+            name="group",
+            options={"ordering": ("id",)},
         ),
     ]

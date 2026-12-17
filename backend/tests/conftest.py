@@ -123,9 +123,14 @@ def resource_users():
     made = {}
     for key, (name, email, restrict_access, runsheet_access) in spec.items():
         made[key] = User.objects.create(
-            name=name, email=email, username=email, password="unused",
-            is_active=True, is_staff=key == "controller",
-            restrict_access=restrict_access, runsheet_access=runsheet_access,
+            name=name,
+            email=email,
+            username=email,
+            password="unused",
+            is_active=True,
+            is_staff=key == "controller",
+            restrict_access=restrict_access,
+            runsheet_access=runsheet_access,
         )
     return made
 
@@ -142,18 +147,20 @@ def category_tree():
     """
     from resources.models import ProcessCategory
 
-    root = ProcessCategory.objects.create(name="Root", restrict_access=True,
-                                          runsheet_access=0b001)
-    child = ProcessCategory.objects.create(name="Child", parent_id=root,
-                                          runsheet_access=0)
-    grandchild = ProcessCategory.objects.create(name="Grandchild", parent_id=child,
-                                                runsheet_access=0)
+    root = ProcessCategory.objects.create(name="Root", restrict_access=True, runsheet_access=0b001)
+    child = ProcessCategory.objects.create(name="Child", parent_id=root, runsheet_access=0)
+    grandchild = ProcessCategory.objects.create(name="Grandchild", parent_id=child, runsheet_access=0)
     other = ProcessCategory.objects.create(name="Other")
     other_child = ProcessCategory.objects.create(name="OtherChild", parent_id=other)
-    locked = ProcessCategory.objects.create(name="Locked", restrict_access=True,
-                                            runsheet_access=0b100)
-    return {"Root": root, "Child": child, "Grandchild": grandchild,
-            "Other": other, "OtherChild": other_child, "Locked": locked}
+    locked = ProcessCategory.objects.create(name="Locked", restrict_access=True, runsheet_access=0b100)
+    return {
+        "Root": root,
+        "Child": child,
+        "Grandchild": grandchild,
+        "Other": other,
+        "OtherChild": other_child,
+        "Locked": locked,
+    }
 
 
 @pytest.fixture
@@ -168,26 +175,28 @@ def resource_rows(category_tree):
 
     recipes = {
         name: ProcessRecipe.objects.create(
-            category_id=category_tree[name], name=f"rec-{name}",
-            protocol=f"protocol of {name}", custom_settings=[{"a": 1}],
+            category_id=category_tree[name],
+            name=f"rec-{name}",
+            protocol=f"protocol of {name}",
+            custom_settings=[{"a": 1}],
         )
         for name in ("Root", "Child", "Grandchild")
     }
     tools = {
         "tool_one": Tool.objects.create(name="tool-one", object_type=0),
-        "tool_two": Tool.objects.create(name="tool-two", object_type=0,
-                                        availability_set=True, week_days=0b101),
+        "tool_two": Tool.objects.create(name="tool-two", object_type=0, availability_set=True, week_days=0b101),
         "operator": Tool.objects.create(name="oper-one", object_type=1),
     }
     qualifications = {}
     for name in ("Root", "Child", "Grandchild"):
         qualifications[name] = ToolQualification.objects.create(
-            category_id=category_tree[name], object_id=tools["tool_one"])
+            category_id=category_tree[name], object_id=tools["tool_one"]
+        )
     qualifications["Other"] = ToolQualification.objects.create(
-        category_id=category_tree["Other"], object_id=tools["tool_two"])
+        category_id=category_tree["Other"], object_id=tools["tool_two"]
+    )
 
-    return {"categories": category_tree, "recipes": recipes, "tools": tools,
-            "qualifications": qualifications}
+    return {"categories": category_tree, "recipes": recipes, "tools": tools, "qualifications": qualifications}
 
 
 @pytest.fixture
@@ -216,8 +225,7 @@ def session_headers():
             "acc": user.runsheet_access,
         }
         payload.update(claim_overrides)
-        return {"Cookie": f"{settings.HTTP_ONLY_COOKIE}="
-                + jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")}
+        return {"Cookie": f"{settings.HTTP_ONLY_COOKIE}=" + jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")}
 
     return make
 
@@ -235,8 +243,7 @@ def client_for(session_headers):
     from django.test import Client
 
     def make(user, **claim_overrides):
-        return Client(headers=session_headers(user, **claim_overrides),
-                      raise_request_exception=False)
+        return Client(headers=session_headers(user, **claim_overrides), raise_request_exception=False)
 
     return make
 
@@ -245,6 +252,7 @@ def client_for(session_headers):
 # §4 of prompts/15-phase-6-scheduling.md - the deterministic scheduling fixture that
 # prompts 16 (algorithm) and 17 (jobs/transactions) both build on.
 # ----------------------------------------------------------------------------------
+
 
 @pytest.fixture
 def scheduling_fixture():
@@ -286,8 +294,8 @@ def scheduling_fixture():
 
     ensure_globals_row()
     globals_row = Globals.objects.get(pk=1)
-    globals_row.globe_area = 6   # 'Europe'
-    globals_row.timezone = 0     # first sorted Europe zone = Europe/Amsterdam (UTC+1 in Jan)
+    globals_row.globe_area = 6  # 'Europe'
+    globals_row.timezone = 0  # first sorted Europe zone = Europe/Amsterdam (UTC+1 in Jan)
     globals_row.save()
 
     cat_alpha = ProcessCategory.objects.create(name="Alpha")
@@ -301,18 +309,30 @@ def scheduling_fixture():
 
     frozen_start = datetime(2026, 1, 15, 8, 0, tzinfo=UTC)  # a Thursday
     schedule_settings = ScheduleCreationSettings.objects.create(
-        id=1, start_time=time(0, 0), end_time=time(0, 0), week_days=31,
-        schedule_duration=1, schedule_start_now=False, business_block=True,
-        strict_prioritization=False, replace_existing=True,
+        id=1,
+        start_time=time(0, 0),
+        end_time=time(0, 0),
+        week_days=31,
+        schedule_duration=1,
+        schedule_start_now=False,
+        business_block=True,
+        strict_prioritization=False,
+        replace_existing=True,
     )
     ScheduleCreationSettings.objects.filter(id=1).update(schedule_start=frozen_start)
     schedule_settings.refresh_from_db()
 
     def make_header(code, prefix):
         return Header.objects.create(
-            code=code, prefix=prefix, name="opn", title=f"title-{code}",
-            created=frozen_start, last_update=frozen_start, earliest_date=frozen_start,
-            completion_date=frozen_start, activation_date=frozen_start,
+            code=code,
+            prefix=prefix,
+            name="opn",
+            title=f"title-{code}",
+            created=frozen_start,
+            last_update=frozen_start,
+            earliest_date=frozen_start,
+            completion_date=frozen_start,
+            activation_date=frozen_start,
             state=HeaderState.ACTIVE,  # the scheduler refuses anything else
         )
 
@@ -324,8 +344,7 @@ def scheduling_fixture():
     # `groups_query['header_id']` before its "allow groups.empty" guard, and a column-
     # less empty frame raises KeyError (utils.py:908 - reported for prompt 16).
     def make_groups(header):
-        return [Group.objects.create(header_id=header, label=lbl, size=1,
-                                     prefix=header.prefix) for lbl in ("G1", "G2")]
+        return [Group.objects.create(header_id=header, label=lbl, size=1, prefix=header.prefix) for lbl in ("G1", "G2")]
 
     make_groups(header_one)
     make_groups(header_two)
@@ -333,13 +352,19 @@ def scheduling_fixture():
     sentinel = datetime(1990, 1, 1, tzinfo=UTC)  # the "not started" marker
     half_hour = timedelta(minutes=30)
 
-    def make_step(header, previous_id, category, tool=False, tool_needed=False,
-                  operator=False, operator_needed=False):
+    def make_step(header, previous_id, category, tool=False, tool_needed=False, operator=False, operator_needed=False):
         return Step.objects.create(
-            header_id=header, previous_id=previous_id, process_category=category,
-            prefix=header.prefix, tool=tool, tool_needed=tool_needed,
-            operator=operator, operator_needed=operator_needed,
-            time_fixed=half_hour, start=sentinel, stop=sentinel,
+            header_id=header,
+            previous_id=previous_id,
+            process_category=category,
+            prefix=header.prefix,
+            tool=tool,
+            tool_needed=tool_needed,
+            operator=operator,
+            operator_needed=operator_needed,
+            time_fixed=half_hour,
+            start=sentinel,
+            stop=sentinel,
         )
 
     steps = {
@@ -362,5 +387,3 @@ def scheduling_fixture():
         "frozen_start": frozen_start,
         "selected_ids": [header_one.id, header_two.id],
     }
-
-

@@ -14,11 +14,11 @@ logger = logging.getLogger("azura.resources")
 # (`shared/backup.py:645-676`) writes rows **through these same serializers**, and a
 # read-only declaration would silently reset the ordering of a restored table to `0`.
 
-class SampleTypeSerializer(serializers.ModelSerializer[SampleType]):
 
+class SampleTypeSerializer(serializers.ModelSerializer[SampleType]):
     class Meta:
         model = SampleType
-        fields = '__all__'
+        fields = "__all__"
 
     def validate_name(self, value):
         """Prompt 10 §2: `unique=True` on `name` is case-**sensitive** in PostgreSQL, so
@@ -40,15 +40,14 @@ class SampleTypeSerializer(serializers.ModelSerializer[SampleType]):
             clashing = clashing.exclude(id=self.instance.pk)
 
         if clashing.exists():
-            raise serializers.ValidationError(
-                'A sample type with this name already exists, ignoring case!')
+            raise serializers.ValidationError("A sample type with this name already exists, ignoring case!")
         return value
 
-class ProcessCategorySerializer(serializers.ModelSerializer[ProcessCategory]):
 
+class ProcessCategorySerializer(serializers.ModelSerializer[ProcessCategory]):
     class Meta:
         model = ProcessCategory
-        fields = '__all__'
+        fields = "__all__"
 
     def validate_name(self, value):
         # The case-insensitive rule of `unique_processcategory_name_ci`
@@ -61,15 +60,14 @@ class ProcessCategorySerializer(serializers.ModelSerializer[ProcessCategory]):
             clashing = clashing.exclude(id=self.instance.pk)
 
         if clashing.exists():
-            raise serializers.ValidationError(
-                'A category with this name already exists, ignoring case!')
+            raise serializers.ValidationError("A category with this name already exists, ignoring case!")
         return value
 
-class ProcessRecipeSerializer(serializers.ModelSerializer[ProcessRecipe]):
 
+class ProcessRecipeSerializer(serializers.ModelSerializer[ProcessRecipe]):
     class Meta:
         model = ProcessRecipe
-        fields = '__all__'
+        fields = "__all__"
 
     # Prompt 10 §4: the two durations are `DurationField`s, and DRF does **not** carry a
     # model field's `MinValueValidator` over to a duration field the way it does for
@@ -78,12 +76,12 @@ class ProcessRecipeSerializer(serializers.ModelSerializer[ProcessRecipe]):
     # sum to zero afterwards, which hides the bad row rather than reporting it).
     def validate_time_fixed(self, value):
         if value is not None and value < timedelta(0):
-            raise serializers.ValidationError('time_fixed cannot be negative!')
+            raise serializers.ValidationError("time_fixed cannot be negative!")
         return value
 
     def validate_time_per_batch(self, value):
         if value is not None and value < timedelta(0):
-            raise serializers.ValidationError('time_per_batch cannot be negative!')
+            raise serializers.ValidationError("time_per_batch cannot be negative!")
         return value
 
     def validate_custom_settings(self, value):
@@ -107,13 +105,14 @@ class ProcessRecipeSerializer(serializers.ModelSerializer[ProcessRecipe]):
             try:
                 decoded = json.loads(value)
             except ValueError:
-                raise serializers.ValidationError('custom_settings must be a JSON array or null!') from None
+                raise serializers.ValidationError("custom_settings must be a JSON array or null!") from None
             if isinstance(decoded, list):
                 logger.warning("integrity event=custom_settings_decoded_on_write rows=1")
                 return decoded
-            raise serializers.ValidationError('custom_settings must be a JSON array or null!')
+            raise serializers.ValidationError("custom_settings must be a JSON array or null!")
 
-        raise serializers.ValidationError('custom_settings must be a JSON array or null!')
+        raise serializers.ValidationError("custom_settings must be a JSON array or null!")
+
 
 class ToolSerializer(serializers.ModelSerializer[Tool]):
     # format date output
@@ -122,7 +121,7 @@ class ToolSerializer(serializers.ModelSerializer[Tool]):
 
     class Meta:
         model = Tool
-        fields = '__all__'
+        fields = "__all__"
 
     def validate_name(self, value):
         """The case-insensitive rule of `unique_tool_name_ci` (`resources/models.py`).
@@ -143,8 +142,7 @@ class ToolSerializer(serializers.ModelSerializer[Tool]):
             clashing = clashing.exclude(id=self.instance.pk)
 
         if clashing.exists():
-            raise serializers.ValidationError(
-                'A tool or operator with this name already exists, ignoring case!')
+            raise serializers.ValidationError("A tool or operator with this name already exists, ignoring case!")
         return value
 
     def validate_week_days(self, value):
@@ -156,8 +154,7 @@ class ToolSerializer(serializers.ModelSerializer[Tool]):
         to the generated field, so only the `0` case needs a message of its own.
         """
         if value == 0:
-            raise serializers.ValidationError(
-                'week_days = 0 selects no day at all; leave it null for every day!')
+            raise serializers.ValidationError("week_days = 0 selects no day at all; leave it null for every day!")
         return value
 
     def validate(self, attrs):
@@ -188,91 +185,93 @@ class ToolSerializer(serializers.ModelSerializer[Tool]):
                 return getattr(self.instance, name, None)
             return midnight  # `Tool.start_time`/`end_time` default to '00:00'
 
-        start, end = side('start_time'), side('end_time')
+        start, end = side("start_time"), side("end_time")
 
         if start is None or end is None:
             return attrs
 
         if (start == midnight) != (end == midnight):
             raise serializers.ValidationError(
-                'start_time and end_time are set together: a 00:00 side disables the '
-                'whole window!')
+                "start_time and end_time are set together: a 00:00 side disables the whole window!"
+            )
 
         if start > end:
-            raise serializers.ValidationError(
-                'start_time must not be later than end_time!')
+            raise serializers.ValidationError("start_time must not be later than end_time!")
 
         return attrs
 
-class ToolQualificationSerializer(serializers.ModelSerializer[ToolQualification]):
 
+class ToolQualificationSerializer(serializers.ModelSerializer[ToolQualification]):
     class Meta:
         model = ToolQualification
-        read_only_fields = ['object_type']
-        fields = ['id','object_type','object_id','category_id']
+        read_only_fields = ["object_type"]
+        fields = ["id", "object_type", "object_id", "category_id"]
+
 
 class BackupInternalSerializer(serializers.ModelSerializer[BackupInternal]):
-  last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")
+    last_update = serializers.DateTimeField(format="%Y-%m-%dT%H:%M")
 
-  class Meta:
+    class Meta:
         model = BackupInternal
-        fields = '__all__'
+        fields = "__all__"
 
-  def validate_sampletypes(self,value):
+    def validate_sampletypes(self, value):
 
-    if value.size > 10 * 1024 * 1024:
-        raise serializers.ValidationError("File size is too large! Max 10 Mb!")
+        if value.size > 10 * 1024 * 1024:
+            raise serializers.ValidationError("File size is too large! Max 10 Mb!")
 
-    return value
+        return value
 
-  def validate_categories(self,value):
+    def validate_categories(self, value):
 
-    if value.size > 10 * 1024 * 1024:
-        raise serializers.ValidationError("File size is too large! Max 10 Mb!")
+        if value.size > 10 * 1024 * 1024:
+            raise serializers.ValidationError("File size is too large! Max 10 Mb!")
 
-    return value
+        return value
 
-  def validate_recipes(self,value):
+    def validate_recipes(self, value):
 
-    if value.size > 1000 * 1024 * 1024:
-        raise serializers.ValidationError("File size is too large! Max 1 Gb!")
+        if value.size > 1000 * 1024 * 1024:
+            raise serializers.ValidationError("File size is too large! Max 1 Gb!")
 
-    return value
+        return value
 
-  def validate_tools(self,value):
+    def validate_tools(self, value):
 
-    if value.size > 10 * 1024 * 1024:
-        raise serializers.ValidationError("File size is too large! Max 10 Mb!")
+        if value.size > 10 * 1024 * 1024:
+            raise serializers.ValidationError("File size is too large! Max 10 Mb!")
 
-    return value
+        return value
 
-  def validate_qualificationss(self,value):
+    def validate_qualificationss(self, value):
 
-    if value.size > 10 * 1024 * 1024:
-        raise serializers.ValidationError("File size is too large! Max 10 Mb!")
+        if value.size > 10 * 1024 * 1024:
+            raise serializers.ValidationError("File size is too large! Max 10 Mb!")
 
-    return value
+        return value
+
 
 class BackupExternalSerializer(serializers.ModelSerializer[BackupExternal]):
-  last_update = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
+    last_update = serializers.DateTimeField(required=False, format="%Y-%m-%dT%H:%M")
 
-  class Meta:
+    class Meta:
         model = BackupExternal
-        fields = '__all__'
+        fields = "__all__"
 
-  def validate_backup(self,value):
+    def validate_backup(self, value):
 
-    if value.size > 100 * 1024 * 1024:
-        raise serializers.ValidationError("File size is too large! Max 100 Mb!")
+        if value.size > 100 * 1024 * 1024:
+            raise serializers.ValidationError("File size is too large! Max 100 Mb!")
 
-    return value
+        return value
+
 
 class BackupEventLogSerializer(serializers.ModelSerializer[BackupEventLog]):
-    last_event = serializers.DateTimeField(required=False,format="%Y-%m-%dT%H:%M")
+    last_event = serializers.DateTimeField(required=False, format="%Y-%m-%dT%H:%M")
 
     class Meta:
         model = BackupEventLog
-        fields = '__all__'
+        fields = "__all__"
 
     def create(self, validated_data):
 
@@ -280,7 +279,7 @@ class BackupEventLogSerializer(serializers.ModelSerializer[BackupEventLog]):
         query = BackupEventLog.objects.count()
 
         if query > 50:
-            last_events  = BackupEventLog.objects.order_by('-last_event')[:40].values_list('id',flat=True)
+            last_events = BackupEventLog.objects.order_by("-last_event")[:40].values_list("id", flat=True)
             BackupEventLog.objects.exclude(id__in=list(last_events)).delete()
 
         instance = self.Meta.model(**validated_data)

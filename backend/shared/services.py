@@ -9,35 +9,51 @@ their paths, verbs and response bodies are unchanged (§6.5), and the same is tr
 for the equivalents in `resources/services.py` and `runsheets/services.py`.
 """
 
-from shared.backup import (BackupAPIView, BackupDescriptor, BackupDomain,
-                           BackupService, ClearBackupEventLogViewMixin,
-                           ExternalBackupCreateViewMixin, ExternalBackupViewMixin,
-                           GetBackupEventLogViewMixin, InternalBackupViewMixin,
-                           RestoreBackupViewMixin, StatusViewMixin)
+from shared.backup import (
+    BackupAPIView,
+    BackupDescriptor,
+    BackupDomain,
+    BackupService,
+    ClearBackupEventLogViewMixin,
+    ExternalBackupCreateViewMixin,
+    ExternalBackupViewMixin,
+    GetBackupEventLogViewMixin,
+    InternalBackupViewMixin,
+    RestoreBackupViewMixin,
+    StatusViewMixin,
+)
 
 from .models import BackupEventLog, BackupExternal, BackupInternal, Message, User
-from .serializers import (BackupEventLogSerializer, BackupExternalSerializer,
-                          BackupInternalSerializer, UserBackupSerializer)
+from .serializers import (
+    BackupEventLogSerializer,
+    BackupExternalSerializer,
+    BackupInternalSerializer,
+    UserBackupSerializer,
+)
 
 # scope -> the label used in log lines and the job-slot key
 # archive_word -> the word in the archive names (`ext_bu_users.tar.gz`)
-PROFILES_BACKUP = BackupService(BackupDescriptor(
-    scope="profiles",
-    archive_word="users",
-    internal_model=BackupInternal,
-    external_model=BackupExternal,
-    event_model=BackupEventLog,
-    internal_serializer=BackupInternalSerializer,
-    external_serializer=BackupExternalSerializer,
-    event_serializer=BackupEventLogSerializer,
-    domains=(BackupDomain(
-        file_field="users",
-        model=User,
-        serializer=UserBackupSerializer,
-        integrity_ignore=("name", "email", "username"),
-    ),),
-    pre_delete=(Message,),
-))
+PROFILES_BACKUP = BackupService(
+    BackupDescriptor(
+        scope="profiles",
+        archive_word="users",
+        internal_model=BackupInternal,
+        external_model=BackupExternal,
+        event_model=BackupEventLog,
+        internal_serializer=BackupInternalSerializer,
+        external_serializer=BackupExternalSerializer,
+        event_serializer=BackupEventLogSerializer,
+        domains=(
+            BackupDomain(
+                file_field="users",
+                model=User,
+                serializer=UserBackupSerializer,
+                integrity_ignore=("name", "email", "username"),
+            ),
+        ),
+        pre_delete=(Message,),
+    )
+)
 
 
 class BackupStatusView(StatusViewMixin, BackupAPIView):
@@ -54,6 +70,7 @@ class CreateExternalBackupView(ExternalBackupCreateViewMixin, BackupAPIView):
 
 class ExternalBackupView(ExternalBackupViewMixin, BackupAPIView):
     """Mounted twice: `download-profiles-external-backup` GETs, `upload-…` PUTs."""
+
     service = PROFILES_BACKUP
 
 

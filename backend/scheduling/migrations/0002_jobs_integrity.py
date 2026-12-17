@@ -33,12 +33,12 @@ from django.db import migrations, models
 
 def deduplicate_priority_items(apps, schema_editor):
     """Collapse duplicate rows before the unique constraints are added."""
-    SchedulingPriorityItem = apps.get_model('scheduling', 'SchedulingPriorityItem')
+    SchedulingPriorityItem = apps.get_model("scheduling", "SchedulingPriorityItem")
 
     # duplicate header_id: keep the lowest (order, id) per header
     stale_ids = []
     seen_headers = set()
-    for row in SchedulingPriorityItem.objects.order_by('header_id', 'order', 'id'):
+    for row in SchedulingPriorityItem.objects.order_by("header_id", "order", "id"):
         if row.header_id_id in seen_headers:
             stale_ids.append(row.pk)
         else:
@@ -46,7 +46,7 @@ def deduplicate_priority_items(apps, schema_editor):
 
     # duplicate order: keep the lowest id per order
     seen_orders = set()
-    for row in SchedulingPriorityItem.objects.order_by('order', 'id'):
+    for row in SchedulingPriorityItem.objects.order_by("order", "id"):
         if row.order in seen_orders:
             stale_ids.append(row.pk)
         else:
@@ -57,29 +57,28 @@ def deduplicate_priority_items(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('scheduling', '0001_initial'),
+        ("scheduling", "0001_initial"),
     ]
 
     operations = [
         migrations.RunPython(deduplicate_priority_items, migrations.RunPython.noop),
         migrations.AddConstraint(
-            model_name='schedulingpriorityitem',
-            constraint=models.UniqueConstraint(fields=['header_id'], name='scheduling_priority_unique_header'),
+            model_name="schedulingpriorityitem",
+            constraint=models.UniqueConstraint(fields=["header_id"], name="scheduling_priority_unique_header"),
         ),
         migrations.AddConstraint(
-            model_name='schedulingpriorityitem',
-            constraint=models.UniqueConstraint(fields=['order'], name='scheduling_priority_unique_order'),
+            model_name="schedulingpriorityitem",
+            constraint=models.UniqueConstraint(fields=["order"], name="scheduling_priority_unique_order"),
         ),
         migrations.AddField(
-            model_name='recurringautomaticupdate',
-            name='last_run',
+            model_name="recurringautomaticupdate",
+            name="last_run",
             field=models.DateTimeField(blank=True, null=True),
         ),
         migrations.AlterField(
-            model_name='schedulecreationsettings',
-            name='schedule_start',
+            model_name="schedulecreationsettings",
+            name="schedule_start",
             field=models.DateTimeField(default=django.utils.timezone.now),
         ),
     ]

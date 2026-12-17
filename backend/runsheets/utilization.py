@@ -65,9 +65,18 @@ REPORT_FLAG_COLUMNS = (
 )
 
 #: The CSV columns, in the order the report has always emitted them.
-REPORT_COLUMNS = ("Experiment sheet", "Category", "Recipe", "Equipment utilization",
-                  "Operator utilization", "Duration", "Title", "Owner", "Budget code",
-                  "Sample amount")
+REPORT_COLUMNS = (
+    "Experiment sheet",
+    "Category",
+    "Recipe",
+    "Equipment utilization",
+    "Operator utilization",
+    "Duration",
+    "Title",
+    "Owner",
+    "Budget code",
+    "Sample amount",
+)
 
 
 def decode_stop_groups(value):
@@ -95,7 +104,7 @@ def sample_amount(stop_groups):
     """
     payload = decode_stop_groups(stop_groups)
 
-    if isinstance(payload, dict):        # a single group, stored as an object
+    if isinstance(payload, dict):  # a single group, stored as an object
         payload = [payload]
     if not isinstance(payload, list):
         raise TypeError(f"stop_groups is a {type(payload).__name__}, not a list of groups")
@@ -104,9 +113,11 @@ def sample_amount(stop_groups):
     for entry in payload:
         if not isinstance(entry, dict):
             raise TypeError(f"a stop_groups entry is a {type(entry).__name__}, not an object")
-        total += entry["size"]           # KeyError -> the caller logs and counts the row
+        total += entry["size"]  # KeyError -> the caller logs and counts the row
 
     return total
+
+
 def month_window(year: int, month: int, zone: ZoneInfo) -> tuple[datetime, datetime]:
     """The report window: the whole calendar month, **half-open** at the end (§4).
 
@@ -138,14 +149,14 @@ def _ordered_by_sheet(frame: pd.DataFrame) -> pd.DataFrame:
     order exactly (sheet order first, start order inside a sheet) and is what makes the
     golden CSV byte-identical across the rewrite.
     """
-    appearance = {header_id: position
-                  for position, header_id in enumerate(frame['header_id'].unique())}
+    appearance = {header_id: position for position, header_id in enumerate(frame["header_id"].unique())}
 
-    return (frame
-            .assign(_sheet_order=frame['header_id'].map(appearance))
-            .sort_values('_sheet_order', kind='stable')
-            .drop(columns=['_sheet_order'])
-            .reset_index(drop=True))
+    return (
+        frame.assign(_sheet_order=frame["header_id"].map(appearance))
+        .sort_values("_sheet_order", kind="stable")
+        .drop(columns=["_sheet_order"])
+        .reset_index(drop=True)
+    )
 
 
 def _is_absent(stop_groups) -> bool:
@@ -159,7 +170,7 @@ def _is_absent(stop_groups) -> bool:
     """
     if stop_groups is None:
         return True
-    if isinstance(stop_groups, float) and stop_groups != stop_groups:   # NaN
+    if isinstance(stop_groups, float) and stop_groups != stop_groups:  # NaN
         return True
 
     return not stop_groups
@@ -178,7 +189,7 @@ def _sample_amounts(frame: pd.DataFrame) -> tuple[list, int]:
     failed = 0
 
     for step_id, stop_groups in zip(frame["id"], frame["stop_groups"], strict=True):
-        if _is_absent(stop_groups):               # None, "" or pandas' NaN: no groups
+        if _is_absent(stop_groups):  # None, "" or pandas' NaN: no groups
             amounts.append(0)
             continue
 
@@ -186,13 +197,16 @@ def _sample_amounts(frame: pd.DataFrame) -> tuple[list, int]:
             amounts.append(sample_amount(stop_groups))
         except (TypeError, ValueError, KeyError) as error:
             failed += 1
-            logger.warning("utilisation event=sample_amount_undecodable step=%s detail=%s: %s",
-                           step_id, type(error).__name__, error)
+            logger.warning(
+                "utilisation event=sample_amount_undecodable step=%s detail=%s: %s",
+                step_id,
+                type(error).__name__,
+                error,
+            )
             amounts.append(0)
 
     if failed:
-        logger.warning("utilisation event=sample_amount_failures rows=%s of=%s",
-                       failed, len(frame))
+        logger.warning("utilisation event=sample_amount_failures rows=%s of=%s", failed, len(frame))
 
     return amounts, failed
 
@@ -210,44 +224,56 @@ class UtilizationWorker:
         """
         self.obtain_timezone()
         zone = ZoneInfo(self.timezone_frontend)
-        start, stop_exclusive = month_window(form_data['year'], form_data['month'], zone)
+        start, stop_exclusive = month_window(form_data["year"], form_data["month"], zone)
 
         # Only finished steps: both operator stamps are `NOT NULL` CharFields
         # (`models.py:74-75`), so `__exact=''` cannot miss a NULL row (§4).
-        query = (Step.objects
-                 .exclude(operator_start__exact='')
-                 .exclude(operator_stop__exact='')
-                 .filter(start__gte=start)
-                 .filter(stop__lt=stop_exclusive)
-                 .order_by('start')
-                 .values('id', 'header_id', 'process_category', 'process_recipe', 'start',
-                         'stop', 'tool', 'tool_needed', 'operator', 'operator_needed',
-                         'stop_groups'))
+        query = (
+            Step.objects.exclude(operator_start__exact="")
+            .exclude(operator_stop__exact="")
+            .filter(start__gte=start)
+            .filter(stop__lt=stop_exclusive)
+            .order_by("start")
+            .values(
+                "id",
+                "header_id",
+                "process_category",
+                "process_recipe",
+                "start",
+                "stop",
+                "tool",
+                "tool_needed",
+                "operator",
+                "operator_needed",
+                "stop_groups",
+            )
+        )
 
         steps = pd.DataFrame(list(query))
 
         if not len(steps):
             return None
 
-        headers = pd.DataFrame(list(Header.objects
-                                    .filter(id__in=steps['header_id'].unique())
-                                    .values('id', 'code', 'prefix', 'name', 'title',
-                                            'budget_code')))
+        headers = pd.DataFrame(
+            list(
+                Header.objects.filter(id__in=steps["header_id"].unique()).values(
+                    "id", "code", "prefix", "name", "title", "budget_code"
+                )
+            )
+        )
 
         # `sheet_id` only so the merge does not collide with the step's own `id`, which
         # the sample-amount loop needs to name a failing row in the log.
-        headers = headers.rename(columns={'id': 'sheet_id'})
+        headers = headers.rename(columns={"id": "sheet_id"})
 
         # One merge on `header_id` instead of two pandas re-filters per sheet (§6).
-        merged = steps.merge(headers, left_on='header_id', right_on='sheet_id', how='inner',
-                             sort=False)
+        merged = steps.merge(headers, left_on="header_id", right_on="sheet_id", how="inner", sort=False)
 
         if len(merged) != len(steps):
             # An inner merge can only lose a row whose sheet disappeared between the two
             # queries. Say so: a report that silently drops runs is the defect this prompt
             # is about, in a new place.
-            logger.warning("utilisation event=steps_without_sheet lost=%s of=%s",
-                           len(steps) - len(merged), len(steps))
+            logger.warning("utilisation event=steps_without_sheet lost=%s of=%s", len(steps) - len(merged), len(steps))
             if not len(merged):
                 return None
 
@@ -260,26 +286,27 @@ class UtilizationWorker:
         # `PositiveSmallIntegerField`). A fractional size would widen the column and
         # render "12.0", so the two cases are named here instead of left to inference.
         if all(isinstance(amount, int) for amount in amounts):
-            amount_column = pd.Series(amounts, dtype='int64')
+            amount_column = pd.Series(amounts, dtype="int64")
         else:
-            amount_column = pd.Series([float(amount) for amount in amounts], dtype='float64')
+            amount_column = pd.Series([float(amount) for amount in amounts], dtype="float64")
 
-        report = pd.DataFrame({
-            'Experiment sheet': merged['prefix'] + merged['code'].map(str),
-            'Category': merged['process_category'],
-            'Recipe': merged['process_recipe'],
-            'Equipment utilization': merged['tool'] & merged['tool_needed'],
-            'Operator utilization': merged['operator'] & merged['operator_needed'],
-            'Duration': merged['stop'] - merged['start'],
-            'Title': merged['title'],
-            'Owner': merged['name'],
-            'Budget code': merged['budget_code'],
-            'Sample amount': amount_column,
-        })
+        report = pd.DataFrame(
+            {
+                "Experiment sheet": merged["prefix"] + merged["code"].map(str),
+                "Category": merged["process_category"],
+                "Recipe": merged["process_recipe"],
+                "Equipment utilization": merged["tool"] & merged["tool_needed"],
+                "Operator utilization": merged["operator"] & merged["operator_needed"],
+                "Duration": merged["stop"] - merged["start"],
+                "Title": merged["title"],
+                "Owner": merged["name"],
+                "Budget code": merged["budget_code"],
+                "Sample amount": amount_column,
+            }
+        )
 
-        if not form_data['include_all']:
-            drop_columns = [column for flag, column in REPORT_FLAG_COLUMNS
-                            if not form_data[flag]]
+        if not form_data["include_all"]:
+            drop_columns = [column for flag, column in REPORT_FLAG_COLUMNS if not form_data[flag]]
             report = report.drop(columns=drop_columns)
 
         return report.to_csv(index=False, lineterminator=CSV_LINE_TERMINATOR)
@@ -306,8 +333,7 @@ class UtilizationWorker:
         try:
             global_settings = Globals.objects.get(pk=1)
         except Globals.DoesNotExist:
-            logger.info("utilisation event=timezone_fallback reason=globals_row_missing "
-                        "zone=%s", fallback)
+            logger.info("utilisation event=timezone_fallback reason=globals_row_missing zone=%s", fallback)
             self.timezone_frontend = fallback
             return
 
@@ -315,8 +341,7 @@ class UtilizationWorker:
             zone = resolve_timezone(global_settings.globe_area, global_settings.timezone)
             ZoneInfo(zone)
         except (TimezoneResolutionError, ZoneInfoNotFoundError, ValueError) as error:
-            logger.warning("utilisation event=timezone_fallback reason=unresolvable "
-                           "detail=%s zone=%s", error, fallback)
+            logger.warning("utilisation event=timezone_fallback reason=unresolvable detail=%s zone=%s", error, fallback)
             self.timezone_frontend = fallback
             return
 

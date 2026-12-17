@@ -35,21 +35,15 @@ def test_default_auto_field_declared_consistently():
                 for stmt in node.body:
                     if (
                         isinstance(stmt, ast.Assign)
-                        and any(
-                            isinstance(t, ast.Name) and t.id == "default_auto_field"
-                            for t in stmt.targets
-                        )
+                        and any(isinstance(t, ast.Name) and t.id == "default_auto_field" for t in stmt.targets)
                         and isinstance(stmt.value, ast.Constant)
                     ):
                         value = stmt.value.value
         found[app] = value
     assert all(v is not None for v in found.values()), (
-        f"apps.py without default_auto_field: "
-        f"{[a for a, v in found.items() if v is None]}"
+        f"apps.py without default_auto_field: {[a for a, v in found.items() if v is None]}"
     )
-    assert set(found.values()) == {EXPECTED_AUTO_FIELD}, (
-        f"inconsistent default_auto_field: {found}"
-    )
+    assert set(found.values()) == {EXPECTED_AUTO_FIELD}, f"inconsistent default_auto_field: {found}"
 
 
 def test_manage_py_parses():

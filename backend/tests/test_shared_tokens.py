@@ -33,8 +33,7 @@ from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.test import override_settings
 from django.utils.http import int_to_base36
 
-from shared.utils import (email_token_generator, password_token_generator,
-                          token_generator)
+from shared.utils import email_token_generator, password_token_generator, token_generator
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -128,10 +127,9 @@ def test_token_digest_is_deterministic_for_a_given_secret():
     assert other.split("-")[0] == timestamp_part
 
     # The same hash input feeds all three generators when their flags agree.
-    assert (
-        token_generator._make_token_with_timestamp(user, TIMESTAMP, "fixed-test-secret")
-        == email_token_generator._make_token_with_timestamp(user, TIMESTAMP, "fixed-test-secret")
-    )
+    assert token_generator._make_token_with_timestamp(
+        user, TIMESTAMP, "fixed-test-secret"
+    ) == email_token_generator._make_token_with_timestamp(user, TIMESTAMP, "fixed-test-secret")
 
     for captured in GOLDEN_TOKENS.values():
         captured_timestamp_part, captured_digest = captured.split("-")
@@ -151,9 +149,7 @@ def test_key_salt_and_algorithm_are_the_django_defaults():
     Django upgrade changes the default, these tokens change with it and this test
     says so loudly.
     """
-    assert token_generator.key_salt == (
-        "django.contrib.auth.tokens.PasswordResetTokenGenerator"
-    )
+    assert token_generator.key_salt == ("django.contrib.auth.tokens.PasswordResetTokenGenerator")
     assert token_generator.algorithm == "sha256"
 
     for other in (email_token_generator, password_token_generator):
@@ -178,9 +174,7 @@ def test_activation_and_verification_tokens_coincide_when_the_flags_coincide():
 
 def test_django_6_1_token_generator_api_still_matches_the_overrides():
     """Prompt 04 §3.2, measured against the installed Django 6.1.4."""
-    assert str(inspect.signature(PasswordResetTokenGenerator._make_hash_value)) == (
-        "(self, user, timestamp)"
-    )
+    assert str(inspect.signature(PasswordResetTokenGenerator._make_hash_value)) == ("(self, user, timestamp)")
     assert str(inspect.signature(PasswordResetTokenGenerator.make_token)) == "(self, user)"
     assert str(inspect.signature(PasswordResetTokenGenerator.check_token)) == "(self, user, token)"
     # 6.x passes the secret into _make_token_with_timestamp explicitly; the
@@ -206,8 +200,7 @@ def test_tokens_are_compared_in_constant_time_at_every_call_site():
     offenders = [
         line.strip()
         for line in views_source.splitlines()
-        if "token" in line and "check_token" not in line and "token_generator" not in line
-        and "==" in line
+        if "token" in line and "check_token" not in line and "token_generator" not in line and "==" in line
     ]
     assert not offenders, f"direct token comparison found: {offenders}"
 
@@ -239,5 +232,3 @@ def test_password_reset_timeout_setting_rejects_old_tokens():
     assert token_generator.check_token(user, token) is True
     with override_settings(PASSWORD_RESET_TIMEOUT=-1):
         assert token_generator.check_token(user, token) is False
-
-

@@ -59,14 +59,12 @@ from django.test import Client
 API = "/api/"
 
 # shared/views.py::authentication_failed, byte for byte.
-AUTH_FAILED_BODY = ('{"detail":["Login credentials expired or not accepted! Please log out '
-                    'and in again!"]}')
+AUTH_FAILED_BODY = '{"detail":["Login credentials expired or not accepted! Please log out and in again!"]}'
 NOT_CONTROLLER_BODY = '{"detail":"Current account is not controller!"}'
 ITEM_NOT_FOUND_BODY = '{"detail":"Schedule item not found!"}'
 NO_SCHEDULE_BODY = '{"detail":"No schedule created yet!"}'
 INVALID_INPUT_BODY = '{"detail":"Invalid input!"}'
-NO_SHEETS_BODY = ('{"detail":"No experiment sheets available from priority list to add '
-                  'to the schedule!"}')
+NO_SHEETS_BODY = '{"detail":"No experiment sheets available from priority list to add to the schedule!"}'
 HTML500 = "HTML500"  # stands for Django's "Server Error (500)" page
 
 # The 14 DRF-mounted paths and the single verb each view class implements. `ical-feed`
@@ -95,8 +93,10 @@ EXPECTED_VERB_TABLE = {
 # and asserted separately, so it is left out here.
 EMPTY_BODY_MATRIX = {
     "get-schedule-creation-settings": (
-        "get", (403, NOT_CONTROLLER_BODY),
-        (200, ("keys", frozenset({"settings", "headers", "priority_list"})))),
+        "get",
+        (403, NOT_CONTROLLER_BODY),
+        (200, ("keys", frozenset({"settings", "headers", "priority_list"}))),
+    ),
     "edit-priority-list": ("put", (403, NOT_CONTROLLER_BODY), (400, INVALID_INPUT_BODY)),
     "create-schedule": ("put", (403, NOT_CONTROLLER_BODY), (500, HTML500)),
     "stop-signal-scheduling": ("get", (403, NOT_CONTROLLER_BODY), (200, "")),
@@ -111,6 +111,7 @@ EMPTY_BODY_MATRIX = {
     "get-event-log-data": ("put", (500, HTML500), (500, HTML500)),
     "clear-event-log-data": ("get", (403, NOT_CONTROLLER_BODY), (200, "")),
 }
+
 
 def route_patterns():
     from scheduling.urls import urlpatterns
@@ -148,11 +149,13 @@ def call(client, verb, route, body=None):
     if verb == "get":
         return client.get(API + route)
     if verb == "put":
-        return client.put(API + route, data=json.dumps(body if body is not None else {}),
-                          content_type="application/json")
+        return client.put(
+            API + route, data=json.dumps(body if body is not None else {}), content_type="application/json"
+        )
     if verb == "post":
-        return client.post(API + route, data=json.dumps(body if body is not None else {}),
-                           content_type="application/json")
+        return client.post(
+            API + route, data=json.dumps(body if body is not None else {}), content_type="application/json"
+        )
     raise AssertionError(f"unhandled verb {verb}")
 
 
@@ -198,8 +201,7 @@ def test_anonymous_wall(resource_users):
 @pytest.mark.django_db
 def test_ordinary_user_matrix(resource_users, session_headers):
     """The 5 non-staff routes reach the view body; the 9 staff routes answer 403."""
-    client = Client(headers=session_headers(resource_users["user_open"]),
-                    raise_request_exception=False)
+    client = Client(headers=session_headers(resource_users["user_open"]), raise_request_exception=False)
     for route, (verb, ordinary, _staff) in EMPTY_BODY_MATRIX.items():
         status, marker = ordinary
         response = call(client, verb, route)
@@ -210,8 +212,7 @@ def test_ordinary_user_matrix(resource_users, session_headers):
 @pytest.mark.django_db
 def test_staff_matrix(resource_users, session_headers):
     """Staff pass the gate; a `{}` body still yields 400/500/200 exactly as measured."""
-    client = Client(headers=session_headers(resource_users["controller"]),
-                    raise_request_exception=False)
+    client = Client(headers=session_headers(resource_users["controller"]), raise_request_exception=False)
     for route, (verb, _ordinary, staff) in EMPTY_BODY_MATRIX.items():
         status, marker = staff
         response = call(client, verb, route)
@@ -223,6 +224,7 @@ def test_staff_matrix(resource_users, session_headers):
 # ical-feed: a bare EventFeed() callable, not behind the cookie wall, authenticating
 # on the entire query string. Its DRF exceptions escape to Django -> HTML 500 (S13).
 # ----------------------------------------------------------------------------------
+
 
 def _set_ical_password(value):
     from shared.models import Globals
@@ -283,13 +285,13 @@ def test_ical_feed_empty_stored_password_is_disabled():
 # succeed with a valid body / a settings row. These pin the happy shape, not just the wall.
 # ----------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
 def test_get_schedule_data_with_settings_row(resource_users, session_headers):
     from scheduling.models import ScheduleCreationSettings
 
     ScheduleCreationSettings.objects.create(id=1)
-    client = Client(headers=session_headers(resource_users["user_open"]),
-                    raise_request_exception=False)
+    client = Client(headers=session_headers(resource_users["user_open"]), raise_request_exception=False)
     response = client.get(API + "get-schedule-data")
     assert response.status_code == 200
     data = json.loads(response.content.decode("utf-8"))
@@ -299,8 +301,7 @@ def test_get_schedule_data_with_settings_row(resource_users, session_headers):
 
 @pytest.mark.django_db
 def test_get_event_log_data_with_pagination(resource_users, session_headers):
-    client = Client(headers=session_headers(resource_users["user_open"]),
-                    raise_request_exception=False)
+    client = Client(headers=session_headers(resource_users["user_open"]), raise_request_exception=False)
     response = call(client, "put", "get-event-log-data", {"page_number": 1, "page_size": 10})
     assert response.status_code == 200
     data = json.loads(response.content.decode("utf-8"))
@@ -318,12 +319,20 @@ def test_get_schedule_creation_settings_with_priority_list(resource_users, sessi
     from scheduling.models import SchedulingPriorityItem
 
     now = datetime(2026, 1, 15, tzinfo=UTC)
-    header = Header.objects.create(code=1, title="t", name="opn", prefix="A",
-                                   state=HeaderState.ACTIVE, created=now, last_update=now,
-                                   earliest_date=now, completion_date=now, activation_date=now)
+    header = Header.objects.create(
+        code=1,
+        title="t",
+        name="opn",
+        prefix="A",
+        state=HeaderState.ACTIVE,
+        created=now,
+        last_update=now,
+        earliest_date=now,
+        completion_date=now,
+        activation_date=now,
+    )
     SchedulingPriorityItem.objects.create(header_id=header, order=0)
-    client = Client(headers=session_headers(resource_users["controller"]),
-                    raise_request_exception=False)
+    client = Client(headers=session_headers(resource_users["controller"]), raise_request_exception=False)
     response = client.get(API + "get-schedule-creation-settings")
     assert response.status_code == 200
     data = json.loads(response.content.decode("utf-8"))
@@ -340,6 +349,7 @@ def test_get_schedule_creation_settings_with_priority_list(resource_users, sessi
 # this validates the deterministic *input* 16/17 build on, and runs no scheduler.
 # ----------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
 def test_scheduling_fixture_matches_its_contract(scheduling_fixture):
     """The fixture is exactly the deterministic input prompts 16/17 depend on."""
@@ -348,13 +358,13 @@ def test_scheduling_fixture_matches_its_contract(scheduling_fixture):
 
     # the returned contract
     assert set(scheduling_fixture["categories"]) == {"alpha", "beta", "gamma"}
-    assert scheduling_fixture["tools"]["beta"].object_type == 0        # a tool
-    assert scheduling_fixture["operators"]["gamma"].object_type == 1   # an operator
+    assert scheduling_fixture["tools"]["beta"].object_type == 0  # a tool
+    assert scheduling_fixture["operators"]["gamma"].object_type == 1  # an operator
     assert set(scheduling_fixture["headers"]) == {"one", "two"}
     assert len(scheduling_fixture["steps"]) == 5
     assert scheduling_fixture["settings"].id == 1
     assert scheduling_fixture["settings"].schedule_start == scheduling_fixture["frozen_start"]
-    assert scheduling_fixture["frozen_start"].weekday() == 3           # Thursday
+    assert scheduling_fixture["frozen_start"].weekday() == 3  # Thursday
     assert scheduling_fixture["selected_ids"] == [
         scheduling_fixture["headers"]["one"].id,
         scheduling_fixture["headers"]["two"].id,
@@ -364,7 +374,7 @@ def test_scheduling_fixture_matches_its_contract(scheduling_fixture):
     # KeyError on a column-less empty groups frame)
     assert ProcessCategory.objects.count() == 3
     assert ToolQualification.objects.count() == 2
-    assert Group.objects.count() == 4        # two per header
+    assert Group.objects.count() == 4  # two per header
     assert Step.objects.count() == 5
 
 

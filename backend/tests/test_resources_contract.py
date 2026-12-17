@@ -57,8 +57,7 @@ API = "/api/"
 
 # `authentication_failed()` in shared/views.py, byte-for-byte as the 350-row shared matrix
 # captured it (tests/fixtures/shared_unauthenticated_matrix.json).
-AUTH_FAILED_BODY = '{"detail":["Login credentials expired or not accepted! Please log out and in ' \
-                   'again!"]}'
+AUTH_FAILED_BODY = '{"detail":["Login credentials expired or not accepted! Please log out and in again!"]}'
 NOT_CONTROLLER_BODY = '{"detail":"Current account is not controller!"}'
 NOT_SUPERUSER_BODY = '{"detail":"Current account is not superuser!"}'
 HTML_500_MARKER = "Server Error (500)"
@@ -142,9 +141,15 @@ REQUEST_ROWS = [(route, verb) for route, verbs in ROUTE_VERBS.items() for verb i
 # defines — measured HTTP 405 on all 32 routes, exactly as in the shared matrix.
 UNIMPLEMENTED_PROBES = [
     (route, verb)
-    for route in ("create-sampletype", "get-sampletypes", "get-processrecipes",
-                  "get-active-resources", "add-qualification", "restore-resources-backup",
-                  "get-resources-backup-status")
+    for route in (
+        "create-sampletype",
+        "get-sampletypes",
+        "get-processrecipes",
+        "get-active-resources",
+        "add-qualification",
+        "restore-resources-backup",
+        "get-resources-backup-status",
+    )
     for verb in ("get", "post", "put", "patch", "delete")
     if verb not in EXPECTED_VERB_TABLE[route]
 ]
@@ -160,8 +165,7 @@ def body_of(response):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("route, verb", REQUEST_ROWS,
-                         ids=[f"{route}-{verb.upper()}" for route, verb in REQUEST_ROWS])
+@pytest.mark.parametrize("route, verb", REQUEST_ROWS, ids=[f"{route}-{verb.upper()}" for route, verb in REQUEST_ROWS])
 def test_anonymous_answers_the_frozen_401(route, verb):
     """No cookie: every one of the 32 routes answers the `authentication_failed` 401."""
     client = Client(raise_request_exception=False)
@@ -192,11 +196,11 @@ def test_verb_table_of_every_route_is_pinned():
     }
 
 
-@pytest.mark.parametrize("route, verb", UNIMPLEMENTED_PROBES,
-                         ids=[f"{route}-{verb.upper()}" for route, verb in UNIMPLEMENTED_PROBES])
+@pytest.mark.parametrize(
+    "route, verb", UNIMPLEMENTED_PROBES, ids=[f"{route}-{verb.upper()}" for route, verb in UNIMPLEMENTED_PROBES]
+)
 @pytest.mark.django_db
-def test_unimplemented_verb_answers_405_before_any_authentication(route, verb, resource_users,
-                                                                  client_for):
+def test_unimplemented_verb_answers_405_before_any_authentication(route, verb, resource_users, client_for):
     """405 comes from DRF's `dispatch`, so the guard never runs — anonymous or staff."""
     anonymous = Client(raise_request_exception=False)
     anonymous_response = getattr(anonymous, verb)(API + route)
@@ -205,8 +209,7 @@ def test_unimplemented_verb_answers_405_before_any_authentication(route, verb, r
 
     staff = client_for(resource_users["controller"])
     staff_response = getattr(staff, verb)(API + route)
-    assert staff_response.status_code == 405, (
-        f"{route} {verb.upper()} with a cookie: {body_of(staff_response)[:120]}")
+    assert staff_response.status_code == 405, f"{route} {verb.upper()} with a cookie: {body_of(staff_response)[:120]}"
 
 
 # ----------------------------------------------------------------------------------
@@ -248,11 +251,9 @@ READ_ROWS = [
 ]
 
 
-
 def model_counts():
     """Row counts of the five `resources` tables, for the "nothing was written" assertions."""
-    from resources.models import (ProcessCategory, ProcessRecipe, SampleType, Tool,
-                                  ToolQualification)
+    from resources.models import ProcessCategory, ProcessRecipe, SampleType, Tool, ToolQualification
 
     return {
         model.__name__: model.objects.count()
@@ -265,21 +266,22 @@ def sampletypes():
     """Two sample-type rows for the sample endpoints (outside prompt 09's fixture set)."""
     from resources.models import SampleType
 
-    return {"alpha": SampleType.objects.create(name="alpha"),
-            "beta": SampleType.objects.create(name="beta", active=False, unit="ml")}
+    return {
+        "alpha": SampleType.objects.create(name="alpha"),
+        "beta": SampleType.objects.create(name="beta", active=False, unit="ml"),
+    }
 
 
-@pytest.mark.parametrize("route, verb", sorted(WRITE_ROUTES.items()),
-                         ids=sorted(WRITE_ROUTES))
+@pytest.mark.parametrize("route, verb", sorted(WRITE_ROUTES.items()), ids=sorted(WRITE_ROUTES))
 @pytest.mark.django_db
-def test_ordinary_user_is_refused_by_the_staff_guard(route, verb, client_for, resource_users,
-                                                    resource_rows, sampletypes):
+def test_ordinary_user_is_refused_by_the_staff_guard(
+    route, verb, client_for, resource_users, resource_rows, sampletypes
+):
     """HTTP 403 from `check_authentication_staff`, and **nothing** is written."""
     client = client_for(resource_users["user_a"])
     before = model_counts()
 
-    response = getattr(client, verb)(API + route, data=json.dumps({}),
-                                     content_type="application/json")
+    response = getattr(client, verb)(API + route, data=json.dumps({}), content_type="application/json")
 
     assert response.status_code == 403, f"{route}: {body_of(response)[:120]}"
     assert body_of(response) == NOT_CONTROLLER_BODY
@@ -288,30 +290,27 @@ def test_ordinary_user_is_refused_by_the_staff_guard(route, verb, client_for, re
 
 
 @pytest.mark.django_db
-def test_the_ordinary_user_reads_the_read_rows(resource_users, client_for, resource_rows,
-                                               sampletypes):
+def test_the_ordinary_user_reads_the_read_rows(resource_users, client_for, resource_rows, sampletypes):
     """Six read routes answer 200 for an ordinary user; the `active` filter is the body boolean."""
     client = client_for(resource_users["user_a"])
 
     for route, verb, body in READ_ROWS:
-        payload = ({"category_id": str(resource_rows["categories"]["Root"].id)}
-                   if body == "ROOT" else body)
+        payload = {"category_id": str(resource_rows["categories"]["Root"].id)} if body == "ROOT" else body
         if payload is None:
             response = getattr(client, verb)(API + route)
         else:
-            response = getattr(client, verb)(API + route, data=json.dumps(payload),
-                                             content_type="application/json")
+            response = getattr(client, verb)(API + route, data=json.dumps(payload), content_type="application/json")
         assert response.status_code == 200, f"{route} {verb.upper()}: {body_of(response)[:120]}"
         assert response["Content-Type"] == "application/json"
 
     # `request.data == True` narrows to `active=True`; the fixture `sampletypes` has one
     # inactive row, so the two calls below pin the filter in both directions.
-    everything = json.loads(body_of(
-        client.put(API + "get-sampletypes", data=json.dumps(False),
-                   content_type="application/json")))
-    active_only = json.loads(body_of(
-        client.put(API + "get-sampletypes", data=json.dumps(True),
-                   content_type="application/json")))
+    everything = json.loads(
+        body_of(client.put(API + "get-sampletypes", data=json.dumps(False), content_type="application/json"))
+    )
+    active_only = json.loads(
+        body_of(client.put(API + "get-sampletypes", data=json.dumps(True), content_type="application/json"))
+    )
     assert [row["name"] for row in everything] == ["alpha", "beta"]
     assert [row["name"] for row in active_only] == ["alpha"]
 
@@ -335,41 +334,74 @@ def test_backup_routes_refuse_user_and_staff_alike(route, client_for, resource_u
 # The key order the ModelSerializers emit (serializer-declared overrides first, then the
 # model's own field order). `fields = '__all__'` on all five serializers is contract.
 SAMPLETYPE_KEYS = ["id", "name", "active", "unit", "specification", "previous_id"]
-PROCESSCATEGORY_KEYS = ["id", "previous_id", "name", "active", "operator", "tool", "groups",
-                        "dependency", "time", "chain", "restrict_access", "runsheet_access",
-                        "parent_id"]
-PROCESSRECIPE_KEYS = ["id", "previous_id", "name", "active", "time_fixed", "time_per_batch",
-                      "batch_size", "customization", "custom_settings", "same_day_needed",
-                      "protocol", "category_id"]
-TOOL_KEYS = ["id", "start_time", "end_time", "name", "previous_id", "active",
-             "specification", "availability_set", "week_days", "object_type", "area"]
+PROCESSCATEGORY_KEYS = [
+    "id",
+    "previous_id",
+    "name",
+    "active",
+    "operator",
+    "tool",
+    "groups",
+    "dependency",
+    "time",
+    "chain",
+    "restrict_access",
+    "runsheet_access",
+    "parent_id",
+]
+PROCESSRECIPE_KEYS = [
+    "id",
+    "previous_id",
+    "name",
+    "active",
+    "time_fixed",
+    "time_per_batch",
+    "batch_size",
+    "customization",
+    "custom_settings",
+    "same_day_needed",
+    "protocol",
+    "category_id",
+]
+TOOL_KEYS = [
+    "id",
+    "start_time",
+    "end_time",
+    "name",
+    "previous_id",
+    "active",
+    "specification",
+    "availability_set",
+    "week_days",
+    "object_type",
+    "area",
+]
 QUALIFICATION_KEYS = ["id", "object_type", "object_id", "category_id"]
 ACTIVE_RESOURCES_KEYS = ["categories", "recipes", "qualifications", "tools", "operators"]
 
 
 @pytest.mark.django_db
-def test_response_keys_and_order_are_pinned(client_for, resource_users, resource_rows,
-                                            sampletypes):
+def test_response_keys_and_order_are_pinned(client_for, resource_users, resource_rows, sampletypes):
     """An unrestricted (`res=false`) session sees every fixture row, so keys are pinned whole."""
     client = client_for(resource_users["user_open"])
 
-    sample_row = json.loads(body_of(
-        client.put(API + "get-sampletypes", data=json.dumps(False),
-                   content_type="application/json")))[0]
+    sample_row = json.loads(
+        body_of(client.put(API + "get-sampletypes", data=json.dumps(False), content_type="application/json"))
+    )[0]
     assert list(sample_row) == SAMPLETYPE_KEYS, sample_row
     assert sample_row["previous_id"] == 0
 
-    category_row = json.loads(body_of(
-        client.put(API + "get-processcategories", data=json.dumps(False),
-                   content_type="application/json")))[0]
+    category_row = json.loads(
+        body_of(client.put(API + "get-processcategories", data=json.dumps(False), content_type="application/json"))
+    )[0]
     assert list(category_row) == PROCESSCATEGORY_KEYS, category_row
 
     recipe_row = json.loads(body_of(client.get(API + "get-processrecipes")))[0]
     assert list(recipe_row) == PROCESSRECIPE_KEYS, recipe_row
 
-    tool_row = json.loads(body_of(
-        client.put(API + "get-tools", data=json.dumps(False),
-                   content_type="application/json")))[0]
+    tool_row = json.loads(
+        body_of(client.put(API + "get-tools", data=json.dumps(False), content_type="application/json"))
+    )[0]
     assert list(tool_row) == TOOL_KEYS, tool_row
     # `ToolSerializer` re-formats both TimeFields to `%H:%M`; nullable `week_days` is `null`.
     assert tool_row["start_time"] == "00:00" and tool_row["end_time"] == "00:00"
@@ -383,8 +415,7 @@ def test_response_keys_and_order_are_pinned(client_for, resource_users, resource
 
 
 @pytest.mark.django_db
-def test_previous_id_is_exposed_and_now_renumbered(client_for, resource_users, resource_rows,
-                                                   sampletypes):
+def test_previous_id_is_exposed_and_now_renumbered(client_for, resource_users, resource_rows, sampletypes):
     """Prompt 10 §3 **changes this pin**: `previous_id` is still serialised (a `read_only`
     declaration would reset a restored table's order to 0, because the backup restore
     path writes rows through these same serializers, `shared/backup.py:645-676`), but it
@@ -402,30 +433,32 @@ def test_previous_id_is_exposed_and_now_renumbered(client_for, resource_users, r
     assert set(SampleType.objects.values_list("name", flat=True)) == {"alpha", "beta"}
 
     # (2) the list endpoints order by `name`, not by `previous_id`.
-    ordered = [row["name"] for row in
-               json.loads(body_of(client.put(API + "get-sampletypes",
-                                            data=json.dumps(False),
-                                            content_type="application/json")))]
+    ordered = [
+        row["name"]
+        for row in json.loads(
+            body_of(client.put(API + "get-sampletypes", data=json.dumps(False), content_type="application/json"))
+        )
+    ]
     assert ordered == ["alpha", "beta"]
 
     # (3) a create renumbers the table: `gamma` sorts last, so the positions are 0,1,2.
-    created = client.post(API + "create-sampletype",
-                          data=json.dumps({"name": "gamma"}),
-                          content_type="application/json")
+    created = client.post(
+        API + "create-sampletype", data=json.dumps({"name": "gamma"}), content_type="application/json"
+    )
     assert created.status_code == 200, body_of(created)[:160]
     assert [row["previous_id"] for row in json.loads(body_of(created))] == [0, 1, 2]
 
     # (4) a body trying to pin `previous_id: 7` is accepted (the field is writable, for
     # the backup restore path) and renumbered away in the same transaction.
-    response = client.put(API + "edit-sampletypes",
-                          data=json.dumps([{"id": str(sampletypes["alpha"].id),
-                                           "previous_id": 7}]),
-                          content_type="application/json")
+    response = client.put(
+        API + "edit-sampletypes",
+        data=json.dumps([{"id": str(sampletypes["alpha"].id), "previous_id": 7}]),
+        content_type="application/json",
+    )
     assert response.status_code == 200, body_of(response)[:160]
     assert json.loads(body_of(response))[0]["previous_id"] == 0, "server-maintained"
     assert SampleType.objects.get(id=sampletypes["alpha"].id).previous_id == 0
-    assert list(SampleType.objects.order_by("name").values_list("previous_id",
-                                                               flat=True)) == [0, 1, 2]
+    assert list(SampleType.objects.order_by("name").values_list("previous_id", flat=True)) == [0, 1, 2]
 
 
 # ----------------------------------------------------------------------------------
@@ -434,33 +467,37 @@ def test_previous_id_is_exposed_and_now_renumbered(client_for, resource_users, r
 
 
 @pytest.mark.django_db
-def test_sample_type_writes_return_the_full_refreshed_list(client_for, resource_users,
-                                                          sampletypes):
+def test_sample_type_writes_return_the_full_refreshed_list(client_for, resource_users, sampletypes):
     """`create/edit/delete-sampletype` each re-serialise the whole table ordered by `name`."""
     client = client_for(resource_users["controller"])
 
-    created = client.post(API + "create-sampletype",
-                          data=json.dumps({"name": "gamma"}),
-                          content_type="application/json")
+    created = client.post(
+        API + "create-sampletype", data=json.dumps({"name": "gamma"}), content_type="application/json"
+    )
     assert created.status_code == 200, body_of(created)[:160]
     assert [row["name"] for row in json.loads(body_of(created))] == ["alpha", "beta", "gamma"]
 
-    edited = client.put(API + "edit-sampletypes",
-                        data=json.dumps([{"id": str(sampletypes["beta"].id), "active": True}]),
-                        content_type="application/json")
+    edited = client.put(
+        API + "edit-sampletypes",
+        data=json.dumps([{"id": str(sampletypes["beta"].id), "active": True}]),
+        content_type="application/json",
+    )
     assert edited.status_code == 200, body_of(edited)[:160]
     assert [row["active"] for row in json.loads(body_of(edited))] == [True, True, True]
 
-    deleted = client.put(API + "delete-sampletype",
-                         data=json.dumps({"sampletype_id": str(sampletypes["alpha"].id)}),
-                         content_type="application/json")
+    deleted = client.put(
+        API + "delete-sampletype",
+        data=json.dumps({"sampletype_id": str(sampletypes["alpha"].id)}),
+        content_type="application/json",
+    )
     assert deleted.status_code == 200, body_of(deleted)[:160]
     assert [row["name"] for row in json.loads(body_of(deleted))] == ["beta", "gamma"]
 
     # A duplicate `name` is not a 400: `APIException(str(serializer.errors))` answers HTTP 500
     # and the `detail` value is the **repr of the serializer error dict** as one string.
-    duplicate = client.post(API + "create-sampletype",
-                            data=json.dumps({"name": "beta"}), content_type="application/json")
+    duplicate = client.post(
+        API + "create-sampletype", data=json.dumps({"name": "beta"}), content_type="application/json"
+    )
     assert duplicate.status_code == 500
     detail = json.loads(body_of(duplicate))["detail"]
     assert "'name'" in detail and "already exists" in detail, detail
@@ -472,26 +509,37 @@ def test_process_category_writes(client_for, resource_users, category_tree):
     client = client_for(resource_users["controller"])
     all_names = ["Child", "Grandchild", "Locked", "Other", "OtherChild", "Root"]
 
-    created = client.post(API + "create-processcategory",
-                          data=json.dumps({"name": "zeta"}), content_type="application/json")
+    created = client.post(
+        API + "create-processcategory", data=json.dumps({"name": "zeta"}), content_type="application/json"
+    )
     assert created.status_code == 200, body_of(created)[:160]
     assert [row["name"] for row in json.loads(body_of(created))] == [*all_names, "zeta"]
 
-    edited = client.put(API + "edit-processcategories",
-                        data=json.dumps([{"id": str(category_tree["Other"].id), "active": False}]),
-                        content_type="application/json")
+    edited = client.put(
+        API + "edit-processcategories",
+        data=json.dumps([{"id": str(category_tree["Other"].id), "active": False}]),
+        content_type="application/json",
+    )
     assert edited.status_code == 200, body_of(edited)[:160]
     assert [row["name"] for row in json.loads(body_of(edited))] == [*all_names, "zeta"]
 
-    deleted = client.put(API + "delete-processcategory",
-                         data=json.dumps({"category_id": str(category_tree["OtherChild"].id)}),
-                         content_type="application/json")
+    deleted = client.put(
+        API + "delete-processcategory",
+        data=json.dumps({"category_id": str(category_tree["OtherChild"].id)}),
+        content_type="application/json",
+    )
     assert deleted.status_code == 200, body_of(deleted)[:160]
     # The refreshed list comes from the pre-delete `objects` queryset, which is re-evaluated
     # lazily at serialisation time — so the deleted row is **absent**.
     assert "OtherChild" not in body_of(deleted)
     assert [row["name"] for row in json.loads(body_of(deleted))] == [
-        "Child", "Grandchild", "Locked", "Other", "Root", "zeta"]
+        "Child",
+        "Grandchild",
+        "Locked",
+        "Other",
+        "Root",
+        "zeta",
+    ]
 
 
 @pytest.mark.django_db
@@ -512,9 +560,9 @@ def test_deleting_a_category_cascades_through_the_tree(client_for, resource_user
     # (1) refused: `Root` holds 1 child, 1 recipe and 1 qualification, and nothing is
     # written. `resources/integrity.py::category_dependencies` counts what the delete
     # would take with it.
-    refusal = client.put(API + "delete-processcategory",
-                         data=json.dumps({"category_id": str(root.id)}),
-                         content_type="application/json")
+    refusal = client.put(
+        API + "delete-processcategory", data=json.dumps({"category_id": str(root.id)}), content_type="application/json"
+    )
     assert refusal.status_code == 500, body_of(refusal)[:200]
     detail = json.loads(body_of(refusal))["detail"]
     assert detail.startswith("Category object is not empty!"), detail
@@ -524,23 +572,22 @@ def test_deleting_a_category_cascades_through_the_tree(client_for, resource_user
     assert ToolQualification.objects.count() == 4
 
     # (2) with the explicit flag it is the cascade prompt 08 measured.
-    response = client.put(API + "delete-processcategory",
-                          data=json.dumps({"category_id": str(root.id), "cascade": True}),
-                          content_type="application/json")
+    response = client.put(
+        API + "delete-processcategory",
+        data=json.dumps({"category_id": str(root.id), "cascade": True}),
+        content_type="application/json",
+    )
     assert response.status_code == 200, body_of(response)[:160]
 
     assert not ProcessCategory.objects.filter(name__in=("Root", "Child", "Grandchild")).exists()
-    assert ProcessCategory.objects.filter(
-        name__in=("Other", "OtherChild", "Locked")).count() == 3
-    assert not ProcessRecipe.objects.filter(name__in=("rec-Root", "rec-Child",
-                                                      "rec-Grandchild")).exists()
+    assert ProcessCategory.objects.filter(name__in=("Other", "OtherChild", "Locked")).count() == 3
+    assert not ProcessRecipe.objects.filter(name__in=("rec-Root", "rec-Child", "rec-Grandchild")).exists()
     assert ToolQualification.objects.count() == 1
     assert list(ToolQualification.objects.values_list("category_id__name", flat=True)) == ["Other"]
 
     # (3) the surviving rows are renumbered in the same transaction: `previous_id` stays
     # contiguous `0..n-1` after the subtree is gone (prompt 10 §3).
-    assert list(ProcessCategory.objects.order_by("name").values_list("previous_id",
-                                                                   flat=True)) == [0, 1, 2]
+    assert list(ProcessCategory.objects.order_by("name").values_list("previous_id", flat=True)) == [0, 1, 2]
 
 
 @pytest.mark.django_db
@@ -552,35 +599,40 @@ def test_process_recipe_writes_and_the_bare_success_shape(client_for, resource_u
     client = client_for(resource_users["controller"])
     root = resource_rows["categories"]["Root"]
 
-    created = client.post(API + "create-processrecipe",
-                          data=json.dumps({"selected_category": str(root.id), "name": "z-recipe"}),
-                          content_type="application/json")
+    created = client.post(
+        API + "create-processrecipe",
+        data=json.dumps({"selected_category": str(root.id), "name": "z-recipe"}),
+        content_type="application/json",
+    )
     assert created.status_code == 200, body_of(created)[:160]
     assert [row["name"] for row in json.loads(body_of(created))] == ["rec-Root", "z-recipe"]
 
-    edited_many = client.put(API + "edit-processrecipes",
-                             data=json.dumps([{"id": str(resource_rows["recipes"]["Root"].id),
-                                              "active": False}, str(root.id)]),
-                             content_type="application/json")
+    edited_many = client.put(
+        API + "edit-processrecipes",
+        data=json.dumps([{"id": str(resource_rows["recipes"]["Root"].id), "active": False}, str(root.id)]),
+        content_type="application/json",
+    )
     assert edited_many.status_code == 200, body_of(edited_many)[:160]
     assert [row["name"] for row in json.loads(body_of(edited_many))] == ["rec-Root", "z-recipe"]
 
-    edited_one = client.put(API + "edit-processrecipe",
-                            data=json.dumps({"id": str(resource_rows["recipes"]["Child"].id),
-                                             "active": True}),
-                            content_type="application/json")
+    edited_one = client.put(
+        API + "edit-processrecipe",
+        data=json.dumps({"id": str(resource_rows["recipes"]["Child"].id), "active": True}),
+        content_type="application/json",
+    )
     assert edited_one.status_code == 200, body_of(edited_one)[:160]
     assert body_of(edited_one) == "" and "Content-Type" not in edited_one.headers
 
-    deleted_one = client.put(API + "delete-processrecipe",
-                             data=json.dumps(str(resource_rows["recipes"]["Grandchild"].id)),
-                             content_type="application/json")
+    deleted_one = client.put(
+        API + "delete-processrecipe",
+        data=json.dumps(str(resource_rows["recipes"]["Grandchild"].id)),
+        content_type="application/json",
+    )
     assert deleted_one.status_code == 200, body_of(deleted_one)[:160]
     assert body_of(deleted_one) == ""
     assert not ProcessRecipe.objects.filter(name="rec-Grandchild").exists()
 
-    unknown = client.put(API + "delete-processrecipe", data=json.dumps("12345"),
-                         content_type="application/json")
+    unknown = client.put(API + "delete-processrecipe", data=json.dumps("12345"), content_type="application/json")
     assert unknown.status_code == 404
     assert body_of(unknown) == '{"detail":"Recipe not found!"}'
 
@@ -594,26 +646,28 @@ def test_tool_writes_and_the_qualification_cascade(client_for, resource_users, r
     client = client_for(resource_users["controller"])
     tools = resource_rows["tools"]
 
-    created = client.post(API + "create-tool", data=json.dumps({"name": "z-tool"}),
-                          content_type="application/json")
+    created = client.post(API + "create-tool", data=json.dumps({"name": "z-tool"}), content_type="application/json")
     assert created.status_code == 200, body_of(created)[:160]
     assert [row["name"] for row in json.loads(body_of(created))] == ["tool-one", "tool-two", "z-tool"]
 
-    edited = client.put(API + "edit-tools",
-                        data=json.dumps([{"id": str(tools["tool_one"].id), "active": False}]),
-                        content_type="application/json")
+    edited = client.put(
+        API + "edit-tools",
+        data=json.dumps([{"id": str(tools["tool_one"].id), "active": False}]),
+        content_type="application/json",
+    )
     assert edited.status_code == 200, body_of(edited)[:160]
     assert [row["active"] for row in json.loads(body_of(edited))] == [False, True, True]
 
-    deleted = client.put(API + "delete-tool",
-                         data=json.dumps({"tool_id": str(tools["tool_two"].id)}),
-                         content_type="application/json")
+    deleted = client.put(
+        API + "delete-tool", data=json.dumps({"tool_id": str(tools["tool_two"].id)}), content_type="application/json"
+    )
     assert deleted.status_code == 200, body_of(deleted)[:160]
     assert [row["name"] for row in json.loads(body_of(deleted))] == ["tool-one", "z-tool"]
     assert ToolQualification.objects.count() == 3, "the `Other` qualification cascaded away"
 
-    unknown = client.put(API + "delete-tool", data=json.dumps({"tool_id": "no-such-id"}),
-                         content_type="application/json")
+    unknown = client.put(
+        API + "delete-tool", data=json.dumps({"tool_id": "no-such-id"}), content_type="application/json"
+    )
     assert unknown.status_code == 404, body_of(unknown)[:120]
     assert body_of(unknown) == '{"detail":"Object not found!"}'
 
@@ -629,8 +683,7 @@ def test_qualification_pair_writes_answer_with_every_row(client_for, resource_us
     locked = resource_rows["categories"]["Locked"]
     payload = {"category_id": str(locked.id), "object_id": str(tool.id)}
 
-    added = client.post(API + "add-qualification", data=json.dumps(payload),
-                        content_type="application/json")
+    added = client.post(API + "add-qualification", data=json.dumps(payload), content_type="application/json")
     assert added.status_code == 200, body_of(added)[:200]
     rows = json.loads(body_of(added))
     assert len(rows) == 5 and list(rows[0]) == QUALIFICATION_KEYS
@@ -644,30 +697,30 @@ def test_qualification_pair_writes_answer_with_every_row(client_for, resource_us
     # reached here through DRF's own constraint validation, so the answer is the same
     # HTTP 500 envelope every other uniqueness violation in this app uses: the
     # **repr of the serializer error dict** in `detail`, and no row is added.
-    duplicate = client.post(API + "add-qualification", data=json.dumps(payload),
-                            content_type="application/json")
+    duplicate = client.post(API + "add-qualification", data=json.dumps(payload), content_type="application/json")
     assert duplicate.status_code == 500
     detail = json.loads(body_of(duplicate))["detail"]
     assert "non_field_errors" in detail and "unique" in detail, detail
     assert ToolQualification.objects.count() == 5
 
     created_id = max(row["id"] for row in rows)
-    removed = client.post(API + "delete-qualification", data=json.dumps(str(created_id)),
-                          content_type="application/json")
+    removed = client.post(
+        API + "delete-qualification", data=json.dumps(str(created_id)), content_type="application/json"
+    )
     assert removed.status_code == 200, body_of(removed)[:200]
     assert len(json.loads(body_of(removed))) == 4
 
-    missing = client.post(API + "delete-qualification", data=json.dumps("99999"),
-                          content_type="application/json")
+    missing = client.post(API + "delete-qualification", data=json.dumps("99999"), content_type="application/json")
     assert missing.status_code == 404
     assert body_of(missing) == '{"detail":"Object not found!"}'
 
     # A `category_id`/`object_id` pair naming no row is *not* a 400 either: the serializer's
     # "Invalid pk" error reaches the client as an HTTP 500 `detail` string.
-    bad_object = client.post(API + "add-qualification",
-                             data=json.dumps({"category_id": str(locked.id),
-                                              "object_id": str(uuid.uuid4())}),
-                             content_type="application/json")
+    bad_object = client.post(
+        API + "add-qualification",
+        data=json.dumps({"category_id": str(locked.id), "object_id": str(uuid.uuid4())}),
+        content_type="application/json",
+    )
     assert bad_object.status_code == 500
     assert "Invalid pk" in json.loads(body_of(bad_object))["detail"]
 
@@ -682,12 +735,10 @@ def test_the_equipment_cap_is_off_by_one(client_for, resource_users, resource_ro
     Tool.objects.bulk_create([Tool(name=f"filler-{n:02d}", object_type=0) for n in range(50)])
     assert Tool.objects.filter(object_type=0).count() == 52
 
-    accepted = client.post(API + "create-tool", data=json.dumps({"name": "the-53rd"}),
-                           content_type="application/json")
+    accepted = client.post(API + "create-tool", data=json.dumps({"name": "the-53rd"}), content_type="application/json")
     assert accepted.status_code == 200, body_of(accepted)[:160]
 
-    rejected = client.post(API + "create-tool", data=json.dumps({"name": "the-54th"}),
-                           content_type="application/json")
+    rejected = client.post(API + "create-tool", data=json.dumps({"name": "the-54th"}), content_type="application/json")
     assert rejected.status_code == 500
     assert body_of(rejected) == '{"detail":"Maximum amount of equipment reached!"}'
     assert Tool.objects.filter(object_type=0).count() == 53
@@ -702,12 +753,14 @@ def test_the_operator_cap_uses_a_different_message(client_for, resource_users, r
     Tool.objects.bulk_create([Tool(name=f"op-filler-{n:02d}", object_type=1) for n in range(51)])
     assert Tool.objects.filter(object_type=1).count() == 52
 
-    accepted = client.post(API + "create-operator", data=json.dumps({"name": "the-53rd"}),
-                           content_type="application/json")
+    accepted = client.post(
+        API + "create-operator", data=json.dumps({"name": "the-53rd"}), content_type="application/json"
+    )
     assert accepted.status_code == 200, body_of(accepted)[:160]
 
-    rejected = client.post(API + "create-operator", data=json.dumps({"name": "the-54th"}),
-                           content_type="application/json")
+    rejected = client.post(
+        API + "create-operator", data=json.dumps({"name": "the-54th"}), content_type="application/json"
+    )
     assert rejected.status_code == 500
     assert body_of(rejected) == '{"detail":"Maximum number of operators reached!"}'
     assert Tool.objects.filter(object_type=1).count() == 53
@@ -720,8 +773,7 @@ def test_the_operator_cap_uses_a_different_message(client_for, resource_users, r
 
 def visible(client, body=False):
     """The names `get-processcategories` shows for that session, in response order."""
-    response = client.put(API + "get-processcategories", data=json.dumps(body),
-                          content_type="application/json")
+    response = client.put(API + "get-processcategories", data=json.dumps(body), content_type="application/json")
     assert response.status_code == 200, body_of(response)[:160]
     return [row["name"] for row in json.loads(body_of(response))]
 
@@ -734,28 +786,32 @@ def test_category_visibility_of_the_three_users(client_for, resource_users, reso
     `tests/test_resources_access.py` carries the leak reproduction that proves the
     old shape."""
     assert visible(client_for(resource_users["user_open"])) == [
-        "Child", "Grandchild", "Locked", "Other", "OtherChild", "Root"]
-    assert visible(client_for(resource_users["user_a"])) == [
-        "Child", "Grandchild", "Other", "OtherChild", "Root"]
+        "Child",
+        "Grandchild",
+        "Locked",
+        "Other",
+        "OtherChild",
+        "Root",
+    ]
+    assert visible(client_for(resource_users["user_a"])) == ["Child", "Grandchild", "Other", "OtherChild", "Root"]
     # `user_b` (bit 1 only) loses `Root` and therefore its **whole** subtree; the
     # unrestricted `Other` branch stays.
-    assert visible(client_for(resource_users["user_b"])) == [
-        "Other", "OtherChild"]
+    assert visible(client_for(resource_users["user_b"])) == ["Other", "OtherChild"]
 
 
 @pytest.mark.django_db
-def test_hiding_a_category_hides_its_recipes_and_qualifications(client_for, resource_users,
-                                                                resource_rows):
+def test_hiding_a_category_hides_its_recipes_and_qualifications(client_for, resource_users, resource_rows):
     """The queryset-level `.exclude(category_id__in=...)` always worked; prompt 09 made
     the set it filters on transitively closed, so `user_b` now loses the recipes and
     the qualification hanging off the hidden subtree too (its own count drops from the
     prompt-08 pin (3, 1, 2) to (2, 0, 1))."""
     for user, counts in (("user_open", (6, 3, 4)), ("user_a", (5, 3, 4)), ("user_b", (2, 0, 1))):
-        body = json.loads(body_of(
-            client_for(resource_users[user]).get(API + "get-active-resources")))
+        body = json.loads(body_of(client_for(resource_users[user]).get(API + "get-active-resources")))
         assert list(body) == ACTIVE_RESOURCES_KEYS
         assert [len(body[key]) for key in ("categories", "recipes", "qualifications")] == list(counts), (
-            user, {key: len(body[key]) for key in ACTIVE_RESOURCES_KEYS})
+            user,
+            {key: len(body[key]) for key in ACTIVE_RESOURCES_KEYS},
+        )
         # `Tool` rows carry no category FK, so tools/operators are never filtered.
         assert [len(body[key]) for key in ("tools", "operators")] == [2, 1], user
 
@@ -769,10 +825,10 @@ def test_hiding_a_category_hides_its_recipes_and_qualifications(client_for, reso
     hidden = client_for(resource_users["user_b"]).post(
         API + "get-processrecipes",
         data=json.dumps({"category_id": str(resource_rows["categories"]["Root"].id)}),
-        content_type="application/json")
+        content_type="application/json",
+    )
     assert hidden.status_code == 200, body_of(hidden)[:160]
     assert body_of(hidden) == "[]"
-
 
 
 # ----------------------------------------------------------------------------------
@@ -816,22 +872,23 @@ NO_BODY_ROWS = [
 
 # `APIException(str(serializer.errors))` puts the **repr of the DRF error dict** into the
 # 500 body, so this is the exact text a client sees for a missing required field.
-REQUIRED_500_DETAIL = ("{'name': [ErrorDetail(string='This field is required.', "
-                       "code='required')]}")
+REQUIRED_500_DETAIL = "{'name': [ErrorDetail(string='This field is required.', code='required')]}"
 NO_BODY_EXACT_BODIES = {
-    ('create-sampletype', 'post'): '{"detail":"' + REQUIRED_500_DETAIL + '"}',
-    ('create-processcategory', 'post'): '{"detail":"' + REQUIRED_500_DETAIL + '"}',
+    ("create-sampletype", "post"): '{"detail":"' + REQUIRED_500_DETAIL + '"}',
+    ("create-processcategory", "post"): '{"detail":"' + REQUIRED_500_DETAIL + '"}',
     # `NotFound('...')` messages reach the client verbatim.
-    ('delete-processrecipe', 'put'): '{"detail":"Recipe not found!"}',
-    ('delete-qualification', 'post'): '{"detail":"Object not found!"}',
+    ("delete-processrecipe", "put"): '{"detail":"Recipe not found!"}',
+    ("delete-qualification", "post"): '{"detail":"Object not found!"}',
 }
 
 
-@pytest.mark.parametrize("route, verb, status, kind", NO_BODY_ROWS,
-                         ids=[f"{route}-{verb.upper()}" for route, verb, _, _ in NO_BODY_ROWS])
+@pytest.mark.parametrize(
+    "route, verb, status, kind", NO_BODY_ROWS, ids=[f"{route}-{verb.upper()}" for route, verb, _, _ in NO_BODY_ROWS]
+)
 @pytest.mark.django_db
-def test_a_request_with_no_body_at_all(route, verb, status, kind, client_for, resource_users,
-                                        resource_rows, sampletypes):
+def test_a_request_with_no_body_at_all(
+    route, verb, status, kind, client_for, resource_users, resource_rows, sampletypes
+):
     """DRF hands an empty body to `request.data` as an empty `QueryDict`; the views index it
     outside their `try:` blocks, and nine of them answer with Django's HTML error page."""
     assert len(NO_BODY_ROWS) == 25  # 24 API routes, `get-processrecipes` serving two verbs
@@ -864,9 +921,9 @@ def test_a_request_with_no_body_at_all(route, verb, status, kind, client_for, re
 
 
 @pytest.mark.django_db
-def test_a_restricted_controller_cannot_write_through_its_own_category_filter(client_for,
-                                                                            resource_users,
-                                                                            resource_rows):
+def test_a_restricted_controller_cannot_write_through_its_own_category_filter(
+    client_for, resource_users, resource_rows
+):
     """Prompt 08 measured the eight category-scoped write guards as **dead code** —
     `str`/model instances compared to a set of `uuid.UUID` objects — and pinned every
     write below as accepted (`test_a_restricted_controller_writes_through_its_own_category_filter`).
@@ -883,46 +940,65 @@ def test_a_restricted_controller_cannot_write_through_its_own_category_filter(cl
     recipes = resource_rows["recipes"]
 
     def refusal(route, verb, payload, message):
-        response = getattr(client, verb)(API + route, data=json.dumps(payload),
-                                        content_type="application/json")
+        response = getattr(client, verb)(API + route, data=json.dumps(payload), content_type="application/json")
         assert response.status_code == 500, (route, body_of(response)[:160])
         assert json.loads(body_of(response)) == {"detail": message}, (route, body_of(response)[:160])
 
     # (1) create a recipe on `Locked`, a category this session cannot see: views.py:433-435.
-    refusal("create-processrecipe", "post",
-            {"selected_category": str(categories["Locked"].id), "name": "on-locked"},
-            "No access to category selected for recipe!")
+    refusal(
+        "create-processrecipe",
+        "post",
+        {"selected_category": str(categories["Locked"].id), "name": "on-locked"},
+        "No access to category selected for recipe!",
+    )
 
     # (2) qualify `Locked` with a tool: views.py:788-793.
-    refusal("add-qualification", "post",
-            {"category_id": str(categories["Locked"].id),
-             "object_id": str(resource_rows["tools"]["tool_one"].id)},
-            "No access to category selected for the qualification!")
+    refusal(
+        "add-qualification",
+        "post",
+        {"category_id": str(categories["Locked"].id), "object_id": str(resource_rows["tools"]["tool_one"].id)},
+        "No access to category selected for the qualification!",
+    )
 
     # (3) edit a recipe whose category is hidden, single and plural: views.py:540-546, 509-511.
-    refusal("edit-processrecipe", "put",
-            {"id": str(recipes["Child"].id), "active": False},
-            "No access to category that the recipe belongs to!")
-    refusal("edit-processrecipes", "put",
-            [{"id": str(recipes["Root"].id), "active": False}, str(categories["Root"].id)],
-            "No access to category that the recipe belongs to!")
+    refusal(
+        "edit-processrecipe",
+        "put",
+        {"id": str(recipes["Child"].id), "active": False},
+        "No access to category that the recipe belongs to!",
+    )
+    refusal(
+        "edit-processrecipes",
+        "put",
+        [{"id": str(recipes["Root"].id), "active": False}, str(categories["Root"].id)],
+        "No access to category that the recipe belongs to!",
+    )
 
     # (4) edit the hidden `Root` category itself: views.py:357-361.
-    refusal("edit-processcategories", "put",
-            [{"id": str(categories["Root"].id), "active": False}],
-            "No access to one or more categories!")
+    refusal(
+        "edit-processcategories",
+        "put",
+        [{"id": str(categories["Root"].id), "active": False}],
+        "No access to one or more categories!",
+    )
 
     # (5) delete a recipe and a qualification on hidden categories: views.py:571-577, 825-831.
-    refusal("delete-processrecipe", "put", str(recipes["Root"].id),
-            "No access to category that the recipe belongs to!")
-    refusal("delete-qualification", "post",
-            str(resource_rows["qualifications"]["Child"].id),
-            "No access to category that the qualification belongs to!")
+    refusal("delete-processrecipe", "put", str(recipes["Root"].id), "No access to category that the recipe belongs to!")
+    refusal(
+        "delete-qualification",
+        "post",
+        str(resource_rows["qualifications"]["Child"].id),
+        "No access to category that the qualification belongs to!",
+    )
 
     # (6) delete the hidden `Locked` category outright: views.py:395-406 — a str compared to
     # a set of UUIDs pre-fix, so the guard was dead and `Locked` disappeared.
-    refusal("delete-processcategory", "put", {"category_id": str(categories["Locked"].id)},
-            "No access to category selected for deletion!")
+    refusal(
+        "delete-processcategory",
+        "put",
+        {"category_id": str(categories["Locked"].id)},
+        "No access to category selected for deletion!",
+    )
 
     # Nothing was written: the tables still hold exactly the fixture rows.
     assert ProcessCategory.objects.count() == 6, ProcessCategory.objects.values_list("name", flat=True)
@@ -939,7 +1015,8 @@ def test_a_restricted_controller_cannot_write_through_its_own_category_filter(cl
 
 @pytest.mark.django_db
 def test_the_restricted_category_scan_costs_one_query_per_level_not_one_per_row(
-        client_for, resource_users, resource_rows, django_assert_num_queries):
+    client_for, resource_users, resource_rows, django_assert_num_queries
+):
     """Prompt 08 pinned the scan as `1 + 1 + 3 + 1 = 6` queries for the 6-row fixture tree
     (the queryset iterated twice at `views.py:147`/`:162`, then one SELECT per FK hop at
     `:166` with no `select_related`). That N+1 shape was part of defect C1's cost, and
@@ -951,18 +1028,17 @@ def test_the_restricted_category_scan_costs_one_query_per_level_not_one_per_row(
     open_client = client_for(resource_users["user_open"])
 
     with django_assert_num_queries(1):  # no scan at all for an unrestricted session
-        open_client.put(API + "get-processcategories", data=json.dumps(False),
-                        content_type="application/json")
+        open_client.put(API + "get-processcategories", data=json.dumps(False), content_type="application/json")
 
     # 1 (the tree: id, parent, masks in one query) + 1 (the response queryset).
     with django_assert_num_queries(2):
-        client.put(API + "get-processcategories", data=json.dumps(False),
-                   content_type="application/json")
+        client.put(API + "get-processcategories", data=json.dumps(False), content_type="application/json")
 
 
 @pytest.mark.django_db
-def test_qualification_object_type_costs_no_extra_query(client_for, resource_users,
-                                                       resource_rows, django_assert_num_queries):
+def test_qualification_object_type_costs_no_extra_query(
+    client_for, resource_users, resource_rows, django_assert_num_queries
+):
     """`ToolQualification.object_type` is a property over the `object_id` FK
     (`resources/models.py:104-106`), so serialising N qualifications used to issue N extra
     SELECTs. That N+1 was prompt 10 §5's, and the join is declared now
@@ -995,8 +1071,7 @@ def test_a_superuser_claim_reaches_the_backup_views(client_for, resource_users, 
     status_body = client.get(API + "get-resources-backup-status")
     assert status_body.status_code == 200, body_of(status_body)[:200]
     assert status_body["Content-Type"] == "application/json"
-    assert json.loads(body_of(status_body)) == {
-        "internal": {"last_update": ""}, "external": {"last_update": ""}}
+    assert json.loads(body_of(status_body)) == {"internal": {"last_update": ""}, "external": {"last_update": ""}}
 
     log_body = client.get(API + "get-resources-backup-event-log-data")
     assert log_body.status_code == 200, body_of(log_body)[:200]

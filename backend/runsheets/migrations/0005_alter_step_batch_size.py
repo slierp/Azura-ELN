@@ -5,15 +5,16 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('runsheets', '0004_integrity_constraints'),
+        ("runsheets", "0004_integrity_constraints"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='step',
-            name='batch_size',
-            field=models.PositiveSmallIntegerField(blank=True, null=True, validators=[django.core.validators.MinValueValidator(1)]),
+            model_name="step",
+            name="batch_size",
+            field=models.PositiveSmallIntegerField(
+                blank=True, null=True, validators=[django.core.validators.MinValueValidator(1)]
+            ),
         ),
     ]

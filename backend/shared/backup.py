@@ -65,15 +65,14 @@ from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .views import (authentication_failed, check_authentication,
-                    check_authentication_superuser)
+from .views import authentication_failed, check_authentication, check_authentication_superuser
 
-logger = logging.getLogger('azura')
+logger = logging.getLogger("azura")
 
 # A member of an external archive must be one of the names this subsystem writes
 # (§1.1). Anything else - `../evil`, `/etc/cron.d/x`, a symlink, a fifo - is refused
 # before a byte is extracted.
-ENCRYPTED_MEMBER = re.compile(r'^ext_bu_[a-z][a-z_]*\.encrypted$')
+ENCRYPTED_MEMBER = re.compile(r"^ext_bu_[a-z][a-z_]*\.encrypted$")
 
 
 class BackupArchiveError(Exception):
@@ -97,20 +96,20 @@ class BackupIntegrityError(BackupArchiveError):
 class BackupDomain:
     """One table dumped into one archive file inside the app's archives."""
 
-    file_field: str                                    # FileField on this app's BackupInternal
-    model: type                                        # the model dumped into that file
-    serializer: type                                   # ModelSerializer used both ways
-    pk_type: type = uuid.UUID                          # UUID pks, or int for recipe-like models
-    integrity_ignore: tuple[str, ...] = ()             # error keys a restore may survive
-    reset_sequences: tuple[type, ...] = ()             # id sequences to reset after this domain
+    file_field: str  # FileField on this app's BackupInternal
+    model: type  # the model dumped into that file
+    serializer: type  # ModelSerializer used both ways
+    pk_type: type = uuid.UUID  # UUID pks, or int for recipe-like models
+    integrity_ignore: tuple[str, ...] = ()  # error keys a restore may survive
+    reset_sequences: tuple[type, ...] = ()  # id sequences to reset after this domain
 
 
 @dataclass(frozen=True)
 class BackupDescriptor:
     """The per-app wiring: passed to `BackupService` and to `BackupRestoreProcess`."""
 
-    scope: str                     # 'profiles' | 'resources' | 'runsheets' - lock + log label
-    archive_word: str              # 'users' | 'resources' | 'sheets' - archive file-name word
+    scope: str  # 'profiles' | 'resources' | 'runsheets' - lock + log label
+    archive_word: str  # 'users' | 'resources' | 'sheets' - archive file-name word
     internal_model: type
     external_model: type
     event_model: type
@@ -118,7 +117,8 @@ class BackupDescriptor:
     external_serializer: type
     event_serializer: type
     domains: tuple[BackupDomain, ...]
-    pre_delete: tuple[type, ...] = ()   # emptied before any row is written (§3.4 inventory)
+    pre_delete: tuple[type, ...] = ()  # emptied before any row is written (§3.4 inventory)
+
 
 # ----------------------------------------------------------------------------------
 # §1.3 - Fernet key material, and key versioning
@@ -188,7 +188,7 @@ def decrypt_file(source: str, target: str) -> int:
             logger.info("backup event=archive_decrypted_with_previous_key index=%s", index)
         return index
     logger.info("backup event=archive_decrypt_failed candidates=%s", len(keys))
-    raise BackupArchiveError('File decryption failed!')
+    raise BackupArchiveError("File decryption failed!")
 
 
 # ----------------------------------------------------------------------------------
@@ -229,9 +229,7 @@ def read_payload(content: bytes, source_name: str = "") -> list:
         return json.loads(content.decode("utf-8"))
 
     if not settings.BACKUP_ALLOW_LEGACY_PICKLE:
-        raise BackupArchiveError(
-            "Backup payload is not JSON and legacy pickle archives are disabled!"
-        )
+        raise BackupArchiveError("Backup payload is not JSON and legacy pickle archives are disabled!")
 
     logger.warning("backup event=legacy_pickle_payload_read source=%s", source_name or "payload")
     return legacy_pickle_loads(content)
@@ -274,8 +272,12 @@ def extract_archive(archive_path: str, workdir: str, expected_names: tuple[str, 
                 # symlinks, hardlinks, directories, fifos, char/block devices
                 rejected.append(f"{name or '<empty>'}:not-a-regular-file")
                 continue
-            if (name in ("", ".", "..") or os.path.isabs(name)
-                    or name != os.path.basename(name) or ".." in name.split("/")):
+            if (
+                name in ("", ".", "..")
+                or os.path.isabs(name)
+                or name != os.path.basename(name)
+                or ".." in name.split("/")
+            ):
                 rejected.append(f"{name}:path")
                 continue
             if not ENCRYPTED_MEMBER.match(name):
@@ -296,7 +298,7 @@ def extract_archive(archive_path: str, workdir: str, expected_names: tuple[str, 
 
     extracted = {member.name for member in accepted}
     if [name for name in expected_names if name not in extracted]:
-        raise BackupArchiveError('Files are missing!')
+        raise BackupArchiveError("Files are missing!")
 
 
 # ----------------------------------------------------------------------------------
@@ -418,11 +420,14 @@ class BackupService:
         try:
             return model.objects.get(pk=1)
         except model.DoesNotExist:
-            serializer = (self.descriptor.internal_serializer if model is self.descriptor.internal_model
-                          else self.descriptor.external_serializer)
+            serializer = (
+                self.descriptor.internal_serializer
+                if model is self.descriptor.internal_model
+                else self.descriptor.external_serializer
+            )
             creator = serializer(data={}, partial=True)
             if not creator.is_valid():
-                raise BackupArchiveError('Existing backup row cannot be created!') from None
+                raise BackupArchiveError("Existing backup row cannot be created!") from None
             # `pk=1` is passed explicitly. The code this replaces called `save()` bare,
             # which only lands on pk=1 while the table is still empty: a sequence that
             # has advanced (an earlier row, a rolled-back transaction) puts the new row
@@ -471,11 +476,11 @@ class BackupService:
         try:
             default_storage.delete(previous_name)
         except Exception as error:
-            logger.warning("backup scope=%s event=previous_archive_delete_failed detail=%s",
-                           self.scope, type(error).__name__)
+            logger.warning(
+                "backup scope=%s event=previous_archive_delete_failed detail=%s", self.scope, type(error).__name__
+            )
 
-    def _replace_archive(self, instance: object, field_name: str, temp_path: str,
-                         archive_name: str) -> bool:
+    def _replace_archive(self, instance: object, field_name: str, temp_path: str, archive_name: str) -> bool:
         """Store a freshly written archive, keeping the previous one until replaced.
 
         §3.1: the old code ran `instance.<field>.delete()` *before* `serializer.save()`,
@@ -486,8 +491,9 @@ class BackupService:
         name is committed.
         """
         previous_name = getattr(instance, field_name).name
-        serializer_class = (self.descriptor.internal_serializer if field_name != "backup"
-                            else self.descriptor.external_serializer)
+        serializer_class = (
+            self.descriptor.internal_serializer if field_name != "backup" else self.descriptor.external_serializer
+        )
 
         with open(temp_path, "rb") as handle:
             form = {field_name: File(file=handle, name=archive_name)}
@@ -495,8 +501,12 @@ class BackupService:
             if not serializer.is_valid():
                 # The per-app size limits stay in those serializers (§6.5 keeps the
                 # wire behaviour identical); the old code failed this one silently.
-                logger.warning("backup scope=%s event=archive_rejected_by_serializer "
-                               "field=%s detail=%s", self.scope, field_name, serializer.errors)
+                logger.warning(
+                    "backup scope=%s event=archive_rejected_by_serializer field=%s detail=%s",
+                    self.scope,
+                    field_name,
+                    serializer.errors,
+                )
                 return False
             with transaction.atomic():
                 serializer.save()
@@ -509,27 +519,30 @@ class BackupService:
     # -- the mutating operations, each inside the app's job slot (§3.3) ------------
     def create_internal(self) -> str:
         """Dump every domain of this app into its own JSON archive."""
-        with advisory_job_slot(self.scope), tempfile.TemporaryDirectory(
-                prefix=f"azura-backup-{self.scope}-internal-") as workdir:
+        with (
+            advisory_job_slot(self.scope),
+            tempfile.TemporaryDirectory(prefix=f"azura-backup-{self.scope}-internal-") as workdir,
+        ):
             instance = self._row(self.descriptor.internal_model)
             for domain in self.descriptor.domains:
-                payload = domain.serializer(domain.model.objects.order_by('id'), many=True).data
+                payload = domain.serializer(domain.model.objects.order_by("id"), many=True).data
                 temp_path = os.path.join(workdir, self.internal_name(domain))
                 write_payload(temp_path, payload)
-                self._replace_archive(instance, domain.file_field, temp_path,
-                                      self.internal_name(domain))
+                self._replace_archive(instance, domain.file_field, temp_path, self.internal_name(domain))
             instance = self._row_or_none(self.descriptor.internal_model)
             if instance is None:
-                raise BackupArchiveError('No existing backup found!')
+                raise BackupArchiveError("No existing backup found!")
             return self.descriptor.internal_serializer(instance).data["last_update"]
 
     def create_external(self) -> str:
         """Encrypt the internal archives and store them as one tar.gz."""
-        with advisory_job_slot(self.scope), tempfile.TemporaryDirectory(
-                prefix=f"azura-backup-{self.scope}-external-") as workdir:
+        with (
+            advisory_job_slot(self.scope),
+            tempfile.TemporaryDirectory(prefix=f"azura-backup-{self.scope}-external-") as workdir,
+        ):
             source = self._row_or_none(self.descriptor.internal_model)
             if source is None:
-                raise APIException('No existing backup found to copy!')
+                raise APIException("No existing backup found to copy!")
 
             encrypted_names = tuple(self.encrypted_name(d) for d in self.descriptor.domains)
             for domain, encrypted in zip(self.descriptor.domains, encrypted_names, strict=True):
@@ -537,35 +550,36 @@ class BackupService:
                 if not archive_file.name:
                     # Nothing was ever dumped for this domain: the same message the
                     # view already uses for a missing backup.
-                    raise APIException('No existing backup found!')
+                    raise APIException("No existing backup found!")
                 encrypt_file(archive_file.path, os.path.join(workdir, encrypted))
 
             archive_path = write_archive(workdir, encrypted_names, self.archive_name())
             self._row(self.descriptor.external_model)
-            self._replace_archive(self._row_or_none(self.descriptor.external_model),
-                                  "backup", archive_path, self.archive_name())
+            self._replace_archive(
+                self._row_or_none(self.descriptor.external_model), "backup", archive_path, self.archive_name()
+            )
 
             instance = self._row_or_none(self.descriptor.external_model)
             if instance is None:
-                raise APIException('No existing backup found!')
+                raise APIException("No existing backup found!")
             return self.descriptor.external_serializer(instance).data["last_update"]
 
     def download(self) -> FileResponse:
         """GET on `download-*-external-backup` - and on `upload-*`: one view, §6.5."""
         instance = self._row_or_none(self.descriptor.external_model)
         if instance is None or not instance.backup.name:
-            raise APIException('No existing backup found!')
+            raise APIException("No existing backup found!")
         try:
             archive_path = instance.backup.path
         except (ValueError, NotImplementedError) as missing_file:
             # The row exists but its file does not; same answer the view gave before.
-            raise APIException('No existing backup found!') from missing_file
+            raise APIException("No existing backup found!") from missing_file
 
         # in production, fileresponse should transfer to uwsgi filewrapper, which is
         # more efficient than django. The path now comes from the storage instead of a
         # hand-made `os.path.join(settings.MEDIA_ROOT, filename)`; under the default
         # `FileSystemStorage` + `upload_to='backups'` the two are the same string.
-        return FileResponse(open(archive_path, 'rb'))
+        return FileResponse(open(archive_path, "rb"))
 
     def upload(self, data) -> str:
         """PUT on `upload-*-external-backup` - and on `download-*`: one view, §6.5."""
@@ -588,7 +602,7 @@ class BackupService:
 
     # -- the event log endpoints ----------------------------------------------------
     def event_logs(self) -> list:
-        events = self.descriptor.event_model.objects.order_by('-last_event')
+        events = self.descriptor.event_model.objects.order_by("-last_event")
         return self.descriptor.event_serializer(events, many=True).data
 
     def clear_event_logs(self) -> None:
@@ -600,8 +614,7 @@ class BackupService:
         if serializer.is_valid():
             serializer.save()
         else:
-            logger.warning("backup scope=%s event=log_write_failed detail=%s",
-                           self.scope, serializer.errors)
+            logger.warning("backup scope=%s event=log_write_failed detail=%s", self.scope, serializer.errors)
 
     # -- restore: the per-domain port of the old `RestoreBackupMixin.restore` ------
     def _check_integrity(self, domain: BackupDomain, payload: list) -> None:
@@ -627,7 +640,7 @@ class BackupService:
         item_errors = serializer.errors.values() if isinstance(serializer.errors, dict) else serializer.errors
         for error in item_errors:
             if len(error) and not any(key in error for key in domain.integrity_ignore):
-                raise BackupIntegrityError('Backup file integrity check failed! ' + str(error))
+                raise BackupIntegrityError("Backup file integrity check failed! " + str(error))
 
     def _restore_domain(self, domain: BackupDomain, payload: list) -> None:
         """One domain of the archive written back to the database.
@@ -638,9 +651,8 @@ class BackupService:
         ("re-coupling cannot be guaranteed" is the comment the workers carried).
         """
         model = domain.model
-        to_be_added_pks = [domain.pk_type(item['id']) for item in payload]
-        existing_pks = [row['id'] for row in
-                        model.objects.filter(id__in=to_be_added_pks).values('id')]
+        to_be_added_pks = [domain.pk_type(item["id"]) for item in payload]
+        existing_pks = [row["id"] for row in model.objects.filter(id__in=to_be_added_pks).values("id")]
         new_pks = [pk for pk in to_be_added_pks if pk not in existing_pks]
 
         child_categories: list[list] = []
@@ -655,27 +667,29 @@ class BackupService:
                     serializer.save()
                 else:  # do not except, in order to retain as many objects as possible
                     unsuccessful_save.append(pk)
-                    logger.warning("backup scope=%s event=restore_row_rejected detail=%s",
-                                   self.scope, serializer.errors)
+                    logger.warning(
+                        "backup scope=%s event=restore_row_rejected detail=%s", self.scope, serializer.errors
+                    )
             elif pk in new_pks:  # create with the original pk stored in the backup
-                del payload[index]['id']  # the serializer will not save an explicit id
+                del payload[index]["id"]  # the serializer will not save an explicit id
 
-                if 'username' in payload[index] and 'email' in payload[index]:  # User fix
-                    payload[index]['username'] = payload[index]['email']
+                if "username" in payload[index] and "email" in payload[index]:  # User fix
+                    payload[index]["username"] = payload[index]["email"]
 
-                if 'parent_id' in payload[index]:  # category with a parent not created yet
-                    parent_id = payload[index]['parent_id']
+                if "parent_id" in payload[index]:  # category with a parent not created yet
+                    parent_id = payload[index]["parent_id"]
                     if parent_id in to_be_added_pks[index:]:
                         child_categories.append([pk, parent_id])
-                        payload[index]['parent_id'] = None
+                        payload[index]["parent_id"] = None
 
                 serializer = domain.serializer(data=payload[index], partial=True)
                 if serializer.is_valid():
                     serializer.save(id=pk)
                 else:
                     unsuccessful_save.append(pk)
-                    logger.warning("backup scope=%s event=restore_row_rejected detail=%s",
-                                   self.scope, serializer.errors)
+                    logger.warning(
+                        "backup scope=%s event=restore_row_rejected detail=%s", self.scope, serializer.errors
+                    )
 
         for child_pk, parent_pk in child_categories:  # re-assign parent_ids
             child = model.objects.get(id=child_pk)
@@ -687,7 +701,7 @@ class BackupService:
             for pk in new_pks:
                 if pk not in unsuccessful_save:
                     added_pks.append(pk)
-            self.log_event('Error: Save was unsuccessful for one or more objects')
+            self.log_event("Error: Save was unsuccessful for one or more objects")
         else:
             added_pks = new_pks
 
@@ -697,7 +711,7 @@ class BackupService:
         model.objects.exclude(id__in=existing_pks).exclude(id__in=added_pks).all().delete()
 
         if not unsuccessful_save:
-            self.log_event('Backup restore of one table finished')
+            self.log_event("Backup restore of one table finished")
 
     def _reset_sequences(self, models: tuple[type, ...]) -> None:
         """§3.4: sequences of the int-pk domains, as the workers did.
@@ -724,33 +738,33 @@ class BackupService:
         if internal:
             source = self._row_or_none(self.descriptor.internal_model)
             if source is None:
-                raise BackupArchiveError('No backup found!')
+                raise BackupArchiveError("No backup found!")
             for domain in self.descriptor.domains:
                 archive_file = getattr(source, domain.file_field)
                 if not archive_file.name:
-                    raise BackupArchiveError('No backup found!')
+                    raise BackupArchiveError("No backup found!")
                 try:
-                    with archive_file.open('rb') as handle:
+                    with archive_file.open("rb") as handle:
                         content = handle.read()
                 except (OSError, ValueError, NotImplementedError) as unreadable_file:
-                    raise BackupArchiveError('No backup found!') from unreadable_file
+                    raise BackupArchiveError("No backup found!") from unreadable_file
                 payloads[domain.file_field] = read_payload(content, archive_file.name)
         else:
             source = self._row_or_none(self.descriptor.external_model)
             if source is None or not source.backup.name:
-                raise BackupArchiveError('No backup found!')
+                raise BackupArchiveError("No backup found!")
 
             expected = tuple(self.encrypted_name(d) for d in self.descriptor.domains)
             with tempfile.TemporaryDirectory(prefix=f"azura-backup-{self.scope}-restore-") as workdir:
                 try:
                     archive_path = source.backup.path
                 except (ValueError, NotImplementedError) as missing_archive:
-                    raise BackupArchiveError('No backup found!') from missing_archive
+                    raise BackupArchiveError("No backup found!") from missing_archive
 
                 extract_archive(archive_path, workdir, expected)
                 for domain, encrypted in zip(self.descriptor.domains, expected, strict=True):
                     encrypted_path = os.path.join(workdir, encrypted)
-                    plain_name = encrypted[:-len(".encrypted")] + ".payload"
+                    plain_name = encrypted[: -len(".encrypted")] + ".payload"
                     decrypt_file(encrypted_path, os.path.join(workdir, plain_name))
                     with open(os.path.join(workdir, plain_name), "rb") as handle:
                         content = handle.read()
@@ -809,10 +823,10 @@ class BackupService:
         `job_is_running` asks PostgreSQL, so the answer is the same in every process.
         """
         if job_is_running(self.scope):
-            raise APIException('Work on backup restore is already ongoing!')
+            raise APIException("Work on backup restore is already ongoing!")
 
         if not isinstance(internal, bool):  # sanity check, unchanged
-            raise APIException('Backup type input error!')
+            raise APIException("Backup type input error!")
 
         # Reap finished children before spawning: `_cleanup()` joins the exited
         # processes multiprocessing still tracks, which the never-joined singleton
@@ -822,12 +836,12 @@ class BackupService:
         try:
             process = BackupRestoreProcess(self.descriptor, internal)
         except Exception as initialization_failure:
-            raise APIException('Backup restore initialization was not successful!') from initialization_failure
+            raise APIException("Backup restore initialization was not successful!") from initialization_failure
 
         try:
             process.start()
         except Exception as start_failure:
-            raise APIException('Backup restore was not successful!') from start_failure
+            raise APIException("Backup restore was not successful!") from start_failure
 
 
 # ----------------------------------------------------------------------------------
@@ -867,14 +881,13 @@ class BackupRestoreProcess(mp.Process):
             with advisory_job_slot(self.descriptor.scope):
                 service.perform_restore(self.internal)
         except BackupBusy:
-            logger.warning("backup scope=%s event=restore_refused reason=job_slot_held",
-                           self.descriptor.scope)
-            service.log_event('Work on backup restore is already ongoing!')
+            logger.warning("backup scope=%s event=restore_refused reason=job_slot_held", self.descriptor.scope)
+            service.log_event("Work on backup restore is already ongoing!")
         except Exception as error_message:
             # The event log is what the frontend reads; the traceback is what the
             # operator reads. Both stay, so a failed restore is not silent (§3.3).
             logger.exception("backup scope=%s event=restore_failed", self.descriptor.scope)
-            service.log_event('Error: ' + str(error_message))
+            service.log_event("Error: " + str(error_message))
 
 
 # ----------------------------------------------------------------------------------
@@ -902,16 +915,16 @@ class BackupAPIView(APIView):
         """True when the session is authenticated and the claim says superuser."""
         try:
             payload = check_authentication(request)
-        except (DatabaseError, InterfaceError):
-            logger.exception("backup scope=%s event=authentication_query_failed",
-                             self.service.scope)
+        except DatabaseError, InterfaceError:
+            logger.exception("backup scope=%s event=authentication_query_failed", self.service.scope)
             raise
         except Exception as error:
             # Broad on purpose: `check_authentication` re-raises whatever it caught,
             # and with no cookie present it executes a bare `raise` (RuntimeError).
             # The reason class is logged; no token material is (prompts/05 §3.8).
-            logger.info("backup scope=%s event=authentication_rejected detail=%s",
-                        self.service.scope, type(error).__name__)
+            logger.info(
+                "backup scope=%s event=authentication_rejected detail=%s", self.service.scope, type(error).__name__
+            )
             return False
 
         check_authentication_superuser(payload)  # HTTP 403, unchanged
@@ -937,7 +950,7 @@ class InternalBackupViewMixin:
     def get(self, request):
         if not self.authorize(request):
             return authentication_failed(request)
-        return Response({'last_update': self.service.create_internal()})
+        return Response({"last_update": self.service.create_internal()})
 
 
 class ExternalBackupCreateViewMixin:
@@ -946,7 +959,7 @@ class ExternalBackupCreateViewMixin:
     def get(self, request):
         if not self.authorize(request):
             return authentication_failed(request)
-        return Response({'last_update': self.service.create_external()})
+        return Response({"last_update": self.service.create_external()})
 
 
 class ExternalBackupViewMixin:
@@ -960,7 +973,7 @@ class ExternalBackupViewMixin:
     def put(self, request):
         if not self.authorize(request):
             return authentication_failed(request)
-        return Response({'last_update': self.service.upload(request.data)})
+        return Response({"last_update": self.service.upload(request.data)})
 
 
 class RestoreBackupViewMixin:
@@ -990,15 +1003,3 @@ class ClearBackupEventLogViewMixin:
             return authentication_failed(request)
         self.service.clear_event_logs()
         return Response()
-
-
-
-
-
-
-
-
-
-
-
-

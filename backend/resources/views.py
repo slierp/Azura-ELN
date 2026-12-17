@@ -4,12 +4,23 @@ from rest_framework.exceptions import APIException, NotFound
 from rest_framework import status
 from django.core.exceptions import ValidationError
 from django.db import transaction, IntegrityError
-from .serializers import SampleTypeSerializer, ProcessCategorySerializer, ProcessRecipeSerializer, ToolSerializer, ToolQualificationSerializer
+from .serializers import (
+    SampleTypeSerializer,
+    ProcessCategorySerializer,
+    ProcessRecipeSerializer,
+    ToolSerializer,
+    ToolQualificationSerializer,
+)
 from .models import SampleType, ProcessCategory, ProcessRecipe, Tool, ToolQualification
 from django.shortcuts import get_object_or_404
 from shared.views import check_authentication, check_authentication_staff, authentication_failed
-from .integrity import (category_dependencies, is_own_ancestor, qualification_loss,
-                        renumber_previous_ids, renumber_touched)
+from .integrity import (
+    category_dependencies,
+    is_own_ancestor,
+    qualification_loss,
+    renumber_previous_ids,
+    renumber_touched,
+)
 
 import jwt
 import logging
@@ -68,6 +79,7 @@ def body_flag(request, key):
 
     return bool(data.get(key, False))
 
+
 # ------------------------------------------------------------------------------------
 # The access-mask → prefix-letters helper lives in `shared/utils.py` since prompt 12 §3.2:
 # it was duplicated verbatim in `runsheets/views.py`, which is how the pre-09 body (and
@@ -93,15 +105,16 @@ def category_id_text(value):
     if isinstance(value, str):
         return value
 
-    identifier = getattr(value, 'id', None)
+    identifier = getattr(value, "id", None)
     if isinstance(identifier, uuid.UUID):
         return str(identifier)
 
     return str(value)
 
+
 ### Views for samples ###
 class CreateSampleTypeView(APIView):
-    def post(self,request):
+    def post(self, request):
 
         try:
             payload = check_authentication(request)
@@ -123,12 +136,12 @@ class CreateSampleTypeView(APIView):
         else:
             raise APIException(str(serializer.errors))
 
-        objects = SampleType.objects.order_by('name')
+        objects = SampleType.objects.order_by("name")
         serializer = SampleTypeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class GetSampleTypesView(APIView):
 
+class GetSampleTypesView(APIView):
     def put(self, request):
 
         try:
@@ -136,7 +149,7 @@ class GetSampleTypesView(APIView):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        objects = SampleType.objects.order_by('name')
+        objects = SampleType.objects.order_by("name")
 
         if request.data == True:  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             objects = objects.filter(active=True)
@@ -144,8 +157,9 @@ class GetSampleTypesView(APIView):
         serializer = SampleTypeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 class EditSampleTypesView(APIView):
-    def put(self,request):
+    def put(self, request):
 
         try:
             payload = check_authentication(request)
@@ -160,7 +174,7 @@ class EditSampleTypesView(APIView):
         with transaction.atomic():
             for sampletype in request.data:
                 # get type based on id in request; only updates if type already exists
-                type_instance = get_object_or_404(SampleType, id=sampletype['id'])
+                type_instance = get_object_or_404(SampleType, id=sampletype["id"])
 
                 serializer = SampleTypeSerializer(type_instance, data=sampletype, partial=True)
 
@@ -171,12 +185,12 @@ class EditSampleTypesView(APIView):
 
             renumber_previous_ids(SampleType)
 
-        objects = SampleType.objects.order_by('name')
+        objects = SampleType.objects.order_by("name")
         serializer = SampleTypeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class DeleteSampleTypeView(APIView):
 
+class DeleteSampleTypeView(APIView):
     def put(self, request):
 
         try:
@@ -186,10 +200,9 @@ class DeleteSampleTypeView(APIView):
 
         check_authentication_staff(payload)
 
-        sampletype_id = request.data['sampletype_id']
+        sampletype_id = request.data["sampletype_id"]
 
-        instance = row_or_not_found(SampleType, 'Material type not found!',
-                                    id=sampletype_id)
+        instance = row_or_not_found(SampleType, "Material type not found!", id=sampletype_id)
 
         # The `except: raise APIException('Material type could not be deleted!')` guard
         # is gone: inside the transaction a failing DELETE rolls the whole request back
@@ -202,13 +215,14 @@ class DeleteSampleTypeView(APIView):
             instance.delete()
             renumber_previous_ids(SampleType)
 
-        objects = SampleType.objects.order_by('name')
+        objects = SampleType.objects.order_by("name")
         serializer = SampleTypeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 ### Views for process categories ###
 class CreateProcessCategoryView(APIView):
-    def post(self,request):
+    def post(self, request):
 
         try:
             payload = check_authentication(request)
@@ -230,20 +244,19 @@ class CreateProcessCategoryView(APIView):
                 # means the cycle never reaches the database; the rollback undoes the
                 # insert, so the answer is the app's own error envelope.
                 if is_own_ancestor(instance):
-                    logger.warning("integrity event=self_fk_cycle_rejected category=%s",
-                                   instance.id)
-                    raise APIException('Category cannot be its own ancestor!')
+                    logger.warning("integrity event=self_fk_cycle_rejected category=%s", instance.id)
+                    raise APIException("Category cannot be its own ancestor!")
 
                 renumber_previous_ids(ProcessCategory)
         else:
             raise APIException(str(serializer.errors))
 
-        objects = ProcessCategory.objects.order_by('name').select_related('parent_id')
+        objects = ProcessCategory.objects.order_by("name").select_related("parent_id")
         serializer = ProcessCategorySerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class RestrictedCategoriesMixin:
 
+class RestrictedCategoriesMixin:
     """Category access control (defect C1, prompt 09).
 
     A category is visible **iff it and every ancestor of it** grant the session's
@@ -254,36 +267,44 @@ class RestrictedCategoriesMixin:
     per-request guard of prompt 09 §5 dead code (`docs/api/resources.md` §6).
     """
 
-    def getRestrictedCategories(self,objects,payload):
+    def getRestrictedCategories(self, objects, payload):
 
         # One query for the shape of the whole tree. `parent_id_id` is a local
         # column, so no FK hop is needed: the old code iterated `objects` twice and
         # then dereferenced `instance.parent_id` row by row (one SELECT per hop,
         # per row) while the response serialised `parent_id` again per row —
         # 200 queries for a 100-category tree, prompt 09 §7.
-        rows = {row['id']: row for row in objects.values(
-            'id', 'parent_id_id', 'restrict_access', 'runsheet_access')}
+        rows = {row["id"]: row for row in objects.values("id", "parent_id_id", "restrict_access", "runsheet_access")}
 
         # The call sites pass **filtered** querysets (`ProcessCategory.objects.filter(active=True)`
         # in `GetActiveResourcesView` and in `runsheets/views.py:1234`), so an ancestor may be
         # absent from `objects`. Resolve the chain from the database — one query per unresolved
         # level — so an inactive-but-restricting parent is honoured rather than guessed at
         # (prompt 09 §4.1).
-        unresolved = {row['parent_id_id'] for row in rows.values()
-                      if row['parent_id_id'] is not None and row['parent_id_id'] not in rows}
+        unresolved = {
+            row["parent_id_id"]
+            for row in rows.values()
+            if row["parent_id_id"] is not None and row["parent_id_id"] not in rows
+        }
         while unresolved:
-            level = {row['id']: row for row in ProcessCategory.objects.filter(
-                id__in=unresolved).values('id', 'parent_id_id', 'restrict_access',
-                'runsheet_access')}
+            level = {
+                row["id"]: row
+                for row in ProcessCategory.objects.filter(id__in=unresolved).values(
+                    "id", "parent_id_id", "restrict_access", "runsheet_access"
+                )
+            }
             rows.update(level)
-            unresolved = {row['parent_id_id'] for row in level.values()
-                          if row['parent_id_id'] is not None and row['parent_id_id'] not in rows}
+            unresolved = {
+                row["parent_id_id"]
+                for row in level.values()
+                if row["parent_id_id"] is not None and row["parent_id_id"] not in rows
+            }
 
         user_mask = self._access_mask_of(payload)
         if user_mask is None:
             # The mask claim cannot be interpreted at all: hide every category in
             # scope rather than crash or guess an alignment.
-            logger.warning('auth event=access_mask_out_of_domain detail=unusable_session_mask')
+            logger.warning("auth event=access_mask_out_of_domain detail=unusable_session_mask")
             return {category_id_text(identifier) for identifier in rows}
 
         excluded = set()
@@ -296,8 +317,8 @@ class RestrictedCategoriesMixin:
     def _access_mask_of(self, payload):
         """The session's mask as an int inside the declared domain, else None."""
         try:
-            mask = int(payload['acc'])
-        except (TypeError, ValueError):
+            mask = int(payload["acc"])
+        except TypeError, ValueError:
             return None
 
         if mask < 0 or mask >> ACCESS_MASK_BITS:
@@ -307,21 +328,19 @@ class RestrictedCategoriesMixin:
 
     def _grants(self, row, user_mask):
         """Does the row's own mask fit inside the session's mask?"""
-        if not row['restrict_access']:
+        if not row["restrict_access"]:
             return True
 
-        category_mask = row['runsheet_access']
+        category_mask = row["runsheet_access"]
         if isinstance(category_mask, bool) or not isinstance(category_mask, int):
-            logger.warning('access event=category_mask_out_of_domain detail=%s row=%s',
-                           category_mask, row['id'])
+            logger.warning("access event=category_mask_out_of_domain detail=%s row=%s", category_mask, row["id"])
             return False
 
         if category_mask < 0 or category_mask >> ACCESS_MASK_BITS:
             # Prompt 09 §4.2: `'{:032b}'.format(value)` silently produced a longer
             # string, shifting every bit position and granting or denying the wrong
             # prefixes with no error at all. An out-of-domain mask is never granted.
-            logger.warning('access event=category_mask_out_of_domain detail=%s row=%s',
-                           category_mask, row['id'])
+            logger.warning("access event=category_mask_out_of_domain detail=%s row=%s", category_mask, row["id"])
             return False
 
         # Bit arithmetic replaces the digit-by-digit comparison of two `{:032b}`
@@ -356,12 +375,12 @@ class RestrictedCategoriesMixin:
             if not self._grants(row, user_mask):
                 return True
 
-            node_id = row['parent_id_id']
+            node_id = row["parent_id_id"]
 
         return False
 
-class GetProcessCategoriesView(APIView,RestrictedCategoriesMixin):
 
+class GetProcessCategoriesView(APIView, RestrictedCategoriesMixin):
     def put(self, request):
 
         try:
@@ -369,22 +388,22 @@ class GetProcessCategoriesView(APIView,RestrictedCategoriesMixin):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        objects = ProcessCategory.objects.order_by('name').select_related('parent_id')
+        objects = ProcessCategory.objects.order_by("name").select_related("parent_id")
 
         if request.data == True:  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             objects = objects.filter(active=True)
 
-        if payload['res']: # if user has prefix restrictions, exclude restricted categories
-
-            excluded_categories = self.getRestrictedCategories(objects,payload)
+        if payload["res"]:  # if user has prefix restrictions, exclude restricted categories
+            excluded_categories = self.getRestrictedCategories(objects, payload)
 
             objects = objects.exclude(id__in=excluded_categories)
 
         serializer = ProcessCategorySerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class EditProcessCategoriesView(APIView,RestrictedCategoriesMixin):
-    def put(self,request):
+
+class EditProcessCategoriesView(APIView, RestrictedCategoriesMixin):
+    def put(self, request):
 
         try:
             payload = check_authentication(request)
@@ -395,16 +414,16 @@ class EditProcessCategoriesView(APIView,RestrictedCategoriesMixin):
 
         category_ids = set()
         for category in request.data:
-            category_ids.add(category['id'])
+            category_ids.add(category["id"])
 
-        objects = ProcessCategory.objects.order_by('name').select_related('parent_id')
+        objects = ProcessCategory.objects.order_by("name").select_related("parent_id")
 
-        if payload['res']:
+        if payload["res"]:
             # stop if user has prefix restrictions and no access to one of the categories
-            excluded_categories = self.getRestrictedCategories(objects,payload)
+            excluded_categories = self.getRestrictedCategories(objects, payload)
 
             if len(category_ids.intersection(excluded_categories)):
-                raise APIException('No access to one or more categories!')
+                raise APIException("No access to one or more categories!")
 
         # Prompt 10 §5 + §3: one transaction for the whole body, and a `parent_id`
         # that would make a category its own ancestor is refused before it commits
@@ -412,30 +431,29 @@ class EditProcessCategoriesView(APIView,RestrictedCategoriesMixin):
         # prompt 09 §3 is reachable at all: `A -> B -> A`).
         with transaction.atomic():
             for category in request.data:
-                instance = objects.get(id=category['id'])
+                instance = objects.get(id=category["id"])
 
-                serializer = ProcessCategorySerializer(instance,data=category,partial=True)
+                serializer = ProcessCategorySerializer(instance, data=category, partial=True)
 
                 if serializer.is_valid():
                     saved = serializer.save()
 
                     if is_own_ancestor(saved):
-                        logger.warning("integrity event=self_fk_cycle_rejected category=%s",
-                                       saved.id)
-                        raise APIException('Category cannot be its own ancestor!')
+                        logger.warning("integrity event=self_fk_cycle_rejected category=%s", saved.id)
+                        raise APIException("Category cannot be its own ancestor!")
                 else:
                     raise APIException(str(serializer.errors))
 
             renumber_previous_ids(ProcessCategory)
 
-        if payload['res']: # if user has prefix restrictions, exclude restricted categories
+        if payload["res"]:  # if user has prefix restrictions, exclude restricted categories
             objects = objects.exclude(id__in=excluded_categories)
 
         serializer = ProcessCategorySerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class DeleteProcessCategoryView(APIView,RestrictedCategoriesMixin):
 
+class DeleteProcessCategoryView(APIView, RestrictedCategoriesMixin):
     def put(self, request):
 
         try:
@@ -445,20 +463,19 @@ class DeleteProcessCategoryView(APIView,RestrictedCategoriesMixin):
 
         check_authentication_staff(payload)
 
-        cascade = body_flag(request, 'cascade')
-        category_id = request.data['category_id']
+        cascade = body_flag(request, "cascade")
+        category_id = request.data["category_id"]
 
-        objects = ProcessCategory.objects.order_by('name').select_related('parent_id')
+        objects = ProcessCategory.objects.order_by("name").select_related("parent_id")
 
-        instance = row_or_not_found(ProcessCategory, 'Category object not found!',
-                                    id=category_id)
+        instance = row_or_not_found(ProcessCategory, "Category object not found!", id=category_id)
 
-        if payload['res']:
+        if payload["res"]:
             # stop if user has prefix restrictions and no access to one of the categories
-            excluded_categories = self.getRestrictedCategories(objects,payload)
+            excluded_categories = self.getRestrictedCategories(objects, payload)
 
             if category_id in excluded_categories:
-                raise APIException('No access to category selected for deletion!')
+                raise APIException("No access to category selected for deletion!")
 
         # Prompt 10 §1: `parent_id`, `category_id` and `object_id` are all
         # `on_delete=CASCADE` (`resources/models.py:16, 30, 56`), so one call deletes
@@ -472,17 +489,20 @@ class DeleteProcessCategoryView(APIView,RestrictedCategoriesMixin):
                 dependencies = category_dependencies(instance)
 
                 if any(dependencies.values()):
-                    logger.warning("integrity event=category_delete_refused category=%s "
-                                   "children=%s recipes=%s qualifications=%s",
-                                   instance.id, dependencies["children"],
-                                   dependencies["recipes"],
-                                   dependencies["qualifications"])
+                    logger.warning(
+                        "integrity event=category_delete_refused category=%s children=%s recipes=%s qualifications=%s",
+                        instance.id,
+                        dependencies["children"],
+                        dependencies["recipes"],
+                        dependencies["qualifications"],
+                    )
                     raise APIException(
-                        'Category object is not empty! '
-                        f'{dependencies["children"]} children, '
-                        f'{dependencies["recipes"]} recipes and '
-                        f'{dependencies["qualifications"]} qualifications would be '
-                        'deleted with it. Send "cascade" to delete the whole subtree.')
+                        "Category object is not empty! "
+                        f"{dependencies['children']} children, "
+                        f"{dependencies['recipes']} recipes and "
+                        f"{dependencies['qualifications']} qualifications would be "
+                        'deleted with it. Send "cascade" to delete the whole subtree.'
+                    )
 
             instance.delete()
 
@@ -493,9 +513,10 @@ class DeleteProcessCategoryView(APIView,RestrictedCategoriesMixin):
         serializer = ProcessCategorySerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 ### Views for process recipes ###
-class CreateProcessRecipeView(APIView,RestrictedCategoriesMixin):
-    def post(self,request):
+class CreateProcessRecipeView(APIView, RestrictedCategoriesMixin):
+    def post(self, request):
 
         try:
             payload = check_authentication(request)
@@ -505,16 +526,16 @@ class CreateProcessRecipeView(APIView,RestrictedCategoriesMixin):
         check_authentication_staff(payload)
 
         form_data = request.data
-        category_id = form_data['selected_category']
-        del form_data['selected_category']
+        category_id = form_data["selected_category"]
+        del form_data["selected_category"]
 
-        if payload['res']: # if user has prefix restrictions, check for restricted categories
+        if payload["res"]:  # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
-            excluded_categories = self.getRestrictedCategories(categories,payload)
+            excluded_categories = self.getRestrictedCategories(categories, payload)
             if category_id in excluded_categories:
-                raise APIException('No access to category selected for recipe!')
+                raise APIException("No access to category selected for recipe!")
 
-        form_data['category_id'] = category_id
+        form_data["category_id"] = category_id
 
         serializer = ProcessRecipeSerializer(data=form_data, partial=True)
 
@@ -529,12 +550,12 @@ class CreateProcessRecipeView(APIView,RestrictedCategoriesMixin):
         else:
             raise APIException(str(serializer.errors))
 
-        objects = ProcessRecipe.objects.filter(category_id=category_id).order_by('name')
+        objects = ProcessRecipe.objects.filter(category_id=category_id).order_by("name")
         serializer = ProcessRecipeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class GetProcessRecipesView(APIView,RestrictedCategoriesMixin):
 
+class GetProcessRecipesView(APIView, RestrictedCategoriesMixin):
     # get all active recipes
     def get(self, request):
 
@@ -543,11 +564,11 @@ class GetProcessRecipesView(APIView,RestrictedCategoriesMixin):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        items = ProcessRecipe.objects.filter(active=True).order_by('name')
+        items = ProcessRecipe.objects.filter(active=True).order_by("name")
 
-        if payload['res']: # if user has prefix restrictions, exclude restricted recipes
+        if payload["res"]:  # if user has prefix restrictions, exclude restricted recipes
             categories = ProcessCategory.objects.all()
-            excluded_categories = self.getRestrictedCategories(categories,payload)
+            excluded_categories = self.getRestrictedCategories(categories, payload)
             items = items.exclude(category_id__in=excluded_categories)
 
         serializer = ProcessRecipeSerializer(items, many=True)
@@ -561,13 +582,13 @@ class GetProcessRecipesView(APIView,RestrictedCategoriesMixin):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        category_id = request.data['category_id']
+        category_id = request.data["category_id"]
 
-        items = ProcessRecipe.objects.filter(category_id=category_id).order_by('name')
+        items = ProcessRecipe.objects.filter(category_id=category_id).order_by("name")
 
-        if payload['res']: # if user has prefix restrictions, check for restricted categories
+        if payload["res"]:  # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
-            excluded_categories = self.getRestrictedCategories(categories,payload)
+            excluded_categories = self.getRestrictedCategories(categories, payload)
             items = items.exclude(category_id__in=excluded_categories)
 
             # `category_id` is pk text now, so this guard does resolve — and with it the
@@ -580,8 +601,9 @@ class GetProcessRecipesView(APIView,RestrictedCategoriesMixin):
         serializer = ProcessRecipeSerializer(items, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class EditProcessRecipesView(APIView,RestrictedCategoriesMixin):
-    def put(self,request):
+
+class EditProcessRecipesView(APIView, RestrictedCategoriesMixin):
+    def put(self, request):
 
         try:
             payload = check_authentication(request)
@@ -594,11 +616,11 @@ class EditProcessRecipesView(APIView,RestrictedCategoriesMixin):
         category_id = forms[-1]
         forms.pop()
 
-        if payload['res']: # if user has prefix restrictions, check for restricted categories
+        if payload["res"]:  # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
-            excluded_categories = self.getRestrictedCategories(categories,payload)
+            excluded_categories = self.getRestrictedCategories(categories, payload)
             if category_id in excluded_categories:
-                raise APIException('No access to category that the recipe belongs to!')
+                raise APIException("No access to category that the recipe belongs to!")
 
         # Prompt 10 §5: the body is one request, so it is one transaction: a validation
         # failure at item *n* used to leave items 1..n-1 committed behind a 500.
@@ -607,21 +629,22 @@ class EditProcessRecipesView(APIView,RestrictedCategoriesMixin):
         with transaction.atomic():
             for item in forms:
                 # get instance based on id in request; only updates if instance already exists
-                instance = get_object_or_404(ProcessRecipe, id=item['id'])
+                instance = get_object_or_404(ProcessRecipe, id=item["id"])
                 serializer = ProcessRecipeSerializer(instance, data=item, partial=True)
                 if serializer.is_valid():
                     serializer.save()
                 else:
                     raise APIException(str(serializer.errors))
 
-            renumber_previous_ids(ProcessRecipe, group={'category_id': category_id})
+            renumber_previous_ids(ProcessRecipe, group={"category_id": category_id})
 
-        objects = ProcessRecipe.objects.filter(category_id=category_id).order_by('name')
+        objects = ProcessRecipe.objects.filter(category_id=category_id).order_by("name")
         serializer = ProcessRecipeSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class EditProcessRecipeView(APIView,RestrictedCategoriesMixin):
-    def put(self,request):
+
+class EditProcessRecipeView(APIView, RestrictedCategoriesMixin):
+    def put(self, request):
 
         try:
             payload = check_authentication(request)
@@ -630,13 +653,15 @@ class EditProcessRecipeView(APIView,RestrictedCategoriesMixin):
 
         check_authentication_staff(payload)
 
-        instance = get_object_or_404(ProcessRecipe, id=request.data['id'])
+        instance = get_object_or_404(ProcessRecipe, id=request.data["id"])
 
-        if payload['res']: # if user has prefix restrictions, check for restricted categories
+        if payload["res"]:  # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
-            excluded_categories = self.getRestrictedCategories(categories,payload)
-            if category_id_text(instance.category_id) in excluded_categories:  # normalised: the guard used to compare an instance to pk text
-                raise APIException('No access to category that the recipe belongs to!')
+            excluded_categories = self.getRestrictedCategories(categories, payload)
+            if (
+                category_id_text(instance.category_id) in excluded_categories
+            ):  # normalised: the guard used to compare an instance to pk text
+                raise APIException("No access to category that the recipe belongs to!")
 
         serializer = ProcessRecipeSerializer(instance, data=request.data, partial=True)
 
@@ -652,8 +677,8 @@ class EditProcessRecipeView(APIView,RestrictedCategoriesMixin):
 
         return Response(status=status.HTTP_200_OK)
 
-class DeleteProcessRecipeView(APIView,RestrictedCategoriesMixin):
 
+class DeleteProcessRecipeView(APIView, RestrictedCategoriesMixin):
     def put(self, request):
 
         try:
@@ -663,13 +688,15 @@ class DeleteProcessRecipeView(APIView,RestrictedCategoriesMixin):
 
         check_authentication_staff(payload)
 
-        instance = row_or_not_found(ProcessRecipe, 'Recipe not found!', id=request.data)
+        instance = row_or_not_found(ProcessRecipe, "Recipe not found!", id=request.data)
 
-        if payload['res']: # if user has prefix restrictions, check for restricted categories
+        if payload["res"]:  # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
-            excluded_categories = self.getRestrictedCategories(categories,payload)
-            if category_id_text(instance.category_id) in excluded_categories:  # normalised: the guard used to compare an instance to pk text
-                raise APIException('No access to category that the recipe belongs to!')
+            excluded_categories = self.getRestrictedCategories(categories, payload)
+            if (
+                category_id_text(instance.category_id) in excluded_categories
+            ):  # normalised: the guard used to compare an instance to pk text
+                raise APIException("No access to category that the recipe belongs to!")
 
         # The category has to be named **before** the row is gone, because that is the
         # ordering group the delete leaves a gap in (prompt 10 §3).
@@ -677,13 +704,13 @@ class DeleteProcessRecipeView(APIView,RestrictedCategoriesMixin):
 
         with transaction.atomic():
             instance.delete()
-            renumber_previous_ids(ProcessRecipe, group={'category_id': category_pk})
+            renumber_previous_ids(ProcessRecipe, group={"category_id": category_pk})
 
         return Response(status=status.HTTP_200_OK)
 
+
 ### Views for tools ###
 class GetToolsView(APIView):
-
     def put(self, request):
 
         try:
@@ -691,7 +718,7 @@ class GetToolsView(APIView):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        objects = Tool.objects.filter(object_type=0).order_by('name')
+        objects = Tool.objects.filter(object_type=0).order_by("name")
 
         if request.data == True:  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             objects = objects.filter(active=True)
@@ -699,8 +726,9 @@ class GetToolsView(APIView):
         serializer = ToolSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 class CreateToolView(APIView):
-    def post(self,request):
+    def post(self, request):
 
         try:
             payload = check_authentication(request)
@@ -712,10 +740,10 @@ class CreateToolView(APIView):
         count = Tool.objects.filter(object_type=0).count()
 
         if count > 52:
-            raise APIException('Maximum amount of equipment reached!')
+            raise APIException("Maximum amount of equipment reached!")
 
         form_data = request.data
-        form_data['object_type'] = 0
+        form_data["object_type"] = 0
         serializer = ToolSerializer(data=form_data, partial=True)
 
         if serializer.is_valid():
@@ -727,12 +755,13 @@ class CreateToolView(APIView):
         else:
             raise APIException(str(serializer.errors))
 
-        objects = Tool.objects.filter(object_type=0).order_by('name')
+        objects = Tool.objects.filter(object_type=0).order_by("name")
         serializer = ToolSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 class EditToolsView(APIView):
-    def put(self,request):
+    def put(self, request):
 
         try:
             payload = check_authentication(request)
@@ -750,7 +779,7 @@ class EditToolsView(APIView):
         with transaction.atomic():
             for item in request.data:
                 # get instance based on id in request; only updates if instance already exists
-                instance = get_object_or_404(Tool, id=item['id'])
+                instance = get_object_or_404(Tool, id=item["id"])
                 serializer = ToolSerializer(instance, data=item, partial=True)
 
                 if serializer.is_valid():
@@ -760,9 +789,10 @@ class EditToolsView(APIView):
 
             renumber_touched(Tool, saved_rows)
 
-        objects = Tool.objects.filter(object_type=0).order_by('name')
+        objects = Tool.objects.filter(object_type=0).order_by("name")
         serializer = ToolSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
 
 class DeleteToolView(APIView):
     def put(self, request):
@@ -774,9 +804,9 @@ class DeleteToolView(APIView):
 
         check_authentication_staff(payload)
 
-        tool_id = request.data['tool_id']
+        tool_id = request.data["tool_id"]
 
-        instance = row_or_not_found(Tool, 'Object not found!', id=tool_id)
+        instance = row_or_not_found(Tool, "Object not found!", id=tool_id)
 
         # Prompt 10 §1 (3): `ToolQualification.object_id` is `on_delete=CASCADE`
         # (`resources/models.py:57`), so deleting a tool takes the qualifications that
@@ -789,20 +819,21 @@ class DeleteToolView(APIView):
         lost = qualification_loss(instance)
 
         if lost:
-            logger.warning("integrity event=tool_delete_loses_qualifications tool=%s "
-                           "qualifications=%s", instance.id, lost)
+            logger.warning(
+                "integrity event=tool_delete_loses_qualifications tool=%s qualifications=%s", instance.id, lost
+            )
 
         with transaction.atomic():
             instance.delete()
-            renumber_previous_ids(Tool, group={'object_type': object_type})
+            renumber_previous_ids(Tool, group={"object_type": object_type})
 
-        objects = Tool.objects.filter(object_type=0).order_by('name')
+        objects = Tool.objects.filter(object_type=0).order_by("name")
         serializer = ToolSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 ### Views for operators ###
 class GetOperatorsView(APIView):
-
     def put(self, request):
 
         try:
@@ -810,7 +841,7 @@ class GetOperatorsView(APIView):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        objects = Tool.objects.filter(object_type=1).order_by('name')
+        objects = Tool.objects.filter(object_type=1).order_by("name")
 
         if request.data == True:  # noqa: E712  # element-wise/exact compare; truthiness form is wrong here
             objects = objects.filter(active=True)
@@ -818,8 +849,9 @@ class GetOperatorsView(APIView):
         serializer = ToolSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 class CreateOperatorView(APIView):
-    def post(self,request):
+    def post(self, request):
 
         try:
             payload = check_authentication(request)
@@ -831,10 +863,10 @@ class CreateOperatorView(APIView):
         count = Tool.objects.filter(object_type=1).count()
 
         if count > 52:
-            raise APIException('Maximum number of operators reached!')
+            raise APIException("Maximum number of operators reached!")
 
         form_data = request.data
-        form_data['object_type'] = 1
+        form_data["object_type"] = 1
         serializer = ToolSerializer(data=form_data, partial=True)
 
         if serializer.is_valid():
@@ -846,12 +878,13 @@ class CreateOperatorView(APIView):
         else:
             raise APIException(str(serializer.errors))
 
-        objects = Tool.objects.filter(object_type=1).order_by('name')
+        objects = Tool.objects.filter(object_type=1).order_by("name")
         serializer = ToolSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+
 class EditOperatorsView(APIView):
-    def put(self,request):
+    def put(self, request):
 
         try:
             payload = check_authentication(request)
@@ -867,7 +900,7 @@ class EditOperatorsView(APIView):
         with transaction.atomic():
             for item in request.data:
                 # get instance based on id in request; only updates if instance already exists
-                instance = get_object_or_404(Tool, id=item['id'])
+                instance = get_object_or_404(Tool, id=item["id"])
                 serializer = ToolSerializer(instance, data=item, partial=True)
 
                 if serializer.is_valid():
@@ -877,9 +910,10 @@ class EditOperatorsView(APIView):
 
             renumber_touched(Tool, saved_rows)
 
-        objects = Tool.objects.filter(object_type=1).order_by('name')
+        objects = Tool.objects.filter(object_type=1).order_by("name")
         serializer = ToolSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
 
 class DeleteOperatorView(APIView):
     def put(self, request):
@@ -891,9 +925,9 @@ class DeleteOperatorView(APIView):
 
         check_authentication_staff(payload)
 
-        operator_id = request.data['operator_id']
+        operator_id = request.data["operator_id"]
 
-        instance = row_or_not_found(Tool, 'Object not found!', id=operator_id)
+        instance = row_or_not_found(Tool, "Object not found!", id=operator_id)
 
         # Prompt 10 §1 (3): the same `object_id` cascade as `delete-tool`, counted
         # and logged before the rows go.
@@ -901,19 +935,21 @@ class DeleteOperatorView(APIView):
         lost = qualification_loss(instance)
 
         if lost:
-            logger.warning("integrity event=operator_delete_loses_qualifications tool=%s "
-                           "qualifications=%s", instance.id, lost)
+            logger.warning(
+                "integrity event=operator_delete_loses_qualifications tool=%s qualifications=%s", instance.id, lost
+            )
 
         with transaction.atomic():
             instance.delete()
-            renumber_previous_ids(Tool, group={'object_type': object_type})
+            renumber_previous_ids(Tool, group={"object_type": object_type})
 
-        objects = Tool.objects.filter(object_type=1).order_by('name')
+        objects = Tool.objects.filter(object_type=1).order_by("name")
         serializer = ToolSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class CreateQualificationView(APIView,RestrictedCategoriesMixin):
-    def post(self,request):
+
+class CreateQualificationView(APIView, RestrictedCategoriesMixin):
+    def post(self, request):
 
         try:
             payload = check_authentication(request)
@@ -925,14 +961,14 @@ class CreateQualificationView(APIView,RestrictedCategoriesMixin):
         form_data = request.data
 
         # check for duplicates
-        category_id = form_data['category_id']
-        object_id = form_data['object_id']
+        category_id = form_data["category_id"]
+        object_id = form_data["object_id"]
 
-        if payload['res']: # if user has prefix restrictions, check for restricted categories
+        if payload["res"]:  # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
-            excluded_categories = self.getRestrictedCategories(categories,payload)
+            excluded_categories = self.getRestrictedCategories(categories, payload)
             if category_id in excluded_categories:
-                raise APIException('No access to category selected for the qualification!')
+                raise APIException("No access to category selected for the qualification!")
 
         serializer = ToolQualificationSerializer(data=form_data)
 
@@ -952,20 +988,22 @@ class CreateQualificationView(APIView,RestrictedCategoriesMixin):
                 with transaction.atomic():
                     serializer.save()
             except IntegrityError:
-                logger.warning("integrity event=qualification_duplicate_rejected "
-                               "category=%s object=%s", category_id, object_id)
-                raise APIException('Duplicate items found!') from None
+                logger.warning(
+                    "integrity event=qualification_duplicate_rejected category=%s object=%s", category_id, object_id
+                )
+                raise APIException("Duplicate items found!") from None
         else:
             raise APIException(str(serializer.errors))
 
         # Prompt 10 §5: `ToolQualification.object_type` is a property over the `object_id`
         # FK (`resources/models.py:104-106`), so serialising N rows used to issue N extra
         # SELECTs. The join is declared instead: one query, regardless of the row count.
-        objects = ToolQualification.objects.select_related('object_id')
+        objects = ToolQualification.objects.select_related("object_id")
         serializer = ToolQualificationSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class DeleteQualificationView(APIView,RestrictedCategoriesMixin):
+
+class DeleteQualificationView(APIView, RestrictedCategoriesMixin):
     def post(self, request):
 
         try:
@@ -977,23 +1015,25 @@ class DeleteQualificationView(APIView,RestrictedCategoriesMixin):
 
         instance_id = request.data
 
-        instance = row_or_not_found(ToolQualification, 'Object not found!', id=instance_id)
+        instance = row_or_not_found(ToolQualification, "Object not found!", id=instance_id)
 
-        if payload['res']: # if user has prefix restrictions, check for restricted categories
+        if payload["res"]:  # if user has prefix restrictions, check for restricted categories
             categories = ProcessCategory.objects.all()
-            excluded_categories = self.getRestrictedCategories(categories,payload)
-            if category_id_text(instance.category_id) in excluded_categories:  # normalised: the guard used to compare an instance to pk text
-                raise APIException('No access to category that the qualification belongs to!')
+            excluded_categories = self.getRestrictedCategories(categories, payload)
+            if (
+                category_id_text(instance.category_id) in excluded_categories
+            ):  # normalised: the guard used to compare an instance to pk text
+                raise APIException("No access to category that the qualification belongs to!")
 
         instance.delete()
 
         # The same `object_type` join as `add-qualification` (prompt 10 §5).
-        objects = ToolQualification.objects.select_related('object_id')
+        objects = ToolQualification.objects.select_related("object_id")
         serializer = ToolQualificationSerializer(objects, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-class GetActiveResourcesView(APIView,RestrictedCategoriesMixin):
 
+class GetActiveResourcesView(APIView, RestrictedCategoriesMixin):
     def get(self, request):
 
         try:
@@ -1001,32 +1041,32 @@ class GetActiveResourcesView(APIView,RestrictedCategoriesMixin):
         except AUTH_ERRORS:
             return authentication_failed(request)
 
-        categories = ProcessCategory.objects.filter(active=True).order_by('name').select_related('parent_id')
+        categories = ProcessCategory.objects.filter(active=True).order_by("name").select_related("parent_id")
 
-        if payload['res']: # if user has prefix restrictions, exclude restricted categories
-            excluded_categories = self.getRestrictedCategories(categories,payload)
+        if payload["res"]:  # if user has prefix restrictions, exclude restricted categories
+            excluded_categories = self.getRestrictedCategories(categories, payload)
             categories = categories.exclude(id__in=excluded_categories)
 
         category_serializer = ProcessCategorySerializer(categories, many=True)
 
-        recipes = ProcessRecipe.objects.filter(active=True).order_by('name')
+        recipes = ProcessRecipe.objects.filter(active=True).order_by("name")
 
-        if payload['res']: # if user has prefix restrictions, exclude restricted recipes
+        if payload["res"]:  # if user has prefix restrictions, exclude restricted recipes
             recipes = recipes.exclude(category_id__in=excluded_categories)
 
         recipe_serializer = ProcessRecipeSerializer(recipes, many=True)
 
-        qualifications = ToolQualification.objects.select_related('object_id').order_by('id')
+        qualifications = ToolQualification.objects.select_related("object_id").order_by("id")
 
-        if payload['res']: # if user has prefix restrictions, exclude restricted qualifications
+        if payload["res"]:  # if user has prefix restrictions, exclude restricted qualifications
             qualifications = qualifications.exclude(category_id__in=excluded_categories)
 
         qualification_serializer = ToolQualificationSerializer(qualifications, many=True)
 
-        tools = Tool.objects.filter(active=True).filter(object_type=0).order_by('name')
+        tools = Tool.objects.filter(active=True).filter(object_type=0).order_by("name")
         tool_serializer = ToolSerializer(tools, many=True)
 
-        operators = Tool.objects.filter(active=True).filter(object_type=1).order_by('name')
+        operators = Tool.objects.filter(active=True).filter(object_type=1).order_by("name")
         operator_serializer = ToolSerializer(operators, many=True)
 
         response = Response()

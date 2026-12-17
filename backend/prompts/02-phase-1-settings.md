@@ -123,11 +123,11 @@ import os
 FLAVOUR = os.environ.get("AZURA_SETTINGS_FLAVOUR", "dev")
 
 if FLAVOUR == "prod":
-    from backend.settings.prod import *   # noqa: F401,F403
+    from backend.settings.prod import *  # noqa: F401,F403
 elif FLAVOUR == "test":
-    from backend.settings.test import *   # noqa: F401,F403
+    from backend.settings.test import *  # noqa: F401,F403
 else:
-    from backend.settings.dev import *    # noqa: F401,F403
+    from backend.settings.dev import *  # noqa: F401,F403
 ```
 
 Requirements:
@@ -144,7 +144,7 @@ Requirements:
 
    ```python
    try:
-       from backend.settings_local import *   # noqa: F401,F403
+       from backend.settings_local import *  # noqa: F401,F403
    except ImportError:
        pass
    ```

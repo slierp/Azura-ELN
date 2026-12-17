@@ -48,7 +48,6 @@ utilization_worker = UtilizationWorker()
 
 
 class GetUtilizationData(APIView):
-
     def put(self, request):
 
         try:
@@ -60,17 +59,16 @@ class GetUtilizationData(APIView):
 
         # Pinned first: an absent `month`/`year` is the route's 404, not the serializer's
         # 400 (`tests/test_runsheets_contract.py::MISSING_KEY_TABLE`).
-        keys = ['month', 'year']
+        keys = ["month", "year"]
 
         for key in keys:
             if key not in request.data:
-                raise NotFound('Insufficient input information!')
+                raise NotFound("Insufficient input information!")
 
         serializer = UtilizationRequestSerializer(data=request.data)
 
         if not serializer.is_valid():
-            logger.info("utilisation event=request_rejected fields=%s",
-                        ",".join(sorted(serializer.errors)))
+            logger.info("utilisation event=request_rejected fields=%s", ",".join(sorted(serializer.errors)))
             raise ParseError(INVALID_REPORT_BODY)
 
         result = utilization_worker.process_utilization_data(serializer.validated_data)

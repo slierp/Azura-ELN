@@ -75,40 +75,82 @@ BANNED_INSTALLED_APPS = {
 # Every AZURA_* variable base.py / the flavours understand. Kept here so the settings
 # modules and settings_local.example.py cannot drift apart.
 ENV_VAR_DOC = {
-    "AZURA_SECRET_KEY", "AZURA_COOKIE_VALUE", "AZURA_COOKIE_VALUE_STAFF",
-    "AZURA_COOKIE_VALUE_ADMIN", "AZURA_BACKUP_ENCRYPTION_KEY", "AZURA_NODE_ID",
-    "AZURA_DELAY_SEED", "AZURA_DB_ENGINE", "AZURA_DB_NAME", "AZURA_DB_USER",
-    "AZURA_DB_PASSWORD", "AZURA_DB_HOST", "AZURA_DB_PORT", "AZURA_CACHE_BACKEND",
-    "AZURA_CACHE_LOCATION", "AZURA_CACHE_TIMEOUT", "AZURA_LOG_LEVEL",
-    "AZURA_LOG_LEVEL_FILE", "AZURA_LOG_LEVEL_APP", "AZURA_LOG_FILE_MAX_BYTES",
-    "AZURA_LOG_FILE_BACKUP_COUNT", "AZURA_ADMIN_EMAIL", "AZURA_DEFAULT_FROM_EMAIL",
-    "AZURA_SERVER_EMAIL", "AZURA_EMAIL_BACKEND", "AZURA_EMAIL_HOST", "AZURA_EMAIL_PORT",
-    "AZURA_EMAIL_HOST_USER", "AZURA_EMAIL_HOST_PASSWORD", "AZURA_EMAIL_USE_TLS",
-    "AZURA_EMAIL_USE_SSL", "AZURA_EMAIL_TIMEOUT", "AZURA_CONTACT_FORM_EMAIL",
-    "AZURA_CONTACT_FORM_REPLY", "AZURA_DOMAIN", "AZURA_RESET", "AZURA_HOME",
-    "AZURA_ALLOWED_HOSTS", "AZURA_CORS_ALLOWED_ORIGINS", "AZURA_SECURE_SSL_REDIRECT",
-    "AZURA_SECURE_HSTS_SECONDS", "AZURA_SECURE_HSTS_INCLUDE_SUBDOMAINS",
-    "AZURA_SECURE_HSTS_PRELOAD", "AZURA_SECURE_PROXY_SSL_HEADER",
-    "AZURA_X_FRAME_OPTIONS", "AZURA_TEST_DB_NAME", "AZURA_SETTINGS_FLAVOUR",
+    "AZURA_SECRET_KEY",
+    "AZURA_COOKIE_VALUE",
+    "AZURA_COOKIE_VALUE_STAFF",
+    "AZURA_COOKIE_VALUE_ADMIN",
+    "AZURA_BACKUP_ENCRYPTION_KEY",
+    "AZURA_NODE_ID",
+    "AZURA_DELAY_SEED",
+    "AZURA_DB_ENGINE",
+    "AZURA_DB_NAME",
+    "AZURA_DB_USER",
+    "AZURA_DB_PASSWORD",
+    "AZURA_DB_HOST",
+    "AZURA_DB_PORT",
+    "AZURA_CACHE_BACKEND",
+    "AZURA_CACHE_LOCATION",
+    "AZURA_CACHE_TIMEOUT",
+    "AZURA_LOG_LEVEL",
+    "AZURA_LOG_LEVEL_FILE",
+    "AZURA_LOG_LEVEL_APP",
+    "AZURA_LOG_FILE_MAX_BYTES",
+    "AZURA_LOG_FILE_BACKUP_COUNT",
+    "AZURA_ADMIN_EMAIL",
+    "AZURA_DEFAULT_FROM_EMAIL",
+    "AZURA_SERVER_EMAIL",
+    "AZURA_EMAIL_BACKEND",
+    "AZURA_EMAIL_HOST",
+    "AZURA_EMAIL_PORT",
+    "AZURA_EMAIL_HOST_USER",
+    "AZURA_EMAIL_HOST_PASSWORD",
+    "AZURA_EMAIL_USE_TLS",
+    "AZURA_EMAIL_USE_SSL",
+    "AZURA_EMAIL_TIMEOUT",
+    "AZURA_CONTACT_FORM_EMAIL",
+    "AZURA_CONTACT_FORM_REPLY",
+    "AZURA_DOMAIN",
+    "AZURA_RESET",
+    "AZURA_HOME",
+    "AZURA_ALLOWED_HOSTS",
+    "AZURA_CORS_ALLOWED_ORIGINS",
+    "AZURA_SECURE_SSL_REDIRECT",
+    "AZURA_SECURE_HSTS_SECONDS",
+    "AZURA_SECURE_HSTS_INCLUDE_SUBDOMAINS",
+    "AZURA_SECURE_HSTS_PRELOAD",
+    "AZURA_SECURE_PROXY_SSL_HEADER",
+    "AZURA_X_FRAME_OPTIONS",
+    "AZURA_TEST_DB_NAME",
+    "AZURA_SETTINGS_FLAVOUR",
     # Phase 3b (prompts/05 §3.0 / §3.3 / §3.4 / §3.1): the 2FA handoff token, the
     # attempt budgets, the cookie lifetimes and the reset-token replay policy.
-    "AZURA_AUTH_HANDOFF_SALT", "AZURA_AUTH_HANDOFF_MAX_AGE", "AZURA_AUTH_OTP_MAX_ATTEMPTS",
-    "AZURA_AUTH_LOGIN_FAILURE_LIMIT", "AZURA_AUTH_ATTEMPT_WINDOW",
-    "AZURA_AUTH_LOGIN_COOKIE_MAX_AGE", "AZURA_AUTH_AUTO_LOGIN_COOKIE_MAX_AGE",
-    "AZURA_AUTH_COOKIE_SECURE", "AZURA_AUTH_SINGLE_USE_RESET_TOKEN",
+    "AZURA_AUTH_HANDOFF_SALT",
+    "AZURA_AUTH_HANDOFF_MAX_AGE",
+    "AZURA_AUTH_OTP_MAX_ATTEMPTS",
+    "AZURA_AUTH_LOGIN_FAILURE_LIMIT",
+    "AZURA_AUTH_ATTEMPT_WINDOW",
+    "AZURA_AUTH_LOGIN_COOKIE_MAX_AGE",
+    "AZURA_AUTH_AUTO_LOGIN_COOKIE_MAX_AGE",
+    "AZURA_AUTH_COOKIE_SECURE",
+    "AZURA_AUTH_SINGLE_USE_RESET_TOKEN",
     # Phase 3c (prompts/06 §1.2/§1.3/§1.1/§3.3): the legacy-pickle switch, the key
     # version list that makes rotation possible, the uncompended-size belt and the
     # optional job-state key in the status response.
-    "AZURA_BACKUP_ALLOW_LEGACY_PICKLE", "AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS",
-    "AZURA_BACKUP_MAX_UNCOMPENDED_BYTES", "AZURA_BACKUP_STATUS_INCLUDES_STATE",
+    "AZURA_BACKUP_ALLOW_LEGACY_PICKLE",
+    "AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS",
+    "AZURA_BACKUP_MAX_UNCOMPENDED_BYTES",
+    "AZURA_BACKUP_STATUS_INCLUDES_STATE",
     # Phase 3d (prompts/07 §1): the byte cap and the Cache-Control lifetime that
     # `files/profile_pictures/<str:path>` obeys.
-    "AZURA_PROFILE_PICTURE_MAX_SERVE_BYTES", "AZURA_PROFILE_PICTURE_CACHE_MAX_AGE",
+    "AZURA_PROFILE_PICTURE_MAX_SERVE_BYTES",
+    "AZURA_PROFILE_PICTURE_CACHE_MAX_AGE",
     # Phase 3d (prompts/07 §2): the upload caps the picture serializer obeys, and the
     # two request-body ceilings Django used to supply from its own defaults (measured:
     # both were absent from every settings module, so 2 621 440 governed).
-    "AZURA_PROFILE_PICTURE_MAX_UPLOAD_BYTES", "AZURA_PROFILE_PICTURE_MAX_IMAGE_PIXELS",
-    "AZURA_FILE_UPLOAD_MAX_MEMORY_SIZE", "AZURA_DATA_UPLOAD_MAX_MEMORY_SIZE",
+    "AZURA_PROFILE_PICTURE_MAX_UPLOAD_BYTES",
+    "AZURA_PROFILE_PICTURE_MAX_IMAGE_PIXELS",
+    "AZURA_FILE_UPLOAD_MAX_MEMORY_SIZE",
+    "AZURA_DATA_UPLOAD_MAX_MEMORY_SIZE",
     # Phase 5 (prompts/14 §3.3): the timezone the utilisation report falls back to when
     # `Globals` cannot resolve one. It used to be a literal repeated in two modules, and
     # a report that could not resolve its zone silently moved to a different one.
@@ -143,9 +185,7 @@ def _assigned_names(tree):
 def _settings_string_list(tree, name):
     """String elements of a module-level list-valued setting (e.g. INSTALLED_APPS)."""
     node = _assigned_names(tree).get(name)
-    assert node is not None and isinstance(node.value, ast.List), (
-        f"{name} is not a module-level list literal any more"
-    )
+    assert node is not None and isinstance(node.value, ast.List), f"{name} is not a module-level list literal any more"
     return [e.value for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
 
 
@@ -191,7 +231,7 @@ def _run_python(code, env=None, timeout=180):
     )
 
 
-_RESOLVE_CODE = '''
+_RESOLVE_CODE = """
 import json, os, sys
 sys.path.insert(0, os.environ["AZURA_REPO_ROOT"])
 import django
@@ -245,7 +285,7 @@ out = {
     "X_FRAME_OPTIONS": getattr(s, "X_FRAME_OPTIONS", None),
 }
 print("@@JSON@@" + json.dumps(out))
-'''
+"""
 
 
 def _resolved(flavour=None, env=None):
@@ -257,7 +297,7 @@ def _resolved(flavour=None, env=None):
     assert proc.returncode == 0, f"loading settings (flavour={flavour}) failed:\n{proc.stderr}"
     lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("@@JSON@@")]
     assert lines, f"probe printed no JSON:\n{proc.stdout}\n{proc.stderr}"
-    return json.loads(lines[-1][len("@@JSON@@"):])
+    return json.loads(lines[-1][len("@@JSON@@") :])
 
 
 def _prod_env():
@@ -283,6 +323,33 @@ def test_flat_settings_module_replaced_by_package():
         assert (PKG / name).is_file(), f"backend/settings/{name} missing"
 
 
+def _settings_module_literal(rel):
+    """The literal passed to `os.environ.setdefault('DJANGO_SETTINGS_MODULE', ...)` in `rel`.
+
+    Matched on the AST rather than by substring. The earlier form of this test pinned the
+    exact source text including its single quotes, so `ruff format` - which normalises
+    quotes to double - broke it without changing anything semantic (Phase 7, prompts/19
+    §2). Parsing is also the stronger claim: it proves the value is a literal argument to
+    that exact call, not merely that the characters appear somewhere in the file.
+    """
+    tree = ast.parse((REPO / rel).read_text(encoding="utf-8"), filename=rel)
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        if node.func.attr != "setdefault" or len(node.args) != 2:
+            continue
+        key = node.args[0]
+        value = node.args[1]
+        if (
+            isinstance(key, ast.Constant)
+            and key.value == "DJANGO_SETTINGS_MODULE"
+            and isinstance(value, ast.Constant)
+            and isinstance(value.value, str)
+        ):
+            return value.value
+    return None
+
+
 def test_django_settings_module_path_needs_no_change():
     """§4.3 - the dotted path backend.settings must keep resolving where it is written.
 
@@ -291,13 +358,10 @@ def test_django_settings_module_path_needs_no_change():
     pytest is pinned to the test flavour directly. The three runtime entry points below
     are the ones prompt 02 §4.3 was about, and they still spell `backend.settings`.
     """
-    for rel, needle in [
-        ("manage.py", "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings')"),
-        ("backend/wsgi.py", "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings')"),
-        ("backend/asgi.py", "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings')"),
-    ]:
-        text = (REPO / rel).read_text(encoding="utf-8")
-        assert needle in text, f"{rel} no longer pins the backend.settings dotted path"
+    for rel in ("manage.py", "backend/wsgi.py", "backend/asgi.py"):
+        assert _settings_module_literal(rel) == "backend.settings", (
+            f"{rel} no longer pins the backend.settings dotted path"
+        )
     pytest_ini = (REPO / "pyproject.toml").read_text(encoding="utf-8")
     assert 'DJANGO_SETTINGS_MODULE = "backend.settings.test"' in pytest_ini, (
         "pyproject.toml must run pytest on the test settings module (prompts/03 §8)"
@@ -339,8 +403,10 @@ def test_b1_database_engine_is_the_documented_postgresql_alias():
     for name in SETTINGS_MODULES:
         tree = _pkg_tree(name)
         for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith(
-                "django.db.backends."
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value.startswith("django.db.backends.")
             ):
                 engines.add(node.value)
     assert "django.db.backends.postgresql" in engines, engines
@@ -401,9 +467,7 @@ SECRET_SETTINGS = [
 def _unwrap_env_call(node):
     """Return the env(...) call behind `env(...)` / `int(env(...))`, or None."""
     current = node.value
-    while isinstance(current, ast.Call) and not (
-        isinstance(current.func, ast.Name) and current.func.id == "env"
-    ):
+    while isinstance(current, ast.Call) and not (isinstance(current.func, ast.Name) and current.func.id == "env"):
         if not current.args:
             return None
         current = current.args[0]
@@ -428,18 +492,12 @@ def test_every_secret_is_read_through_the_env_helper():
 
 
 def _tracked_text_files():
-    proc = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=str(REPO), capture_output=True, text=True, timeout=60
-    )
+    proc = subprocess.run(["git", "ls-files", "-z"], cwd=str(REPO), capture_output=True, text=True, timeout=60)
     if proc.returncode != 0:  # not a git checkout we can enumerate - fall back to nothing
         return []
     files = [f for f in proc.stdout.split("\0") if f]
     suffixes = {".py", ".toml", ".ini", ".cfg", ".txt", ".json", ".sh"}
-    return [
-        REPO / f
-        for f in files
-        if not f.startswith(SECRET_SCAN_SKIP_DIRS) and Path(f).suffix.lower() in suffixes
-    ]
+    return [REPO / f for f in files if not f.startswith(SECRET_SCAN_SKIP_DIRS) and Path(f).suffix.lower() in suffixes]
 
 
 def test_legacy_secret_literals_are_not_in_tracked_source():
@@ -472,7 +530,8 @@ def _local_import_try(tree):
             for stmt in node.body
         ):
             caught = [
-                handler.type for handler in node.handlers
+                handler.type
+                for handler in node.handlers
                 if isinstance(handler.type, ast.Name) and handler.type.id in {"ImportError", "ModuleNotFoundError"}
             ]
             assert caught, f"{node.lineno}: the settings_local import is not guarded on ImportError"
@@ -493,7 +552,10 @@ def test_settings_local_path_matches_gitignore():
     """§4.2/§4.4: the file must live where the pre-existing .gitignore pattern says."""
     proc = subprocess.run(
         ["git", "check-ignore", "-v", "backend/settings_local.py"],
-        cwd=str(REPO), capture_output=True, text=True, timeout=60,
+        cwd=str(REPO),
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
     assert proc.returncode == 0, f"backend/settings_local.py is NOT ignored: {proc.stdout} {proc.stderr}"
     assert "backend/backend/settings_local.py" in proc.stdout, proc.stdout
@@ -654,7 +716,7 @@ def test_scheduling_knobs_stay_settings_but_come_from_env():
 # Prod fails fast instead of booting insecure (§4.3)
 # ----------------------------------------------------------------------------------
 
-_GUARD_CODE = '''
+_GUARD_CODE = """
 import os, sys, types
 sys.path.insert(0, os.environ["AZURA_REPO_ROOT"])
 # Neutralise this machine's backend/settings_local.py so what is under test is the guard,
@@ -672,15 +734,15 @@ except ImproperlyConfigured as exc:
 else:
     from django.conf import settings
     print("@@OK@@" + json_repr(settings.DEBUG) + json_repr(settings.ALLOWED_HOSTS))
-'''
+"""
 
 
 def _prod_guard(env):
     """Load the prod flavour with the local override neutralised. Returns (guard, ok)."""
     proc = _run_python(_GUARD_CODE.replace("json_repr", "repr"), env=env)
     assert proc.returncode == 0, f"prod settings crashed instead of raising ImproperlyConfigured:\n{proc.stderr}"
-    guard = [ln[len("@@GUARD@@"):] for ln in proc.stdout.splitlines() if ln.startswith("@@GUARD@@")]
-    ok = [ln[len("@@OK@@"):] for ln in proc.stdout.splitlines() if ln.startswith("@@OK@@")]
+    guard = [ln[len("@@GUARD@@") :] for ln in proc.stdout.splitlines() if ln.startswith("@@GUARD@@")]
+    ok = [ln[len("@@OK@@") :] for ln in proc.stdout.splitlines() if ln.startswith("@@OK@@")]
     return (guard[0] if guard else None), (ok[0] if ok else None)
 
 
@@ -711,8 +773,19 @@ def test_prod_boots_once_every_guard_is_satisfied():
 
 # Directories that hold no importable application code.
 SCAN_SKIP = {
-    ".git", ".venv", ".tmp", ".pytest_cache", ".ruff_cache", ".mypy_cache", "node_modules",
-    "staticfiles", "files", "logs", "prompts", "html", "__pycache__",
+    ".git",
+    ".venv",
+    ".tmp",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+    "node_modules",
+    "staticfiles",
+    "files",
+    "logs",
+    "prompts",
+    "html",
+    "__pycache__",
 }
 
 
@@ -842,7 +915,7 @@ def test_feed_password_is_resolved_at_use_time_not_import_time():
     assert re.search(r"password\s*=\s*get_feed_password\(\)", views), "EventFeed is not using the accessor"
 
 
-_IMPORT_IO_CODE = '''
+_IMPORT_IO_CODE = """
 import os, socket, sys
 sys.path.insert(0, os.environ["AZURA_REPO_ROOT"])
 opened = []
@@ -863,7 +936,7 @@ import django
 django.setup()
 import scheduling.services, scheduling.utils, scheduling.utils_mixin, scheduling.views
 print("@@OK@@" + repr(opened))
-'''
+"""
 
 
 def test_scheduling_imports_open_no_database_connection():
@@ -910,11 +983,3 @@ def test_env_var_documentation_does_not_drift():
     assert documented <= used, f"example file mentions unknown variables: {sorted(documented - used)}"
     missing = sorted(n for n, token in SECRET_ENV_DOCS.items() if token not in documented)
     assert not missing, f"secrets with no hint in settings_local.example.py: {missing}"
-
-
-
-
-
-
-
-

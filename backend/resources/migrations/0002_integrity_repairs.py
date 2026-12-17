@@ -37,11 +37,13 @@ def repair_rows(apps, schema_editor):
     """
     # Imported inside the operation on purpose: `resources/integrity.py` imports the
     # app's models, and a migration body must not do that at module import time.
-    from resources.integrity import (case_colliding_names,
-                                     decode_double_encoded_custom_settings,
-                                     dedupe_qualification_pairs,
-                                     normalise_recipe_batch_size,
-                                     report_tool_availability_values)
+    from resources.integrity import (
+        case_colliding_names,
+        decode_double_encoded_custom_settings,
+        dedupe_qualification_pairs,
+        normalise_recipe_batch_size,
+        report_tool_availability_values,
+    )
 
     dedupe_qualification_pairs()
     normalise_recipe_batch_size()
@@ -52,11 +54,13 @@ def repair_rows(apps, schema_editor):
     # of letting the index build in `0003_...` die with an opaque `IntegrityError`.
     collisions = case_colliding_names()
     if collisions:
-        details = "; ".join(f"{table}: {names!r} collide as {lowered!r} in {count} rows"
-                            for table, lowered, count, names in collisions)
+        details = "; ".join(
+            f"{table}: {names!r} collide as {lowered!r} in {count} rows" for table, lowered, count, names in collisions
+        )
         raise RuntimeError(
             "resources: case-insensitive name collisions must be resolved before the "
-            f"unique constraints can be created - {details}")
+            f"unique constraints can be created - {details}"
+        )
 
     report_tool_availability_values()
 
@@ -66,7 +70,6 @@ def no_reverse(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [("resources", "0001_initial")]
 
     operations = [migrations.RunPython(repair_rows, no_reverse)]

@@ -8,40 +8,64 @@ those tables.
 """
 
 from scheduling.models import SchedulingPriorityItem, ToolItem, WaitItem
-from shared.backup import (BackupAPIView, BackupDescriptor, BackupDomain,
-                           BackupService, ClearBackupEventLogViewMixin,
-                           ExternalBackupCreateViewMixin, ExternalBackupViewMixin,
-                           GetBackupEventLogViewMixin, InternalBackupViewMixin,
-                           RestoreBackupViewMixin, StatusViewMixin)
+from shared.backup import (
+    BackupAPIView,
+    BackupDescriptor,
+    BackupDomain,
+    BackupService,
+    ClearBackupEventLogViewMixin,
+    ExternalBackupCreateViewMixin,
+    ExternalBackupViewMixin,
+    GetBackupEventLogViewMixin,
+    InternalBackupViewMixin,
+    RestoreBackupViewMixin,
+    StatusViewMixin,
+)
 
-from .models import (BackupEventLog, BackupExternal, BackupInternal, Group, Header,
-                     Step)
-from .serializers import (BackupEventLogSerializer, BackupExternalSerializer,
-                          BackupInternalSerializer, GroupBackupSerializer,
-                          HeaderCreationSerializer, StepBackupSerializer)
+from .models import BackupEventLog, BackupExternal, BackupInternal, Group, Header, Step
+from .serializers import (
+    BackupEventLogSerializer,
+    BackupExternalSerializer,
+    BackupInternalSerializer,
+    GroupBackupSerializer,
+    HeaderCreationSerializer,
+    StepBackupSerializer,
+)
 
-RUNSHEETS_BACKUP = BackupService(BackupDescriptor(
-    scope="runsheets",
-    archive_word="sheets",
-    internal_model=BackupInternal,
-    external_model=BackupExternal,
-    event_model=BackupEventLog,
-    internal_serializer=BackupInternalSerializer,
-    external_serializer=BackupExternalSerializer,
-    event_serializer=BackupEventLogSerializer,
-    domains=(
-        BackupDomain(file_field="headers", model=Header,
-                     serializer=HeaderCreationSerializer,
-                     integrity_ignore=("code",)),
-        BackupDomain(file_field="groups", model=Group, serializer=GroupBackupSerializer,
-                     pk_type=int, integrity_ignore=("header_id",),
-                     reset_sequences=(Group,)),
-        BackupDomain(file_field="steps", model=Step, serializer=StepBackupSerializer,
-                     pk_type=int, integrity_ignore=("header_id",),
-                     reset_sequences=(Step,)),
-    ),
-    pre_delete=(SchedulingPriorityItem, ToolItem, WaitItem),
-))
+RUNSHEETS_BACKUP = BackupService(
+    BackupDescriptor(
+        scope="runsheets",
+        archive_word="sheets",
+        internal_model=BackupInternal,
+        external_model=BackupExternal,
+        event_model=BackupEventLog,
+        internal_serializer=BackupInternalSerializer,
+        external_serializer=BackupExternalSerializer,
+        event_serializer=BackupEventLogSerializer,
+        domains=(
+            BackupDomain(
+                file_field="headers", model=Header, serializer=HeaderCreationSerializer, integrity_ignore=("code",)
+            ),
+            BackupDomain(
+                file_field="groups",
+                model=Group,
+                serializer=GroupBackupSerializer,
+                pk_type=int,
+                integrity_ignore=("header_id",),
+                reset_sequences=(Group,),
+            ),
+            BackupDomain(
+                file_field="steps",
+                model=Step,
+                serializer=StepBackupSerializer,
+                pk_type=int,
+                integrity_ignore=("header_id",),
+                reset_sequences=(Step,),
+            ),
+        ),
+        pre_delete=(SchedulingPriorityItem, ToolItem, WaitItem),
+    )
+)
 
 
 class BackupStatusView(StatusViewMixin, BackupAPIView):
@@ -58,6 +82,7 @@ class CreateExternalBackupView(ExternalBackupCreateViewMixin, BackupAPIView):
 
 class ExternalBackupView(ExternalBackupViewMixin, BackupAPIView):
     """Mounted twice: `download-runsheets-external-backup` GETs, `upload-…` PUTs."""
+
     service = RUNSHEETS_BACKUP
 
 

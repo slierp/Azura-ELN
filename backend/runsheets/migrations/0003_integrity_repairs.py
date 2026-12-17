@@ -44,7 +44,6 @@ def no_reverse(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [("runsheets", "0002_alter_group_options")]
 
     operations = [migrations.RunPython(repair_rows, no_reverse)]

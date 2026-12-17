@@ -138,8 +138,7 @@ def token_for(user, kind):
     from shared.utils import email_token_generator, password_token_generator
     from shared.utils import token_generator
 
-    generator = {"activate": token_generator, "verify": email_token_generator,
-                 "reset": password_token_generator}[kind]
+    generator = {"activate": token_generator, "verify": email_token_generator, "reset": password_token_generator}[kind]
     return generator.make_token(user)
 
 
@@ -164,14 +163,16 @@ def auth_cookie(user, **claim_overrides):
     import jwt
 
     payload = {
-        "id": str(user.id), "tag": user.name,
+        "id": str(user.id),
+        "tag": user.name,
         "exp": (datetime.now(UTC) + timedelta(hours=8)).timestamp(),
-        "stf": user.is_staff, "spr": user.is_superuser,
-        "res": user.restrict_access, "acc": user.runsheet_access,
+        "stf": user.is_staff,
+        "spr": user.is_superuser,
+        "res": user.restrict_access,
+        "acc": user.runsheet_access,
     }
     payload.update(claim_overrides)
-    return {settings.HTTP_ONLY_COOKIE: jwt.encode(payload, settings.SECRET_KEY,
-                                                          algorithm="HS256")}
+    return {settings.HTTP_ONLY_COOKIE: jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")}
 
 
 def auto_cookie(user, seconds=4 * 7 * 24 * 3600, oid=None):
@@ -182,10 +183,7 @@ def auto_cookie(user, seconds=4 * 7 * 24 * 3600, oid=None):
         "oid": str(oid) if oid is not None else str(user.openid),
         "exp": (datetime.now(UTC) + timedelta(seconds=seconds)).timestamp(),
     }
-    return {settings.AUTO_LOGIN_COOKIE: jwt.encode(payload, settings.SECRET_KEY,
-                                                           algorithm="HS256")}
-
-
+    return {settings.AUTO_LOGIN_COOKIE: jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")}
 
 
 def cookie_header(pairs):
@@ -197,7 +195,6 @@ def cookie_header(pairs):
     (Django 5.0+) is the supported spelling, so one client per cookie state.
     """
     return {"Cookie": "; ".join(f"{key}={value}" for key, value in pairs.items())}
-
 
 
 def date_scheme_blob(user_id, day_offset=0):
@@ -215,13 +212,13 @@ def date_scheme_blob(user_id, day_offset=0):
     current = datetime.now(UTC) + timedelta(days=day_offset)
     date_int = current.year + current.month + current.day
     raw = date_int.to_bytes(32, "big")
-    for key in (base64.b64encode(raw), base64.urlsafe_b64encode(raw),
-                base64.b64encode(raw)[:32]):
+    for key in (base64.b64encode(raw), base64.urlsafe_b64encode(raw), base64.b64encode(raw)[:32]):
         try:
             return Fernet(key).encrypt(str(user_id).encode()).decode()
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             continue
     raise AssertionError("no Fernet-legal key is derivable from the date scheme")
+
 
 # ----------------------------------------------------------------------------------
 # §3.5 / §3.2 — registration, its validators, and the enumeration oracle
@@ -231,8 +228,11 @@ def date_scheme_blob(user_id, day_offset=0):
 @pytest.mark.django_db
 def test_register_valid_new_user_returns_the_otp_link(users):
     client = Client(raise_request_exception=False)
-    response = put(client, "register", {"name": "gggg", "email": "new@example.com",
-                                       "username": "new@example.com", "password": PASSWORD})
+    response = put(
+        client,
+        "register",
+        {"name": "gggg", "email": "new@example.com", "username": "new@example.com", "password": PASSWORD},
+    )
     assert response.status_code == 200, response.content
     body = json.loads(response.content)
     assert set(body) == {"otp_auth_url"}
@@ -245,13 +245,15 @@ def test_register_duplicate_exact_email_or_name_answers_with_the_serializer_text
     """Pinned, not fixed: §3.2's enumeration oracle + the serializer's 500 shape."""
     client = Client(raise_request_exception=False)
 
-    response = put(client, "register", {"name": "zzzz", "email": "plain@example.com",
-                                       "username": "zzzz", "password": PASSWORD})
+    response = put(
+        client, "register", {"name": "zzzz", "email": "plain@example.com", "username": "zzzz", "password": PASSWORD}
+    )
     assert response.status_code == 500, response.content
     assert "already exists" in response.content.decode(), response.content
 
-    response = put(client, "register", {"name": "aaaa", "email": "zzzz@example.com",
-                                        "username": "zzzz", "password": PASSWORD})
+    response = put(
+        client, "register", {"name": "aaaa", "email": "zzzz@example.com", "username": "zzzz", "password": PASSWORD}
+    )
     assert response.status_code == 500, response.content
     assert "already exists" in response.content.decode(), response.content
 
@@ -265,8 +267,9 @@ def test_register_case_variant_duplicate_is_a_crash_not_an_error_message(users):
     form never sends, and the whole request turns into an HTML 500.
     """
     client = Client(raise_request_exception=False)
-    response = put(client, "register", {"name": "PlAin", "email": "PlAin@Example.com",
-                                        "username": "zzzz", "password": PASSWORD})
+    response = put(
+        client, "register", {"name": "PlAin", "email": "PlAin@Example.com", "username": "zzzz", "password": PASSWORD}
+    )
     assert response.status_code == 500, response.content
     assert response.headers["Content-Type"].startswith("text/html"), response.content
     assert b"Server Error (500)" in response.content
@@ -276,20 +279,21 @@ def test_register_case_variant_duplicate_is_a_crash_not_an_error_message(users):
 def test_register_validators_are_enforced(users):
     client = Client(raise_request_exception=False)
 
-    response = put(client, "register", {"name": "hhhh", "email": "weak@example.com",
-                                        "username": "hhhh", "password": "weak"})
+    response = put(
+        client, "register", {"name": "hhhh", "email": "weak@example.com", "username": "hhhh", "password": "weak"}
+    )
     assert response.status_code == 500
     assert json.loads(response.content)["detail"] == "Password does not meet the requirements!"
 
-    response = put(client, "register", {"name": "hhhh", "email": "not an email",
-                                        "username": "hhhh", "password": PASSWORD})
+    response = put(
+        client, "register", {"name": "hhhh", "email": "not an email", "username": "hhhh", "password": PASSWORD}
+    )
     assert response.status_code == 500
     assert json.loads(response.content)["detail"] == "Not a valid email address!"
 
     response = put(client, "register", {"email": "hhhh@example.com"})
     assert response.status_code == 500
     assert json.loads(response.content)["detail"] == "Invalid input!"
-
 
 
 @pytest.mark.django_db
@@ -304,8 +308,7 @@ def test_passwords_never_leave_the_database_in_plaintext(users):
         assert user.password != PASSWORD, key
         assert hasher_check(PASSWORD, user.password), key
 
-    form = {"name": "iiii", "email": "written@example.com", "username": "iiii",
-            "password": PASSWORD}
+    form = {"name": "iiii", "email": "written@example.com", "username": "iiii", "password": PASSWORD}
     serializer = UserSerializer(data=form)
     assert serializer.is_valid(), serializer.errors
     saved = serializer.save()
@@ -356,24 +359,20 @@ def test_reset_request_answers_differently_for_existing_missing_superuser_and_co
     assert len(mail.outbox) == 1
 
 
-
-
-
 # ----------------------------------------------------------------------------------
 # §3.3 / §3.4 / §3.9 — login: the four rejections, the session, the logs, the gate
 # ----------------------------------------------------------------------------------
 
 LOGIN_REJECTIONS = [
-    ({'email': 'nobody@example.com', 'password': PASSWORD, 'auto_login': False},
-     403, 'User account not found!'),
-    ({'email': 'plain@example.com', 'password': 'WrongPass99!', 'auto_login': False},
-     403, 'Incorrect password!'),
-    ({'email': 'inactive@example.com', 'password': PASSWORD, 'auto_login': False},
-     403, 'Account not activated!'),
-    ({'email': 'unverified@example.com', 'password': PASSWORD, 'auto_login': False},
-     403, 'Email address not verified!'),
-    ({'email': None, 'password': PASSWORD, 'auto_login': False},
-     403, 'Invalid input!'),
+    ({"email": "nobody@example.com", "password": PASSWORD, "auto_login": False}, 403, "User account not found!"),
+    ({"email": "plain@example.com", "password": "WrongPass99!", "auto_login": False}, 403, "Incorrect password!"),
+    ({"email": "inactive@example.com", "password": PASSWORD, "auto_login": False}, 403, "Account not activated!"),
+    (
+        {"email": "unverified@example.com", "password": PASSWORD, "auto_login": False},
+        403,
+        "Email address not verified!",
+    ),
+    ({"email": None, "password": PASSWORD, "auto_login": False}, 403, "Invalid input!"),
 ]
 
 
@@ -400,8 +399,7 @@ def test_login_without_a_body_is_the_same_500_as_it_was(users):
 def test_superuser_login_still_returns_the_session_and_its_cookies(users):
     """A superuser with no `otp_base32` skips the 2FA leg — measured 200 before and after."""
     client = Client(raise_request_exception=False)
-    response = put(client, "login", {"email": "boss@example.com", "password": PASSWORD,
-                                    "auto_login": False})
+    response = put(client, "login", {"email": "boss@example.com", "password": PASSWORD, "auto_login": False})
     assert response.status_code == 200, response.content
     assert response.content == b""
     for name in (settings.HTTP_ONLY_COOKIE, settings.COOKIE, "new_message", "expiration"):
@@ -412,8 +410,7 @@ def test_superuser_login_still_returns_the_session_and_its_cookies(users):
 def test_cookie_attributes_are_deliberate_not_inherited(users):
     """§3.4: names untouched, attributes explicit."""
     client = Client(raise_request_exception=False)
-    response = put(client, "login", {"email": "boss@example.com", "password": PASSWORD,
-                                    "auto_login": True})
+    response = put(client, "login", {"email": "boss@example.com", "password": PASSWORD, "auto_login": True})
     session = response.cookies[settings.HTTP_ONLY_COOKIE]
     assert session["httponly"] is True
     assert session["samesite"] == "Strict"
@@ -435,8 +432,7 @@ def test_login_failures_are_logged_with_code_and_ip_but_never_a_secret(users, is
     """§3.3 + §3.8: log-only guard; the threshold event fires once per window."""
     client = Client(raise_request_exception=False)
     for _ in range(settings.AUTH_LOGIN_FAILURE_LIMIT):
-        put(client, "login", {"email": "plain@example.com", "password": "WrongPass99!",
-                             "auto_login": False})
+        put(client, "login", {"email": "plain@example.com", "password": "WrongPass99!", "auto_login": False})
 
     events = isolated_cache_and_log
     failures = [line for line in events if "event=login_failure " in line]
@@ -500,20 +496,18 @@ def test_S9_handoff_token_is_signed_by_the_project_key(users):
     """A handoff is a `django.core.signing` token: parseable, salted, tamper-evident."""
     user = users["other"]
     client = Client(raise_request_exception=False)
-    response = put(client, "login", {"email": "other@example.com", "password": PASSWORD,
-                                    "auto_login": False})
+    response = put(client, "login", {"email": "other@example.com", "password": PASSWORD, "auto_login": False})
     assert response.status_code == 200, response.content
     blob = handoff_of(response)
     assert " " not in blob  # one opaque string under the `user_id` key
 
-    payload = signing.loads(blob, salt=settings.AUTH_HANDOFF_SALT,
-                            max_age=settings.AUTH_HANDOFF_MAX_AGE)
+    payload = signing.loads(blob, salt=settings.AUTH_HANDOFF_SALT, max_age=settings.AUTH_HANDOFF_MAX_AGE)
     assert payload == {"uid": str(user.id)}
 
     tampered = blob[:-2] + ("ab" if not blob.endswith("ab") else "cd")
-    answer = put(client, "login-otp", {"user_id": tampered,
-                                      "otp": pyotp.TOTP(user.otp_base32).now(),
-                                      "auto_login": False})
+    answer = put(
+        client, "login-otp", {"user_id": tampered, "otp": pyotp.TOTP(user.otp_base32).now(), "auto_login": False}
+    )
     assert answer.status_code == 403
     assert json.loads(answer.content) == {"detail": "User not found!"}
 
@@ -524,13 +518,12 @@ def test_S9_handoff_token_expires(users):
     day, so a flow started at 23:59 failed after midnight."""
     user = users["other"]
     client = Client(raise_request_exception=False)
-    blob = handoff_of(put(client, "login", {"email": "other@example.com", "password": PASSWORD,
-                                "auto_login": False}))
+    blob = handoff_of(put(client, "login", {"email": "other@example.com", "password": PASSWORD, "auto_login": False}))
 
     with override_settings(AUTH_HANDOFF_MAX_AGE=-1):
-        response = put(client, "login-otp", {"user_id": blob,
-                                            "otp": pyotp.TOTP(user.otp_base32).now(),
-                                            "auto_login": False})
+        response = put(
+            client, "login-otp", {"user_id": blob, "otp": pyotp.TOTP(user.otp_base32).now(), "auto_login": False}
+        )
     assert response.status_code == 403
     assert json.loads(response.content) == {"detail": "User not found!"}
 
@@ -545,8 +538,7 @@ def test_missing_Globals_row_enforces_2FA_instead_of_opening_the_gate(users):
     assert globals_enforce_2fa() is True
 
     client = Client(raise_request_exception=False)
-    response = put(client, "login", {"email": "plain@example.com", "password": PASSWORD,
-                                    "auto_login": False})
+    response = put(client, "login", {"email": "plain@example.com", "password": PASSWORD, "auto_login": False})
     assert response.status_code == 200, response.content
     assert not response.cookies, response.content
     payload = signing.loads(handoff_of(response), salt=settings.AUTH_HANDOFF_SALT)
@@ -559,16 +551,13 @@ def test_S9_handoff_token_buys_exactly_one_otp_attempt(users):
     each time, which puts the password check back into the loop."""
     user = users["other"]
     client = Client(raise_request_exception=False)
-    blob = handoff_of(put(client, "login", {"email": "other@example.com", "password": PASSWORD,
-                                "auto_login": False}))
+    blob = handoff_of(put(client, "login", {"email": "other@example.com", "password": PASSWORD, "auto_login": False}))
 
     first = put(client, "login-otp", {"user_id": blob, "otp": "000000", "auto_login": False})
     assert first.status_code == 403
     assert json.loads(first.content) == {"detail": "Two-factor authentication not verified!"}
 
-    replay = put(client, "login-otp", {"user_id": blob,
-                                      "otp": pyotp.TOTP(user.otp_base32).now(),
-                                      "auto_login": False})
+    replay = put(client, "login-otp", {"user_id": blob, "otp": pyotp.TOTP(user.otp_base32).now(), "auto_login": False})
     assert replay.status_code == 403
     assert json.loads(replay.content) == {"detail": "User not found!"}
     assert not replay.cookies
@@ -588,19 +577,19 @@ def test_S9_otp_attempts_are_capped_per_user_per_hour(users, isolated_cache_and_
 
     with override_settings(AUTH_OTP_MAX_ATTEMPTS=2):
         for attempt in range(3):
-            blob = handoff_of(put(client, "login", {"email": "other@example.com",
-                                                   "password": PASSWORD,
-                                                   "auto_login": False}))
-            response = put(client, "login-otp", {"user_id": blob, "otp": "000000",
-                                                 "auto_login": False})
+            blob = handoff_of(
+                put(client, "login", {"email": "other@example.com", "password": PASSWORD, "auto_login": False})
+            )
+            response = put(client, "login-otp", {"user_id": blob, "otp": "000000", "auto_login": False})
             assert response.status_code == 403
-            assert json.loads(response.content) == {"detail": "Two-factor authentication not verified!"}, \
-                (attempt, response.content)
+            assert json.loads(response.content) == {"detail": "Two-factor authentication not verified!"}, (
+                attempt,
+                response.content,
+            )
             if attempt < 2:
                 sleep(1.1)
 
-    assert any("event=otp_attempts_exceeded" in line for line in isolated_cache_and_log), \
-        isolated_cache_and_log
+    assert any("event=otp_attempts_exceeded" in line for line in isolated_cache_and_log), isolated_cache_and_log
 
 
 @pytest.mark.django_db
@@ -608,12 +597,9 @@ def test_S9_handoff_and_current_otp_complete_the_login(users):
     """The 2FA leg still works end to end, which it did not before the fix."""
     user = users["other"]
     client = Client(raise_request_exception=False)
-    blob = handoff_of(put(client, "login", {"email": "other@example.com", "password": PASSWORD,
-                                "auto_login": True}))
+    blob = handoff_of(put(client, "login", {"email": "other@example.com", "password": PASSWORD, "auto_login": True}))
 
-    response = put(client, "login-otp", {"user_id": blob,
-                                        "otp": pyotp.TOTP(user.otp_base32).now(),
-                                        "auto_login": True})
+    response = put(client, "login-otp", {"user_id": blob, "otp": pyotp.TOTP(user.otp_base32).now(), "auto_login": True})
     assert response.status_code == 200, response.content
     assert settings.HTTP_ONLY_COOKIE in response.cookies
     assert settings.AUTO_LOGIN_COOKIE in response.cookies
@@ -632,14 +618,16 @@ def test_auto_login_cookie_states_are_frozen(users):
     assert response.status_code == 500, response.content
     assert json.loads(response.content) == {"detail": "No token present!"}
 
-    junk_client = Client(raise_request_exception=False,
-                         headers=cookie_header({settings.AUTO_LOGIN_COOKIE: "not-a-jwt"}))
+    junk_client = Client(
+        raise_request_exception=False, headers=cookie_header({settings.AUTO_LOGIN_COOKIE: "not-a-jwt"})
+    )
     response = junk_client.put(API + "auto-login", data=json.dumps({}), content_type="application/json")
     assert response.status_code == 403, response.content
     assert json.loads(response.content) == {"detail": "Token not valid!"}
 
-    expired_client = Client(raise_request_exception=False,
-                            headers=cookie_header(auto_cookie(users["plain"], seconds=-60)))
+    expired_client = Client(
+        raise_request_exception=False, headers=cookie_header(auto_cookie(users["plain"], seconds=-60))
+    )
     response = expired_client.put(API + "auto-login", data=json.dumps({}), content_type="application/json")
     assert response.status_code == 403, response.content
     assert json.loads(response.content) == {"detail": "Token is expired!"}
@@ -652,8 +640,7 @@ def test_auto_login_unknown_openid_no_longer_raises_attribute_error(users):
     Measured before the fix: HTTP 500 HTML. Now the response this endpoint already
     uses for "that token does not belong to a user we can log in".
     """
-    client = Client(raise_request_exception=False,
-                    headers=cookie_header(auto_cookie(users["plain"], oid=uuid.uuid4())))
+    client = Client(raise_request_exception=False, headers=cookie_header(auto_cookie(users["plain"], oid=uuid.uuid4())))
     response = client.put(API + "auto-login", data=json.dumps({}), content_type="application/json")
     assert response.status_code == 403, response.content
     assert json.loads(response.content) == {"detail": "User not found!"}
@@ -677,8 +664,7 @@ def test_auto_login_openid_2fa_against_enforce_2fa(users):
     denied = Client(raise_request_exception=False, headers=header)
     response = denied.put(API + "auto-login", data=json.dumps({}), content_type="application/json")
     assert response.status_code == 403, response.content
-    assert json.loads(response.content) == {
-        "detail": "Two-factor authentication not verified for automatic login!"}
+    assert json.loads(response.content) == {"detail": "Two-factor authentication not verified for automatic login!"}
     assert not response.cookies
 
     users["plain"].openid_2fa = True
@@ -700,8 +686,7 @@ def test_auto_login_openid_2fa_against_enforce_2fa(users):
     missing = Client(raise_request_exception=False, headers=header)
     response = missing.put(API + "auto-login", data=json.dumps({}), content_type="application/json")
     assert response.status_code == 403
-    assert json.loads(response.content) == {
-        "detail": "Two-factor authentication not verified for automatic login!"}
+    assert json.loads(response.content) == {"detail": "Two-factor authentication not verified for automatic login!"}
 
 
 @pytest.mark.django_db
@@ -774,8 +759,6 @@ def test_verify_valid_then_replayed_then_foreign_then_expired(users):
     assert b"confirmation failed" in garbage.content.lower(), garbage.content
 
 
-
-
 @pytest.mark.django_db
 def test_reset_password_valid_token_sets_the_new_password(users):
     """`shared/utils.py` hashes `email` into the reset token — see the §3.1 note."""
@@ -786,8 +769,11 @@ def test_reset_password_valid_token_sets_the_new_password(users):
     client = Client(raise_request_exception=False)
     token = token_for(target, "reset")
 
-    response = put(client, f"reset-password/{uid_of(target)}/{token}",
-                   {"password1": "Rotated1Strong!", "password2": "Rotated1Strong!"})
+    response = put(
+        client,
+        f"reset-password/{uid_of(target)}/{token}",
+        {"password1": "Rotated1Strong!", "password2": "Rotated1Strong!"},
+    )
     assert response.status_code == 200, response.content
     assert set(json.loads(response.content)) == {"otp_auth_url"}
 
@@ -809,25 +795,27 @@ def test_reset_password_refuses_foreign_mismatched_and_missing_fields(users):
     target = users["plain"]
     token = token_for(target, "reset")
 
-    mismatch = put(client, f"reset-password/{uid_of(target)}/{token}",
-                   {"password1": PASSWORD, "password2": "SomethingElse1!"})
+    mismatch = put(
+        client, f"reset-password/{uid_of(target)}/{token}", {"password1": PASSWORD, "password2": "SomethingElse1!"}
+    )
     assert mismatch.status_code == 500
     assert json.loads(mismatch.content) == {"detail": "Passwords are not identical!"}
 
-    borrowed = put(client, f"reset-password/{uid_of(users['other'])}/{token}",
-                   {"password1": PASSWORD, "password2": PASSWORD})
+    borrowed = put(
+        client, f"reset-password/{uid_of(users['other'])}/{token}", {"password1": PASSWORD, "password2": PASSWORD}
+    )
     assert borrowed.status_code == 500
     assert json.loads(borrowed.content) == {"detail": "Invalid password reset credentials!"}
 
-    unknown = put(client, f"reset-password/nonsense/{token}",
-                  {"password1": PASSWORD, "password2": PASSWORD})
+    unknown = put(client, f"reset-password/nonsense/{token}", {"password1": PASSWORD, "password2": PASSWORD})
     assert unknown.status_code == 500
     assert json.loads(unknown.content) == {"detail": "Could not read user information!"}
 
     with override_settings(PASSWORD_RESET_TIMEOUT=-1):
         stale = token_for(target, "reset")
-        response = put(client, f"reset-password/{uid_of(target)}/{stale}",
-                       {"password1": PASSWORD, "password2": PASSWORD})
+        response = put(
+            client, f"reset-password/{uid_of(target)}/{stale}", {"password1": PASSWORD, "password2": PASSWORD}
+        )
     assert response.status_code == 500
     assert json.loads(response.content) == {"detail": "Invalid password reset credentials!"}
 
@@ -871,8 +859,7 @@ def test_logout_clears_the_session_cookies_and_needs_no_credentials(users):
     contract change the frontend would have to absorb.
     """
     client = Client(raise_request_exception=False)
-    login = put(client, "login", {"email": "boss@example.com", "password": PASSWORD,
-                                 "auto_login": True})
+    login = put(client, "login", {"email": "boss@example.com", "password": PASSWORD, "auto_login": True})
     assert login.status_code == 200, login.content
 
     sent = cookie_header({name: morsel.value for name, morsel in login.cookies.items()})
@@ -891,4 +878,3 @@ def test_logout_clears_the_session_cookies_and_needs_no_credentials(users):
 
     users["boss"].refresh_from_db()
     assert users["boss"].openid is not None, "logout does not revoke the openid"
-

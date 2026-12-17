@@ -25,9 +25,9 @@ from enum import IntEnum
 
 
 class HeaderState(IntEnum):
-    DRAFT = 0     # editable layout: groups, steps, order
-    ACTIVE = 1    # in the scheduler's hands; layout frozen
-    CLOSED = 2    # retired: hidden by the list's state filter, never scheduled
+    DRAFT = 0  # editable layout: groups, steps, order
+    ACTIVE = 1  # in the scheduler's hands; layout frozen
+    CLOSED = 2  # retired: hidden by the list's state filter, never scheduled
 
 
 #: The only values a client may name in `edit-header`. `PositiveSmallIntegerField`
@@ -44,8 +44,7 @@ STATE_DOMAIN = frozenset(int(state) for state in HeaderState)
 # gives the reason and the one-line revert for each, because both are decisions the
 # frontend can feel.
 LEGAL_TRANSITIONS = {
-    HeaderState.DRAFT: frozenset({HeaderState.DRAFT, HeaderState.ACTIVE,
-                                   HeaderState.CLOSED}),
+    HeaderState.DRAFT: frozenset({HeaderState.DRAFT, HeaderState.ACTIVE, HeaderState.CLOSED}),
     HeaderState.ACTIVE: frozenset({HeaderState.ACTIVE, HeaderState.CLOSED}),
     HeaderState.CLOSED: frozenset({HeaderState.CLOSED}),
 }
@@ -55,7 +54,7 @@ def state_is_known(value):
     """True when `value` is one of the states this app has a name and a behaviour for."""
     try:
         return int(value) in STATE_DOMAIN
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
 
 

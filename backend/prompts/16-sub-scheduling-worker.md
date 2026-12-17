@@ -44,7 +44,7 @@ and use `self.col['block']`. Same for `check_chain_availability`, `check_depende
 `utils_mixin.py:302`:
 
 ```python
-resource_lock_index = np.where(resource_lock[:,1] == first_index)[0][0]
+resource_lock_index = np.where(resource_lock[:, 1] == first_index)[0][0]
 ```
 
 If `first_index` is not present in `resource_lock[:,1]` this is an **`IndexError`** inside the hot loop,
@@ -61,7 +61,7 @@ run. Add a test that removes a resource mid-run.
 `utils_mixin.py:227` and `:254`:
 
 ```python
-self.all_steps_np[step_index + 1 : last_step_in_sheet, self.step_columns.index('block')] = True   # then False
+self.all_steps_np[step_index + 1 : last_step_in_sheet, self.step_columns.index("block")] = True  # then False
 ```
 
 where `last_step_in_sheet` is itself `np.where(...)[-1][-1]` — the **index of** the last step of the
@@ -108,22 +108,26 @@ and report every case where the schedule changes.
 ## 4. Task 4 — `get_category_tree` and `get_qualified_resources` (`utils.py:1577-1634`)
 
 ```python
-def get_category_tree(self,category_name: str) -> list[uuid.UUID]:
+def get_category_tree(self, category_name: str) -> list[uuid.UUID]:
     tree = []
     df = self.categories.copy()
-    category_search_result = df.loc[df['name'] == category_name,'id']
+    category_search_result = df.loc[df["name"] == category_name, "id"]
     if not len(category_search_result):
         return tree
     category_id = category_search_result.item()
     tree.append(category_id)
     index = 0
     while not self.exit.is_set():
-        parent_id = df.loc[df['id'] == category_id,'parent_id'].item()
+        parent_id = df.loc[df["id"] == category_id, "parent_id"].item()
         index += 1
-        if index >= 100: break
+        if index >= 100:
+            break
         if parent_id:
-            tree.append(parent_id); category_id = parent_id; continue
-        else: break
+            tree.append(parent_id)
+            category_id = parent_id
+            continue
+        else:
+            break
     return tree
 ```
 

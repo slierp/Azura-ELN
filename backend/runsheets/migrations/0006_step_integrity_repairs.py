@@ -58,7 +58,6 @@ def no_reverse(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [("runsheets", "0005_alter_step_batch_size")]
 
     operations = [migrations.RunPython(repair_and_report, no_reverse)]

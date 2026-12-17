@@ -1,4 +1,5 @@
 import django
+
 django.setup()
 from django.conf import settings
 import random
@@ -28,8 +29,9 @@ import contextlib
 
 logger = logging.getLogger("azura.scheduling")
 
-updater = UpdateProcess() # shared single worker for updating the schedule
+updater = UpdateProcess()  # shared single worker for updating the schedule
 check_missed_update = True
+
 
 ### Re-start recurring updater ###
 def perform_update():
@@ -38,7 +40,7 @@ def perform_update():
         return
 
     try:
-        django.db.connections.close_all() # child processes need to start new connections
+        django.db.connections.close_all()  # child processes need to start new connections
         recur_instance = RecurringAutomaticUpdate.objects.get(pk=1)
     except RecurringAutomaticUpdate.DoesNotExist:
         return
@@ -47,13 +49,13 @@ def perform_update():
     # logs it and keeps the loop alive.
 
     form = {}
-    form['update_now'] = True
-    form['include_ongoing'] = recur_instance.include_ongoing
-    form['clear_all'] = recur_instance.clear_all
-    form['clear_old'] = recur_instance.clear_old
+    form["update_now"] = True
+    form["include_ongoing"] = recur_instance.include_ongoing
+    form["clear_all"] = recur_instance.clear_all
+    form["clear_old"] = recur_instance.clear_old
 
     try:
-        recur_instance.save() # update last_update field
+        recur_instance.save()  # update last_update field
         updater.__init__(form)
         updater.start()
     except Exception:
@@ -66,6 +68,7 @@ def perform_update():
     # bumps the `auto_now` edit stamp; this is the separate one.)
     RecurringAutomaticUpdate.objects.filter(pk=1).update(last_run=datetime.now(UTC))
 
+
 # run update after unexpected delay but pretend the update time was as it was supposed to be
 def perform_delayed_update(update_date):
 
@@ -73,20 +76,20 @@ def perform_delayed_update(update_date):
         return
 
     try:
-        django.db.connections.close_all() # child processes need to start new connections
+        django.db.connections.close_all()  # child processes need to start new connections
         recur_instance = RecurringAutomaticUpdate.objects.get(pk=1)
     except RecurringAutomaticUpdate.DoesNotExist:
         return
 
     form = {}
-    form['update_now'] = False
-    form['update_date'] = update_date
-    form['include_ongoing'] = recur_instance.include_ongoing
-    form['clear_all'] = recur_instance.clear_all
-    form['clear_old'] = recur_instance.clear_old
+    form["update_now"] = False
+    form["update_date"] = update_date
+    form["include_ongoing"] = recur_instance.include_ongoing
+    form["clear_all"] = recur_instance.clear_all
+    form["clear_old"] = recur_instance.clear_old
 
     try:
-        recur_instance.save() # update last_update field
+        recur_instance.save()  # update last_update field
         updater.__init__(form)
         updater.start()
     except Exception:
@@ -96,10 +99,11 @@ def perform_delayed_update(update_date):
     # Prompt 17 §6: see perform_update - stamp only after a successful start.
     RecurringAutomaticUpdate.objects.filter(pk=1).update(last_run=datetime.now(UTC))
 
+
 def check_updates():
 
     try:
-        django.db.connections.close_all() # child processes need to start new connections
+        django.db.connections.close_all()  # child processes need to start new connections
         recur_instance = RecurringAutomaticUpdate.objects.get(pk=1)
 
         # cull scheduling logbook to within time limit
@@ -109,7 +113,7 @@ def check_updates():
         return
 
     with contextlib.suppress(JobLookupError):  # remove any previous job
-        background_scheduler.remove_job('perform_update')
+        background_scheduler.remove_job("perform_update")
 
     if not recur_instance.enable:
         return
@@ -129,8 +133,7 @@ def check_updates():
         return
 
     if recur_instance.week_days > 127:
-        logger.error("recurring update week_days=%r is out of range (0-127) - skipping",
-                     recur_instance.week_days)
+        logger.error("recurring update week_days=%r is out of range (0-127) - skipping", recur_instance.week_days)
         return
 
     # convert binary number representing week days to list of booleans
@@ -141,29 +144,37 @@ def check_updates():
     # than seven characters (the default week_days=31 gives five) raised
     # IndexError on any Saturday or Sunday check - the feature died silently
     # on weekends.
-    reverse_list = reverse_list.ljust(7, '0')
+    reverse_list = reverse_list.ljust(7, "0")
 
-    week_days = ''
-    day_names = ['mon','tue','wed','thu','fri','sat','sun'] # apscheduler has sunday = 0 so switch to names
-    for i,x in enumerate(reverse_list):
-
-        if x != '1':
+    week_days = ""
+    day_names = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]  # apscheduler has sunday = 0 so switch to names
+    for i, x in enumerate(reverse_list):
+        if x != "1":
             continue
 
         if len(week_days):
-            week_days += ','
+            week_days += ","
 
         week_days += day_names[i]
 
-    if hasattr(settings,'DELAY_SEED'):
+    if hasattr(settings, "DELAY_SEED"):
         random.seed(settings.DELAY_SEED)
 
-    random_delay = random.randint(0,59)
+    random_delay = random.randint(0, 59)
 
     # add job with unique delay for each node, so they don't run all at the same time
-    background_scheduler.add_job(perform_update, 'cron', id='perform_update', replace_existing=True,
-                        coalesce=True,max_instances=1,day_of_week=week_days,hour=recur_instance.update_time.hour,
-                        minute=0,second=random_delay)
+    background_scheduler.add_job(
+        perform_update,
+        "cron",
+        id="perform_update",
+        replace_existing=True,
+        coalesce=True,
+        max_instances=1,
+        day_of_week=week_days,
+        hour=recur_instance.update_time.hour,
+        minute=0,
+        second=random_delay,
+    )
 
     # for a single time after start-up, check if update was missed on the same day due to power-down
     global check_missed_update
@@ -177,7 +188,9 @@ def check_updates():
     now = datetime.now(UTC)
 
     # insert time when update should have been done
-    update_today = now.replace(hour=recur_instance.update_time.hour,minute=0,second=random_delay,microsecond=0,tzinfo=UTC)
+    update_today = now.replace(
+        hour=recur_instance.update_time.hour, minute=0, second=random_delay, microsecond=0, tzinfo=UTC
+    )
 
     # Prompt 17 §6: `reverse_list` holds one **character** per day, so the mask
     # test is a comparison with '1'. The old `if not reverse_list[...]:` was
@@ -185,7 +198,7 @@ def check_updates():
     # planned today" never returned and the catch-up below ran on days the mask
     # excludes: an update enabled for Mon-Fri (week_days=31, `'1111100'`) still
     # asked "was today's update missed?" every Saturday and Sunday.
-    if reverse_list[update_today.weekday()] != '1': # if no update planned today then leave
+    if reverse_list[update_today.weekday()] != "1":  # if no update planned today then leave
         return
 
     # Prompt 17 §6: and only a moment that has already passed can have been
@@ -210,6 +223,7 @@ def check_updates():
         time.sleep(random_delay)
         perform_delayed_update(update_today)
 
+
 def run():
 
     while True:
@@ -223,13 +237,14 @@ def run():
         except Exception:
             logger.exception("mule check_updates failed; continuing")
 
-        time.sleep(10800) # check settings every three hours
+        time.sleep(10800)  # check settings every three hours
+
 
 # start background scheduler running in memory
 background_scheduler_settings = {
-    'apscheduler.job_defaults.coalesce': 'true',
-    'apscheduler.job_defaults.max_instances': '1',
-    'apscheduler.timezone': 'UTC',
+    "apscheduler.job_defaults.coalesce": "true",
+    "apscheduler.job_defaults.max_instances": "1",
+    "apscheduler.timezone": "UTC",
 }
 background_scheduler = BackgroundScheduler(background_scheduler_settings)
 background_scheduler.start()
@@ -246,11 +261,11 @@ background_scheduler.start()
 # normal path now terminates cleanly instead of leaking.
 def _shutdown_mule(signum, frame):
     with contextlib.suppress(Exception):
-        updater.shutdown() # sets the exit event the child polls
+        updater.shutdown()  # sets the exit event the child polls
 
     with contextlib.suppress(Exception):
         if updater.is_alive():
-            updater.join(timeout=5) # cooperative; the child checks the event per interval
+            updater.join(timeout=5)  # cooperative; the child checks the event per interval
 
     with contextlib.suppress(Exception):
         background_scheduler.shutdown(wait=False)
@@ -262,4 +277,4 @@ signal.signal(signal.SIGTERM, _shutdown_mule)
 signal.signal(signal.SIGINT, _shutdown_mule)
 
 # command only needed when running mule as a script for testing
-#check_updates()
+# check_updates()

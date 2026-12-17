@@ -12,7 +12,7 @@ from django.db import transaction
 # deployment collecting logs sees one stream for the whole scheduler.
 import logging
 
-#from typeguard import typechecked
+# from typeguard import typechecked
 
 """
 import cython as ct
@@ -27,11 +27,13 @@ from runsheets.models import Step, Header
 from scheduling.exceptions import SchedulerInitializationError
 from scheduling.models import ToolItem, WaitItem, SchedulingPriorityItem
 from scheduling.serializers import SchedulingEventLogSerializer
+
 # Prompt 17 §3: the update path holds the scheduler lock for its whole run -
 # the same lock `run_scheduling` takes for a create run, so the two cannot
 # interleave anywhere in the deployment (the lock module imports only
 # django/psycopg, so there is no cycle).
-from scheduling.locks import (release_scheduler_lock, try_acquire_scheduler_lock)
+from scheduling.locks import release_scheduler_lock, try_acquire_scheduler_lock
+
 # Prompt 16 §3: the scheduling interval has one named constant (utils.py); the
 # update path's rounding must not drift from the worker's.
 from scheduling.utils import SCHEDULE_INTERVAL_MINUTES, WorkerProcess
@@ -44,14 +46,14 @@ import numpy as np
 import numpy.typing as npt
 
 import pandas as pd
-#pd.set_option('use_inf_as_na', True)
+# pd.set_option('use_inf_as_na', True)
 
 from itertools import chain
 import uuid
 
+
 # inherit WorkerProcess so scheduling method can be re-used as parent method
 class UpdateProcess(WorkerProcess):
-
     # try to save some memory
     # Prompt 17: `include_ongoing` is read from the update form (§6) and
     # `_scheduler_lock` is the advisory-lock connection `run()` holds for the
@@ -81,37 +83,37 @@ class UpdateProcess(WorkerProcess):
             return
 
         self.debug: bool = False
-        self.enable_timer: bool = False # enable to time only selected code sections
+        self.enable_timer: bool = False  # enable to time only selected code sections
 
         if self.debug:
             logger.debug("[%s] initialization started", self.name)
 
-        #typechecked(self.obtain_timezone())
+        # typechecked(self.obtain_timezone())
         self.obtain_timezone()
-        #typechecked(self.read_update_args(args))
+        # typechecked(self.read_update_args(args))
         self.read_update_args(args)
 
     def read_update_args(self, args) -> None:
 
-        self.update_now: bool = args['update_now']
+        self.update_now: bool = args["update_now"]
 
         if not self.update_now:
-            self.update_date: datetime = args['update_date']
+            self.update_date: datetime = args["update_date"]
             self.update_date = self.update_date.replace(tzinfo=UTC)
 
-        self.clear_all: bool = args['clear_all']
-        self.clear_old: bool = args['clear_old']
+        self.clear_all: bool = args["clear_all"]
+        self.clear_old: bool = args["clear_old"]
         # Prompt 17 §6: `include_ongoing` was collected by both callers (the
         # mule's form and `update-schedule`) and then ignored - the TODO in
         # `run_update` below. It is read here now and decides whether a sheet
         # whose last step has already started but not stopped may be rescheduled.
         # `.get` keeps the flag optional: a form that predates the field (or a
         # hand-built one in a test) still works, and the model default is False.
-        self.include_ongoing: bool = args.get('include_ongoing', False)
+        self.include_ongoing: bool = args.get("include_ongoing", False)
 
-    def run(self) -> None: # special function called after start()
+    def run(self) -> None:  # special function called after start()
 
-        if not apps.ready: # spawn/forkserver re-import this module cold; no-op under fork
+        if not apps.ready:  # spawn/forkserver re-import this module cold; no-op under fork
             django.setup()
 
         # Prompt 17 §3: hold the scheduler lock for the whole update - not just
@@ -131,35 +133,33 @@ class UpdateProcess(WorkerProcess):
         self._scheduler_lock = lock_connection
 
         try:
-            if self.debug: # send error messages to console
+            if self.debug:  # send error messages to console
                 self.run_update()
                 return
 
-            try: # semd error messages to SchedulingEventLogSerializer
+            try:  # semd error messages to SchedulingEventLogSerializer
                 self.run_update()
             except Exception as error_message:
-
                 event_form = {}
-                event_form['message'] = 'Error: ' + str(error_message)
-                event_form['schedule_start'] = '1990-01-01T00:00' # need to provide it for some reason
+                event_form["message"] = "Error: " + str(error_message)
+                event_form["schedule_start"] = "1990-01-01T00:00"  # need to provide it for some reason
                 event_serializer = SchedulingEventLogSerializer(data=event_form, partial=True)
 
                 if event_serializer.is_valid():
                     event_serializer.save()
                 else:
-                    logger.error("event log serializer rejected the error report: %s",
-                                 event_serializer.errors)
+                    logger.error("event log serializer rejected the error report: %s", event_serializer.errors)
         finally:
             self._scheduler_lock = None
             release_scheduler_lock(lock_connection)
 
-    #@typechecked
+    # @typechecked
     def run_update(self) -> None:
 
-        django.db.connections.close_all() # child processes need to start new connections
+        django.db.connections.close_all()  # child processes need to start new connections
 
         # check for proper initialization
-        if not hasattr(self, 'timezone_frontend') or not hasattr(self, 'update_now'):
+        if not hasattr(self, "timezone_frontend") or not hasattr(self, "update_now"):
             raise SchedulerInitializationError("Schedule update initialization error!")
 
         if self.debug:
@@ -170,11 +170,11 @@ class UpdateProcess(WorkerProcess):
         # calculate update date; round up to the nearest interval
         # (Prompt 16 §3: the single named constant from scheduling/utils.py,
         # not a second literal that could drift from the worker's grid.)
-        time_interval_int: int = SCHEDULE_INTERVAL_MINUTES # minutes
+        time_interval_int: int = SCHEDULE_INTERVAL_MINUTES  # minutes
         time_interval: timedelta = timedelta(minutes=time_interval_int)
-        utcnow: datetime = datetime.now(UTC) # ensure that both utcnow instances in next line are exactly equal
-        utcnow = utcnow.replace(tzinfo=UTC) # make intervals timezone aware
-        minimal: datetime = datetime.min # earliest possible datetime
+        utcnow: datetime = datetime.now(UTC)  # ensure that both utcnow instances in next line are exactly equal
+        utcnow = utcnow.replace(tzinfo=UTC)  # make intervals timezone aware
+        minimal: datetime = datetime.min  # earliest possible datetime
         minimal = minimal.replace(tzinfo=UTC)
 
         if self.update_now:
@@ -183,12 +183,20 @@ class UpdateProcess(WorkerProcess):
             self.update_date = self.update_date + ((minimal - self.update_date) % time_interval)
 
         # get scheduled items
-        tool_query = ToolItem.objects.filter(user_booking=False).order_by('start').all().values(
-                    'step_id__header_id__id','step_id__previous_id','start','stop')
-        wait_query = WaitItem.objects.filter(user_booking=False).order_by('start').all().values(
-                    'step_id__header_id__id','step_id__previous_id','start','stop')
-        items = pd.DataFrame(list(chain(tool_query,wait_query)))
-        items = items.rename(columns={'step_id__header_id__id': 'header_id','step_id__previous_id': 'previous_id'})
+        tool_query = (
+            ToolItem.objects.filter(user_booking=False)
+            .order_by("start")
+            .all()
+            .values("step_id__header_id__id", "step_id__previous_id", "start", "stop")
+        )
+        wait_query = (
+            WaitItem.objects.filter(user_booking=False)
+            .order_by("start")
+            .all()
+            .values("step_id__header_id__id", "step_id__previous_id", "start", "stop")
+        )
+        items = pd.DataFrame(list(chain(tool_query, wait_query)))
+        items = items.rename(columns={"step_id__header_id__id": "header_id", "step_id__previous_id": "previous_id"})
 
         if not len(items):
             return
@@ -198,51 +206,58 @@ class UpdateProcess(WorkerProcess):
         # create dataframe with all steps from all scheduled_ids
 
         # get headers associated with scheduled_ids
-        header_query = Header.objects.filter(id__in=scheduled_ids).all().values('id','priority','activation_date')
+        header_query = Header.objects.filter(id__in=scheduled_ids).all().values("id", "priority", "activation_date")
         all_headers = pd.DataFrame(list(header_query))
 
         # get steps associated with each header; order does not matter
-        step_query = Step.objects.filter(header_id__in=scheduled_ids).all().values(
-                'id','header_id','previous_id','operator_start','operator_stop','start','stop')
+        step_query = (
+            Step.objects.filter(header_id__in=scheduled_ids)
+            .all()
+            .values("id", "header_id", "previous_id", "operator_start", "operator_stop", "start", "stop")
+        )
         all_steps = pd.DataFrame(list(step_query))
 
         to_be_deleted: list[uuid.UUID] = []
 
         # find steps which should have finished and add their header_id to delete list
-        requirement_start = items['start'] < self.update_date
-        requirement_stop = items['stop'] <= self.update_date
+        requirement_start = items["start"] < self.update_date
+        requirement_stop = items["stop"] <= self.update_date
         should_be_finished_items = items[requirement_start & requirement_stop]
 
         # select steps whose header_id and previous_id is in should_be_finished_items
-        should_be_finished_steps = all_steps[all_steps['header_id'].isin(should_be_finished_items['header_id']) &\
-                                       all_steps['previous_id'].isin(should_be_finished_items['previous_id'])]
+        should_be_finished_steps = all_steps[
+            all_steps["header_id"].isin(should_be_finished_items["header_id"])
+            & all_steps["previous_id"].isin(should_be_finished_items["previous_id"])
+        ]
 
-        not_finished = should_be_finished_steps['operator_stop'] == ''
+        not_finished = should_be_finished_steps["operator_stop"] == ""
         to_be_deleted.extend(should_be_finished_steps[not_finished].header_id.unique())
 
         # find steps which should not have finished and add their header_id to delete list
-        requirement_start = items['start'] > self.update_date
-        requirement_stop = items['stop'] > self.update_date
+        requirement_start = items["start"] > self.update_date
+        requirement_stop = items["stop"] > self.update_date
         should_not_be_finished_items = items[requirement_start & requirement_stop]
 
         # select steps whose header_id and previous_id is also in should_not_be_finished_items
         index: int = 0
         should_not_be_finished_steps = pd.DataFrame()
         while not self.exit.is_set() and len(should_not_be_finished_items):
-            header_id: uuid.UUID = should_not_be_finished_items['header_id'].iat[index]
-            _previous_id: np.int64 = should_not_be_finished_items['previous_id'].iat[index]
+            header_id: uuid.UUID = should_not_be_finished_items["header_id"].iat[index]
+            _previous_id: np.int64 = should_not_be_finished_items["previous_id"].iat[index]
             previous_id: int = int(_previous_id)
 
-            selector = (all_steps['header_id'] == header_id) & (all_steps['previous_id'] == previous_id)
+            selector = (all_steps["header_id"] == header_id) & (all_steps["previous_id"] == previous_id)
             should_not_be_finished_step = all_steps.loc[selector]
-            should_not_be_finished_steps = pd.concat([should_not_be_finished_steps,should_not_be_finished_step],ignore_index=True)
+            should_not_be_finished_steps = pd.concat(
+                [should_not_be_finished_steps, should_not_be_finished_step], ignore_index=True
+            )
 
             index += 1
             if index >= len(should_not_be_finished_items):
                 break
 
         if len(should_not_be_finished_steps):
-            finished = should_not_be_finished_steps['operator_stop'] != ''
+            finished = should_not_be_finished_steps["operator_stop"] != ""
             to_be_deleted.extend(should_not_be_finished_steps[finished].header_id.unique())
 
         # Prompt 17 §6: the `include_ongoing` guard - the most damaging failure
@@ -260,9 +275,9 @@ class UpdateProcess(WorkerProcess):
         # the marker), and `.notna()` keeps the test correct if the dtype
         # ever widens.
         if not self.include_ongoing:
-            started = all_steps['operator_start'].notna() & (all_steps['operator_start'] != '')
-            stopped = all_steps['operator_stop'].notna() & (all_steps['operator_stop'] != '')
-            ongoing_headers = set(all_steps[started & ~stopped]['header_id'].unique())
+            started = all_steps["operator_start"].notna() & (all_steps["operator_start"] != "")
+            stopped = all_steps["operator_stop"].notna() & (all_steps["operator_stop"] != "")
+            ongoing_headers = set(all_steps[started & ~stopped]["header_id"].unique())
             to_be_deleted = [header for header in to_be_deleted if header not in ongoing_headers]
 
         if not len(to_be_deleted):
@@ -282,8 +297,7 @@ class UpdateProcess(WorkerProcess):
         # transaction: a failure part-way cannot leave tools cleared and waits
         # not (prompt 17 §2).
         with transaction.atomic():
-
-            if self.clear_all: # clear all non-user items and reschedule all scheduled runsheets
+            if self.clear_all:  # clear all non-user items and reschedule all scheduled runsheets
                 tool_items = ToolItem.objects.filter(user_booking=False).all()
                 tool_items.delete()
                 wait_items = WaitItem.objects.filter(user_booking=False).all()
@@ -292,7 +306,7 @@ class UpdateProcess(WorkerProcess):
                 to_be_rescheduled = []
                 to_be_rescheduled.extend(scheduled_ids)
 
-            if self.clear_old: # clear old items; even if they are user bookings
+            if self.clear_old:  # clear old items; even if they are user bookings
                 age = timedelta(days=self.clear_old)
                 cutoff = utcnow - age
                 if self.clear_all:
@@ -307,8 +321,8 @@ class UpdateProcess(WorkerProcess):
         if not len(to_be_rescheduled):
             return
 
-        priority_list_query = SchedulingPriorityItem.objects.order_by('order')
-        priority_list_data = list(priority_list_query.values_list('header_id', flat=True))
+        priority_list_query = SchedulingPriorityItem.objects.order_by("order")
+        priority_list_data = list(priority_list_query.values_list("header_id", flat=True))
 
         # header_ids that are to be rescheduled and are in the priority list; these come first
         in_priority_list = [x for x in priority_list_data if x in to_be_rescheduled]
@@ -317,25 +331,25 @@ class UpdateProcess(WorkerProcess):
         not_in_priority_list = [x for x in to_be_rescheduled if x not in priority_list_data]
 
         # sort runsheets that were not in the priority list according to user requested priority
-        unsorted_headers = all_headers[all_headers['id'].isin(not_in_priority_list)]
+        unsorted_headers = all_headers[all_headers["id"].isin(not_in_priority_list)]
 
-        high_prio = unsorted_headers[unsorted_headers['priority'] == 2]
-        high_prio = high_prio.sort_values('activation_date')
-        normal_prio = unsorted_headers[unsorted_headers['priority'] == 1]
-        normal_prio = normal_prio.sort_values('activation_date')
-        low_prio = unsorted_headers[unsorted_headers['priority'] == 0]
-        low_prio = low_prio.sort_values('activation_date')
+        high_prio = unsorted_headers[unsorted_headers["priority"] == 2]
+        high_prio = high_prio.sort_values("activation_date")
+        normal_prio = unsorted_headers[unsorted_headers["priority"] == 1]
+        normal_prio = normal_prio.sort_values("activation_date")
+        low_prio = unsorted_headers[unsorted_headers["priority"] == 0]
+        low_prio = low_prio.sort_values("activation_date")
 
         priority_list = in_priority_list
-        priority_list.extend(high_prio['id'].tolist())
-        priority_list.extend(normal_prio['id'].tolist())
-        priority_list.extend(low_prio['id'].tolist())
+        priority_list.extend(high_prio["id"].tolist())
+        priority_list.extend(normal_prio["id"].tolist())
+        priority_list.extend(low_prio["id"].tolist())
 
         form: dict[str, list[uuid.UUID] | bool | datetime] = {}
-        form['selected_ids'] = priority_list
-        form['schedule_start_now'] = self.update_now
-        form['schedule_start'] = self.update_date
-        form['replace_existing'] = True
+        form["selected_ids"] = priority_list
+        form["schedule_start_now"] = self.update_now
+        form["schedule_start"] = self.update_date
+        form["replace_existing"] = True
 
         self.read_schedule_settings(form)
         self.run_scheduling()

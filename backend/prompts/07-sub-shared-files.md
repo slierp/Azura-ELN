@@ -28,7 +28,7 @@ first.
 `shared/urls.py:34`:
 
 ```python
-path('files/profile_pictures/<str:path>', GetProfilePictureView.as_view()),
+(path("files/profile_pictures/<str:path>", GetProfilePictureView.as_view()),)
 ```
 
 `shared/tools.py:422` builds the base with `os.path.join(settings.MEDIA_ROOT, 'profile_pictures')`.
@@ -44,7 +44,7 @@ Do all of the following:
    the first line of your report.
 2. Replace the join with a containment check that cannot be fooled:
    ```python
-   base = os.path.realpath(settings.MEDIA_ROOT / 'profile_pictures')
+   base = os.path.realpath(settings.MEDIA_ROOT / "profile_pictures")
    target = os.path.realpath(os.path.join(base, supplied))
    if os.path.commonpath([base, target]) != base:
        raise Http404

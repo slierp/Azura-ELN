@@ -63,9 +63,9 @@ Read `LoginView` L369-375 and `LoginOTPView` L456-465 verbatim before doing anyt
 ```python
 current_date = datetime.now(timezone.utc)
 date_int = current_date.year + current_date.month + current_date.day
-login_id_encryption_key = base64.b64encode(date_int.to_bytes(32, 'big'))
+login_id_encryption_key = base64.b64encode(date_int.to_bytes(32, "big"))
 fernet = Fernet(login_id_encryption_key)
-encrypted_id = bytes.decode(fernet.encrypt(str(user.id).encode()), 'utf-8')
+encrypted_id = bytes.decode(fernet.encrypt(str(user.id).encode()), "utf-8")
 ```
 
 and on the receiving side:

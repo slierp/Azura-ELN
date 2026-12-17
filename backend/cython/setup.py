@@ -2,7 +2,7 @@ import numpy as np
 from setuptools import setup, Extension
 from Cython.Distutils import build_ext
 
-ext_modules=[
+ext_modules = [
     Extension("shared.apps", ["shared/apps.py"]),
     Extension("shared.backup", ["shared/backup.py"]),
     # Prompt 14 §3.4: the timezone tables moved here from `scheduling/data.py`, which is
@@ -21,11 +21,26 @@ ext_modules=[
     Extension("scheduling.models", ["scheduling/models.py"]),
     Extension("scheduling.mule", ["scheduling/mule.py"]),
     Extension("scheduling.serializers", ["scheduling/serializers.py"]),
-    Extension("scheduling.services", ["scheduling/services.py"],include_dirs=[np.get_include()],define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]),
+    Extension(
+        "scheduling.services",
+        ["scheduling/services.py"],
+        include_dirs=[np.get_include()],
+        define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")],
+    ),
     Extension("scheduling.tests", ["scheduling/tests.py"]),
     Extension("scheduling.urls", ["scheduling/urls.py"]),
-    Extension("scheduling.utils", ["scheduling/utils.py"],include_dirs=[np.get_include()],define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]),
-    Extension("scheduling.utils_mixin", ["scheduling/utils_mixin.py"],include_dirs=[np.get_include()],define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")]),
+    Extension(
+        "scheduling.utils",
+        ["scheduling/utils.py"],
+        include_dirs=[np.get_include()],
+        define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")],
+    ),
+    Extension(
+        "scheduling.utils_mixin",
+        ["scheduling/utils_mixin.py"],
+        include_dirs=[np.get_include()],
+        define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")],
+    ),
     Extension("scheduling.views", ["scheduling/views.py"]),
     Extension("runsheets.apps", ["runsheets/apps.py"]),
     # Prompt 14 §5/§6: `runsheets/utils.py` is gone. Its report half is
@@ -62,9 +77,9 @@ ext_modules=[
 ]
 
 for ext in ext_modules:
-    ext.cython_directives = {'language_level': "3"} #all are Python-3
+    ext.cython_directives = {"language_level": "3"}  # all are Python-3
 
 setup(
-    cmdclass = {'build_ext': build_ext},
-    ext_modules = ext_modules,
+    cmdclass={"build_ext": build_ext},
+    ext_modules=ext_modules,
 )

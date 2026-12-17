@@ -49,11 +49,11 @@ Watch for:
 ```python
 try:
     for index in range(len(steps)):
-        stop_groups = steps['stop_groups'].iat[index]
+        stop_groups = steps["stop_groups"].iat[index]
         if stop_groups:
             groups = pd.read_json(stop_groups)
             if len(groups):
-                steps['amount'].iat[index] = groups['size'].sum()
+                steps["amount"].iat[index] = groups["size"].sum()
 except:
     pass
 ```
@@ -80,11 +80,11 @@ Also:
 ```python
 globe_area = globe_areas[global_settings.globe_area]
 for timezone in timezones:
-    split = timezone.split('/')
+    split = timezone.split("/")
     if split[0] == globe_area:
         area_timezones.append(split[1])
-zone = area_timezones[global_settings.timezone];
-self.timezone_frontend = globe_area + '/' + zone
+zone = area_timezones[global_settings.timezone]
+self.timezone_frontend = globe_area + "/" + zone
 ```
 
 1. **Zones with two slashes break it.** Any entry like `America/Argentina/Buenos_Aires` gives

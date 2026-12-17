@@ -115,10 +115,7 @@ def introspect(connection, expected_db: str) -> dict:
         cursor.execute("select current_database(), version()")
         current_db, version = cursor.fetchone()
     if current_db != expected_db:
-        raise SystemExit(
-            f"refusing to introspect: alias is connected to '{current_db}', "
-            f"expected '{expected_db}'"
-        )
+        raise SystemExit(f"refusing to introspect: alias is connected to '{current_db}', expected '{expected_db}'")
     columns: dict[str, dict[str, dict]] = {}
     for row in _fetch(connection, COLUMNS_SQL):
         table, column = row[0], row[1]
@@ -133,13 +130,8 @@ def introspect(connection, expected_db: str) -> dict:
         "version": version,
         "tables": {t[0] for t in _fetch(connection, TABLES_SQL)},
         "columns": columns,
-        "constraints": {
-            (r[0], r[1]): (r[2], r[3]) for r in _fetch(connection, CONSTRAINTS_SQL)
-        },
-        "primary_keys": {
-            r[0]: (r[1], r[2], r[3], r[4], r[5])
-            for r in _fetch(connection, PRIMARY_KEYS_SQL)
-        },
+        "constraints": {(r[0], r[1]): (r[2], r[3]) for r in _fetch(connection, CONSTRAINTS_SQL)},
+        "primary_keys": {r[0]: (r[1], r[2], r[3], r[4], r[5]) for r in _fetch(connection, PRIMARY_KEYS_SQL)},
         "indexes": {r[1]: (r[0], r[2]) for r in _fetch(connection, INDEXES_SQL)},
     }
 
@@ -163,8 +155,10 @@ def diff(a: dict, b: dict, la: str, lb: str) -> int:
     _header("1. TABLES")
     only_a = sorted(a["tables"] - b["tables"])
     only_b = sorted(b["tables"] - a["tables"])
-    print(f"  tables in {la}: {len(a['tables'])}   tables in {lb}: {len(b['tables'])}   "
-          f"shared: {len(a['tables'] & b['tables'])}")
+    print(
+        f"  tables in {la}: {len(a['tables'])}   tables in {lb}: {len(b['tables'])}   "
+        f"shared: {len(a['tables'] & b['tables'])}"
+    )
     print(f"  only in {la}: {len(only_a)}   only in {lb}: {len(only_b)}")
     _dump(la, only_a)
     _dump(lb, only_b)
@@ -185,19 +179,14 @@ def diff(a: dict, b: dict, la: str, lb: str) -> int:
             missing_b.append(f"{table}.{column} = {cb[column]['shape']}")
         for column in sorted(set(ca) & set(cb)):
             if ca[column]["shape"] != cb[column]["shape"]:
-                shape_diff.append(
-                    f"{table}.{column}: {la}={ca[column]['shape']}  "
-                    f"{lb}={cb[column]['shape']}"
-                )
+                shape_diff.append(f"{table}.{column}: {la}={ca[column]['shape']}  {lb}={cb[column]['shape']}")
             if ca[column]["is_nullable"] != cb[column]["is_nullable"]:
                 nullable_diff.append(
-                    f"{table}.{column}: {la}={ca[column]['is_nullable']}  "
-                    f"{lb}={cb[column]['is_nullable']}"
+                    f"{table}.{column}: {la}={ca[column]['is_nullable']}  {lb}={cb[column]['is_nullable']}"
                 )
             if ca[column]["column_default"] != cb[column]["column_default"]:
                 default_diff.append(
-                    f"{table}.{column}: {la}={ca[column]['column_default']!r}  "
-                    f"{lb}={cb[column]['column_default']!r}"
+                    f"{table}.{column}: {la}={ca[column]['column_default']!r}  {lb}={cb[column]['column_default']!r}"
                 )
     print(f"  compared over {len(shared_tables)} shared table(s)")
     print(f"\n  columns only in {la}: {len(missing_a)}")
@@ -208,8 +197,7 @@ def diff(a: dict, b: dict, la: str, lb: str) -> int:
     _dump("diff", shape_diff)
     print(f"\n  NULLABILITY DIFFERENCES: {len(nullable_diff)}")
     _dump("diff", nullable_diff)
-    print(f"\n  DEFAULT-VALUE DIFFERENCES (informational only, not counted): "
-          f"{len(default_diff)}")
+    print(f"\n  DEFAULT-VALUE DIFFERENCES (informational only, not counted): {len(default_diff)}")
     _dump("diff", default_diff)
     differences += len(missing_a) + len(missing_b) + len(shape_diff) + len(nullable_diff)
 
@@ -219,8 +207,7 @@ def diff(a: dict, b: dict, la: str, lb: str) -> int:
         pa, pb = a["primary_keys"].get(table), b["primary_keys"].get(table)
         if pa is None or pb is None:
             where = lb if pa is None else la
-            print(f"  {table:<38} {'?':<12} {pa and pa[1]!s:<20} "
-                  f"{pb and pb[1]!s:<20} MISSING in {where}")
+            print(f"  {table:<38} {'?':<12} {pa and pa[1]!s:<20} {pb and pb[1]!s:<20} MISSING in {where}")
             differences += 1
             continue
         same = pa[1] == pb[1]
@@ -232,21 +219,35 @@ def diff(a: dict, b: dict, la: str, lb: str) -> int:
     only_a = [k for k in keys if k not in b["constraints"]]
     only_b = [k for k in keys if k not in a["constraints"]]
     changed = [
-        k for k in keys
-        if k in a["constraints"] and k in b["constraints"]
-        and a["constraints"][k] != b["constraints"][k]
+        k
+        for k in keys
+        if k in a["constraints"] and k in b["constraints"] and a["constraints"][k] != b["constraints"][k]
     ]
     print(f"  constraints in {la}: {len(a['constraints'])}   in {lb}: {len(b['constraints'])}")
     print(f"\n  only in {la}: {len(only_a)}")
-    _dump(la, [f"{table} :: {cname} :: {a['constraints'][(table, cname)][0]} "
-               f"({a['constraints'][(table, cname)][1]})" for table, cname in only_a])
+    _dump(
+        la,
+        [
+            f"{table} :: {cname} :: {a['constraints'][(table, cname)][0]} ({a['constraints'][(table, cname)][1]})"
+            for table, cname in only_a
+        ],
+    )
     print(f"\n  only in {lb}: {len(only_b)}")
-    _dump(lb, [f"{table} :: {cname} :: {b['constraints'][(table, cname)][0]} "
-               f"({b['constraints'][(table, cname)][1]})" for table, cname in only_b])
+    _dump(
+        lb,
+        [
+            f"{table} :: {cname} :: {b['constraints'][(table, cname)][0]} ({b['constraints'][(table, cname)][1]})"
+            for table, cname in only_b
+        ],
+    )
     print(f"\n  defined differently: {len(changed)}")
-    _dump("diff", [f"{table} :: {cname}: {la}={a['constraints'][(table, cname)]}  "
-                   f"{lb}={b['constraints'][(table, cname)]}"
-                   for table, cname in changed])
+    _dump(
+        "diff",
+        [
+            f"{table} :: {cname}: {la}={a['constraints'][(table, cname)]}  {lb}={b['constraints'][(table, cname)]}"
+            for table, cname in changed
+        ],
+    )
     differences += len(only_a) + len(only_b) + len(changed)
 
     _header("5. INDEXES")
@@ -262,22 +263,23 @@ def diff(a: dict, b: dict, la: str, lb: str) -> int:
         return " ".join(indexdef.replace("varchar_pattern_ops", "").split())
 
     changed = [
-        n for n in names
-        if n in a["indexes"] and n in b["indexes"]
-        and _normalise(a["indexes"][n][1]) != _normalise(b["indexes"][n][1])
+        n
+        for n in names
+        if n in a["indexes"] and n in b["indexes"] and _normalise(a["indexes"][n][1]) != _normalise(b["indexes"][n][1])
     ]
     print(f"  indexes in {la}: {len(a['indexes'])}   in {lb}: {len(b['indexes'])}")
     print(f"\n  only in {la}: {len(only_a)}")
     _dump(la, [f"{a['indexes'][n][0]} :: {n} :: {a['indexes'][n][1]}" for n in only_a])
     print(f"\n  only in {lb}: {len(only_b)}")
     _dump(lb, [f"{b['indexes'][n][0]} :: {n} :: {b['indexes'][n][1]}" for n in only_b])
-    print(f"\n  defined differently (collation-operator-class noise normalised): "
-          f"{len(changed)}")
-    _dump("diff", [
-        f"{a['indexes'][n][0]} :: {n}\n      {la}: {a['indexes'][n][1]}\n"
-        f"      {lb}: {b['indexes'][n][1]}"
-        for n in changed
-    ])
+    print(f"\n  defined differently (collation-operator-class noise normalised): {len(changed)}")
+    _dump(
+        "diff",
+        [
+            f"{a['indexes'][n][0]} :: {n}\n      {la}: {a['indexes'][n][1]}\n      {lb}: {b['indexes'][n][1]}"
+            for n in changed
+        ],
+    )
     differences += len(only_a) + len(only_b) + len(changed)
 
     _header("SUMMARY")
@@ -294,8 +296,7 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--allow",
         default=",".join(ALLOWED_DB_PREFIXES),
-        help="comma-separated database-name prefixes a target must match "
-             f"(default: {','.join(ALLOWED_DB_PREFIXES)})",
+        help=f"comma-separated database-name prefixes a target must match (default: {','.join(ALLOWED_DB_PREFIXES)})",
     )
     args = parser.parse_args(argv)
 

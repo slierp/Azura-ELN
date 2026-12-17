@@ -66,9 +66,19 @@ STOP_GROUP_PAYLOAD = [{"label": "A", "size": 5}]
 def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
     from runsheets.models import Header
 
-    fields = {"code": code, "title": f"title{code}", "prefix": prefix, "name": owner, "state": state,
-                  "created": NOW, "last_update": NOW, "earliest_date": NOW, "completion_date": NOW,
-                  "activation_date": NOW, "filenames": {}}
+    fields = {
+        "code": code,
+        "title": f"title{code}",
+        "prefix": prefix,
+        "name": owner,
+        "state": state,
+        "created": NOW,
+        "last_update": NOW,
+        "earliest_date": NOW,
+        "completion_date": NOW,
+        "activation_date": NOW,
+        "filenames": {},
+    }
     fields.update(overrides)
     return Header.objects.create(**fields)
 
@@ -76,8 +86,15 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
 def make_step(header, previous_id=0, **overrides):
     from runsheets.models import Step
 
-    fields = {"header_id": header, "previous_id": previous_id, "process_category": "cat",
-                  "process_recipe": "rec", "prefix": header.prefix, "start": SENTINEL, "stop": SENTINEL}
+    fields = {
+        "header_id": header,
+        "previous_id": previous_id,
+        "process_category": "cat",
+        "process_recipe": "rec",
+        "prefix": header.prefix,
+        "start": SENTINEL,
+        "stop": SENTINEL,
+    }
     fields.update(overrides)
     return Step.objects.create(**fields)
 
@@ -162,49 +179,108 @@ def snapshot_payload(header, groups, steps, category, recipe, sampletype):
             "filenames": {"note.txt": "http://example.test/note"},
         },
         "groups": [
-            {"id": groups[0].id, "label": "A", "header_id": header_id,
-             "description": "desc-a", "sample_type": "st", "size": 5, "prefix": "A"},
-            {"id": groups[1].id, "label": "B", "header_id": header_id,
-             "description": "", "sample_type": "", "size": 3, "prefix": "A"},
+            {
+                "id": groups[0].id,
+                "label": "A",
+                "header_id": header_id,
+                "description": "desc-a",
+                "sample_type": "st",
+                "size": 5,
+                "prefix": "A",
+            },
+            {
+                "id": groups[1].id,
+                "label": "B",
+                "header_id": header_id,
+                "description": "",
+                "sample_type": "",
+                "size": 3,
+                "prefix": "A",
+            },
         ],
         "steps": [
             step_cell(steps[0].id, header_id, previous_id=0),
-            step_cell(steps[1].id, header_id,
-                      previous_id=1,
-                      start="2026-02-01T08:00", stop="2026-02-01T09:30",
-                      tool=True, tool_needed=True, operator=True, operator_needed=True,
-                      groups=True, selection_method=2, selected_groups=3,
-                      operator_start="opn", operator_stop="ua",
-                      notes=json.dumps(NOTE_PAYLOAD),
-                      time_fixed="00:30:00", time_per_batch="00:15:00",
-                      time=True, time_delta="01:00:00", time_delta_sign=False,
-                      batch_size=4, customization=True, customization_needed=True,
-                      custom_settings=[{"field": "x"}], same_day_needed=True,
-                      dependency=True, dependency_needed=True,
-                      stop_groups=json.dumps(STOP_GROUP_PAYLOAD),
-                      protocol="do the thing"),
-            step_cell(steps[2].id, header_id,
-                      previous_id=2, groups=True, selection_method=1,
-                      selected_groups=1, batch_size=1),
+            step_cell(
+                steps[1].id,
+                header_id,
+                previous_id=1,
+                start="2026-02-01T08:00",
+                stop="2026-02-01T09:30",
+                tool=True,
+                tool_needed=True,
+                operator=True,
+                operator_needed=True,
+                groups=True,
+                selection_method=2,
+                selected_groups=3,
+                operator_start="opn",
+                operator_stop="ua",
+                notes=json.dumps(NOTE_PAYLOAD),
+                time_fixed="00:30:00",
+                time_per_batch="00:15:00",
+                time=True,
+                time_delta="01:00:00",
+                time_delta_sign=False,
+                batch_size=4,
+                customization=True,
+                customization_needed=True,
+                custom_settings=[{"field": "x"}],
+                same_day_needed=True,
+                dependency=True,
+                dependency_needed=True,
+                stop_groups=json.dumps(STOP_GROUP_PAYLOAD),
+                protocol="do the thing",
+            ),
+            step_cell(
+                steps[2].id, header_id, previous_id=2, groups=True, selection_method=1, selected_groups=1, batch_size=1
+            ),
         ],
         "categories": [
-            {"id": str(category.id), "previous_id": 0, "name": "snap-cat", "active": True,
-             "operator": True, "tool": True, "groups": True, "dependency": True,
-             "time": True, "chain": True, "restrict_access": False, "runsheet_access": 0,
-             "parent_id": None},
+            {
+                "id": str(category.id),
+                "previous_id": 0,
+                "name": "snap-cat",
+                "active": True,
+                "operator": True,
+                "tool": True,
+                "groups": True,
+                "dependency": True,
+                "time": True,
+                "chain": True,
+                "restrict_access": False,
+                "runsheet_access": 0,
+                "parent_id": None,
+            },
         ],
         "recipes": [
-            {"id": recipe.id, "previous_id": 0, "name": "snap-rec", "active": True,
-             "time_fixed": "00:00:00", "time_per_batch": "00:00:00", "batch_size": 1,
-             "customization": False, "custom_settings": [{"k": 1}],
-             "same_day_needed": False, "protocol": "proto",
-             "category_id": str(category.id)},
+            {
+                "id": recipe.id,
+                "previous_id": 0,
+                "name": "snap-rec",
+                "active": True,
+                "time_fixed": "00:00:00",
+                "time_per_batch": "00:00:00",
+                "batch_size": 1,
+                "customization": False,
+                "custom_settings": [{"k": 1}],
+                "same_day_needed": False,
+                "protocol": "proto",
+                "category_id": str(category.id),
+            },
         ],
         "sampletypes": [
-            {"id": str(sampletype.id), "name": "snap-st", "active": True, "unit": "mg",
-             "specification": "spec", "previous_id": 0},
+            {
+                "id": str(sampletype.id),
+                "name": "snap-st",
+                "active": True,
+                "unit": "mg",
+                "specification": "spec",
+                "previous_id": 0,
+            },
         ],
     }
+
+
 @pytest.mark.django_db
 def test_get_runsheet_data_full_response_snapshot(resource_users, client_for):
     """The whole payload, deep-equal, against the §5 fixture of two headers, two groups
@@ -219,50 +295,61 @@ def test_get_runsheet_data_full_response_snapshot(resource_users, client_for):
     from resources.models import ProcessCategory, ProcessRecipe, SampleType
     from runsheets.models import Group
 
-    header = make_header(code=101, owner="opn", prefix="A", state=0,
-                         filenames={"note.txt": "http://example.test/note"})
+    header = make_header(code=101, owner="opn", prefix="A", state=0, filenames={"note.txt": "http://example.test/note"})
     other = make_header(code=102, owner="opn", prefix="B", state=1)
-    group_a = Group.objects.create(header_id=header, label="A", size=5,
-                                   description="desc-a", sample_type="st")
+    group_a = Group.objects.create(header_id=header, label="A", size=5, description="desc-a", sample_type="st")
     group_b = Group.objects.create(header_id=header, label="B", size=3)
     Group.objects.create(header_id=other, label="X", size=1)  # must not leak
 
     steps = [
         make_step(header, previous_id=0),
-        make_step(header, previous_id=1, tool=True, tool_needed=True, operator=True,
-                  operator_needed=True, groups=True, selection_method=2,
-                  selected_groups=0b11,
-                  start=datetime(2026, 2, 1, 8, 0, tzinfo=UTC),
-                  stop=datetime(2026, 2, 1, 9, 30, tzinfo=UTC),
-                  operator_start="opn", operator_stop="ua",
-                  notes=json.dumps(NOTE_PAYLOAD),
-                  time_fixed=timedelta(minutes=30),
-                  time_per_batch=timedelta(minutes=15),
-                  time=True, time_delta=timedelta(hours=1), time_delta_sign=False,
-                  batch_size=4, customization=True, customization_needed=True,
-                  custom_settings=[{"field": "x"}], same_day_needed=True,
-                  dependency=True, dependency_needed=True, protocol="do the thing",
-                  stop_groups=json.dumps(STOP_GROUP_PAYLOAD)),
-        make_step(header, previous_id=2, groups=True, selection_method=1,
-                  selected_groups=0b01, batch_size=1),
+        make_step(
+            header,
+            previous_id=1,
+            tool=True,
+            tool_needed=True,
+            operator=True,
+            operator_needed=True,
+            groups=True,
+            selection_method=2,
+            selected_groups=0b11,
+            start=datetime(2026, 2, 1, 8, 0, tzinfo=UTC),
+            stop=datetime(2026, 2, 1, 9, 30, tzinfo=UTC),
+            operator_start="opn",
+            operator_stop="ua",
+            notes=json.dumps(NOTE_PAYLOAD),
+            time_fixed=timedelta(minutes=30),
+            time_per_batch=timedelta(minutes=15),
+            time=True,
+            time_delta=timedelta(hours=1),
+            time_delta_sign=False,
+            batch_size=4,
+            customization=True,
+            customization_needed=True,
+            custom_settings=[{"field": "x"}],
+            same_day_needed=True,
+            dependency=True,
+            dependency_needed=True,
+            protocol="do the thing",
+            stop_groups=json.dumps(STOP_GROUP_PAYLOAD),
+        ),
+        make_step(header, previous_id=2, groups=True, selection_method=1, selected_groups=0b01, batch_size=1),
     ]
     make_step(other, previous_id=0)  # must not leak
 
     category = ProcessCategory.objects.create(name="snap-cat")
-    recipe = ProcessRecipe.objects.create(category_id=category, name="snap-rec",
-                                          protocol="proto", custom_settings=[{"k": 1}])
-    sampletype = SampleType.objects.create(name="snap-st", unit="mg",
-                                           specification="spec")
+    recipe = ProcessRecipe.objects.create(
+        category_id=category, name="snap-rec", protocol="proto", custom_settings=[{"k": 1}]
+    )
+    sampletype = SampleType.objects.create(name="snap-st", unit="mg", specification="spec")
     ProcessCategory.objects.create(name="snap-gone", active=False)  # must not appear
 
     response = put_json(client_for(resource_users["user_open"]), "get-runsheet-data", 101)
 
     assert response.status_code == 200, body_of(response)[:300]
     data = json.loads(body_of(response))
-    assert list(data.keys()) == ["header", "groups", "steps", "categories", "recipes",
-                                 "sampletypes"]
-    assert data == snapshot_payload(header, [group_a, group_b], steps, category, recipe,
-                                    sampletype)
+    assert list(data.keys()) == ["header", "groups", "steps", "categories", "recipes", "sampletypes"]
+    assert data == snapshot_payload(header, [group_a, group_b], steps, category, recipe, sampletype)
 
 
 # --------------------------------------------------------------------------------------
@@ -287,14 +374,21 @@ def test_step_ordinal_is_not_null_and_unique_per_sheet():
     header = make_header(code=201, owner="opn")
     other = make_header(code=202, owner="opn")
 
-    defaulted = Step.objects.create(header_id=header, process_category="cat",
-                                    process_recipe="rec", prefix="A",
-                                    start=SENTINEL, stop=SENTINEL)
+    defaulted = Step.objects.create(
+        header_id=header, process_category="cat", process_recipe="rec", prefix="A", start=SENTINEL, stop=SENTINEL
+    )
     assert defaulted.previous_id == 0
 
     with pytest.raises(IntegrityError), transaction.atomic():
-        Step.objects.create(header_id=header, previous_id=None, process_category="cat",
-                            process_recipe="rec", prefix="A", start=SENTINEL, stop=SENTINEL)
+        Step.objects.create(
+            header_id=header,
+            previous_id=None,
+            process_category="cat",
+            process_recipe="rec",
+            prefix="A",
+            start=SENTINEL,
+            stop=SENTINEL,
+        )
 
     make_step(header, previous_id=1)
     make_step(other, previous_id=1)  # same ordinal, other sheet: fine
@@ -329,11 +423,13 @@ def test_renumber_broken_sheets_repairs_only_what_is_broken():
 
     report = renumber_broken_sheets()
 
-    assert report == {"sheets_checked": 2, "sheets_broken": 1, "null_rows": 0,
-                      "rows_rewritten": 2}
+    assert report == {"sheets_checked": 2, "sheets_broken": 1, "null_rows": 0, "rows_rewritten": 2}
     assert sheet_ordinals(healthy) == [0, 1, 2]
-    assert [step.process_recipe for step in
-            Step.objects.filter(header_id=gapped).order_by("previous_id")] == ["g0", "g5", "g9"]
+    assert [step.process_recipe for step in Step.objects.filter(header_id=gapped).order_by("previous_id")] == [
+        "g0",
+        "g5",
+        "g9",
+    ]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -359,8 +455,9 @@ def test_concurrent_add_steps_land_on_distinct_ordinals(resource_users, client_f
     header = make_header(code=221, owner="opn", prefix="A")
     make_step(header, previous_id=0)
     category = ProcessCategory.objects.create(name="race-cat")
-    recipe = ProcessRecipe.objects.create(category_id=category, name="race-rec",
-                                          protocol="proto", custom_settings=[{"k": 1}])
+    recipe = ProcessRecipe.objects.create(
+        category_id=category, name="race-rec", protocol="proto", custom_settings=[{"k": 1}]
+    )
 
     def add_a_step(_index):
         # `django.db.connection` is thread-local, so this is a real second session;
@@ -368,9 +465,11 @@ def test_concurrent_add_steps_land_on_distinct_ordinals(resource_users, client_f
         from django.db import connection as own
 
         try:
-            response = post_json(client_for(resource_users["user_open"]), "add-step",
-                                 {"header_id": str(header.id),
-                                  "selected_recipe_id": str(recipe.id)})
+            response = post_json(
+                client_for(resource_users["user_open"]),
+                "add-step",
+                {"header_id": str(header.id), "selected_recipe_id": str(recipe.id)},
+            )
             return response.status_code, response.content.decode("utf-8", "replace")
         finally:
             own.close()
@@ -381,8 +480,7 @@ def test_concurrent_add_steps_land_on_distinct_ordinals(resource_users, client_f
     for status_code, text in outcomes:
         assert status_code == 200, text[:300]
 
-    ordinals = list(Step.objects.filter(header_id=header)
-                    .order_by("previous_id").values_list("previous_id", flat=True))
+    ordinals = list(Step.objects.filter(header_id=header).order_by("previous_id").values_list("previous_id", flat=True))
     assert ordinals == [0, 1, 2], (ordinals, outcomes)
 
 
@@ -413,8 +511,7 @@ def test_concurrent_moves_keep_the_sheet_a_permutation(resource_users, client_fo
         from django.db import connection as own
 
         try:
-            response = post_json(client_for(resource_users["user_open"]), "move-step",
-                                 [step_id, offset])
+            response = post_json(client_for(resource_users["user_open"]), "move-step", [step_id, offset])
             return response.status_code, response.content.decode("utf-8", "replace")
         finally:
             own.close()
@@ -445,12 +542,15 @@ def test_add_step_repairs_a_broken_sheet(resource_users, client_for):
     make_step(header, previous_id=0, process_recipe="b0")
     make_step(header, previous_id=7, process_recipe="b7")  # gap: 1..6 missing
     category = ProcessCategory.objects.create(name="repair-cat")
-    recipe = ProcessRecipe.objects.create(category_id=category, name="repair-rec",
-                                          protocol="proto", custom_settings=[{"k": 1}])
+    recipe = ProcessRecipe.objects.create(
+        category_id=category, name="repair-rec", protocol="proto", custom_settings=[{"k": 1}]
+    )
 
-    response = post_json(client_for(resource_users["user_open"]), "add-step",
-                         {"header_id": str(header.id),
-                          "selected_recipe_id": str(recipe.id)})
+    response = post_json(
+        client_for(resource_users["user_open"]),
+        "add-step",
+        {"header_id": str(header.id), "selected_recipe_id": str(recipe.id)},
+    )
 
     assert response.status_code == 200, body_of(response)[:300]
     assert [row["previous_id"] for row in json.loads(body_of(response))] == [0, 1, 2]
@@ -480,7 +580,8 @@ def wait_for_blocked_step_writer(timeout=10):
                 "SELECT count(*) FROM pg_locks pl "
                 "JOIN pg_stat_activity pa ON pa.pid = pl.pid "
                 "WHERE NOT pl.granted AND pa.query ILIKE %s",
-                ["%runsheets_step%"])
+                ["%runsheets_step%"],
+            )
             if cursor.fetchone()[0]:
                 return
             time.sleep(0.05)
@@ -522,8 +623,9 @@ def test_a_note_written_mid_stop_cannot_unstop_the_step(resource_users, client_f
         from django.db import connection as own
 
         try:
-            response = post_json(client_for(resource_users["user_open"]), "add-note",
-                                 {"id": str(step.id), "note_text": "mid-stop"})
+            response = post_json(
+                client_for(resource_users["user_open"]), "add-note", {"id": str(step.id), "note_text": "mid-stop"}
+            )
             return response.status_code, response.content.decode("utf-8", "replace")
         finally:
             own.close()
@@ -533,7 +635,7 @@ def test_a_note_written_mid_stop_cannot_unstop_the_step(resource_users, client_f
         pool = ThreadPoolExecutor(max_workers=1)
         future = pool.submit(add_a_note)
         wait_for_blocked_step_writer()  # B is blocked on the row; its read (pre-E) or
-                                        # the lock wait (post-E) is as forced as it gets
+        # the lock wait (post-E) is as forced as it gets
         locked.operator_stop = "opn"
         locked.stop = datetime.now(UTC)
         locked.save()
@@ -572,8 +674,9 @@ def test_two_concurrent_add_notes_preserve_both_notes(resource_users, client_for
         from django.db import connection as own
 
         try:
-            response = post_json(client_for(resource_users["user_open"]), "add-note",
-                                 {"id": str(step.id), "note_text": text})
+            response = post_json(
+                client_for(resource_users["user_open"]), "add-note", {"id": str(step.id), "note_text": text}
+            )
             return response.status_code, response.content.decode("utf-8", "replace")
         finally:
             own.close()
@@ -612,17 +715,23 @@ def test_add_step_validates_the_selected_recipe(resource_users, client_for):
     header = make_header(code=261, owner="opn")
     make_step(header, previous_id=0)
     category = ProcessCategory.objects.create(name="f-cat")
-    recipe = ProcessRecipe.objects.create(category_id=category, name="f-rec",
-                                          protocol="proto", custom_settings=[{"k": 1}])
+    recipe = ProcessRecipe.objects.create(
+        category_id=category, name="f-rec", protocol="proto", custom_settings=[{"k": 1}]
+    )
 
-    missing = post_json(client_for(resource_users["user_open"]), "add-step",
-                        {"header_id": str(header.id), "selected_recipe_id": "999999"})
+    missing = post_json(
+        client_for(resource_users["user_open"]),
+        "add-step",
+        {"header_id": str(header.id), "selected_recipe_id": "999999"},
+    )
     assert missing.status_code == 404, body_of(missing)[:300]
     assert body_of(missing) == '{"detail":"Recipe not found!"}'
 
-    accepted = post_json(client_for(resource_users["user_open"]), "add-step",
-                         {"header_id": str(header.id),
-                          "selected_recipe_id": str(recipe.id)})
+    accepted = post_json(
+        client_for(resource_users["user_open"]),
+        "add-step",
+        {"header_id": str(header.id), "selected_recipe_id": str(recipe.id)},
+    )
     assert accepted.status_code == 200, body_of(accepted)[:300]
     assert [row["previous_id"] for row in json.loads(body_of(accepted))] == [0, 1]
 
@@ -641,20 +750,25 @@ def test_add_step_refuses_a_recipe_whose_category_is_not_active(resource_users, 
 
     header = make_header(code=271, owner="opn")
     category = ProcessCategory.objects.create(name="f-dormant", active=False)
-    recipe = ProcessRecipe.objects.create(category_id=category, name="f-dormant-rec",
-                                          protocol="proto", custom_settings=[{"k": 1}])
+    recipe = ProcessRecipe.objects.create(
+        category_id=category, name="f-dormant-rec", protocol="proto", custom_settings=[{"k": 1}]
+    )
 
-    refused = post_json(client_for(resource_users["user_open"]), "add-step",
-                        {"header_id": str(header.id),
-                         "selected_recipe_id": str(recipe.id)})
+    refused = post_json(
+        client_for(resource_users["user_open"]),
+        "add-step",
+        {"header_id": str(header.id), "selected_recipe_id": str(recipe.id)},
+    )
     assert refused.status_code == 400, body_of(refused)[:300]
     assert body_of(refused) == '{"detail":"Category is not active!"}'
 
     category.active = True
     category.save()
-    accepted = post_json(client_for(resource_users["user_open"]), "add-step",
-                         {"header_id": str(header.id),
-                          "selected_recipe_id": str(recipe.id)})
+    accepted = post_json(
+        client_for(resource_users["user_open"]),
+        "add-step",
+        {"header_id": str(header.id), "selected_recipe_id": str(recipe.id)},
+    )
     assert accepted.status_code == 200, body_of(accepted)[:300]
     assert [row["previous_id"] for row in json.loads(body_of(accepted))] == [0]
 
@@ -674,14 +788,16 @@ def test_edit_step_refuses_a_selection_method_above_five(resource_users, client_
     step = make_step(header, previous_id=0)
 
     for bad in (6, 99):
-        refused = post_json(client_for(resource_users["user_open"]), "edit-step",
-                            {"id": step.id, "selection_method": bad})
+        refused = post_json(
+            client_for(resource_users["user_open"]), "edit-step", {"id": step.id, "selection_method": bad}
+        )
         assert refused.status_code == 400, body_of(refused)[:300]
         assert body_of(refused) == '{"detail":"Selection method is out of range!"}'
 
     for good in (0, 5):
-        accepted = post_json(client_for(resource_users["user_open"]), "edit-step",
-                             {"id": step.id, "selection_method": good})
+        accepted = post_json(
+            client_for(resource_users["user_open"]), "edit-step", {"id": step.id, "selection_method": good}
+        )
         assert accepted.status_code == 200, body_of(accepted)[:300]
 
     assert Step.objects.get(id=step.id).selection_method == 5
@@ -703,25 +819,27 @@ def test_edit_step_refuses_a_needed_flag_without_its_capability(resource_users, 
     """
     from runsheets.models import Step
 
-    pairs = (("tool", "tool_needed"), ("operator", "operator_needed"),
-             ("dependency", "dependency_needed"), ("chain", "chain_needed"))
+    pairs = (
+        ("tool", "tool_needed"),
+        ("operator", "operator_needed"),
+        ("dependency", "dependency_needed"),
+        ("chain", "chain_needed"),
+    )
     for index, (capability, needed) in enumerate(pairs):
         header = make_header(code=291 + index, owner="opn")
 
         # capability off: switching `needed` on must be refused, and nothing written
         step = make_step(header, previous_id=0)
-        refused = post_json(client_for(resource_users["user_open"]), "edit-step",
-                            {"id": step.id, needed: True})
+        refused = post_json(client_for(resource_users["user_open"]), "edit-step", {"id": step.id, needed: True})
         assert refused.status_code == 400, body_of(refused)[:300]
         assert body_of(refused) == (
-            f'{{"detail":"{capability.capitalize()} function is not available '
-            f'for this step!"}}')
+            f'{{"detail":"{capability.capitalize()} function is not available for this step!"}}'
+        )
         assert getattr(Step.objects.get(id=step.id), needed) is False
 
         # capability on: the same edit stores the flag
         capable = make_step(header, previous_id=1, **{capability: True})
-        accepted = post_json(client_for(resource_users["user_open"]), "edit-step",
-                             {"id": capable.id, needed: True})
+        accepted = post_json(client_for(resource_users["user_open"]), "edit-step", {"id": capable.id, needed: True})
         assert accepted.status_code == 200, body_of(accepted)[:300]
         assert getattr(Step.objects.get(id=capable.id), needed) is True
 

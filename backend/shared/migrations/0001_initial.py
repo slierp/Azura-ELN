@@ -10,92 +10,139 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('auth', '0012_alter_user_first_name_max_length'),
+        ("auth", "0012_alter_user_first_name_max_length"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='BackupEventLog',
+            name="BackupEventLog",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('last_event', models.DateTimeField(auto_now=True)),
-                ('message', models.TextField(blank=True, max_length=1024)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("last_event", models.DateTimeField(auto_now=True)),
+                ("message", models.TextField(blank=True, max_length=1024)),
             ],
         ),
         migrations.CreateModel(
-            name='BackupExternal',
+            name="BackupExternal",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('backup', models.FileField(blank=True, null=True, upload_to='backups')),
-                ('last_update', models.DateTimeField(auto_now=True)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("backup", models.FileField(blank=True, null=True, upload_to="backups")),
+                ("last_update", models.DateTimeField(auto_now=True)),
             ],
         ),
         migrations.CreateModel(
-            name='BackupInternal',
+            name="BackupInternal",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('users', models.FileField(blank=True, null=True, upload_to='backups')),
-                ('last_update', models.DateTimeField(auto_now=True)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("users", models.FileField(blank=True, null=True, upload_to="backups")),
+                ("last_update", models.DateTimeField(auto_now=True)),
             ],
         ),
         migrations.CreateModel(
-            name='Globals',
+            name="Globals",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('locale', models.PositiveSmallIntegerField(default=0)),
-                ('globe_area', models.PositiveSmallIntegerField(default=6)),
-                ('timezone', models.PositiveSmallIntegerField(default=0)),
-                ('fileserver_path', models.CharField(blank=True, default='', max_length=255)),
-                ('enforce_2fa', models.BooleanField(default=True)),
-                ('ical_password', models.CharField(blank=True, default='', max_length=255)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("locale", models.PositiveSmallIntegerField(default=0)),
+                ("globe_area", models.PositiveSmallIntegerField(default=6)),
+                ("timezone", models.PositiveSmallIntegerField(default=0)),
+                ("fileserver_path", models.CharField(blank=True, default="", max_length=255)),
+                ("enforce_2fa", models.BooleanField(default=True)),
+                ("ical_password", models.CharField(blank=True, default="", max_length=255)),
             ],
         ),
         migrations.CreateModel(
-            name='User',
+            name="User",
             fields=[
-                ('last_login', models.DateTimeField(blank=True, null=True, verbose_name='last login')),
-                ('is_superuser', models.BooleanField(default=False, help_text='Designates that this user has all permissions without explicitly assigning them.', verbose_name='superuser status')),
-                ('first_name', models.CharField(blank=True, max_length=150, verbose_name='first name')),
-                ('last_name', models.CharField(blank=True, max_length=150, verbose_name='last name')),
-                ('is_staff', models.BooleanField(default=False, help_text='Designates whether the user can log into this admin site.', verbose_name='staff status')),
-                ('is_active', models.BooleanField(default=True, help_text='Designates whether this user should be treated as active. Unselect this instead of deleting accounts.', verbose_name='active')),
-                ('date_joined', models.DateTimeField(default=django.utils.timezone.now, verbose_name='date joined')),
-                ('name', models.CharField(max_length=4, unique=True)),
-                ('email', models.EmailField(max_length=254, unique=True)),
-                ('email_verified', models.BooleanField(default=False)),
-                ('password', models.CharField(max_length=255)),
-                ('username', models.CharField(max_length=255, unique=True)),
-                ('profile_picture', models.ImageField(blank=True, null=True, upload_to='profile_pictures')),
-                ('restrict_access', models.BooleanField(default=False)),
-                ('runsheet_access', models.PositiveIntegerField(default=0)),
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ('otp_base32', models.CharField(max_length=200, null=True)),
-                ('openid', models.UUIDField(default=uuid.uuid4, editable=False)),
-                ('openid_2fa', models.BooleanField(default=False)),
-                ('groups', models.ManyToManyField(blank=True, help_text='The groups this user belongs to. A user will get all permissions granted to each of their groups.', related_name='user_set', related_query_name='user', to='auth.group', verbose_name='groups')),
-                ('user_permissions', models.ManyToManyField(blank=True, help_text='Specific permissions for this user.', related_name='user_set', related_query_name='user', to='auth.permission', verbose_name='user permissions')),
+                ("last_login", models.DateTimeField(blank=True, null=True, verbose_name="last login")),
+                (
+                    "is_superuser",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Designates that this user has all permissions without explicitly assigning them.",
+                        verbose_name="superuser status",
+                    ),
+                ),
+                ("first_name", models.CharField(blank=True, max_length=150, verbose_name="first name")),
+                ("last_name", models.CharField(blank=True, max_length=150, verbose_name="last name")),
+                (
+                    "is_staff",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Designates whether the user can log into this admin site.",
+                        verbose_name="staff status",
+                    ),
+                ),
+                (
+                    "is_active",
+                    models.BooleanField(
+                        default=True,
+                        help_text="Designates whether this user should be treated as active. Unselect this instead of deleting accounts.",
+                        verbose_name="active",
+                    ),
+                ),
+                ("date_joined", models.DateTimeField(default=django.utils.timezone.now, verbose_name="date joined")),
+                ("name", models.CharField(max_length=4, unique=True)),
+                ("email", models.EmailField(max_length=254, unique=True)),
+                ("email_verified", models.BooleanField(default=False)),
+                ("password", models.CharField(max_length=255)),
+                ("username", models.CharField(max_length=255, unique=True)),
+                ("profile_picture", models.ImageField(blank=True, null=True, upload_to="profile_pictures")),
+                ("restrict_access", models.BooleanField(default=False)),
+                ("runsheet_access", models.PositiveIntegerField(default=0)),
+                ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ("otp_base32", models.CharField(max_length=200, null=True)),
+                ("openid", models.UUIDField(default=uuid.uuid4, editable=False)),
+                ("openid_2fa", models.BooleanField(default=False)),
+                (
+                    "groups",
+                    models.ManyToManyField(
+                        blank=True,
+                        help_text="The groups this user belongs to. A user will get all permissions granted to each of their groups.",
+                        related_name="user_set",
+                        related_query_name="user",
+                        to="auth.group",
+                        verbose_name="groups",
+                    ),
+                ),
+                (
+                    "user_permissions",
+                    models.ManyToManyField(
+                        blank=True,
+                        help_text="Specific permissions for this user.",
+                        related_name="user_set",
+                        related_query_name="user",
+                        to="auth.permission",
+                        verbose_name="user permissions",
+                    ),
+                ),
             ],
             managers=[
-                ('objects', django.contrib.auth.models.UserManager()),
+                ("objects", django.contrib.auth.models.UserManager()),
             ],
         ),
         migrations.CreateModel(
-            name='Message',
+            name="Message",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('date', models.DateTimeField(auto_now_add=True)),
-                ('from_user', models.CharField(max_length=4)),
-                ('message', models.CharField(max_length=255)),
-                ('new_message', models.BooleanField(default=False)),
-                ('to_user_id', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to=settings.AUTH_USER_MODEL)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("date", models.DateTimeField(auto_now_add=True)),
+                ("from_user", models.CharField(max_length=4)),
+                ("message", models.CharField(max_length=255)),
+                ("new_message", models.BooleanField(default=False)),
+                (
+                    "to_user_id",
+                    models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to=settings.AUTH_USER_MODEL),
+                ),
             ],
         ),
         migrations.AddConstraint(
-            model_name='user',
-            constraint=models.UniqueConstraint(django.db.models.functions.text.Lower('name'), django.db.models.functions.text.Lower('email'), name='unique_lower_name_email'),
+            model_name="user",
+            constraint=models.UniqueConstraint(
+                django.db.models.functions.text.Lower("name"),
+                django.db.models.functions.text.Lower("email"),
+                name="unique_lower_name_email",
+            ),
         ),
     ]

@@ -26,16 +26,15 @@ highest-value correctness fix in the rebuild.
 
 ```python
 class RestrictedCategoriesMixin(object):
-
-    def getRestrictedCategories(self,objects,payload):
+    def getRestrictedCategories(self, objects, payload):
         excluded_categories = set()
 
         for instance in objects:
             if instance.restrict_access:
-                category_access = '{:032b}'.format(instance.runsheet_access)
-                user_access = '{:032b}'.format(payload['acc'])
-                for i,x in enumerate(category_access):
-                    if x == '1' and user_access[i] != '1':
+                category_access = "{:032b}".format(instance.runsheet_access)
+                user_access = "{:032b}".format(payload["acc"])
+                for i, x in enumerate(category_access):
+                    if x == "1" and user_access[i] != "1":
                         excluded_categories.add(instance.id)
 
         excluded_children = set()
@@ -84,13 +83,13 @@ def _is_excluded(self, instance, excluded, by_id):
         if node.id in excluded:
             return True
         seen.add(node.id)
-        parent_id = node.parent_id_id            # raw FK id, no extra query
+        parent_id = node.parent_id_id  # raw FK id, no extra query
         if parent_id is None:
             return False
         node = by_id.get(parent_id)
-        if node is None:                          # parent absent from queryset
-            return True                           # fail closed; see §4
-    return True                                   # cycle -> fail closed
+        if node is None:  # parent absent from queryset
+            return True  # fail closed; see §4
+    return True  # cycle -> fail closed
 ```
 
 Requirements:
@@ -136,10 +135,10 @@ and flag it for me rather than shipping it.
 
 ```python
 binary_list = bin(runsheet_access)
-reverse_list = binary_list[-1:1:-1]   # 0b part cut out as well
-alphabet = list(map(chr, range(65, 91)))   # A-Z
-for i,x in enumerate(reverse_list):
-    if x == '1':
+reverse_list = binary_list[-1:1:-1]  # 0b part cut out as well
+alphabet = list(map(chr, range(65, 91)))  # A-Z
+for i, x in enumerate(reverse_list):
+    if x == "1":
         prefix_list.append(alphabet[i])
 ```
 

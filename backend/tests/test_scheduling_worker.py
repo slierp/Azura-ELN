@@ -56,14 +56,21 @@ HALF_HOUR = timedelta(minutes=30)
 # categories/tools/settings so every run shares one deterministic world.
 # --------------------------------------------------------------------------------------
 
+
 def make_header(code, prefix, frozen_start=FROZEN_START_UTC):
     from runsheets.enums import HeaderState
     from runsheets.models import Header, Group
 
     header = Header.objects.create(
-        code=code, prefix=prefix, name="opn", title=f"title-{code}",
-        created=frozen_start, last_update=frozen_start, earliest_date=frozen_start,
-        completion_date=frozen_start, activation_date=frozen_start,
+        code=code,
+        prefix=prefix,
+        name="opn",
+        title=f"title-{code}",
+        created=frozen_start,
+        last_update=frozen_start,
+        earliest_date=frozen_start,
+        completion_date=frozen_start,
+        activation_date=frozen_start,
         state=HeaderState.ACTIVE,  # the scheduler refuses anything else
     )
     # two inert groups per sheet, exactly like the fixture: `process_runsheets` reads
@@ -73,17 +80,35 @@ def make_header(code, prefix, frozen_start=FROZEN_START_UTC):
     return header
 
 
-def make_step(header, previous_id, category, tool=False, tool_needed=False,
-              operator=False, operator_needed=False, time_fixed=HALF_HOUR,
-              same_day_needed=False, dependency=False, dependency_needed=False):
+def make_step(
+    header,
+    previous_id,
+    category,
+    tool=False,
+    tool_needed=False,
+    operator=False,
+    operator_needed=False,
+    time_fixed=HALF_HOUR,
+    same_day_needed=False,
+    dependency=False,
+    dependency_needed=False,
+):
     from runsheets.models import Step
 
     return Step.objects.create(
-        header_id=header, previous_id=previous_id, process_category=category,
-        prefix=header.prefix, tool=tool, tool_needed=tool_needed,
-        operator=operator, operator_needed=operator_needed,
-        time_fixed=time_fixed, start=SENTINEL, stop=SENTINEL,
-        same_day_needed=same_day_needed, dependency=dependency,
+        header_id=header,
+        previous_id=previous_id,
+        process_category=category,
+        prefix=header.prefix,
+        tool=tool,
+        tool_needed=tool_needed,
+        operator=operator,
+        operator_needed=operator_needed,
+        time_fixed=time_fixed,
+        start=SENTINEL,
+        stop=SENTINEL,
+        same_day_needed=same_day_needed,
+        dependency=dependency,
         dependency_needed=dependency_needed,
     )
 
@@ -93,8 +118,11 @@ def make_booking(tool, step, start_utc, stop_utc):
     from scheduling.models import ToolItem
 
     return ToolItem.objects.create(
-        step_id=step, object_id=tool, user_booking=True,
-        start=start_utc, stop=stop_utc,
+        step_id=step,
+        object_id=tool,
+        user_booking=True,
+        start=start_utc,
+        stop=stop_utc,
     )
 
 
@@ -104,13 +132,31 @@ def item_rows():
 
     rows = []
     for item in ToolItem.objects.order_by("step_id__header_id__code", "step_id__previous_id"):
-        rows.append(("ToolItem", item.step_id.header_id.code, item.step_id.previous_id,
-                     item.object_id.name, item.start.isoformat(), item.stop.isoformat(),
-                     item.user_booking, item.user_id))
+        rows.append(
+            (
+                "ToolItem",
+                item.step_id.header_id.code,
+                item.step_id.previous_id,
+                item.object_id.name,
+                item.start.isoformat(),
+                item.stop.isoformat(),
+                item.user_booking,
+                item.user_id,
+            )
+        )
     for item in WaitItem.objects.order_by("step_id__header_id__code", "step_id__previous_id"):
-        rows.append(("WaitItem", item.step_id.header_id.code, item.step_id.previous_id,
-                     "-", item.start.isoformat(), item.stop.isoformat(),
-                     item.user_booking, item.user_id))
+        rows.append(
+            (
+                "WaitItem",
+                item.step_id.header_id.code,
+                item.step_id.previous_id,
+                "-",
+                item.start.isoformat(),
+                item.stop.isoformat(),
+                item.user_booking,
+                item.user_id,
+            )
+        )
     return rows
 
 
@@ -127,6 +173,7 @@ def run_worker(selected_ids):
 # consecutive runs that are identical.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db(transaction=True)
 def test_fixture_schedule_is_pinned_step_by_step(scheduling_fixture):
     """The fixture produces exactly the five measured items, with the measured times."""
@@ -134,16 +181,11 @@ def test_fixture_schedule_is_pinned_step_by_step(scheduling_fixture):
     run_worker(fx["selected_ids"])
 
     assert item_rows() == [
-        ("ToolItem", 101, 0, "sched-tool-beta",
-         "2026-01-15T08:00:00+00:00", "2026-01-15T08:30:00+00:00", False, None),
-        ("ToolItem", 101, 1, "sched-oper-gamma",
-         "2026-01-15T08:30:00+00:00", "2026-01-15T09:00:00+00:00", False, None),
-        ("ToolItem", 102, 0, "sched-tool-beta",
-         "2026-01-15T08:30:00+00:00", "2026-01-15T09:00:00+00:00", False, None),
-        ("WaitItem", 101, 2, "-",
-         "2026-01-15T09:00:00+00:00", "2026-01-15T09:30:00+00:00", False, None),
-        ("WaitItem", 102, 1, "-",
-         "2026-01-15T09:00:00+00:00", "2026-01-15T09:30:00+00:00", False, None),
+        ("ToolItem", 101, 0, "sched-tool-beta", "2026-01-15T08:00:00+00:00", "2026-01-15T08:30:00+00:00", False, None),
+        ("ToolItem", 101, 1, "sched-oper-gamma", "2026-01-15T08:30:00+00:00", "2026-01-15T09:00:00+00:00", False, None),
+        ("ToolItem", 102, 0, "sched-tool-beta", "2026-01-15T08:30:00+00:00", "2026-01-15T09:00:00+00:00", False, None),
+        ("WaitItem", 101, 2, "-", "2026-01-15T09:00:00+00:00", "2026-01-15T09:30:00+00:00", False, None),
+        ("WaitItem", 102, 1, "-", "2026-01-15T09:00:00+00:00", "2026-01-15T09:30:00+00:00", False, None),
     ]
 
     # the event log: a 'Started' row per run and one completion row carrying the
@@ -182,14 +224,14 @@ def test_two_consecutive_runs_are_identical(scheduling_fixture):
 # on top of the fixture's tools/categories and pins one piece of the interval loop.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db(transaction=True)
 def test_same_tool_steps_serialise_in_sheet_order(scheduling_fixture):
     """Three 30-min Beta-tool steps sharing one tool cannot overlap: 08:00, 08:30, 09:00."""
     fx = scheduling_fixture
     header = make_header(103, "C")
     for previous_id in (0, 1, 2):
-        make_step(header, previous_id, fx["categories"]["beta"].name,
-                  tool=True, tool_needed=True)
+        make_step(header, previous_id, fx["categories"]["beta"].name, tool=True, tool_needed=True)
 
     run_worker([header.id])
 
@@ -198,8 +240,7 @@ def test_same_tool_steps_serialise_in_sheet_order(scheduling_fixture):
     assert all(row[0] == "ToolItem" and row[3] == "sched-tool-beta" for row in rows)
     starts = [row[4] for row in rows]
     stops = [row[5] for row in rows]
-    assert starts == ["2026-01-15T08:00:00+00:00", "2026-01-15T08:30:00+00:00",
-                      "2026-01-15T09:00:00+00:00"]
+    assert starts == ["2026-01-15T08:00:00+00:00", "2026-01-15T08:30:00+00:00", "2026-01-15T09:00:00+00:00"]
     # strictly sequential: each step starts where the previous one stopped
     assert stops == [row[4] for row in rows[1:]] + ["2026-01-15T09:30:00+00:00"]
 
@@ -211,13 +252,15 @@ def test_dependency_needed_gate_is_the_last_dependency_false_step(scheduling_fix
     behind them until they are scheduled."""
     fx = scheduling_fixture
     header = make_header(104, "D")
-    make_step(header, 0, fx["categories"]["beta"].name,
-                       tool=True, tool_needed=True)  # the gate: dep-false, blocks behind
-    make_step(header, 1, fx["categories"]["beta"].name,
-              tool=True, tool_needed=True,
-              dependency=True, dependency_needed=True)  # dep-true: gated by the last dep-F = A
-    make_step(header, 2, fx["categories"]["alpha"].name,
-              dependency=True, dependency_needed=True)  # wait step, dep-true: also gated by A
+    make_step(
+        header, 0, fx["categories"]["beta"].name, tool=True, tool_needed=True
+    )  # the gate: dep-false, blocks behind
+    make_step(
+        header, 1, fx["categories"]["beta"].name, tool=True, tool_needed=True, dependency=True, dependency_needed=True
+    )  # dep-true: gated by the last dep-F = A
+    make_step(
+        header, 2, fx["categories"]["alpha"].name, dependency=True, dependency_needed=True
+    )  # wait step, dep-true: also gated by A
 
     run_worker([header.id])
 
@@ -239,13 +282,11 @@ def test_dependency_needed_without_the_dependency_flag_is_normalised_away(schedu
     chain strictly after A instead of gating on it - measured 2026-12-16."""
     fx = scheduling_fixture
     header = make_header(108, "H")
-    make_step(header, 0, fx["categories"]["beta"].name,
-              tool=True, tool_needed=True)                    # the gate: dep-false
-    make_step(header, 1, fx["categories"]["beta"].name,
-              tool=True, tool_needed=True,
-              dependency=False, dependency_needed=True)       # normalised away
-    make_step(header, 2, fx["categories"]["alpha"].name,
-              dependency=False, dependency_needed=True)       # normalised away
+    make_step(header, 0, fx["categories"]["beta"].name, tool=True, tool_needed=True)  # the gate: dep-false
+    make_step(
+        header, 1, fx["categories"]["beta"].name, tool=True, tool_needed=True, dependency=False, dependency_needed=True
+    )  # normalised away
+    make_step(header, 2, fx["categories"]["alpha"].name, dependency=False, dependency_needed=True)  # normalised away
 
     run_worker([header.id])
 
@@ -270,14 +311,13 @@ def test_same_day_needed_defers_to_the_next_day(scheduling_fixture):
     ScheduleCreationSettings.objects.filter(pk=1).update(schedule_duration=2)
 
     header = make_header(105, "E")
-    step = make_step(header, 0, fx["categories"]["beta"].name,
-                     tool=True, tool_needed=True, same_day_needed=True)
+    step = make_step(header, 0, fx["categories"]["beta"].name, tool=True, tool_needed=True, same_day_needed=True)
 
     # book the tool for the entire local day 1 (09:00 local -> 00:00 local next day),
     # i.e. 08:00 UTC 15 Jan -> 23:00 UTC 15 Jan.
-    make_booking(fx["tools"]["beta"], step,
-                 datetime(2026, 1, 15, 8, 0, tzinfo=UTC),
-                 datetime(2026, 1, 15, 23, 0, tzinfo=UTC))
+    make_booking(
+        fx["tools"]["beta"], step, datetime(2026, 1, 15, 8, 0, tzinfo=UTC), datetime(2026, 1, 15, 23, 0, tzinfo=UTC)
+    )
 
     run_worker([header.id])
 
@@ -300,6 +340,7 @@ def test_same_day_needed_defers_to_the_next_day(scheduling_fixture):
 # --------------------------------------------------------------------------------------
 # the four tests whose names are pinned by code comments in `scheduling/`.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db(transaction=True)
 def test_resource_selection_gate(scheduling_fixture, settings):
@@ -367,9 +408,9 @@ def test_block_unblock_off_by_one(scheduling_fixture):
         make_step(header, previous_id, fx["categories"]["alpha"].name)  # wait steps behind A
 
     # book the tool for local 09:00-10:00 = 08:00-09:00 UTC (day 1's first two hours)
-    make_booking(fx["tools"]["beta"], step_a,
-                 datetime(2026, 1, 15, 8, 0, tzinfo=UTC),
-                 datetime(2026, 1, 15, 9, 0, tzinfo=UTC))
+    make_booking(
+        fx["tools"]["beta"], step_a, datetime(2026, 1, 15, 8, 0, tzinfo=UTC), datetime(2026, 1, 15, 9, 0, tzinfo=UTC)
+    )
 
     run_worker([header.id])
 
@@ -388,8 +429,12 @@ def test_block_unblock_off_by_one(scheduling_fixture):
         "2026-01-15T10:30:00+00:00",
     ]
     stops = [row[5] for row in rows]
-    assert stops == ["2026-01-15T09:30:00+00:00", "2026-01-15T10:00:00+00:00",
-                     "2026-01-15T10:30:00+00:00", "2026-01-15T11:00:00+00:00"]
+    assert stops == [
+        "2026-01-15T09:30:00+00:00",
+        "2026-01-15T10:00:00+00:00",
+        "2026-01-15T10:30:00+00:00",
+        "2026-01-15T11:00:00+00:00",
+    ]
 
 
 # --------------------------------------------------------------------------------------
@@ -398,6 +443,7 @@ def test_block_unblock_off_by_one(scheduling_fixture):
 # runsheets/group_selection.py:169; defect C28's lesson is that two copies of a
 # rule drift apart). Pure unit tests - no DB, no worker.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("group_count", [1, 2, 3, 5, 8])
 def test_group_selection_batch_matches_scalar(group_count):
@@ -414,12 +460,10 @@ def test_group_selection_batch_matches_scalar(group_count):
     masks = [None, 0, 1, 2, 3, 5, 6, 0b111111, 0b10000000, 0b101]
     pairs = [(method, mask) for method in methods for mask in masks]
 
-    batch = select_group_flags_batch([method for method, _ in pairs],
-                                     [mask for _, mask in pairs], group_count)
+    batch = select_group_flags_batch([method for method, _ in pairs], [mask for _, mask in pairs], group_count)
     assert batch.shape == (len(pairs), group_count)
     for index, (method, mask) in enumerate(pairs):
-        assert batch[index].tolist() == select_group_flags(method, mask, group_count), \
-            (method, mask, group_count)
+        assert batch[index].tolist() == select_group_flags(method, mask, group_count), (method, mask, group_count)
 
 
 @pytest.mark.parametrize("method", [0, 1, 2, 3, 4, 5, 6, 7, 99])
@@ -453,14 +497,14 @@ def test_group_selection_mask_and_single_bit_edges():
     # method 5: raw bitmask
     assert select_group_flags(5, 0b101, 3) == [True, False, True]
     assert select_group_flags(5, 0b10000000, 3) == [False, False, False]  # bit beyond count
-    assert select_group_flags(5, None, 2) == [False, False]               # NULL reads as 0
-    assert select_group_flags(5, 0b111111, 2) == [True, True]             # high bits dropped
+    assert select_group_flags(5, None, 2) == [False, False]  # NULL reads as 0
+    assert select_group_flags(5, 0b111111, 2) == [True, True]  # high bits dropped
 
     # method 4: single-bit edges and the inclusive span
-    assert select_group_flags(4, 0b1, 3) == [False, False, False]     # sole bit at 0 -> nothing
-    assert select_group_flags(4, 0b10, 3) == [False, True, False]     # sole bit above 0 -> bitmask
+    assert select_group_flags(4, 0b1, 3) == [False, False, False]  # sole bit at 0 -> nothing
+    assert select_group_flags(4, 0b10, 3) == [False, True, False]  # sole bit above 0 -> bitmask
     assert select_group_flags(4, None, 3) == [False, False, False]
-    assert select_group_flags(4, 0b11, 3) == [True, True, False]      # span covers both ends
+    assert select_group_flags(4, 0b11, 3) == [True, True, False]  # span covers both ends
     assert select_group_flags(4, 0b101, 8) == [True, True, True] + [False] * 5  # gap filled
     assert select_group_flags(4, 0b10000000, 8) == [False] * 7 + [True]  # sole bit at 7 survives
 
@@ -472,6 +516,7 @@ def test_group_selection_mask_and_single_bit_edges():
 # `schedule_interval_for_step` directly - which is exactly what the clamp defends
 # against.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db(transaction=True)
 def test_weekday_bit_order_matches_convert_weekdays(scheduling_fixture):
@@ -499,8 +544,7 @@ def test_weekday_bit_order_matches_convert_weekdays(scheduling_fixture):
         converted = worker.convert_weekdays(worker.week_days)
         # convert_weekdays emits bit 0 first; the flag positions beyond the mask's
         # bit length stay False, so padding the string to 7 reproduces the flags
-        assert [char == "1" for char in converted] + [False] * (7 - len(converted)) \
-            == worker.week_day_flags
+        assert [char == "1" for char in converted] + [False] * (7 - len(converted)) == worker.week_day_flags
 
     # single-bit spot checks: 8 = Thursday, 64 = Sunday
     ScheduleCreationSettings.objects.filter(pk=1).update(week_days=8)
@@ -519,8 +563,7 @@ def test_weekday_bit_order_matches_convert_weekdays(scheduling_fixture):
     days = pd.DatetimeIndex([datetime(2026, 1, 12 + offset, tzinfo=UTC) for offset in range(7)])
     assert list(days.day_of_week) == list(range(7))  # Monday = 0 ... Sunday = 6
     flags = np.asarray([True, True, True, True, True, False, False])  # the fixture's 31
-    assert [bool(flags[dow]) for dow in days.day_of_week] == \
-        [True, True, True, True, True, False, False]
+    assert [bool(flags[dow]) for dow in days.day_of_week] == [True, True, True, True, True, False, False]
 
 
 def test_completion_uses_le_zero():
@@ -534,17 +577,26 @@ def test_completion_uses_le_zero():
     from scheduling.utils import WorkerProcess
 
     worker = WorkerProcess()  # no args: construction returns before any DB access
-    worker.intervals = [datetime(2026, 1, 15, 8, 0, tzinfo=UTC),
-                        datetime(2026, 1, 15, 8, 15, tzinfo=UTC),
-                        datetime(2026, 1, 15, 8, 30, tzinfo=UTC)]
+    worker.intervals = [
+        datetime(2026, 1, 15, 8, 0, tzinfo=UTC),
+        datetime(2026, 1, 15, 8, 15, tzinfo=UTC),
+        datetime(2026, 1, 15, 8, 30, tzinfo=UTC),
+    ]
     worker.time_interval = timedelta(minutes=15)
     worker.time_interval_int = 15
-    frame = pd.DataFrame([{
-        "start": SENTINEL, "stop": SENTINEL,
-        "tool_id": uuid.UUID(int=0), "operator_id": uuid.UUID(int=0),
-        # not an exact multiple of the interval: the third step overshoots to -5
-        "duration": 40, "time_remaining": 40,
-    }])
+    frame = pd.DataFrame(
+        [
+            {
+                "start": SENTINEL,
+                "stop": SENTINEL,
+                "tool_id": uuid.UUID(int=0),
+                "operator_id": uuid.UUID(int=0),
+                # not an exact multiple of the interval: the third step overshoots to -5
+                "duration": 40,
+                "time_remaining": 40,
+            }
+        ]
+    )
     worker._load_steps_frame(frame)
 
     zero = uuid.UUID(int=0)
@@ -568,6 +620,7 @@ def test_completion_uses_le_zero():
 # the worker's exception paths: every custom exception in scheduling/exceptions.py that
 # a run can raise, with its exact message and the trigger its code comment describes.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db(transaction=True)
 def test_no_steps_to_schedule_error(scheduling_fixture):
@@ -609,8 +662,7 @@ def test_scheduler_initialization_errors(scheduling_fixture):
         bare.read_schedule_settings({"selected_ids": []})
 
     ScheduleCreationSettings.objects.filter(pk=1).delete()
-    with pytest.raises(SchedulerInitializationError,
-                       match="Not able to retrieve schedule creation settings!"):
+    with pytest.raises(SchedulerInitializationError, match="Not able to retrieve schedule creation settings!"):
         WorkerProcess({"selected_ids": scheduling_fixture["selected_ids"]})
 
 

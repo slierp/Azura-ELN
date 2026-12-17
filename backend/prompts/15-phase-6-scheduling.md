@@ -53,14 +53,14 @@ Routes: `get-schedule-creation-settings`, `edit-priority-list`, `create-schedule
 `scheduling/views.py:28-35`, verbatim:
 
 ```python
-try: # create cache of feed password
+try:  # create cache of feed password
     globals_instance = Globals.objects.get(pk=1)
-    cache.set('feed_password', globals_instance.ical_password)
+    cache.set("feed_password", globals_instance.ical_password)
 except:
     pass
 
-worker = WorkerProcess() # shared single worker for scheduling
-updater = UpdateProcess() # shared single worker for updating the schedule
+worker = WorkerProcess()  # shared single worker for scheduling
+updater = UpdateProcess()  # shared single worker for updating the schedule
 ```
 
 This runs **at import of `scheduling.views`**, which happens during URL loading in every process:

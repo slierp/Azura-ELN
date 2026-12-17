@@ -91,8 +91,7 @@ BACKUP_ENCRYPTION_KEY = int(env("AZURA_BACKUP_ENCRYPTION_KEY", 0))
 # new key here plus the old one in the list, re-encrypt the archives, then shrink the
 # list. Without it, rotating the key makes every existing archive unreadable on a
 # production process that cannot be restarted back in time.
-BACKUP_ENCRYPTION_KEY_VERSIONS = [int(item) for item in
-                                 env_list("AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS", ())]
+BACKUP_ENCRYPTION_KEY_VERSIONS = [int(item) for item in env_list("AZURA_BACKUP_ENCRYPTION_KEY_VERSIONS", ())]
 
 # Payloads are JSON now (§1.2); the old ones are pickles, and unpickling executes
 # code. This switch keeps the legacy reader alive for archives written before the
@@ -472,6 +471,3 @@ try:  # noqa: SIM105 - pinned as ast.Try by tests/test_settings.py (prompts/02 4
     from backend.settings_local import *
 except ImportError:
     pass
-
-
-

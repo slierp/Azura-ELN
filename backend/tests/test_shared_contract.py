@@ -115,8 +115,7 @@ def test_unauthenticated_contract(row):
         f"{row['body'][:120]!r}"
     )
     assert _ctype(response["Content-Type"]) == _ctype(row["ctype"]), (
-        f"{row['route']} {row['verb']} content type drift: got "
-        f"{response['Content-Type']!r}, captured {row['ctype']!r}"
+        f"{row['route']} {row['verb']} content type drift: got {response['Content-Type']!r}, captured {row['ctype']!r}"
     )
 
     if row["route"] in TIMESTAMP_ROUTES:
@@ -127,9 +126,7 @@ def test_unauthenticated_contract(row):
         if row["status"] == 200:
             assert set(json.loads(response.content)) == {"time"}, "get-time response keys are part of the contract"
     else:
-        assert response.content.decode() == row["body"], (
-            f"{row['route']} {row['verb']} ({row['variant']}) body drift"
-        )
+        assert response.content.decode() == row["body"], f"{row['route']} {row['verb']} ({row['variant']}) body drift"
 
 
 def test_matrix_covers_every_route_declared_in_shared_urls():
@@ -156,11 +153,7 @@ def test_matrix_covers_the_full_verb_cross_product():
     for route in routes:
         for verb in VERBS:
             for variant in VARIANTS:
-                hits = [
-                    row
-                    for row in MATRIX
-                    if (row["route"], row["verb"], row["variant"]) == (route, verb, variant)
-                ]
+                hits = [row for row in MATRIX if (row["route"], row["verb"], row["variant"]) == (route, verb, variant)]
                 assert len(hits) == 1, f"missing row for {route} {verb} {variant}"
 
     assert len(MATRIX) == len(routes) * len(VERBS) * len(VARIANTS) == 350

@@ -15,20 +15,41 @@ module is gone.
 
 from .data import GetRunsheetData
 from .groups import AddGroupView, DeleteGroupView, EditGroupsView
-from .headers import (CreateHeaderView, CreateRandomHeadersView, DeleteHeader, EditHeader,
-                      GetHeadersView, ReassignHeader, UpdateSingleHeader)
+from .headers import (
+    CreateHeaderView,
+    CreateRandomHeadersView,
+    DeleteHeader,
+    EditHeader,
+    GetHeadersView,
+    ReassignHeader,
+    UpdateSingleHeader,
+)
 from .notes import AddNoteView, DeleteNoteView
-from .steps import (AddStepView, CancelStartView, DeleteStep, EditStepView, MoveStepView,
-                    StartStopStepView)
+from .steps import AddStepView, CancelStartView, DeleteStep, EditStepView, MoveStepView, StartStopStepView
 from .utilization import GetUtilizationData
 
 # Every name `runsheets/urls.py` imports from this module, so the split can be checked
 # without importing Django: `tests/test_runsheets_headers.py` asserts this set equals the
 # names the URLconf resolves, and that each resolves to the class it named before.
 __all__ = [
-    'AddGroupView', 'AddNoteView', 'AddStepView', 'CancelStartView', 'CreateHeaderView',
-    'CreateRandomHeadersView', 'DeleteGroupView', 'DeleteHeader', 'DeleteNoteView',
-    'DeleteStep', 'EditGroupsView', 'EditHeader', 'EditStepView', 'GetHeadersView',
-    'GetRunsheetData', 'GetUtilizationData', 'MoveStepView', 'ReassignHeader',
-    'StartStopStepView', 'UpdateSingleHeader',
+    "AddGroupView",
+    "AddNoteView",
+    "AddStepView",
+    "CancelStartView",
+    "CreateHeaderView",
+    "CreateRandomHeadersView",
+    "DeleteGroupView",
+    "DeleteHeader",
+    "DeleteNoteView",
+    "DeleteStep",
+    "EditGroupsView",
+    "EditHeader",
+    "EditStepView",
+    "GetHeadersView",
+    "GetRunsheetData",
+    "GetUtilizationData",
+    "MoveStepView",
+    "ReassignHeader",
+    "StartStopStepView",
+    "UpdateSingleHeader",
 ]

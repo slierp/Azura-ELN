@@ -90,9 +90,9 @@ def lock_header(header):
 
 def sheet_ordinals(header_id):
     """The sheet's ordinals in step order - for diagnostics and tests."""
-    return list(Step.objects.filter(header_id=header_id)
-                .order_by("previous_id", "id")
-                .values_list("previous_id", flat=True))
+    return list(
+        Step.objects.filter(header_id=header_id).order_by("previous_id", "id").values_list("previous_id", flat=True)
+    )
 
 
 def _write_new_ordinals(changed, steps):
@@ -119,13 +119,14 @@ def _write_new_ordinals(changed, steps):
     """
     if not changed:
         return 0
-    highest = max((step.previous_id for step in steps if step.previous_id is not None),
-                  default=-1)
+    highest = max((step.previous_id for step in steps if step.previous_id is not None), default=-1)
     base = highest + 1
     if base + len(steps) - 1 > 32767:
-        raise ValueError(f"cannot park ordinals for renumbering: the sheet already holds "
-                         f"ordinals up to {highest}, past the PositiveSmallIntegerField "
-                         "range this column allows")
+        raise ValueError(
+            f"cannot park ordinals for renumbering: the sheet already holds "
+            f"ordinals up to {highest}, past the PositiveSmallIntegerField "
+            "range this column allows"
+        )
     for step, index in changed:
         step.previous_id = base + index
     Step.objects.bulk_update([step for step, _ in changed], ["previous_id"])
@@ -147,20 +148,16 @@ def renumber_sheet(header_id, *, order=None):
     kept and only rows whose ordinal is wrong are written - a healthy sheet therefore
     costs one locking SELECT and zero writes.
     """
-    steps = list(Step.objects.select_for_update()
-                 .filter(header_id=header_id)
-                 .order_by("previous_id", "id"))
+    steps = list(Step.objects.select_for_update().filter(header_id=header_id).order_by("previous_id", "id"))
     if order is not None:
         by_id = {step.id: step for step in steps}
         try:
             steps = [by_id[step_id] for step_id in order]
         except KeyError as error:
             raise ValueError(f"order does not cover the sheet's steps: {error}") from error
-    changed = [(step, index) for index, step in enumerate(steps)
-               if step.previous_id != index]
+    changed = [(step, index) for index, step in enumerate(steps) if step.previous_id != index]
     written = _write_new_ordinals(changed, steps)
-    logger.debug("runsheets: renumbered sheet %s, %d of %d rows written",
-                 header_id, written, len(steps))
+    logger.debug("runsheets: renumbered sheet %s, %d of %d rows written", header_id, written, len(steps))
     return written
 
 
@@ -184,27 +181,34 @@ def renumber_broken_sheets():
         report["sheets_checked"] += 1
         # n distinct non-NULL ordinals spanning 0..n-1 is exactly the invariant
         # (SQL aggregates skip NULLs, so a NULL row makes `ordinals < rows`).
-        if (row["ordinals"] == row["rows"] and row["lowest"] == 0
-                and row["highest"] == row["rows"] - 1):
+        if row["ordinals"] == row["rows"] and row["lowest"] == 0 and row["highest"] == row["rows"] - 1:
             continue
         report["sheets_broken"] += 1
         header_id = row["header_id"]
-        steps = list(Step.objects.filter(header_id=header_id)
-                     .order_by(F("previous_id").asc(nulls_last=True), "id"))
+        steps = list(Step.objects.filter(header_id=header_id).order_by(F("previous_id").asc(nulls_last=True), "id"))
         nulls = sum(1 for step in steps if step.previous_id is None)
         report["null_rows"] += nulls
         before = [step.previous_id for step in steps]
-        changed = [(step, index) for index, step in enumerate(steps)
-                   if step.previous_id != index]
+        changed = [(step, index) for index, step in enumerate(steps) if step.previous_id != index]
         report["rows_rewritten"] += _write_new_ordinals(changed, steps)
-        logger.warning("runsheets: sheet %s held ordinals %r, not 0..%d; renumbered "
-                       "(%d NULL row(s) placed last, %d row(s) rewritten)",
-                       header_id, before, len(steps) - 1, nulls, len(changed))
+        logger.warning(
+            "runsheets: sheet %s held ordinals %r, not 0..%d; renumbered "
+            "(%d NULL row(s) placed last, %d row(s) rewritten)",
+            header_id,
+            before,
+            len(steps) - 1,
+            nulls,
+            len(changed),
+        )
     if report["sheets_broken"]:
-        logger.warning("runsheets: integrity repair renumbered %d of %d checked sheets, "
-                       "%d row(s) rewritten, %d NULL ordinal(s) found",
-                       report["sheets_broken"], report["sheets_checked"],
-                       report["rows_rewritten"], report["null_rows"])
+        logger.warning(
+            "runsheets: integrity repair renumbered %d of %d checked sheets, "
+            "%d row(s) rewritten, %d NULL ordinal(s) found",
+            report["sheets_broken"],
+            report["sheets_checked"],
+            report["rows_rewritten"],
+            report["null_rows"],
+        )
     return report
 
 
@@ -233,8 +237,7 @@ def normalise_step_batch_size():
     found = Step.objects.filter(batch_size__lt=1).count()
     if found:
         Step.objects.filter(batch_size__lt=1).update(batch_size=1)
-        logger.warning("integrity event=batch_size_normalised rows=%s detail=zero_set_to_one",
-                       found)
+        logger.warning("integrity event=batch_size_normalised rows=%s detail=zero_set_to_one", found)
     return found
 
 
@@ -279,9 +282,15 @@ def report_step_values():
                    count(*) filter (where selection_method > 5)       as selection_method_over_5
             from runsheets_step
         """)
-        (batch_size_null, tool_without_tool, operator_without_operator,
-         dependency_without_dependency, chain_without_chain, chain_needed,
-         selection_over_5) = cursor.fetchone()
+        (
+            batch_size_null,
+            tool_without_tool,
+            operator_without_operator,
+            dependency_without_dependency,
+            chain_without_chain,
+            chain_needed,
+            selection_over_5,
+        ) = cursor.fetchone()
 
         cursor.execute("""
             select count(*)
@@ -294,23 +303,29 @@ def report_step_values():
         """)
         recipe_category_mismatch = cursor.fetchone()[0]
 
-    report = {"batch_size_null": batch_size_null,
-              "tool_needed_without_tool": tool_without_tool,
-              "operator_needed_without_operator": operator_without_operator,
-              "dependency_needed_without_dependency": dependency_without_dependency,
-              "chain_needed_without_chain": chain_without_chain,
-              "chain_needed": chain_needed,
-              "selection_method_over_5": selection_over_5,
-              "recipe_category_mismatch": recipe_category_mismatch}
-    actionable = any(report[key] for key in ("tool_needed_without_tool",
-                                             "operator_needed_without_operator",
-                                             "dependency_needed_without_dependency",
-                                             "chain_needed_without_chain",
-                                             "selection_method_over_5",
-                                             "recipe_category_mismatch"))
+    report = {
+        "batch_size_null": batch_size_null,
+        "tool_needed_without_tool": tool_without_tool,
+        "operator_needed_without_operator": operator_without_operator,
+        "dependency_needed_without_dependency": dependency_without_dependency,
+        "chain_needed_without_chain": chain_without_chain,
+        "chain_needed": chain_needed,
+        "selection_method_over_5": selection_over_5,
+        "recipe_category_mismatch": recipe_category_mismatch,
+    }
+    actionable = any(
+        report[key]
+        for key in (
+            "tool_needed_without_tool",
+            "operator_needed_without_operator",
+            "dependency_needed_without_dependency",
+            "chain_needed_without_chain",
+            "selection_method_over_5",
+            "recipe_category_mismatch",
+        )
+    )
     if actionable:
         logger.warning("integrity event=step_values_out_of_domain %s", report)
     if batch_size_null:
-        logger.info("integrity event=batch_size_null rows=%s "
-                    "detail=null_is_the_no_batching_marker", batch_size_null)
+        logger.info("integrity event=batch_size_null rows=%s detail=null_is_the_no_batching_marker", batch_size_null)
     return report

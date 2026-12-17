@@ -95,8 +95,7 @@ API = "/api/"
 VERBS = ("get", "post", "put", "patch", "delete")
 
 # shared/views.py::authentication_failed, byte for byte.
-AUTH_FAILED_BODY = ('{"detail":["Login credentials expired or not accepted! Please log out '
-                    'and in again!"]}')
+AUTH_FAILED_BODY = '{"detail":["Login credentials expired or not accepted! Please log out and in again!"]}'
 NOT_CONTROLLER_BODY = '{"detail":"Current account is not controller!"}'
 NOT_SUPERUSER_BODY = '{"detail":"Current account is not superuser!"}'
 OBJECT_NOT_FOUND_BODY = '{"detail":"Object not found!"}'
@@ -156,33 +155,53 @@ MISSING_KEY_TABLE = {
     "add-group": ("post", (500, HTML500), (500, HTML500), (500, HTML500)),
     "add-note": ("post", (500, HTML500), (500, HTML500), (500, HTML500)),
     "add-step": ("post", (500, HTML500), (500, HTML500), (500, HTML500)),
-    "cancelstart-step": ("post", (404, OBJECT_NOT_FOUND_BODY), (404, OBJECT_NOT_FOUND_BODY),
-                         (404, OBJECT_NOT_FOUND_BODY)),
+    "cancelstart-step": (
+        "post",
+        (404, OBJECT_NOT_FOUND_BODY),
+        (404, OBJECT_NOT_FOUND_BODY),
+        (404, OBJECT_NOT_FOUND_BODY),
+    ),
     "create-header": ("put", (500, HTML500), (500, HTML500), (500, HTML500)),
-    "create-random-headers": ("put", (403, NOT_SUPERUSER_BODY), (403, NOT_SUPERUSER_BODY),
-                              (500, NOT_IN_DEBUG_BODY)),
-    "delete-group": ("post", (404, '{"detail":"Group object not found!"}'),
-                     (404, '{"detail":"Group object not found!"}'),
-                     (404, '{"detail":"Group object not found!"}')),
+    "create-random-headers": ("put", (403, NOT_SUPERUSER_BODY), (403, NOT_SUPERUSER_BODY), (500, NOT_IN_DEBUG_BODY)),
+    "delete-group": (
+        "post",
+        (404, '{"detail":"Group object not found!"}'),
+        (404, '{"detail":"Group object not found!"}'),
+        (404, '{"detail":"Group object not found!"}'),
+    ),
     "delete-header": ("post", (500, HTML500), (500, HTML500), (500, HTML500)),
     "delete-note": ("post", (500, HTML500), (500, HTML500), (500, HTML500)),
-    "delete-step": ("post", (404, '{"detail":"Step object not found!"}'),
-                    (404, '{"detail":"Step object not found!"}'),
-                    (404, '{"detail":"Step object not found!"}')),
+    "delete-step": (
+        "post",
+        (404, '{"detail":"Step object not found!"}'),
+        (404, '{"detail":"Step object not found!"}'),
+        (404, '{"detail":"Step object not found!"}'),
+    ),
     "edit-groups": ("put", (500, HTML500), (500, HTML500), (500, HTML500)),
     "edit-header": ("post", (500, HTML500), (500, HTML500), (500, HTML500)),
     "edit-step": ("post", (500, HTML500), (500, HTML500), (500, HTML500)),
     "get-headers": ("put", (500, HTML500), (500, HTML500), (500, HTML500)),
-    "get-runsheet-data": ("put", (404, OBJECT_NOT_FOUND_BODY), (404, OBJECT_NOT_FOUND_BODY),
-                          (404, OBJECT_NOT_FOUND_BODY)),
-    "get-utilization-data": ("put", (403, NOT_CONTROLLER_BODY), (404, INSUFFICIENT_INPUT_BODY),
-                             (404, INSUFFICIENT_INPUT_BODY)),
+    "get-runsheet-data": (
+        "put",
+        (404, OBJECT_NOT_FOUND_BODY),
+        (404, OBJECT_NOT_FOUND_BODY),
+        (404, OBJECT_NOT_FOUND_BODY),
+    ),
+    "get-utilization-data": (
+        "put",
+        (403, NOT_CONTROLLER_BODY),
+        (404, INSUFFICIENT_INPUT_BODY),
+        (404, INSUFFICIENT_INPUT_BODY),
+    ),
     "move-step": ("post", (500, HTML500), (500, HTML500), (500, HTML500)),
     "reassign-header": ("post", (500, HTML500), (500, HTML500), (500, HTML500)),
-    "startstop-step": ("post", (404, OBJECT_NOT_FOUND_BODY), (404, OBJECT_NOT_FOUND_BODY),
-                       (404, OBJECT_NOT_FOUND_BODY)),
-    "update-header": ("put", (404, OBJECT_NOT_FOUND_BODY), (404, OBJECT_NOT_FOUND_BODY),
-                      (404, OBJECT_NOT_FOUND_BODY)),
+    "startstop-step": (
+        "post",
+        (404, OBJECT_NOT_FOUND_BODY),
+        (404, OBJECT_NOT_FOUND_BODY),
+        (404, OBJECT_NOT_FOUND_BODY),
+    ),
+    "update-header": ("put", (404, OBJECT_NOT_FOUND_BODY), (404, OBJECT_NOT_FOUND_BODY), (404, OBJECT_NOT_FOUND_BODY)),
 }
 
 
@@ -204,8 +223,7 @@ def implemented_verbs(view_class):
 
 
 ROUTE_VERBS = {route: implemented_verbs(cls) for route, cls in view_classes().items()}
-ROUTE_VERB_ROWS = [(route, verb) for route, verbs in sorted(ROUTE_VERBS.items())
-                   for verb in verbs]
+ROUTE_VERB_ROWS = [(route, verb) for route, verbs in sorted(ROUTE_VERBS.items()) for verb in verbs]
 
 
 def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
@@ -217,9 +235,19 @@ def make_header(code=1, owner="opn", prefix="A", state=0, **overrides):
     """
     from runsheets.models import Header
 
-    fields = {"code": code, "title": f"title{code}", "prefix": prefix, "name": owner, "state": state,
-                  "created": NOW, "last_update": NOW, "earliest_date": NOW, "completion_date": NOW,
-                  "activation_date": NOW, "filenames": {}}
+    fields = {
+        "code": code,
+        "title": f"title{code}",
+        "prefix": prefix,
+        "name": owner,
+        "state": state,
+        "created": NOW,
+        "last_update": NOW,
+        "earliest_date": NOW,
+        "completion_date": NOW,
+        "activation_date": NOW,
+        "filenames": {},
+    }
     fields.update(overrides)
     return Header.objects.create(**fields)
 
@@ -228,8 +256,15 @@ def make_step(header, previous_id=0, **overrides):
     """A `Step` row in the state `add-step` leaves a new step in (sentinel start/stop)."""
     from runsheets.models import Step
 
-    fields = {"header_id": header, "previous_id": previous_id, "process_category": "cat",
-                  "process_recipe": "rec", "prefix": header.prefix, "start": SENTINEL, "stop": SENTINEL}
+    fields = {
+        "header_id": header,
+        "previous_id": previous_id,
+        "process_category": "cat",
+        "process_recipe": "rec",
+        "prefix": header.prefix,
+        "start": SENTINEL,
+        "stop": SENTINEL,
+    }
     fields.update(overrides)
     return Step.objects.create(**fields)
 
@@ -278,6 +313,7 @@ def draft_header():
 #    costs. All three are cheap and are the first thing a split can break.
 # --------------------------------------------------------------------------------------
 
+
 def test_urlconf_mounts_exactly_the_28_measured_paths():
     routes = route_patterns()
 
@@ -294,7 +330,8 @@ def test_verb_table_is_pinned():
     """A verb added/removed/renamed in a view has to be justified here."""
     assert ROUTE_VERBS == EXPECTED_VERB_TABLE, {
         route: (got, EXPECTED_VERB_TABLE.get(route))
-        for route, got in ROUTE_VERBS.items() if got != EXPECTED_VERB_TABLE.get(route)
+        for route, got in ROUTE_VERBS.items()
+        if got != EXPECTED_VERB_TABLE.get(route)
     }
 
 
@@ -307,18 +344,22 @@ def test_one_class_answers_both_backup_download_and_upload_paths():
     """`ExternalBackupView` is mounted twice and carries both verbs on each path."""
     classes = view_classes()
 
-    assert classes["download-runsheets-external-backup"] is classes[
-        "upload-runsheets-external-backup"]
+    assert classes["download-runsheets-external-backup"] is classes["upload-runsheets-external-backup"]
 
 
-@pytest.mark.parametrize("route, verb", [
-    ("get-headers", "delete"), ("get-headers", "post"),
-    ("add-group", "put"), ("add-group", "delete"),
-    ("edit-header", "put"), ("delete-step", "get"),
-])
+@pytest.mark.parametrize(
+    "route, verb",
+    [
+        ("get-headers", "delete"),
+        ("get-headers", "post"),
+        ("add-group", "put"),
+        ("add-group", "delete"),
+        ("edit-header", "put"),
+        ("delete-step", "get"),
+    ],
+)
 @pytest.mark.django_db
-def test_unimplemented_verb_answers_405_before_authentication(resource_users, client_for,
-                                                             route, verb):
+def test_unimplemented_verb_answers_405_before_authentication(resource_users, client_for, route, verb):
     """DRF resolves the handler first, so a wrong verb never reaches the cookie check.
 
     A split that mounts the same class on the wrong verb shows up here, and it is the
@@ -326,28 +367,30 @@ def test_unimplemented_verb_answers_405_before_authentication(resource_users, cl
     """
     anonymous = Client(raise_request_exception=False)
     body = {} if verb == "get" else json.dumps({})
-    response = getattr(anonymous, verb)(API + route, data=body,
-                                        content_type="application/json")
+    response = getattr(anonymous, verb)(API + route, data=body, content_type="application/json")
 
     assert response.status_code == 405
     assert body_of(response) == f'{{"detail":"Method \\"{verb.upper()}\\" not allowed."}}'
 
     logged_in = getattr(client_for(resource_users["user_open"]), verb)(
-        API + route, data={} if verb == "get" else json.dumps({}),
-        content_type="application/json")
+        API + route, data={} if verb == "get" else json.dumps({}), content_type="application/json"
+    )
     assert logged_in.status_code == 405
+
 
 # --------------------------------------------------------------------------------------
 # 2. The anonymous wall and the privilege claims.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("route, verb", ROUTE_VERB_ROWS)
 def test_anonymous_wall(route, verb):
     """All 30 route/verb rows answer the hand-built 401 of `authentication_failed()`."""
     anonymous = Client(raise_request_exception=False)
-    response = getattr(anonymous, verb)(API + route, data={} if verb == "get" else "{}",
-                                        content_type="application/json")
+    response = getattr(anonymous, verb)(
+        API + route, data={} if verb == "get" else "{}", content_type="application/json"
+    )
 
     assert response.status_code == 401, (route, verb, body_of(response)[:200])
     assert body_of(response) == AUTH_FAILED_BODY
@@ -363,7 +406,8 @@ def test_backup_routes_are_superuser_only(resource_users, client_for, route):
 
     assert (user.status_code, body_of(user)) == (403, NOT_SUPERUSER_BODY)
     assert (staff.status_code, body_of(staff)) == (403, NOT_SUPERUSER_BODY), (
-        "is_staff=True must not be enough for the backup routes")
+        "is_staff=True must not be enough for the backup routes"
+    )
 
 
 @pytest.mark.django_db
@@ -371,8 +415,7 @@ def test_create_random_headers_is_superuser_only_and_debug_gated(resource_users,
     """403 for user and staff; the superuser then hits the `settings.DEBUG` guard."""
     user = put_json(client_for(resource_users["user_open"]), "create-random-headers", {})
     staff = put_json(client_for(resource_users["controller"]), "create-random-headers", {})
-    superuser = put_json(client_for(resource_users["controller"], spr=True),
-                         "create-random-headers", {})
+    superuser = put_json(client_for(resource_users["controller"], spr=True), "create-random-headers", {})
 
     assert (user.status_code, body_of(user)) == (403, NOT_SUPERUSER_BODY)
     assert (staff.status_code, body_of(staff)) == (403, NOT_SUPERUSER_BODY)
@@ -381,13 +424,11 @@ def test_create_random_headers_is_superuser_only_and_debug_gated(resource_users,
 
 
 @pytest.mark.django_db
-def test_get_utilization_data_needs_the_controller_claim_not_superuser(resource_users,
-                                                                       client_for):
+def test_get_utilization_data_needs_the_controller_claim_not_superuser(resource_users, client_for):
     """`check_authentication_staff` reads `stf`; a superuser without it is still refused."""
     user = put_json(client_for(resource_users["user_open"]), "get-utilization-data", {})
     staff = put_json(client_for(resource_users["controller"]), "get-utilization-data", {})
-    superuser_only = put_json(client_for(resource_users["user_open"], spr=True),
-                              "get-utilization-data", {})
+    superuser_only = put_json(client_for(resource_users["user_open"], spr=True), "get-utilization-data", {})
 
     assert (user.status_code, body_of(user)) == (403, NOT_CONTROLLER_BODY)
     assert (superuser_only.status_code, body_of(superuser_only)) == (403, NOT_CONTROLLER_BODY)
@@ -402,17 +443,20 @@ def test_expired_or_foreign_cookie_fails_closed(resource_users, session_headers,
 
     header = make_header(code=97, owner="opn")
     expired = session_headers(resource_users["user_open"], exp=0)
-    response = put_json(Client(headers=expired, raise_request_exception=False),
-                        "get-runsheet-data", header.code)
+    response = put_json(Client(headers=expired, raise_request_exception=False), "get-runsheet-data", header.code)
     assert (response.status_code, body_of(response)) == (401, AUTH_FAILED_BODY)
 
-    payload = {"id": str(resource_users["user_open"].id), "tag": "opn",
-               "exp": datetime.now(UTC).timestamp() + 3600,
-               "stf": False, "spr": False, "res": False, "acc": 0}
-    forged = {"Cookie": f"{settings.HTTP_ONLY_COOKIE}=" + jwt.encode(
-        payload, "not-the-secret-key", algorithm="HS256")}
-    response = put_json(Client(headers=forged, raise_request_exception=False),
-                        "get-runsheet-data", header.code)
+    payload = {
+        "id": str(resource_users["user_open"].id),
+        "tag": "opn",
+        "exp": datetime.now(UTC).timestamp() + 3600,
+        "stf": False,
+        "spr": False,
+        "res": False,
+        "acc": 0,
+    }
+    forged = {"Cookie": f"{settings.HTTP_ONLY_COOKIE}=" + jwt.encode(payload, "not-the-secret-key", algorithm="HS256")}
+    response = put_json(Client(headers=forged, raise_request_exception=False), "get-runsheet-data", header.code)
     assert (response.status_code, body_of(response)) == (401, AUTH_FAILED_BODY)
 
 
@@ -421,10 +465,10 @@ def test_expired_or_foreign_cookie_fails_closed(resource_users, session_headers,
 #    answer a bare HTML 500 because the KeyError is raised outside the view's try block.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("route", sorted(MISSING_KEY_TABLE))
-def test_empty_json_body_answers_todays_missing_key_behaviour(resource_users, client_for,
-                                                             route):
+def test_empty_json_body_answers_todays_missing_key_behaviour(resource_users, client_for, route):
     """Pinned so a split that adds (or accidentally removes) input validation is noticed.
 
     These are defects, not design: a missing key must not be a 500. They are recorded in
@@ -432,17 +476,22 @@ def test_empty_json_body_answers_todays_missing_key_behaviour(resource_users, cl
     the try/except blocks without a decision.
     """
     verb, user_expect, staff_expect, super_expect = MISSING_KEY_TABLE[route]
-    levels = {"user": client_for(resource_users["user_open"]),
-              "staff": client_for(resource_users["controller"]),
-              "super": client_for(resource_users["controller"], spr=True)}
+    levels = {
+        "user": client_for(resource_users["user_open"]),
+        "staff": client_for(resource_users["controller"]),
+        "super": client_for(resource_users["controller"], spr=True),
+    }
     expects = {"user": user_expect, "staff": staff_expect, "super": super_expect}
 
     for name, client in levels.items():
-        response = getattr(client, verb)(API + route, data=json.dumps({}),
-                                         content_type="application/json")
+        response = getattr(client, verb)(API + route, data=json.dumps({}), content_type="application/json")
         status_code, marker = expects[name]
         assert (response.status_code, marker_of(response)) == (status_code, marker), (
-            route, name, response.status_code, marker_of(response)[:200])
+            route,
+            name,
+            response.status_code,
+            marker_of(response)[:200],
+        )
 
 
 @pytest.mark.django_db
@@ -451,15 +500,27 @@ def test_twelve_routes_answer_html_500_for_a_missing_key():
     html_routes = sorted(route for route, row in MISSING_KEY_TABLE.items() if HTML500 in row[1])
 
     assert len(html_routes) == 12, html_routes
-    assert {"add-group", "add-note", "add-step", "create-header", "delete-header",
-            "delete-note", "edit-groups", "edit-header", "edit-step", "get-headers",
-            "move-step", "reassign-header"} == set(html_routes)
+    assert {
+        "add-group",
+        "add-note",
+        "add-step",
+        "create-header",
+        "delete-header",
+        "delete-note",
+        "edit-groups",
+        "edit-header",
+        "edit-step",
+        "get-headers",
+        "move-step",
+        "reassign-header",
+    } == set(html_routes)
 
 
 # --------------------------------------------------------------------------------------
 # 4. Response shapes and ordering. This is what the Angular client parses; a split must
 #    keep the key sets, the key order of the composite payload and the row orderings.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db
 def test_get_runsheet_data_shape_key_order_and_orderings(resource_users, client_for):
@@ -477,16 +538,36 @@ def test_get_runsheet_data_shape_key_order_and_orderings(resource_users, client_
     data = json.loads(body_of(response))
 
     assert response.status_code == 200
-    assert list(data.keys()) == ["header", "groups", "steps", "categories", "recipes",
-                                 "sampletypes"]
+    assert list(data.keys()) == ["header", "groups", "steps", "categories", "recipes", "sampletypes"]
     assert list(data["header"].keys()) == [
-        "prefix", "title", "id", "code", "name", "created", "activation_date", "last_update",
-        "earliest_date", "completion_date", "budget_code", "involved", "state", "priority",
-        "description", "filenames"]
+        "prefix",
+        "title",
+        "id",
+        "code",
+        "name",
+        "created",
+        "activation_date",
+        "last_update",
+        "earliest_date",
+        "completion_date",
+        "budget_code",
+        "involved",
+        "state",
+        "priority",
+        "description",
+        "filenames",
+    ]
     # groups: insertion order (`order_by('id')`), not label order (utils.py:156 relies on it)
     assert [group["label"] for group in data["groups"]] == ["z", "a", "m"]
-    assert list(data["groups"][0].keys()) == ["id", "label", "header_id", "description",
-                                              "sample_type", "size", "prefix"]
+    assert list(data["groups"][0].keys()) == [
+        "id",
+        "label",
+        "header_id",
+        "description",
+        "sample_type",
+        "size",
+        "prefix",
+    ]
     # steps: previous_id order (views.py:1231)
     assert [step["previous_id"] for step in data["steps"]] == [0, 1, 2]
     # header_id serialises to the FK's UUID string, taken from the attname: no extra hop
@@ -497,8 +578,7 @@ def test_get_runsheet_data_shape_key_order_and_orderings(resource_users, client_
 
 
 @pytest.mark.django_db
-def test_get_runsheet_data_filters_inactive_resources_and_honours_the_prefix_claim(
-        resource_users, client_for):
+def test_get_runsheet_data_filters_inactive_resources_and_honours_the_prefix_claim(resource_users, client_for):
     """`categories`/`recipes`/`sampletypes` come from `resources` and are `active=True` only."""
     from resources.models import ProcessCategory, ProcessRecipe, SampleType
 
@@ -522,14 +602,16 @@ def test_get_runsheet_data_filters_inactive_resources_and_honours_the_prefix_cla
     restricted = client_for(resource_users["user_open"], res=True, acc=0b010)
     response = put_json(restricted, "get-runsheet-data", 12)
     assert (response.status_code, body_of(response)) == (
-        403, '{"detail":"Access denied because of experiment sheet prefix!"}')
+        403,
+        '{"detail":"Access denied because of experiment sheet prefix!"}',
+    )
 
 
 @pytest.mark.django_db
 def test_prefix_mask_overflow_answers_html_500(resource_users, client_for):
     """`get_prefix_list` indexes A-Z with the bit index; a huge mask escapes every handler."""
     make_header(code=13, owner="opn")
-    client = client_for(resource_users["user_open"], res=True, acc=2 ** 26)
+    client = client_for(resource_users["user_open"], res=True, acc=2**26)
 
     response = put_json(client, "get-runsheet-data", 13)
 
@@ -550,9 +632,20 @@ def test_get_runsheet_data_query_cost_is_constant(resource_users, client_for):
         make_step(small, previous_id=previous_id)
     big = make_header(code=15, owner="opn")
     Step = _step_model()
-    Step.objects.bulk_create([
-        Step(header_id=big, previous_id=i, process_category="cat", process_recipe="rec",
-             prefix="A", start=SENTINEL, stop=SENTINEL) for i in range(200)])
+    Step.objects.bulk_create(
+        [
+            Step(
+                header_id=big,
+                previous_id=i,
+                process_category="cat",
+                process_recipe="rec",
+                prefix="A",
+                start=SENTINEL,
+                stop=SENTINEL,
+            )
+            for i in range(200)
+        ]
+    )
 
     client = client_for(resource_users["user_open"])
     costs = {}
@@ -571,10 +664,12 @@ def _step_model():
 
     return Step
 
+
 # --------------------------------------------------------------------------------------
 # 5. JSON columns: notes, stop_groups, custom_settings, filenames. Every write path of
 #    the app double-encodes two of them; the client has to undo it. Pinned, not fixed.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db
 def test_notes_round_trip_is_double_encoded(resource_users, client_for):
@@ -591,29 +686,27 @@ def test_notes_round_trip_is_double_encoded(resource_users, client_for):
     header = make_header(code=16, owner="opn")
     step = make_step(header, previous_id=0)
 
-    response = post_json(client_for(resource_users["user_open"]), "add-note",
-                         {"id": str(step.id), "note_text": "first <b>note</b>"})
+    response = post_json(
+        client_for(resource_users["user_open"]), "add-note", {"id": str(step.id), "note_text": "first <b>note</b>"}
+    )
     assert response.status_code == 200
     # The view's return value is the string, so the client receives a JSON-encoded string.
     decoded_once = json.loads(body_of(response))
     assert isinstance(decoded_once, str)
     notes = json.loads(decoded_once)
-    assert notes[0]["text"] == "first note"          # HTML stripped (views.py:978)
+    assert notes[0]["text"] == "first note"  # HTML stripped (views.py:978)
     assert notes[0]["name"] == "opn"
 
     stored = Step.objects.get(id=step.id).notes
     assert isinstance(stored, str), "the ORM gives back a str, not a list"
 
     with connection.cursor() as cursor:
-        cursor.execute("SELECT jsonb_typeof(notes) FROM runsheets_step WHERE id = %s",
-                       (step.id,))
+        cursor.execute("SELECT jsonb_typeof(notes) FROM runsheets_step WHERE id = %s", (step.id,))
         assert cursor.fetchone()[0] == "string"
 
     # A note written the sane way (a real JSON array) breaks the delete path.
-    Step.objects.filter(id=step.id).update(notes=[{"name": "opn", "user_id": "x",
-                                                   "text": "array note"}])
-    response = post_json(client_for(resource_users["user_open"]), "delete-note",
-                         {"id": str(step.id), "note_index": 0})
+    Step.objects.filter(id=step.id).update(notes=[{"name": "opn", "user_id": "x", "text": "array note"}])
+    response = post_json(client_for(resource_users["user_open"]), "delete-note", {"id": str(step.id), "note_index": 0})
     assert (response.status_code, body_of(response)) == (400, '{"detail":"JSON storage error!"}')
 
 
@@ -637,24 +730,22 @@ def test_stop_groups_written_by_startstop_step_is_a_json_string(resource_users, 
     step = make_step(header, previous_id=0, groups=True, selection_method=2)  # odd positions
 
     client = client_for(resource_users["user_open"])
-    assert post_json(client, "startstop-step", str(step.id)).status_code == 200   # start
-    response = post_json(client, "startstop-step", str(step.id))                   # stop
+    assert post_json(client, "startstop-step", str(step.id)).status_code == 200  # start
+    response = post_json(client, "startstop-step", str(step.id))  # stop
     assert response.status_code == 200
     assert json.loads(body_of(response))[0]["operator_stop"] == "opn"
 
     stored = Step.objects.get(id=step.id).stop_groups
     assert isinstance(stored, str)
     with connection.cursor() as cursor:
-        cursor.execute("SELECT jsonb_typeof(stop_groups) FROM runsheets_step WHERE id = %s",
-                       (step.id,))
+        cursor.execute("SELECT jsonb_typeof(stop_groups) FROM runsheets_step WHERE id = %s", (step.id,))
         assert cursor.fetchone()[0] == "string"
 
     # selection_method 2 = odd positions of the id-ordered group list (the scheduler's
     # reading; see the docstring). The ORM has already peeled the JSON document off the
     # column, so one decode is enough here; through the API the same value arrives as a
     # string and the client needs two.
-    assert json.loads(stored) == [{"label": "B", "description": "", "sample_type": "",
-                                   "size": 4}]
+    assert json.loads(stored) == [{"label": "B", "description": "", "sample_type": "", "size": 4}]
 
 
 @pytest.mark.django_db
@@ -666,17 +757,16 @@ def test_custom_settings_and_filenames_are_not_double_encoded(resource_users, cl
     step = make_step(header, previous_id=0, custom_settings=[{"field": "x"}])
 
     assert Step.objects.get(id=step.id).custom_settings == [{"field": "x"}]
-    data = json.loads(body_of(put_json(client_for(resource_users["user_open"]),
-                                       "get-runsheet-data", 18)))
+    data = json.loads(body_of(put_json(client_for(resource_users["user_open"]), "get-runsheet-data", 18)))
     assert data["header"]["filenames"] == {"a.txt": "link"}
     assert data["steps"][0]["custom_settings"] == [{"field": "x"}]
-
 
 
 # --------------------------------------------------------------------------------------
 # 6. create-header / get-headers: the two routes the sheet list lives on, plus the
 #    server-owned dates.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.mark.django_db
 def test_create_header_chooses_code_dates_and_owner_itself(resource_users, client_for):
@@ -690,12 +780,25 @@ def test_create_header_chooses_code_dates_and_owner_itself(resource_users, clien
 
     make_header(code=7, owner="opn")
     client = client_for(resource_users["user_open"])
-    response = put_json(client, "create-header", {
-        "code_copy": 0, "copy_notes": False, "title": "brand new", "prefix": "A",
-        "code": 999, "name": "evil", "state": 3,
-        "created": "2000-01-01T00:00", "activation_date": "2000-01-01T00:00",
-        "earliest_date": "2000-01-01T00:00", "completion_date": "2000-01-01T00:00",
-        "last_update": "2000-01-01T00:00", "filenames": {"x": "y"}})
+    response = put_json(
+        client,
+        "create-header",
+        {
+            "code_copy": 0,
+            "copy_notes": False,
+            "title": "brand new",
+            "prefix": "A",
+            "code": 999,
+            "name": "evil",
+            "state": 3,
+            "created": "2000-01-01T00:00",
+            "activation_date": "2000-01-01T00:00",
+            "earliest_date": "2000-01-01T00:00",
+            "completion_date": "2000-01-01T00:00",
+            "last_update": "2000-01-01T00:00",
+            "filenames": {"x": "y"},
+        },
+    )
 
     assert response.status_code == 200, body_of(response)[:300]
     assert body_of(response) == "8"
@@ -718,15 +821,18 @@ def test_create_header_copy_resets_the_run_but_not_the_layout(resource_users, cl
     original = make_header(code=20, owner="opn", state=1, title="original")
     Group.objects.create(header_id=original, label="A", size=5)
     Group.objects.create(header_id=original, label="B", size=7)
-    make_step(original, previous_id=0,
-              notes=json.dumps([{"name": "opn", "user_id": "x", "text": "keep me"}]))
-    make_step(original, previous_id=1, operator_start="opn", operator_stop="opn",
-              start=datetime(2026, 1, 5, 9, 0, tzinfo=UTC),
-              stop=datetime(2026, 1, 5, 10, 0, tzinfo=UTC))
+    make_step(original, previous_id=0, notes=json.dumps([{"name": "opn", "user_id": "x", "text": "keep me"}]))
+    make_step(
+        original,
+        previous_id=1,
+        operator_start="opn",
+        operator_stop="opn",
+        start=datetime(2026, 1, 5, 9, 0, tzinfo=UTC),
+        stop=datetime(2026, 1, 5, 10, 0, tzinfo=UTC),
+    )
     client = client_for(resource_users["user_open"])
 
-    response = put_json(client, "create-header", {"code_copy": 20, "copy_notes": False,
-                                                  "title": "copy", "prefix": "A"})
+    response = put_json(client, "create-header", {"code_copy": 20, "copy_notes": False, "title": "copy", "prefix": "A"})
     assert response.status_code == 200, body_of(response)[:300]
     assert body_of(response) == "21"
 
@@ -737,36 +843,39 @@ def test_create_header_copy_resets_the_run_but_not_the_layout(resource_users, cl
     steps = list(Step.objects.filter(header_id=copy).order_by("previous_id"))
     assert len(steps) == 2
     # a copy is always unstarted: sentinel dates, empty operator names, no finished step
-    assert all(step.start == SENTINEL and step.stop == SENTINEL
-               and step.operator_start == "" and step.operator_stop == "" for step in steps)
+    assert all(
+        step.start == SENTINEL and step.stop == SENTINEL and step.operator_start == "" and step.operator_stop == ""
+        for step in steps
+    )
     # copy_notes=False empties notes; notes are *not* re-keyed to the copying user
     assert steps[0].notes == ""
     assert steps[1].process_recipe == "rec"
 
-    response = put_json(client, "create-header", {"code_copy": 20, "copy_notes": True,
-                                                  "title": "with notes", "prefix": "A"})
+    response = put_json(
+        client, "create-header", {"code_copy": 20, "copy_notes": True, "title": "with notes", "prefix": "A"}
+    )
     assert response.status_code == 200
     with_notes = Step.objects.get(header_id=Header.objects.get(code=22).id, previous_id=0)
     assert json.loads(with_notes.notes)[0]["text"] == "keep me"
 
-    response = put_json(client, "create-header", {"code_copy": 4242, "copy_notes": False,
-                                                  "title": "nope", "prefix": "A"})
-    assert (response.status_code, body_of(response)) == (
-        404, '{"detail":"Object to be copied not found!"}')
+    response = put_json(
+        client, "create-header", {"code_copy": 4242, "copy_notes": False, "title": "nope", "prefix": "A"}
+    )
+    assert (response.status_code, body_of(response)) == (404, '{"detail":"Object to be copied not found!"}')
 
 
 @pytest.mark.django_db
 def test_create_header_prefix_guard_uses_the_claim(resource_users, client_for):
     """`res`/`acc` decide which prefixes may be created; the body's prefix is checked."""
     client = client_for(resource_users["user_open"], res=True, acc=0b001)
-    allowed = put_json(client, "create-header", {"code_copy": 0, "copy_notes": False,
-                                                 "title": "ok", "prefix": "A"})
-    refused = put_json(client, "create-header", {"code_copy": 0, "copy_notes": False,
-                                                 "title": "no", "prefix": "B"})
+    allowed = put_json(client, "create-header", {"code_copy": 0, "copy_notes": False, "title": "ok", "prefix": "A"})
+    refused = put_json(client, "create-header", {"code_copy": 0, "copy_notes": False, "title": "no", "prefix": "B"})
 
     assert allowed.status_code == 200
     assert (refused.status_code, body_of(refused)) == (
-        403, '{"detail":"Access denied because of experiment sheet prefix!"}')
+        403,
+        '{"detail":"Access denied because of experiment sheet prefix!"}',
+    )
 
 
 @pytest.mark.django_db
@@ -774,35 +883,41 @@ def test_get_headers_needs_all_six_keys_and_paginates_by_code_desc(resource_user
     """`{}` is an HTML 500 here; with all keys the envelope is exactly two keys."""
     for code in range(1, 6):
         # code 5 gets state 2 so that `filter_state` (state__lte=1) has something to drop.
-        make_header(code=code, owner="opn", state=2 if code == 5 else 0,
-                    title=f"title{code}", description="needle" if code == 3 else "")
+        make_header(
+            code=code,
+            owner="opn",
+            state=2 if code == 5 else 0,
+            title=f"title{code}",
+            description="needle" if code == 3 else "",
+        )
     client = client_for(resource_users["user_open"])
-    body = {"page_number": 1, "page_size": 3, "search": "", "filter_state": False,
-            "filter_age": False, "filter_user": False}
+    body = {
+        "page_number": 1,
+        "page_size": 3,
+        "search": "",
+        "filter_state": False,
+        "filter_age": False,
+        "filter_user": False,
+    }
 
     response = put_json(client, "get-headers", body)
     assert response.status_code == 200
     data = json.loads(body_of(response))
     assert list(data.keys()) == ["data", "num_pages"]
     assert data["num_pages"] == 2
-    assert [row["code"] for row in data["data"]] == [5, 4, 3]      # order_by('-code')
-    assert list(data["data"][0].keys()) == ["prefix", "title", "code", "name", "state",
-                                            "last_update"]
+    assert [row["code"] for row in data["data"]] == [5, 4, 3]  # order_by('-code')
+    assert list(data["data"][0].keys()) == ["prefix", "title", "code", "name", "state", "last_update"]
 
     # Out-of-range page numbers clamp instead of erroring; filter_state drops state > 1.
-    page_two = json.loads(body_of(put_json(client, "get-headers", {**body,
-                                                                   "page_number": 2})))
+    page_two = json.loads(body_of(put_json(client, "get-headers", {**body, "page_number": 2})))
     assert [row["code"] for row in page_two["data"]] == [2, 1]
     far = json.loads(body_of(put_json(client, "get-headers", {**body, "page_number": 99})))
     assert [row["code"] for row in far["data"]] == [2, 1]
-    not_an_int = json.loads(body_of(put_json(client, "get-headers",
-                                             {**body, "page_number": "x"})))
+    not_an_int = json.loads(body_of(put_json(client, "get-headers", {**body, "page_number": "x"})))
     assert [row["code"] for row in not_an_int["data"]] == [5, 4, 3]
-    active_only = json.loads(body_of(put_json(client, "get-headers",
-                                              {**body, "filter_state": True})))
+    active_only = json.loads(body_of(put_json(client, "get-headers", {**body, "filter_state": True})))
     assert [row["code"] for row in active_only["data"]] == [4, 3, 2]
-    searched = json.loads(body_of(put_json(client, "get-headers", {**body,
-                                                                   "search": "needle"})))
+    searched = json.loads(body_of(put_json(client, "get-headers", {**body, "search": "needle"})))
     assert [row["code"] for row in searched["data"]] == [3]
     mine = json.loads(body_of(put_json(client, "get-headers", {**body, "filter_user": True})))
     assert [row["code"] for row in mine["data"]] == [5, 4, 3]
@@ -823,8 +938,7 @@ NOT_OWNER_BODY = '{"detail":"Not owner of experiment sheet!"}'
 PREFIX_BODY = '{"detail":"Access denied because of experiment sheet prefix!"}'
 
 # The seven routes that guard a layout change with owner + draft state + prefix.
-LAYOUT_ROUTES = ("add-group", "delete-group", "delete-step", "edit-groups", "edit-step",
-                 "move-step", "add-step")
+LAYOUT_ROUTES = ("add-group", "delete-group", "delete-step", "edit-groups", "edit-step", "move-step", "add-step")
 
 
 def guard_bodies(header, group, step, recipe_id):
@@ -848,60 +962,55 @@ def guarded_rows(resource_rows):
     header = make_header(code=30, owner="opn", state=0)
     group = Group.objects.create(header_id=header, label="A", size=2)
     step = make_step(header, previous_id=0)
-    return {"header": header, "group": group, "step": step,
-            "recipe_id": resource_rows["recipes"]["Root"].id}
+    return {"header": header, "group": group, "step": step, "recipe_id": resource_rows["recipes"]["Root"].id}
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("route", LAYOUT_ROUTES)
-def test_draft_state_is_required_by_the_seven_layout_routes(resource_users, client_for,
-                                                           guarded_rows, route):
+def test_draft_state_is_required_by_the_seven_layout_routes(resource_users, client_for, guarded_rows, route):
     """`state != 0` answers 400 with the same body on all seven routes."""
     header = guarded_rows["header"]
     header.state = 1
     header.save()
 
-    body = guard_bodies(header, guarded_rows["group"], guarded_rows["step"],
-                        guarded_rows["recipe_id"])[route]
+    body = guard_bodies(header, guarded_rows["group"], guarded_rows["step"], guarded_rows["recipe_id"])[route]
     verb = ROUTE_VERBS[route][0]
     response = getattr(client_for(resource_users["user_open"]), verb)(
-        API + route, data=json.dumps(body), content_type="application/json")
+        API + route, data=json.dumps(body), content_type="application/json"
+    )
 
-    assert (response.status_code, body_of(response)) == (400, DRAFT_BODY), (route,
-                                                                            body_of(response))
+    assert (response.status_code, body_of(response)) == (400, DRAFT_BODY), (route, body_of(response))
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("route", LAYOUT_ROUTES)
 def test_only_the_sheet_owner_may_edit_it(resource_users, client_for, guarded_rows, route):
     verb = ROUTE_VERBS[route][0]
-    body = guard_bodies(guarded_rows["header"], guarded_rows["group"], guarded_rows["step"],
-                        guarded_rows["recipe_id"])[route]
+    body = guard_bodies(guarded_rows["header"], guarded_rows["group"], guarded_rows["step"], guarded_rows["recipe_id"])[
+        route
+    ]
 
     response = getattr(client_for(resource_users["user_a"]), verb)(
-        API + route, data=json.dumps(body), content_type="application/json")
+        API + route, data=json.dumps(body), content_type="application/json"
+    )
 
-    assert (response.status_code, body_of(response)) == (403, NOT_OWNER_BODY), (
-        route, body_of(response))
+    assert (response.status_code, body_of(response)) == (403, NOT_OWNER_BODY), (route, body_of(response))
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("route", LAYOUT_ROUTES)
-def test_prefix_claim_blocks_the_layout_routes(resource_users, client_for, guarded_rows,
-                                              route):
+def test_prefix_claim_blocks_the_layout_routes(resource_users, client_for, guarded_rows, route):
     """The prefix check sits behind owner + state, so it is only reached when both pass."""
     verb = ROUTE_VERBS[route][0]
-    body = guard_bodies(guarded_rows["header"], guarded_rows["group"], guarded_rows["step"],
-                        guarded_rows["recipe_id"])[route]
+    body = guard_bodies(guarded_rows["header"], guarded_rows["group"], guarded_rows["step"], guarded_rows["recipe_id"])[
+        route
+    ]
     # `user_open` owns the sheet; the claim says "B only", the sheet is 'A'.
     client = client_for(resource_users["user_open"], res=True, acc=0b010)
 
-    response = getattr(client, verb)(API + route, data=json.dumps(body),
-                                     content_type="application/json")
+    response = getattr(client, verb)(API + route, data=json.dumps(body), content_type="application/json")
 
-    assert (response.status_code, body_of(response)) == (403, PREFIX_BODY), (route,
-                                                                            body_of(response))
-
+    assert (response.status_code, body_of(response)) == (403, PREFIX_BODY), (route, body_of(response))
 
 
 # --------------------------------------------------------------------------------------
@@ -909,9 +1018,9 @@ def test_prefix_claim_blocks_the_layout_routes(resource_users, client_for, guard
 #    capability flags; it is not linked to `resources` afterwards.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
-def test_add_step_snapshots_the_recipe_and_the_category_flags(resource_users, client_for,
-                                                             resource_rows):
+def test_add_step_snapshots_the_recipe_and_the_category_flags(resource_users, client_for, resource_rows):
     from runsheets.models import Step
     from resources.models import ProcessCategory
 
@@ -919,8 +1028,11 @@ def test_add_step_snapshots_the_recipe_and_the_category_flags(resource_users, cl
     recipe = resource_rows["recipes"]["Child"]
     category = ProcessCategory.objects.get(id=recipe.category_id.id)
 
-    first = post_json(client_for(resource_users["user_open"]), "add-step",
-                      {"header_id": str(header.id), "selected_recipe_id": str(recipe.id)})
+    first = post_json(
+        client_for(resource_users["user_open"]),
+        "add-step",
+        {"header_id": str(header.id), "selected_recipe_id": str(recipe.id)},
+    )
     assert first.status_code == 200, body_of(first)[:300]
     rows = json.loads(body_of(first))
     assert len(rows) == 1
@@ -945,29 +1057,28 @@ def test_add_step_snapshots_the_recipe_and_the_category_flags(resource_users, cl
     assert step["operator_start"] == "" and step["operator_stop"] == ""
 
     # a second add-step appends at the end, whatever the client claims about previous_id
-    second = post_json(client_for(resource_users["user_open"]), "add-step",
-                       {"header_id": str(header.id), "selected_recipe_id": str(recipe.id),
-                        "previous_id": 0})
+    second = post_json(
+        client_for(resource_users["user_open"]),
+        "add-step",
+        {"header_id": str(header.id), "selected_recipe_id": str(recipe.id), "previous_id": 0},
+    )
     rows = json.loads(body_of(second))
     assert [row["previous_id"] for row in rows] == [0, 1]
     assert Step.objects.filter(header_id=header).count() == 2
 
 
 @pytest.mark.django_db
-def test_add_step_of_a_recipe_in_a_restricted_category_is_refused(resource_users, client_for,
-                                                                 category_tree):
+def test_add_step_of_a_recipe_in_a_restricted_category_is_refused(resource_users, client_for, category_tree):
     """`res` + a recipe in a category the caller may not see → 500 (`APIException`, 4xx-free)."""
     from resources.models import ProcessRecipe
 
     header = make_header(code=41, owner="ua", prefix="A")
-    recipe = ProcessRecipe.objects.create(category_id=category_tree["Locked"],
-                                         name="locked-recipe", protocol="do")
+    recipe = ProcessRecipe.objects.create(category_id=category_tree["Locked"], name="locked-recipe", protocol="do")
     # acc=0b001 admits prefix 'A' (so the sheet check passes) but not bit 2, which is
     # what the `Locked` category demands - the category check is what refuses here.
     client = client_for(resource_users["user_a"], res=True, acc=0b001)
 
-    response = post_json(client, "add-step", {"header_id": str(header.id),
-                                              "selected_recipe_id": str(recipe.id)})
+    response = post_json(client, "add-step", {"header_id": str(header.id), "selected_recipe_id": str(recipe.id)})
 
     assert response.status_code == 500
     assert "No access to category" in body_of(response)
@@ -979,23 +1090,30 @@ def test_step_cap_is_128_and_group_cap_is_52(resource_users, client_for):
     from runsheets.models import Group, Step
 
     header = make_header(code=42, owner="opn")
-    Step.objects.bulk_create([
-        Step(header_id=header, previous_id=i, process_category="cat", process_recipe="rec",
-             prefix="A", start=SENTINEL, stop=SENTINEL) for i in range(128)])
+    Step.objects.bulk_create(
+        [
+            Step(
+                header_id=header,
+                previous_id=i,
+                process_category="cat",
+                process_recipe="rec",
+                prefix="A",
+                start=SENTINEL,
+                stop=SENTINEL,
+            )
+            for i in range(128)
+        ]
+    )
     client = client_for(resource_users["user_open"])
-    response = post_json(client, "add-step", {"header_id": str(header.id),
-                                             "selected_recipe_id": "00000000-0000-0000-0000-000000000000"})
-    assert (response.status_code, body_of(response)) == (
-        400, '{"detail":"Maximum number of steps reached!"}')
+    response = post_json(
+        client, "add-step", {"header_id": str(header.id), "selected_recipe_id": "00000000-0000-0000-0000-000000000000"}
+    )
+    assert (response.status_code, body_of(response)) == (400, '{"detail":"Maximum number of steps reached!"}')
 
     other = make_header(code=43, owner="opn")
-    Group.objects.bulk_create([Group(header_id=other, label="g", size=1)
-                               for _ in range(52)])
-    response = post_json(client, "add-group", {"header_id": str(other.id), "label": "z",
-                                              "size": 1})
-    assert (response.status_code, body_of(response)) == (
-        500, '{"detail":"Maximum number of groups reached!"}')
-
+    Group.objects.bulk_create([Group(header_id=other, label="g", size=1) for _ in range(52)])
+    response = post_json(client, "add-group", {"header_id": str(other.id), "label": "z", "size": 1})
+    assert (response.status_code, body_of(response)) == (500, '{"detail":"Maximum number of groups reached!"}')
 
 
 # --------------------------------------------------------------------------------------
@@ -1004,6 +1122,7 @@ def test_step_cap_is_128_and_group_cap_is_52(resource_users, client_for):
 #    (park-then-place, `runsheets/integrity.py`); the UPDATE-count pins below are
 #    re-pinned with it, as their own docstrings required.
 # --------------------------------------------------------------------------------------
+
 
 def _step_order(header):
     return list(Step.objects.filter(header_id=header).order_by("previous_id"))
@@ -1024,21 +1143,17 @@ def test_move_step_is_positional_and_rewrites_every_row(resource_users, client_f
         make_step(header, previous_id=index, process_recipe=f"r{index}")
 
     with CaptureQueriesContext(connection) as captured:
-        moved = post_json(client_for(resource_users["user_open"]), "move-step",
-                          [_step_order(header)[0].id, 2])
+        moved = post_json(client_for(resource_users["user_open"]), "move-step", [_step_order(header)[0].id, 2])
     assert moved.status_code == 200, body_of(moved)[:200]
     assert [step.process_recipe for step in _step_order(header)] == ["r1", "r2", "r0"]
     assert [step.previous_id for step in _step_order(header)] == [0, 1, 2]
-    assert len([q["sql"] for q in captured.captured_queries
-                if q["sql"].startswith('UPDATE "runsheets_step"')]) == 2
+    assert len([q["sql"] for q in captured.captured_queries if q["sql"].startswith('UPDATE "runsheets_step"')]) == 2
 
     # the response is the whole step list of the sheet, in the new order
     assert [row["process_recipe"] for row in json.loads(body_of(moved))] == ["r1", "r2", "r0"]
 
-    out_of_range = post_json(client_for(resource_users["user_open"]), "move-step",
-                             [_step_order(header)[2].id, 1])
-    assert (out_of_range.status_code, body_of(out_of_range)) == (
-        400, '{"detail":"Step movement is out of range!"}')
+    out_of_range = post_json(client_for(resource_users["user_open"]), "move-step", [_step_order(header)[2].id, 1])
+    assert (out_of_range.status_code, body_of(out_of_range)) == (400, '{"detail":"Step movement is out of range!"}')
 
 
 @pytest.mark.django_db
@@ -1055,22 +1170,25 @@ def test_finished_means_operator_stop_not_the_stop_date(resource_users, client_f
 
     moved_finished = post_json(client, "move-step", [_step_order(header)[1].id, -1])
     assert (moved_finished.status_code, body_of(moved_finished)) == (
-        400, '{"detail":"Step movement affecting finished step not allowed!"}')
+        400,
+        '{"detail":"Step movement affecting finished step not allowed!"}',
+    )
 
     moved_over_finished = post_json(client, "move-step", [_step_order(header)[0].id, 1])
     assert (moved_over_finished.status_code, body_of(moved_over_finished)) == (
-        400, '{"detail":"Step movement affecting finished step not allowed!"}')
+        400,
+        '{"detail":"Step movement affecting finished step not allowed!"}',
+    )
 
     deleted_finished = post_json(client, "delete-step", _step_order(header)[1].id)
     assert (deleted_finished.status_code, body_of(deleted_finished)) == (
-        400, '{"detail":"Deletion not allowed when step has already finished!"}')
+        400,
+        '{"detail":"Deletion not allowed when step has already finished!"}',
+    )
 
     # date without operator: untouched by the guards
-    dated = make_step(header, previous_id=2, process_recipe="dated",
-                      stop=datetime(2026, 2, 1, 9, 0, tzinfo=UTC))
+    dated = make_step(header, previous_id=2, process_recipe="dated", stop=datetime(2026, 2, 1, 9, 0, tzinfo=UTC))
     assert post_json(client, "delete-step", dated.id).status_code == 200
-
-
 
 
 @pytest.mark.django_db
@@ -1086,13 +1204,12 @@ def test_delete_step_renumbers_the_whole_sheet_in_one_batched_update(resource_us
         make_step(header, previous_id=index)
 
     with CaptureQueriesContext(connection) as captured:
-        response = post_json(client_for(resource_users["user_open"]), "delete-step",
-                               _step_order(header)[0].id)
+        response = post_json(client_for(resource_users["user_open"]), "delete-step", _step_order(header)[0].id)
     assert response.status_code == 200, body_of(response)[:200]
-    updates = [q["sql"] for q in captured.captured_queries
-               if q["sql"].startswith('UPDATE "runsheets_step"')]
+    updates = [q["sql"] for q in captured.captured_queries if q["sql"].startswith('UPDATE "runsheets_step"')]
     assert len(updates) == 2, f"expected two batched UPDATEs (park, then place), got {len(updates)}"
     assert [step.previous_id for step in _step_order(header)] == list(range(11))
+
 
 @pytest.mark.django_db
 def test_edit_step_accepts_only_the_twelve_whitelisted_keys(resource_users, client_for):
@@ -1109,11 +1226,20 @@ def test_edit_step_accepts_only_the_twelve_whitelisted_keys(resource_users, clie
     other = make_header(code=54, owner="opn")
     step = make_step(header, previous_id=0, protocol="old", tool=True)
 
-    response = post_json(client_for(resource_users["user_open"]), "edit-step",
-                        {"id": step.id, "tool_needed": True, "protocol": "new",
-                         "notes": "[{\"text\": \"n\"}]", "previous_id": 7,
-                         "header_id": str(other.id), "operator_stop": "opn",
-                         "process_recipe": "forged"})
+    response = post_json(
+        client_for(resource_users["user_open"]),
+        "edit-step",
+        {
+            "id": step.id,
+            "tool_needed": True,
+            "protocol": "new",
+            "notes": '[{"text": "n"}]',
+            "previous_id": 7,
+            "header_id": str(other.id),
+            "operator_stop": "opn",
+            "process_recipe": "forged",
+        },
+    )
     assert response.status_code == 200, body_of(response)[:300]
     assert json.loads(body_of(response))["protocol"] == "new"
 
@@ -1131,12 +1257,16 @@ def test_edit_step_refuses_dependency_and_chain_at_once(resource_users, client_f
     header = make_header(code=56, owner="opn")
     make_step(header, previous_id=0)
 
-    response = post_json(client_for(resource_users["user_open"]), "edit-step",
-                        {"id": _step_order(header)[0].id, "dependency_needed": True,
-                         "chain_needed": True})
+    response = post_json(
+        client_for(resource_users["user_open"]),
+        "edit-step",
+        {"id": _step_order(header)[0].id, "dependency_needed": True, "chain_needed": True},
+    )
 
     assert (response.status_code, body_of(response)) == (
-        400, '{"detail":"Dependency and chain functions cannot both be active!"}')
+        400,
+        '{"detail":"Dependency and chain functions cannot both be active!"}',
+    )
 
 
 @pytest.mark.django_db
@@ -1149,8 +1279,7 @@ def test_group_routes_shapes_batched_updates_and_selection_reset(resource_users,
     header = make_header(code=55, owner="opn")
     client = client_for(resource_users["user_open"])
 
-    added = post_json(client, "add-group", {"header_id": str(header.id), "label": "A",
-                                           "size": 5})
+    added = post_json(client, "add-group", {"header_id": str(header.id), "label": "A", "size": 5})
     assert added.status_code == 200, body_of(added)[:200]
     first = json.loads(body_of(added))
     assert isinstance(first, list) and len(first) == 1
@@ -1159,8 +1288,7 @@ def test_group_routes_shapes_batched_updates_and_selection_reset(resource_users,
     assert first[0]["sample_type"] == "" and first[0]["size"] == 5
     group_a = first[0]
 
-    added = post_json(client, "add-group", {"header_id": str(header.id), "label": "B",
-                                           "size": 7})
+    added = post_json(client, "add-group", {"header_id": str(header.id), "label": "B", "size": 7})
     assert [row["label"] for row in json.loads(body_of(added))] == ["A", "B"]
     group_b = json.loads(body_of(added))[1]
 
@@ -1169,21 +1297,28 @@ def test_group_routes_shapes_batched_updates_and_selection_reset(resource_users,
 
     # batched edit: one serializer.save() per row, so one UPDATE per row
     with CaptureQueriesContext(connection) as captured:
-        edited = put_json(client, "edit-groups",
-                          [{"id": group_a["id"], "header_id": str(header.id),
-                            "label": "AA", "size": 5, "description": "d"},
-                           {"id": group_b["id"], "header_id": str(header.id),
-                            "label": "BB", "size": 7, "sample_type": "w"}])
+        edited = put_json(
+            client,
+            "edit-groups",
+            [
+                {"id": group_a["id"], "header_id": str(header.id), "label": "AA", "size": 5, "description": "d"},
+                {"id": group_b["id"], "header_id": str(header.id), "label": "BB", "size": 7, "sample_type": "w"},
+            ],
+        )
     assert edited.status_code == 200, body_of(edited)[:200]
     assert [row["label"] for row in json.loads(body_of(edited))] == ["AA", "BB"]
     assert json.loads(body_of(edited))[0]["description"] == "d"
     assert json.loads(body_of(edited))[1]["sample_type"] == "w"
-    assert len([q["sql"] for q in captured.captured_queries
-                if q["sql"].startswith('UPDATE "runsheets_group"')]) == 2
+    assert len([q["sql"] for q in captured.captured_queries if q["sql"].startswith('UPDATE "runsheets_group"')]) == 2
 
-    mixed = put_json(client, "edit-groups",
-                     [{"id": group_a["id"], "header_id": str(header.id), "label": "X"},
-                      {"id": group_b["id"], "header_id": str(uuid.uuid4()), "label": "Y"}])
+    mixed = put_json(
+        client,
+        "edit-groups",
+        [
+            {"id": group_a["id"], "header_id": str(header.id), "label": "X"},
+            {"id": group_b["id"], "header_id": str(uuid.uuid4()), "label": "Y"},
+        ],
+    )
     assert (mixed.status_code, body_of(mixed)) == (400, '{"detail":"Inconsistent data!"}')
 
     deleted = post_json(client, "delete-group", group_b["id"])
@@ -1198,15 +1333,14 @@ def test_group_routes_shapes_batched_updates_and_selection_reset(resource_users,
 #     any session whose prefix claim admits the step may start, stop or undo it.
 # --------------------------------------------------------------------------------------
 
+
 @pytest.mark.django_db
-def test_startstop_step_is_a_three_state_toggle_without_ownership_check(resource_users,
-                                                                       client_for):
+def test_startstop_step_is_a_three_state_toggle_without_ownership_check(resource_users, client_for):
     from runsheets.models import Group
 
     header = make_header(code=60, owner="opn", prefix="B")
     Group.objects.create(header_id=header, label="A", size=5)
-    step = make_step(header, previous_id=0, groups=True, selection_method=1,
-                     selected_groups=1)
+    step = make_step(header, previous_id=0, groups=True, selection_method=1, selected_groups=1)
     # a completely different person, with no claim of their own, drives the step
     other = client_for(resource_users["user_b"])
 
@@ -1225,8 +1359,7 @@ def test_startstop_step_is_a_three_state_toggle_without_ownership_check(resource
     # wire value if a client wants the list.
     stored = Step.objects.get(id=step.id).stop_groups
     assert isinstance(stored, str)
-    assert json.loads(stored) == [{"label": "A", "description": "", "sample_type": "",
-                                   "size": 5}]
+    assert json.loads(stored) == [{"label": "A", "description": "", "sample_type": "", "size": 5}]
     assert isinstance(row["stop_groups"], str)
     assert json.loads(row["stop_groups"]) == json.loads(stored)
     assert len(json.loads(body_of(stopped))) == 1
@@ -1241,11 +1374,15 @@ def test_startstop_step_is_a_three_state_toggle_without_ownership_check(resource
 @pytest.mark.django_db
 def test_cancelstart_step_only_undoes_a_started_but_unstopped_step(resource_users, client_for):
     header = make_header(code=61, owner="opn")
-    started = make_step(header, previous_id=0, operator_start="opn",
-                        start=datetime(2026, 2, 1, 8, 0, tzinfo=UTC))
-    done = make_step(header, previous_id=1, operator_start="opn", operator_stop="opn",
-                     start=datetime(2026, 2, 1, 8, 0, tzinfo=UTC),
-                     stop=datetime(2026, 2, 1, 9, 0, tzinfo=UTC))
+    started = make_step(header, previous_id=0, operator_start="opn", start=datetime(2026, 2, 1, 8, 0, tzinfo=UTC))
+    done = make_step(
+        header,
+        previous_id=1,
+        operator_start="opn",
+        operator_stop="opn",
+        start=datetime(2026, 2, 1, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 1, 9, 0, tzinfo=UTC),
+    )
     untouched = make_step(header, previous_id=2)
     client = client_for(resource_users["user_open"])
 
@@ -1253,8 +1390,7 @@ def test_cancelstart_step_only_undoes_a_started_but_unstopped_step(resource_user
     assert cancelled.status_code == 200, body_of(cancelled)[:200]
     assert Step.objects.get(id=started.id).operator_start == ""
     # the start *date* is left where it was; only the operator name is cleared
-    assert Step.objects.get(id=started.id).start == datetime(2026, 2, 1, 8, 0,
-                                                             tzinfo=UTC)
+    assert Step.objects.get(id=started.id).start == datetime(2026, 2, 1, 8, 0, tzinfo=UTC)
 
     post_json(client, "cancelstart-step", done.id)
     assert Step.objects.get(id=done.id).operator_start == "opn"
@@ -1262,10 +1398,10 @@ def test_cancelstart_step_only_undoes_a_started_but_unstopped_step(resource_user
     assert Step.objects.get(id=untouched.id).operator_start == ""
 
     assert len(json.loads(body_of(cancelled))) == 3
-    assert (post_json(client, "cancelstart-step", 999999).status_code,
-            body_of(post_json(client, "cancelstart-step", 999999))) == (
-        404, '{"detail":"Object not found!"}')
-
+    assert (
+        post_json(client, "cancelstart-step", 999999).status_code,
+        body_of(post_json(client, "cancelstart-step", 999999)),
+    ) == (404, '{"detail":"Object not found!"}')
 
 
 # --------------------------------------------------------------------------------------
@@ -1285,11 +1421,9 @@ def test_add_note_accepts_any_session_and_stamps_the_author(resource_users, clie
     first = post_json(stranger, "add-note", {"id": str(step.id), "note_text": "hello"})
     assert first.status_code == 200, body_of(first)[:200]
     notes = json.loads(json.loads(body_of(first)))
-    assert notes == [{"name": "ua", "user_id": str(resource_users["user_a"].id),
-                      "text": "hello"}]
+    assert notes == [{"name": "ua", "user_id": str(resource_users["user_a"].id), "text": "hello"}]
 
-    second = post_json(client_for(resource_users["user_open"]), "add-note",
-                       {"id": str(step.id), "note_text": "second"})
+    second = post_json(client_for(resource_users["user_open"]), "add-note", {"id": str(step.id), "note_text": "second"})
     notes = json.loads(json.loads(body_of(second)))
     assert [note["name"] for note in notes] == ["ua", "opn"]
     # the view returns the *whole* stored value, so the response grows with every note
@@ -1298,9 +1432,14 @@ def test_add_note_accepts_any_session_and_stamps_the_author(resource_users, clie
     # the draft/state column plays no role: an active sheet can still be annotated
     active = make_header(code=71, owner="opn", state=2)
     active_step = make_step(active, previous_id=0)
-    assert post_json(client_for(resource_users["user_open"]), "add-note",
-                     {"id": str(active_step.id), "note_text": "on an active sheet"}
-                     ).status_code == 200
+    assert (
+        post_json(
+            client_for(resource_users["user_open"]),
+            "add-note",
+            {"id": str(active_step.id), "note_text": "on an active sheet"},
+        ).status_code
+        == 200
+    )
 
 
 @pytest.mark.django_db
@@ -1310,16 +1449,17 @@ def test_note_routes_refusals(resource_users, client_for):
     finished = make_step(header, previous_id=1, operator_stop="opn")
     client = client_for(resource_users["user_open"])
 
-    assert (post_json(client, "add-note", {"id": str(step.id), "note_text": ""}).status_code,
-            body_of(post_json(client, "add-note", {"id": str(step.id),
-                                                   "note_text": ""}))) == (
-        400, '{"detail":"Empty note not permitted!"}')
+    assert (
+        post_json(client, "add-note", {"id": str(step.id), "note_text": ""}).status_code,
+        body_of(post_json(client, "add-note", {"id": str(step.id), "note_text": ""})),
+    ) == (400, '{"detail":"Empty note not permitted!"}')
 
     for route in ("add-note", "delete-note"):
-        response = post_json(client, route, {"id": str(finished.id), "note_text": "x",
-                                             "note_index": 0})
+        response = post_json(client, route, {"id": str(finished.id), "note_text": "x", "note_index": 0})
         assert (response.status_code, body_of(response)) == (
-            400, '{"detail":"Edit not permitted for finished step!"}'), route
+            400,
+            '{"detail":"Edit not permitted for finished step!"}',
+        ), route
 
     missing = post_json(client, "add-note", {"id": "9999999", "note_text": "x"})
     assert (missing.status_code, body_of(missing)) == (404, '{"detail":"Object not found!"}')
@@ -1345,22 +1485,20 @@ def test_delete_note_is_for_the_author_or_the_sheet_owner(resource_users, client
     post_json(author, "add-note", {"id": str(step.id), "note_text": "again"})
 
     # a stranger who is neither author nor owner is refused, and nothing is popped
-    refused = post_json(client_for(resource_users["user_b"], acc=0b111),
-                        "delete-note", {"id": str(step.id), "note_index": 0})
-    assert (refused.status_code, body_of(refused)) == (
-        403, '{"detail":"Not author or owner of experiment sheet!"}')
+    refused = post_json(
+        client_for(resource_users["user_b"], acc=0b111), "delete-note", {"id": str(step.id), "note_index": 0}
+    )
+    assert (refused.status_code, body_of(refused)) == (403, '{"detail":"Not author or owner of experiment sheet!"}')
 
     # the sheet owner may delete anyone's note
-    by_owner = post_json(client_for(resource_users["user_open"]),
-                         "delete-note", {"id": str(step.id), "note_index": 0})
+    by_owner = post_json(client_for(resource_users["user_open"]), "delete-note", {"id": str(step.id), "note_index": 0})
     assert by_owner.status_code == 200, body_of(by_owner)[:200]
     assert json.loads(json.loads(body_of(by_owner))) == []
 
-    out_of_range = post_json(client_for(resource_users["user_open"]),
-                             "delete-note", {"id": str(step.id), "note_index": 3})
-    assert (out_of_range.status_code, body_of(out_of_range)) == (
-        400, '{"detail":"Note to be deleted not found!"}')
-
+    out_of_range = post_json(
+        client_for(resource_users["user_open"]), "delete-note", {"id": str(step.id), "note_index": 3}
+    )
+    assert (out_of_range.status_code, body_of(out_of_range)) == (400, '{"detail":"Note to be deleted not found!"}')
 
 
 # --------------------------------------------------------------------------------------
@@ -1368,15 +1506,21 @@ def test_delete_note_is_for_the_author_or_the_sheet_owner(resource_users, client
 #     that only bumps `last_update`), `reassign-header`, `delete-header`.
 # --------------------------------------------------------------------------------------
 
-EDIT_HEADER_BODY = {"title": "t", "budget_code": "b", "description": "<b>d</b>",
-                    "involved": "i", "earliest_date": "2026-03-01T08:00",
-                    "completion_date": "2026-03-05T16:00", "priority": 2, "state": 1,
-                    "filenames": {"a": "f"}}
+EDIT_HEADER_BODY = {
+    "title": "t",
+    "budget_code": "b",
+    "description": "<b>d</b>",
+    "involved": "i",
+    "earliest_date": "2026-03-01T08:00",
+    "completion_date": "2026-03-05T16:00",
+    "priority": 2,
+    "state": 1,
+    "filenames": {"a": "f"},
+}
 
 
 @pytest.mark.django_db
-def test_edit_header_requires_all_nine_keys_because_it_indexes_the_body(resource_users,
-                                                                       client_for):
+def test_edit_header_requires_all_nine_keys_because_it_indexes_the_body(resource_users, client_for):
     """`form[key] = request.data[key]` has no `if key in request.data` guard (views.py:438).
 
     Leaving one of the nine keys out is an uncaught KeyError, i.e. Django's HTML 500; that
@@ -1390,9 +1534,9 @@ def test_edit_header_requires_all_nine_keys_because_it_indexes_the_body(resource
     assert response.status_code == 200, body_of(response)[:400]
     payload = json.loads(body_of(response))
     assert payload["title"] == "t" and payload["priority"] == 2 and payload["state"] == 1
-    assert payload["description"] == "d"                       # HTML stripped
+    assert payload["description"] == "d"  # HTML stripped
     assert payload["filenames"] == {"a": "f"}
-    assert payload["earliest_date"] == "2026-03-01T08:00"      # "%Y-%m-%dT%H:%M" out
+    assert payload["earliest_date"] == "2026-03-01T08:00"  # "%Y-%m-%dT%H:%M" out
     assert payload["completion_date"] == "2026-03-05T16:00"
     # read_only_fields keeps the ownership and identity columns out of reach
     assert payload["name"] == "opn" and payload["code"] == 80 and payload["prefix"] == "A"
@@ -1407,18 +1551,15 @@ def test_edit_header_requires_all_nine_keys_because_it_indexes_the_body(resource
 
 
 @pytest.mark.django_db
-def test_edit_header_stamps_activation_date_only_on_the_way_into_active(resource_users,
-                                                                       client_for):
-    header = make_header(code=81, owner="opn", state=0,
-                         activation_date=datetime(2026, 1, 1, tzinfo=UTC))
+def test_edit_header_stamps_activation_date_only_on_the_way_into_active(resource_users, client_for):
+    header = make_header(code=81, owner="opn", state=0, activation_date=datetime(2026, 1, 1, tzinfo=UTC))
     client = client_for(resource_users["user_open"])
     body = dict(EDIT_HEADER_BODY, id=str(header.id))
 
     into_active = dict(body, state=1)
     activated = post_json(client, "edit-header", into_active)
     assert activated.status_code == 200, body_of(activated)[:300]
-    stamp = datetime.strptime(json.loads(body_of(activated))["activation_date"],
-                              "%Y-%m-%dT%H:%M").replace(tzinfo=UTC)
+    stamp = datetime.strptime(json.loads(body_of(activated))["activation_date"], "%Y-%m-%dT%H:%M").replace(tzinfo=UTC)
     assert abs(stamp - datetime.now(UTC)) < timedelta(minutes=2)
 
     # already active: another edit keeps the original activation date, but bumps last_update
@@ -1429,22 +1570,19 @@ def test_edit_header_stamps_activation_date_only_on_the_way_into_active(resource
     assert header.title == "renamed"
 
 
-
 @pytest.mark.django_db
 def test_update_header_bumps_only_last_update(resource_users, client_for):
     """`update-header` takes the header id as the raw body and writes nothing else."""
     header = make_header(code=82, owner="opn", title="untouched")
     before = header.last_update
 
-    response = put_json(client_for(resource_users["user_open"]), "update-header",
-                        str(header.id))
+    response = put_json(client_for(resource_users["user_open"]), "update-header", str(header.id))
     assert (response.status_code, body_of(response)) == (200, "")
     header.refresh_from_db()
     assert header.title == "untouched"
     assert header.last_update > before
 
-    not_found = put_json(client_for(resource_users["user_open"]), "update-header",
-                         str(uuid.uuid4()))
+    not_found = put_json(client_for(resource_users["user_open"]), "update-header", str(uuid.uuid4()))
     assert (not_found.status_code, body_of(not_found)) == (404, '{"detail":"Object not found!"}')
 
     foreign = make_header(code=83, owner="opn")
@@ -1466,41 +1604,42 @@ def test_reassign_header_checks_the_caller_row_then_the_new_owner(resource_users
     assert (ok.status_code, body_of(ok)) == (200, "")
     assert Header.objects.get(id=header.id).name == "ctrl"
 
-    missing_sheet = post_json(owner, "reassign-header", {"header_id": str(uuid.uuid4()),
-                                                        "to_user": "ctrl"})
-    assert (missing_sheet.status_code, body_of(missing_sheet)) == (
-        404, '{"detail":"Experiment sheet not found!"}')
+    missing_sheet = post_json(owner, "reassign-header", {"header_id": str(uuid.uuid4()), "to_user": "ctrl"})
+    assert (missing_sheet.status_code, body_of(missing_sheet)) == (404, '{"detail":"Experiment sheet not found!"}')
 
     # the new owner is looked up by `name` (the 4-character tag), not by e-mail address
-    back = post_json(client_for(resource_users["controller"]), "reassign-header",
-                     {"header_id": str(header.id), "to_user": "opn"})
+    back = post_json(
+        client_for(resource_users["controller"]), "reassign-header", {"header_id": str(header.id), "to_user": "opn"}
+    )
     assert back.status_code == 200, body_of(back)[:200]
     assert Header.objects.get(id=header.id).name == "opn"
 
-    unknown = post_json(owner, "reassign-header", {"header_id": str(header.id),
-                                                  "to_user": "zzzz"})
-    assert (unknown.status_code, body_of(unknown)) == (
-        404, '{"detail":"User account of new owner not found!"}')
+    unknown = post_json(owner, "reassign-header", {"header_id": str(header.id), "to_user": "zzzz"})
+    assert (unknown.status_code, body_of(unknown)) == (404, '{"detail":"User account of new owner not found!"}')
 
     # `user_a` may only touch prefix A rows; a B sheet is refused before the owner check
     foreign_b = make_header(code=85, owner="opn", prefix="B")
-    denied_prefix = post_json(client_for(resource_users["user_a"]), "reassign-header",
-                              {"header_id": str(foreign_b.id), "to_user": "ua"})
+    denied_prefix = post_json(
+        client_for(resource_users["user_a"]), "reassign-header", {"header_id": str(foreign_b.id), "to_user": "ua"}
+    )
     assert (denied_prefix.status_code, body_of(denied_prefix)) == (403, PREFIX_BODY)
 
     # same prefix, but neither staff nor owner
     same_prefix = make_header(code=86, owner="opn", prefix="A")
-    denied_owner = post_json(client_for(resource_users["user_a"]), "reassign-header",
-                             {"header_id": str(same_prefix.id), "to_user": "ua"})
+    denied_owner = post_json(
+        client_for(resource_users["user_a"]), "reassign-header", {"header_id": str(same_prefix.id), "to_user": "ua"}
+    )
     assert (denied_owner.status_code, body_of(denied_owner)) == (403, NOT_OWNER_BODY)
 
     # staff may reassign anybody's sheet, but the new owner must admit the sheet's prefix
     ctrl_sheet = make_header(code=87, owner="opn", prefix="A")
-    refused_target = post_json(client_for(resource_users["controller"]), "reassign-header",
-                              {"header_id": str(ctrl_sheet.id), "to_user": "ub"})
+    refused_target = post_json(
+        client_for(resource_users["controller"]), "reassign-header", {"header_id": str(ctrl_sheet.id), "to_user": "ub"}
+    )
     assert (refused_target.status_code, body_of(refused_target)) == (403, PREFIX_BODY)
-    post_json(client_for(resource_users["controller"]), "reassign-header",
-              {"header_id": str(ctrl_sheet.id), "to_user": "ua"})
+    post_json(
+        client_for(resource_users["controller"]), "reassign-header", {"header_id": str(ctrl_sheet.id), "to_user": "ua"}
+    )
     assert Header.objects.get(id=ctrl_sheet.id).name == "ua"
 
 
@@ -1513,19 +1652,19 @@ def test_delete_header_rules_and_cascade(resource_users, client_for):
     owner = client_for(resource_users["user_open"], acc=0b111)
 
     missing = post_json(owner, "delete-header", {"header_id": str(uuid.uuid4())})
-    assert (missing.status_code, body_of(missing)) == (
-        404, '{"detail":"Experiment sheet object not found!"}')
+    assert (missing.status_code, body_of(missing)) == (404, '{"detail":"Experiment sheet object not found!"}')
 
     foreign = make_header(code=89, owner="opn", prefix="B")
-    denied = post_json(client_for(resource_users["user_b"], acc=0b111), "delete-header",
-                       {"header_id": str(foreign.id)})
+    denied = post_json(client_for(resource_users["user_b"], acc=0b111), "delete-header", {"header_id": str(foreign.id)})
     assert (denied.status_code, body_of(denied)) == (403, '{"detail":"Not owner of runsheet!"}')
 
     # a finished step blocks the deletion, an unfinished one does not
     make_step(header, previous_id=1, operator_stop="opn")
     blocked = post_json(owner, "delete-header", {"header_id": str(header.id)})
     assert (blocked.status_code, body_of(blocked)) == (
-        400, '{"detail":"Experiment sheet deletion is disallowed with finished steps!"}')
+        400,
+        '{"detail":"Experiment sheet deletion is disallowed with finished steps!"}',
+    )
 
     Step.objects.filter(header_id=header, operator_stop="opn").update(operator_stop="")
     deleted = post_json(owner, "delete-header", {"header_id": str(header.id)})
@@ -1536,22 +1675,33 @@ def test_delete_header_rules_and_cascade(resource_users, client_for):
 
     # staff may delete anybody's sheet
     others = make_header(code=90, owner="opn", prefix="B")
-    by_staff = post_json(client_for(resource_users["controller"]), "delete-header",
-                         {"header_id": str(others.id)})
+    by_staff = post_json(client_for(resource_users["controller"]), "delete-header", {"header_id": str(others.id)})
     assert (by_staff.status_code, body_of(by_staff)) == (200, "")
-
 
 
 # --------------------------------------------------------------------------------------
 # 13. `get-utilization-data`: a CSV that is handed to the JSON renderer.
 # --------------------------------------------------------------------------------------
 
-UTILIZATION_KEYS = ("month", "year", "include_all", "category", "recipe", "code", "author",
-                    "title", "amount", "duration", "tool", "operator")
-UTILIZATION_HEADER = ("Experiment sheet,Category,Recipe,Equipment utilization,"
-                      "Operator utilization,Duration,Title,Owner,Budget code,Sample amount")
-UTILIZATION_CSV = UTILIZATION_HEADER + "\nA200,cat,rec,True,True,0 days 01:00:00," \
-                                       "title200,opn,,0\n"
+UTILIZATION_KEYS = (
+    "month",
+    "year",
+    "include_all",
+    "category",
+    "recipe",
+    "code",
+    "author",
+    "title",
+    "amount",
+    "duration",
+    "tool",
+    "operator",
+)
+UTILIZATION_HEADER = (
+    "Experiment sheet,Category,Recipe,Equipment utilization,"
+    "Operator utilization,Duration,Title,Owner,Budget code,Sample amount"
+)
+UTILIZATION_CSV = UTILIZATION_HEADER + "\nA200,cat,rec,True,True,0 days 01:00:00,title200,opn,,0\n"
 
 
 @pytest.mark.django_db
@@ -1562,11 +1712,20 @@ def test_get_utilization_data_returns_a_json_encoded_csv(resource_users, client_
     body before it can be parsed as CSV, even though the payload is not structured data.
     """
     header = make_header(code=200, owner="opn", prefix="A")
-    make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
-              operator_start="opn", operator_stop="opn", tool=True, tool_needed=True,
-              operator=True, operator_needed=True,
-              start=datetime(2026, 2, 10, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 10, 9, 0, tzinfo=UTC))
+    make_step(
+        header,
+        previous_id=0,
+        process_category="cat",
+        process_recipe="rec",
+        operator_start="opn",
+        operator_stop="opn",
+        tool=True,
+        tool_needed=True,
+        operator=True,
+        operator_needed=True,
+        start=datetime(2026, 2, 10, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 10, 9, 0, tzinfo=UTC),
+    )
     staff = client_for(resource_users["controller"])
     body = dict.fromkeys(UTILIZATION_KEYS, True)
     body.update({"month": 2, "year": 2026})
@@ -1588,20 +1747,32 @@ def test_get_utilization_data_sample_amount_is_the_frozen_group_sizes(resource_u
     the change is announced here rather than left to the golden CSV.
     """
     header = make_header(code=201, owner="opn", prefix="A")
-    make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
-              operator_start="opn", operator_stop="opn", groups=True,
-              stop_groups=json.dumps([{"label": "A", "size": 5}, {"label": "B", "size": 7}]),
-              start=datetime(2026, 2, 11, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 11, 9, 30, tzinfo=UTC))
-    make_step(header, previous_id=1, process_category="cat", process_recipe="rec",
-              operator_start="opn", operator_stop="opn",
-              start=datetime(2026, 2, 11, 10, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 11, 11, 0, tzinfo=UTC))
+    make_step(
+        header,
+        previous_id=0,
+        process_category="cat",
+        process_recipe="rec",
+        operator_start="opn",
+        operator_stop="opn",
+        groups=True,
+        stop_groups=json.dumps([{"label": "A", "size": 5}, {"label": "B", "size": 7}]),
+        start=datetime(2026, 2, 11, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 11, 9, 30, tzinfo=UTC),
+    )
+    make_step(
+        header,
+        previous_id=1,
+        process_category="cat",
+        process_recipe="rec",
+        operator_start="opn",
+        operator_stop="opn",
+        start=datetime(2026, 2, 11, 10, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 11, 11, 0, tzinfo=UTC),
+    )
     body = dict.fromkeys(UTILIZATION_KEYS, True)
     body.update({"month": 2, "year": 2026})
 
-    csv_text = json.loads(body_of(put_json(client_for(resource_users["controller"]),
-                                          "get-utilization-data", body)))
+    csv_text = json.loads(body_of(put_json(client_for(resource_users["controller"]), "get-utilization-data", body)))
     rows = list(csv.DictReader(io.StringIO(csv_text)))
     # the row with a frozen group list reports its sizes; the row without one reports 0,
     # which is the second half of the pin - a missing list is not a failure
@@ -1618,10 +1789,16 @@ def test_get_utilization_data_month_window_and_empty_result(resource_users, clie
     `Content-Type`, which is what tells a client "no rows" apart from "one empty row".
     """
     header = make_header(code=202, owner="opn", prefix="A")
-    make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
-              operator_start="opn", operator_stop="opn",
-              start=datetime(2026, 2, 27, 9, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 28, 10, 0, tzinfo=UTC))
+    make_step(
+        header,
+        previous_id=0,
+        process_category="cat",
+        process_recipe="rec",
+        operator_start="opn",
+        operator_stop="opn",
+        start=datetime(2026, 2, 27, 9, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 28, 10, 0, tzinfo=UTC),
+    )
     staff = client_for(resource_users["controller"])
     body = dict.fromkeys(UTILIZATION_KEYS, True)
 
@@ -1634,13 +1811,11 @@ def test_get_utilization_data_month_window_and_empty_result(resource_users, clie
         assert response.get("Content-Type") is None
 
     # a month with no rows at all: same answer as the two boundary months above
-    assert put_json(staff, "get-utilization-data",
-                    dict(body, month=7, year=2019)).status_code == 200
+    assert put_json(staff, "get-utilization-data", dict(body, month=7, year=2019)).status_code == 200
 
 
 @pytest.mark.django_db
-def test_get_utilization_data_validates_the_report_body_with_the_apps_envelope(
-        resource_users, client_for):
+def test_get_utilization_data_validates_the_report_body_with_the_apps_envelope(resource_users, client_for):
     """A missing flag or an out-of-range month is **400**, not an HTML 500 (prompt 14 §4).
 
     Before the `UtilizationRequestSerializer` the ten flags were indexed without a guard
@@ -1654,10 +1829,16 @@ def test_get_utilization_data_validates_the_report_body_with_the_apps_envelope(
     `Insufficient input information!`, pinned first in the view and in `MISSING_KEY_TABLE`.
     """
     header = make_header(code=203, owner="opn", prefix="A")
-    make_step(header, previous_id=0, process_category="cat", process_recipe="rec",
-              operator_start="opn", operator_stop="opn",
-              start=datetime(2026, 2, 10, 8, 0, tzinfo=UTC),
-              stop=datetime(2026, 2, 10, 9, 0, tzinfo=UTC))
+    make_step(
+        header,
+        previous_id=0,
+        process_category="cat",
+        process_recipe="rec",
+        operator_start="opn",
+        operator_stop="opn",
+        start=datetime(2026, 2, 10, 8, 0, tzinfo=UTC),
+        stop=datetime(2026, 2, 10, 9, 0, tzinfo=UTC),
+    )
     staff = client_for(resource_users["controller"])
     body = dict.fromkeys(UTILIZATION_KEYS, True)
     body.update({"month": 2, "year": 2026})
@@ -1684,15 +1865,14 @@ def test_get_utilization_data_validates_the_report_body_with_the_apps_envelope(
     for key in ("month", "year"):
         partial = {name: value for name, value in body.items() if name != key}
         response = put_json(staff, "get-utilization-data", partial)
-        assert (response.status_code, body_of(response)) == (404,
-                                                             INSUFFICIENT_INPUT_BODY), key
-
+        assert (response.status_code, body_of(response)) == (404, INSUFFICIENT_INPUT_BODY), key
 
 
 # --------------------------------------------------------------------------------------
 # 14. The eight backup paths. They are thin wrappers around `shared.backup` (prompt 06);
 #     what is `runsheets` contract is which descriptor they carry.
 # --------------------------------------------------------------------------------------
+
 
 @pytest.fixture
 def backup_media(tmp_path, settings):
@@ -1712,23 +1892,21 @@ def test_backup_status_and_the_runsheets_descriptor(resource_users, client_for, 
 
     empty = get_json(boss, "get-runsheets-backup-status")
     assert empty.status_code == 200, body_of(empty)[:200]
-    assert json.loads(body_of(empty)) == {"internal": {"last_update": ""},
-                                          "external": {"last_update": ""}}
+    assert json.loads(body_of(empty)) == {"internal": {"last_update": ""}, "external": {"last_update": ""}}
 
     # an external archive is a copy of the internal one, so it cannot exist before it
     missing_source = get_json(boss, "create-runsheets-external-backup")
     assert (missing_source.status_code, body_of(missing_source)) == (
-        500, '{"detail":"No existing backup found to copy!"}')
+        500,
+        '{"detail":"No existing backup found to copy!"}',
+    )
 
     assert RUNSHEETS_BACKUP.descriptor.scope == "runsheets"
-    assert [domain.file_field for domain in RUNSHEETS_BACKUP.descriptor.domains] == [
-        "headers", "groups", "steps"]
+    assert [domain.file_field for domain in RUNSHEETS_BACKUP.descriptor.domains] == ["headers", "groups", "steps"]
 
 
 @pytest.mark.django_db
-def test_internal_backup_of_an_empty_domain_writes_three_json_archives(resource_users,
-                                                                      client_for,
-                                                                      backup_media):
+def test_internal_backup_of_an_empty_domain_writes_three_json_archives(resource_users, client_for, backup_media):
     from django.core.files.storage import default_storage
 
     from runsheets.models import BackupInternal
@@ -1741,8 +1919,10 @@ def test_internal_backup_of_an_empty_domain_writes_three_json_archives(resource_
 
     stored = BackupInternal.objects.get(pk=1)
     assert (stored.headers.name, stored.groups.name, stored.steps.name) == (
-        "backups/int_bu_headers.json", "backups/int_bu_groups.json",
-        "backups/int_bu_steps.json")
+        "backups/int_bu_headers.json",
+        "backups/int_bu_groups.json",
+        "backups/int_bu_steps.json",
+    )
     assert default_storage.exists(stored.headers.name)
     assert json.loads(stored.headers.read().decode("utf-8")) == []
 
@@ -1752,9 +1932,7 @@ def test_internal_backup_of_an_empty_domain_writes_three_json_archives(resource_
 
 
 @pytest.mark.django_db
-def test_internal_backup_crashes_as_soon_as_a_group_or_step_row_exists(resource_users,
-                                                                      client_for,
-                                                                      backup_media):
+def test_internal_backup_crashes_as_soon_as_a_group_or_step_row_exists(resource_users, client_for, backup_media):
     """Known defect, pinned so a fix is a deliberate act: `create-…-internal-backup` = 500.
 
     `shared/backup.py::write_payload` does a plain `json.dump(serializer.data)`. The
@@ -1775,7 +1953,6 @@ def test_internal_backup_crashes_as_soon_as_a_group_or_step_row_exists(resource_
     assert (created.status_code, marker_of(created)) == (500, HTML500)
     # the header domain was written before the group domain choked; the row exists
     assert BackupInternal.objects.filter(pk=1).exists()
-
 
 
 @pytest.mark.django_db
@@ -1824,14 +2001,12 @@ def test_event_log_serializer_keeps_at_most_41_rows():
     assert BackupEventLog.objects.count() == 41
 
 
-
 # --------------------------------------------------------------------------------------
 # 15. Dates and columns. Nothing in this schema defaults, nothing is nullable, and the
 #     only "not started" marker is a magic 1990 date on the two step columns.
 # --------------------------------------------------------------------------------------
 
-HEADER_DATE_FIELDS = ("created", "last_update", "earliest_date", "completion_date",
-                      "activation_date")
+HEADER_DATE_FIELDS = ("created", "last_update", "earliest_date", "completion_date", "activation_date")
 
 
 def test_header_date_columns_are_required_without_default():
@@ -1856,8 +2031,7 @@ def test_creating_a_header_or_step_without_dates_raises_at_the_database():
 
     header = make_header(code=301, owner="opn")
     with pytest.raises(IntegrityError), transaction.atomic():
-        Step.objects.create(header_id=header, previous_id=0, process_category="cat",
-                            process_recipe="rec", prefix="A")
+        Step.objects.create(header_id=header, previous_id=0, process_category="cat", process_recipe="rec", prefix="A")
 
 
 @pytest.mark.django_db
@@ -1879,8 +2053,7 @@ def test_the_only_sentinel_in_this_app_is_1990_on_the_step_dates(resource_users,
 
 
 @pytest.mark.django_db
-def test_update_header_writes_microsecond_precision_that_create_header_trims(
-        resource_users, client_for):
+def test_update_header_writes_microsecond_precision_that_create_header_trims(resource_users, client_for):
     """`HeaderMixin.update` stores an ISO string of `astimezone()`; `create-header` trims.
 
     Two code paths, two precisions, one column: pinned because a "tidy up" that harmonises
@@ -1917,13 +2090,31 @@ def test_step_and_header_column_names_that_the_frontend_depends_on():
     assert field.read_only is False
 
     assert list(HeaderSerializer().fields) == [
-        "prefix", "title", "id", "code", "name", "created", "activation_date", "last_update",
-        "earliest_date", "completion_date", "budget_code", "involved", "state", "priority",
-        "description", "filenames"]
+        "prefix",
+        "title",
+        "id",
+        "code",
+        "name",
+        "created",
+        "activation_date",
+        "last_update",
+        "earliest_date",
+        "completion_date",
+        "budget_code",
+        "involved",
+        "state",
+        "priority",
+        "description",
+        "filenames",
+    ]
     assert HeaderSerializer.Meta.read_only_fields == ["prefix", "code", "name", "created"]
     # `created` is read-only through the declared format fields, `id` because it is the pk
     assert [name for name, field in HeaderSerializer().fields.items() if field.read_only] == [
-        "prefix", "id", "code", "name"]
+        "prefix",
+        "id",
+        "code",
+        "name",
+    ]
     assert HeaderSerializer().fields["created"].read_only is False
 
 
@@ -1944,13 +2135,11 @@ def test_step_has_no_stray_name_column_defect_c22_is_false():
     from runsheets.models import Step
 
     with connection.cursor() as cursor:
-        columns = [column.name
-                   for column in connection.introspection.get_table_description(
-                       cursor, Step._meta.db_table)]
+        columns = [
+            column.name for column in connection.introspection.get_table_description(cursor, Step._meta.db_table)
+        ]
     assert len(columns) == 34, columns
     assert "process_category" in columns
     assert "name" not in columns, f"a stray name column reappeared: {columns}"
     with pytest.raises(FieldDoesNotExist):
         Step._meta.get_field("name")
-
-

@@ -11,21 +11,20 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("runsheets", "0003_integrity_repairs"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='step',
-            name='previous_id',
+            model_name="step",
+            name="previous_id",
             field=models.PositiveSmallIntegerField(blank=True, default=0),
         ),
         migrations.AddConstraint(
-            model_name='step',
+            model_name="step",
             constraint=models.UniqueConstraint(
-                fields=('header_id', 'previous_id'),
-                name='unique_step_ordinal_per_sheet'),
+                fields=("header_id", "previous_id"), name="unique_step_ordinal_per_sheet"
+            ),
         ),
     ]

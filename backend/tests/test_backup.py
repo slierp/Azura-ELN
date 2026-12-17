@@ -78,14 +78,16 @@ def cookie_header_for(user, **claim_overrides):
     from datetime import datetime, timedelta
 
     payload = {
-        "id": str(user.id), "tag": user.name,
+        "id": str(user.id),
+        "tag": user.name,
         "exp": (datetime.now(UTC) + timedelta(hours=8)).timestamp(),
-        "stf": user.is_staff, "spr": user.is_superuser,
-        "res": user.restrict_access, "acc": user.runsheet_access,
+        "stf": user.is_staff,
+        "spr": user.is_superuser,
+        "res": user.restrict_access,
+        "acc": user.runsheet_access,
     }
     payload.update(claim_overrides)
-    return {"Cookie": f"{settings.HTTP_ONLY_COOKIE}="
-            + jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")}
+    return {"Cookie": f"{settings.HTTP_ONLY_COOKIE}=" + jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")}
 
 
 def client_for(user, **claim_overrides):
@@ -133,8 +135,13 @@ def super_user():
     from shared.models import User
 
     return User.objects.create(
-        name="boss", email="boss@example.com", username="boss@example.com",
-        password="unused", is_superuser=True, is_staff=True, is_active=True,
+        name="boss",
+        email="boss@example.com",
+        username="boss@example.com",
+        password="unused",
+        is_superuser=True,
+        is_staff=True,
+        is_active=True,
     )
 
 
@@ -185,14 +192,12 @@ def test_the_three_apps_mount_the_same_view_set_and_verb_set():
     import shared.services
     from shared.backup import BackupAPIView
 
-    modules = {"profiles": shared.services, "resources": resources.services,
-               "runsheets": runsheets.services}
+    modules = {"profiles": shared.services, "resources": resources.services, "runsheets": runsheets.services}
     for word, module in modules.items():
         for route, verbs in VERBS.items():
             view = getattr(module, VIEW_NAMES[route])
             assert issubclass(view, BackupAPIView), f"{module.__name__}.{VIEW_NAMES[route]}"
-            present = tuple(verb.upper() for verb in ("get", "put", "post", "patch", "delete")
-                            if hasattr(view, verb))
+            present = tuple(verb.upper() for verb in ("get", "put", "post", "patch", "delete") if hasattr(view, verb))
             assert present == verbs, f"{word} {route}: {present} != {verbs}"
 
 
@@ -204,18 +209,24 @@ def test_the_per_app_descriptors_match_the_tables_they_replaced():
 
     assert [d.file_field for d in PROFILES_BACKUP.descriptor.domains] == ["users"]
     assert [d.file_field for d in RESOURCES_BACKUP.descriptor.domains] == [
-        "sampletypes", "categories", "recipes", "tools", "qualifications"]
-    assert [d.file_field for d in RUNSHEETS_BACKUP.descriptor.domains] == [
-        "headers", "groups", "steps"]
+        "sampletypes",
+        "categories",
+        "recipes",
+        "tools",
+        "qualifications",
+    ]
+    assert [d.file_field for d in RUNSHEETS_BACKUP.descriptor.domains] == ["headers", "groups", "steps"]
 
     int_domains = {d.file_field for d in RESOURCES_BACKUP.descriptor.domains if d.pk_type is int}
     assert int_domains == {"recipes", "qualifications"}
     int_domains = {d.file_field for d in RUNSHEETS_BACKUP.descriptor.domains if d.pk_type is int}
     assert int_domains == {"groups", "steps"}
 
-    assert [PROFILES_BACKUP.descriptor.archive_word,
-            RESOURCES_BACKUP.descriptor.archive_word,
-            RUNSHEETS_BACKUP.descriptor.archive_word] == ["users", "resources", "sheets"]
+    assert [
+        PROFILES_BACKUP.descriptor.archive_word,
+        RESOURCES_BACKUP.descriptor.archive_word,
+        RUNSHEETS_BACKUP.descriptor.archive_word,
+    ] == ["users", "resources", "sheets"]
 
 
 @pytest.mark.django_db
@@ -280,9 +291,11 @@ def test_internal_backup_then_external_download_upload_restore(media_root, super
     # dict that carries a file.
     from django.test.client import MULTIPART_CONTENT
 
-    uploaded = client.put(API + PATHS["upload"].format(word="profiles"),
-                          data={"backup": SimpleUploadedFile("ext_bu_users.tar.gz", downloaded)},
-                          content_type=MULTIPART_CONTENT)
+    uploaded = client.put(
+        API + PATHS["upload"].format(word="profiles"),
+        data={"backup": SimpleUploadedFile("ext_bu_users.tar.gz", downloaded)},
+        content_type=MULTIPART_CONTENT,
+    )
     assert uploaded.status_code == 200, uploaded.content[:200]
     assert set(json.loads(uploaded.content)) == {"last_update"}
     external.refresh_from_db()
@@ -290,9 +303,15 @@ def test_internal_backup_then_external_download_upload_restore(media_root, super
 
     # One more user that the archive never carried: a restore must remove it again.
     # `User.name` is a 4-character field, hence the short name.
-    User.objects.create(name="stra", email="stray@example.com",
-                        username="stray@example.com", password="unused",
-                        is_superuser=False, is_staff=False, is_active=True)
+    User.objects.create(
+        name="stra",
+        email="stray@example.com",
+        username="stray@example.com",
+        password="unused",
+        is_superuser=False,
+        is_staff=False,
+        is_active=True,
+    )
     PROFILES_BACKUP.perform_restore(internal=False)
 
     assert User.objects.filter(email="boss@example.com").exists()
@@ -324,8 +343,7 @@ def make_archive(path, members):
                 with io.BytesIO(payload) as handle:
                     tar.addfile(info, handle)
             else:
-                info.type = {"link": tarfile.SYMTYPE,
-                             "dir": tarfile.DIRTYPE}[kind]
+                info.type = {"link": tarfile.SYMTYPE, "dir": tarfile.DIRTYPE}[kind]
                 if kind == "link":
                     info.linkname = payload
                 tar.addfile(info)
@@ -338,16 +356,19 @@ def workdir_of(tmp_path):
     return str(made)
 
 
-@pytest.mark.parametrize("member,reason", [
-    ("../evil.txt", "path"),
-    ("../../evil.txt", "path"),
-    ("/etc/cron.d/evil", "path"),
-    ("ext_bu_../users.encrypted", "path"),
-    # Any name below a directory is refused as a path problem, before the allow-list
-    # is consulted: this subsystem only ever writes bare names.
-    ("deep/inside/evil.txt", "path"),
-    ("ext_bu_users.evil", "not-allow-listed"),
-])
+@pytest.mark.parametrize(
+    "member,reason",
+    [
+        ("../evil.txt", "path"),
+        ("../../evil.txt", "path"),
+        ("/etc/cron.d/evil", "path"),
+        ("ext_bu_../users.encrypted", "path"),
+        # Any name below a directory is refused as a path problem, before the allow-list
+        # is consulted: this subsystem only ever writes bare names.
+        ("deep/inside/evil.txt", "path"),
+        ("ext_bu_users.evil", "not-allow-listed"),
+    ],
+)
 def test_hostile_member_names_are_refused_before_extraction(tmp_path, member, reason):
     """The §4 fixture set: a `../evil` member, an absolute-path member and more.
 
@@ -380,8 +401,7 @@ def test_symlink_and_directory_members_are_refused(tmp_path, kind):
     sentinel = tmp_path / "sentinel.txt"
     sentinel.write_bytes(b"must survive")
     target = str(sentinel) if kind == "link" else "must survive"
-    archive = make_archive(tmp_path / "ext_bu_users.tar.gz",
-                           [("ext_bu_users.encrypted", kind, target)])
+    archive = make_archive(tmp_path / "ext_bu_users.tar.gz", [("ext_bu_users.encrypted", kind, target)])
 
     with pytest.raises(BackupArchiveError) as caught:
         extract_archive(archive, workdir_of(tmp_path), ("ext_bu_users.encrypted",))
@@ -396,8 +416,7 @@ def test_a_well_formed_archive_extracts_only_into_the_directory_it_is_given(tmp_
     """
     from shared.backup import extract_archive
 
-    archive = make_archive(tmp_path / "ext_bu_users.tar.gz",
-                           [("ext_bu_users.encrypted", "file", b"payload")])
+    archive = make_archive(tmp_path / "ext_bu_users.tar.gz", [("ext_bu_users.encrypted", "file", b"payload")])
     workdir = workdir_of(tmp_path)
     before = cwd_snapshot()
 
@@ -414,8 +433,7 @@ def test_members_that_the_descriptor_expects_have_to_be_present(tmp_path):
     answer is the one the views already gave, `Files are missing!`."""
     from shared.backup import BackupArchiveError, extract_archive
 
-    archive = make_archive(tmp_path / "ext_bu_users.tar.gz",
-                           [("ext_bu_categories.encrypted", "file", b"payload")])
+    archive = make_archive(tmp_path / "ext_bu_users.tar.gz", [("ext_bu_categories.encrypted", "file", b"payload")])
 
     with pytest.raises(BackupArchiveError) as caught:
         extract_archive(archive, workdir_of(tmp_path), ("ext_bu_users.encrypted",))
@@ -429,8 +447,7 @@ def test_an_archive_that_expands_beyond_the_limit_is_refused(tmp_path, settings)
     from shared.backup import BackupArchiveError, extract_archive
 
     settings.BACKUP_MAX_UNCOMPENDED_BYTES = 64
-    archive = make_archive(tmp_path / "ext_bu_users.tar.gz",
-                           [("ext_bu_users.encrypted", "file", b"x" * 4096)])
+    archive = make_archive(tmp_path / "ext_bu_users.tar.gz", [("ext_bu_users.encrypted", "file", b"x" * 4096)])
 
     with pytest.raises(BackupArchiveError) as caught:
         extract_archive(archive, workdir_of(tmp_path), ("ext_bu_users.encrypted",))
@@ -510,8 +527,7 @@ def test_the_legacy_switch_off_makes_a_pickle_archive_unreadable(settings):
 
     assert "legacy pickle archives are disabled" in str(caught.value), str(caught.value)
     # A JSON payload is unaffected by the switch.
-    assert read_payload(b'[{"email": "boss@example.com"}]', "int_bu_users.json") == [
-        {"email": "boss@example.com"}]
+    assert read_payload(b'[{"email": "boss@example.com"}]', "int_bu_users.json") == [{"email": "boss@example.com"}]
 
 
 def deserialisers_in(source_path):
@@ -550,8 +566,7 @@ def test_the_gated_reader_is_the_only_deserialiser_left():
     # The single call is reachable only through the setting-gated, warning-emitting path.
     assert "pickle.loads(content)" in inspect.getsource(backup.legacy_pickle_loads)
     assert "settings.BACKUP_ALLOW_LEGACY_PICKLE" in inspect.getsource(backup.read_payload)
-    assert 'tar.extractall(workdir, members=accepted, filter="data")' in inspect.getsource(
-        backup.extract_archive)
+    assert 'tar.extractall(workdir, members=accepted, filter="data")' in inspect.getsource(backup.extract_archive)
 
     for app in ("shared", "resources", "runsheets", "scheduling", "backend"):
         for path in Path(app).rglob("*.py"):
@@ -604,7 +619,7 @@ def test_a_full_32_byte_key_still_produces_a_usable_fernet_key():
     assert _fernet_key_bytes(historical) == base64.b64encode(historical.to_bytes(32, "big"))
 
     retired = int(getattr(settings, "BACKUP_ENCRYPTION_KEY", 0) or 0)
-    if 0 < retired < 2 ** 64:  # a v1-shaped key from settings_local.py / the env var
+    if 0 < retired < 2**64:  # a v1-shaped key from settings_local.py / the env var
         assert _fernet_key_bytes(retired) == base64.b64encode(retired.to_bytes(32, "big"))
 
 
@@ -616,8 +631,7 @@ def test_an_archive_written_with_a_previous_key_version_still_decrypts(tmp_path,
     index, never key material), and dropping the version from the list is what makes
     the archive unreadable again.
     """
-    from shared.backup import (BackupArchiveError, _fernet_key_bytes, decrypt_file,
-                               encrypt_file, fernet_keys)
+    from shared.backup import BackupArchiveError, _fernet_key_bytes, decrypt_file, encrypt_file, fernet_keys
 
     # Neither key here is the production one: the retired key's digits may not sit in a
     # tracked file (see test_legacy_secret_literals_are_not_in_tracked_source in
@@ -749,8 +763,7 @@ def test_the_external_route_refuses_to_invent_an_archive(media_root, super_user)
 
 
 @pytest.mark.django_db
-def test_the_status_endpoint_keeps_its_shape_and_can_report_the_job_state(media_root,
-                                                                        super_user, settings):
+def test_the_status_endpoint_keeps_its_shape_and_can_report_the_job_state(media_root, super_user, settings):
     """A bare timestamp pair stays the default; the real state machine is opt-in, because
     adding a response field is a wire change the frontend has to be ready for (§3.3).
     """
@@ -783,11 +796,10 @@ def test_the_job_slot_keys_are_stable_and_per_app():
     """
     from shared import backup as backup_module
 
-    keys = {scope: backup_module._job_lock_key(scope)
-            for scope in ("profiles", "resources", "runsheets")}
+    keys = {scope: backup_module._job_lock_key(scope) for scope in ("profiles", "resources", "runsheets")}
     assert len(set(keys.values())) == 3, keys
     assert keys["profiles"] == backup_module._job_lock_key("profiles")
-    assert all(0 <= key < 2 ** 63 for key in keys.values())
+    assert all(0 <= key < 2**63 for key in keys.values())
 
 
 @pytest.mark.django_db
@@ -825,8 +837,7 @@ def test_the_restore_route_starts_one_worker_per_accepted_call(media_root, super
     from shared import backup as backup_module
 
     started = []
-    monkeypatch.setattr(backup_module.BackupRestoreProcess, "start",
-                        lambda self: started.append(self.internal))
+    monkeypatch.setattr(backup_module.BackupRestoreProcess, "start", lambda self: started.append(self.internal))
     client = client_for(super_user)
     path = PATHS["restore"].format(word="profiles")
 
@@ -853,8 +864,7 @@ def test_a_second_restore_is_refused_while_the_job_slot_is_held(media_root, supe
     from shared import backup as backup_module
 
     started = []
-    monkeypatch.setattr(backup_module.BackupRestoreProcess, "start",
-                        lambda self: started.append(self.internal))
+    monkeypatch.setattr(backup_module.BackupRestoreProcess, "start", lambda self: started.append(self.internal))
     client = client_for(super_user)
     path = PATHS["restore"].format(word="profiles")
 
@@ -930,14 +940,20 @@ def test_a_restore_that_fails_after_the_first_table_rolls_it_all_back(media_root
     assert call(client, "GET", PATHS["internal"].format(word="profiles")).status_code == 200
 
     Message.objects.create(from_user="boss", to_user_id=super_user, message="keep me")
-    User.objects.create(name="stra", email="stray@example.com",
-                        username="stray@example.com", password="unused",
-                        is_superuser=False, is_staff=False, is_active=True)
+    User.objects.create(
+        name="stra",
+        email="stray@example.com",
+        username="stray@example.com",
+        password="unused",
+        is_superuser=False,
+        is_staff=False,
+        is_active=True,
+    )
 
     original = backup_module.BackupService._restore_domain
 
     def explodes(self, domain, payload):
-        original(self, domain, payload)   # the table really was rewritten...
+        original(self, domain, payload)  # the table really was rewritten...
         raise RuntimeError("injected failure after the first table")
 
     monkeypatch.setattr(backup_module.BackupService, "_restore_domain", explodes)
@@ -1001,4 +1017,3 @@ def test_the_destructive_step_inventory_is_the_order_a_restore_performs():
         "delete rows of runsheets.Step the archive does not carry",
         "reset the id sequence of runsheets.Step",
     ]
-

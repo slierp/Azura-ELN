@@ -434,12 +434,12 @@ allowed to make the server write.
 ```python
 if value.size > 64 * 1024:
     raise serializers.ValidationError("File size is too large! Max 64 kb!")
-filename = str(self.instance).replace('@', '-at-')
-value.name = filename + '.' + value.name.rsplit('.', maxsplit=1)[1]   # ← the client's extension
+filename = str(self.instance).replace("@", "-at-")
+value.name = filename + "." + value.name.rsplit(".", maxsplit=1)[1]  # ← the client's extension
 ```
 ```python
 if serializer.is_valid():
-    user.profile_picture.delete()      # the picture is gone from here on
+    user.profile_picture.delete()  # the picture is gone from here on
     serializer.save()
 ```
 

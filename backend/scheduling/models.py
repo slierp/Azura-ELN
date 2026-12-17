@@ -6,10 +6,11 @@ from resources.models import Tool
 # foreign key to outside classes allowed because schedule data can and will be deleted
 # before backup restore operation
 
+
 class ScheduleCreationSettings(models.Model):
     # only use id=1
-    start_time = models.TimeField(default='00:00') # start of business hours
-    end_time = models.TimeField(default='00:00') # end of business hours
+    start_time = models.TimeField(default="00:00")  # start of business hours
+    end_time = models.TimeField(default="00:00")  # end of business hours
     week_days = models.PositiveSmallIntegerField(default=31)
     schedule_duration = models.PositiveSmallIntegerField(default=1)
     last_update = models.DateTimeField(auto_now=True)
@@ -25,18 +26,21 @@ class ScheduleCreationSettings(models.Model):
     # path always honoured the value, because `auto_now_add` only touches inserts.
     schedule_start = models.DateTimeField(default=timezone.now)
     strict_prioritization = models.BooleanField(default=False)
-    business_block = models.BooleanField(default=True) # lock all resources outside business hours
-    replace_existing = models.BooleanField(default=True) # enable to replace any existing schedule item; disable to add only new ones
+    business_block = models.BooleanField(default=True)  # lock all resources outside business hours
+    replace_existing = models.BooleanField(
+        default=True
+    )  # enable to replace any existing schedule item; disable to add only new ones
     # do not forget to add to serializer if you add something here
 
+
 class RecurringAutomaticUpdate(models.Model):
-    update_time = models.TimeField(default='00:00')
+    update_time = models.TimeField(default="00:00")
     week_days = models.PositiveSmallIntegerField(default=0)
     include_ongoing = models.BooleanField(default=False)
     clear_all = models.BooleanField(default=False)
     clear_old = models.PositiveSmallIntegerField(default=1)
     enable = models.BooleanField(default=False)
-    last_update = models.DateTimeField(auto_now=True) # for tracking last recurring automatic update
+    last_update = models.DateTimeField(auto_now=True)  # for tracking last recurring automatic update
     # Prompt 17 §6: the comment above is not quite true - `last_update` is
     # `auto_now`, so a manual save of the row (an admin editing these settings)
     # bumps it too, and the column cannot tell "ran" from "edited". `last_run`
@@ -46,27 +50,31 @@ class RecurringAutomaticUpdate(models.Model):
     # it. `last_update` stays as it is: the edit stamp the column always was.
     last_run = models.DateTimeField(null=True, blank=True)
 
+
 class SchedulingEventLog(models.Model):
     last_event = models.DateTimeField(auto_now=True)
-    run_time = models.TimeField(default='00:00')
-    runsheets = models.JSONField(blank=True,null=True)
+    run_time = models.TimeField(default="00:00")
+    runsheets = models.JSONField(blank=True, null=True)
 
     # used ScheduleCreation settings
-    start_time = models.TimeField(default='00:00') # start of business hours
-    end_time = models.TimeField(default='00:00') # end of business hours
+    start_time = models.TimeField(default="00:00")  # start of business hours
+    end_time = models.TimeField(default="00:00")  # end of business hours
     week_days = models.PositiveSmallIntegerField(default=0)
     schedule_duration = models.PositiveSmallIntegerField(default=1)
     schedule_start_now = models.BooleanField(default=True)
     schedule_start = models.DateTimeField(blank=True)
     strict_prioritization = models.BooleanField(default=False)
-    business_block = models.BooleanField(default=True) # lock all resources outside business hours
+    business_block = models.BooleanField(default=True)  # lock all resources outside business hours
 
     # for error messages
-    message = models.TextField(blank=True,max_length=1024)
+    message = models.TextField(blank=True, max_length=1024)
+
 
 class SchedulingPriorityItem(models.Model):
-    header_id = models.ForeignKey(Header,on_delete=models.CASCADE) # one row per sheet; the FK cascade removing a row with its sheet is intended (prompt 17 §4.2)
-    order = models.PositiveSmallIntegerField(default=0) # 0 is highest priority
+    header_id = models.ForeignKey(
+        Header, on_delete=models.CASCADE
+    )  # one row per sheet; the FK cascade removing a row with its sheet is intended (prompt 17 §4.2)
+    order = models.PositiveSmallIntegerField(default=0)  # 0 is highest priority
 
     class Meta:
         # Prompt 17 §4: the list is consumed as a sequence -
@@ -80,18 +88,19 @@ class SchedulingPriorityItem(models.Model):
         # refuses duplicates inside one body; these constraints make the table
         # agree with the consumption. Migration 0002 deduplicates first.
         constraints = [
-            models.UniqueConstraint(fields=['header_id'], name='scheduling_priority_unique_header'),
-            models.UniqueConstraint(fields=['order'], name='scheduling_priority_unique_order'),
+            models.UniqueConstraint(fields=["header_id"], name="scheduling_priority_unique_header"),
+            models.UniqueConstraint(fields=["order"], name="scheduling_priority_unique_order"),
         ]
 
+
 class AbstractItem(models.Model):
-    step_id = models.ForeignKey(Step,on_delete=models.CASCADE)
-    user_id = models.UUIDField(blank=True,null=True) # some items will have an owner, some will not
-    start = models.DateTimeField(blank=True,null=True)
-    stop = models.DateTimeField(blank=True,null=True)
+    step_id = models.ForeignKey(Step, on_delete=models.CASCADE)
+    user_id = models.UUIDField(blank=True, null=True)  # some items will have an owner, some will not
+    start = models.DateTimeField(blank=True, null=True)
+    stop = models.DateTimeField(blank=True, null=True)
     user_booking = models.BooleanField(default=False)
 
-    class Meta: # needed to be able to change inherited fields
+    class Meta:  # needed to be able to change inherited fields
         abstract = True
 
     @property
@@ -122,8 +131,9 @@ class AbstractItem(models.Model):
     # stamp belongs to the request, not to the row event (see the helper's
     # comment for why not `post_save`/`post_delete` signals).
 
+
 class ToolItem(AbstractItem):
-    object_id = models.ForeignKey(Tool,on_delete=models.CASCADE)
+    object_id = models.ForeignKey(Tool, on_delete=models.CASCADE)
     block = models.BooleanField(default=False)
 
     @property
@@ -138,8 +148,9 @@ class ToolItem(AbstractItem):
     def area(self):
         return self.object_id.area
 
+
 class WaitItem(AbstractItem):
-    object_type = models.PositiveSmallIntegerField(default=2) # wait
+    object_type = models.PositiveSmallIntegerField(default=2)  # wait
 
 
 # --------------------------------------------------------------------------------------
@@ -161,6 +172,7 @@ class WaitItem(AbstractItem):
 # tests/test_scheduling_items.py (bump after add/edit/delete; no bump after a queryset
 # delete or a cascade).
 # --------------------------------------------------------------------------------------
+
 
 def bump_schedule_last_update():
     """Stamp the settings row's `last_update` - one statement, best-effort.

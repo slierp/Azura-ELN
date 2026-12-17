@@ -34,8 +34,8 @@ if not SECRET_KEY:
     raise ImproperlyConfigured(
         "AZURA_SECRET_KEY (or SECRET_KEY in backend/settings_local.py) must be set for the "
         "prod flavour. Generate one with: "
-        "python -c \"from django.core.management.utils import get_random_secret_key; "
-        "print(get_random_secret_key())\""
+        'python -c "from django.core.management.utils import get_random_secret_key; '
+        'print(get_random_secret_key())"'
     )
 
 # S11 + the operator note in prompts/02 §8. A fresh value here is DATA LOSS: every

@@ -15,15 +15,14 @@ import jwt
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Max
-from rest_framework.exceptions import (APIException, AuthenticationFailed, NotFound,
-                                       ParseError)
+from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound, ParseError
 
 from ..enums import HeaderState
 from ..models import Header
 
 # Strips HTML tags before storing; `EditHeader` (description) and `AddNoteView`
 # (note text) are the two users, and both are contract-pinned (docs/api/runsheets.md §3).
-CLEANHTML = re.compile('<.*?>')
+CLEANHTML = re.compile("<.*?>")
 
 # ------------------------------------------------------------------------------------
 # Prompt 12 §6: the bare `except:` families, narrowed. Same vocabulary as
@@ -85,14 +84,14 @@ def locked_row_or_not_found(model, message, **lookups):
 
 def require_sheet_owner(payload, header_instance):
     """The layout guard chain, guard 1: the sheet's `name` is the owner's tag."""
-    if payload['tag'] != header_instance.name:
-        raise AuthenticationFailed('Not owner of experiment sheet!')
+    if payload["tag"] != header_instance.name:
+        raise AuthenticationFailed("Not owner of experiment sheet!")
 
 
 def require_draft(header_instance):
     """Guard 2: the layout is frozen the moment the sheet leaves `DRAFT` (§2)."""
     if header_instance.state != HeaderState.DRAFT:
-        raise ParseError('Experiment sheet is not in draft mode!')
+        raise ParseError("Experiment sheet is not in draft mode!")
 
 
 def require_prefix_allowed(prefix_list, prefix):
@@ -105,7 +104,7 @@ def require_prefix_allowed(prefix_list, prefix):
     keep the choice implicit.
     """
     if prefix_list is not None and prefix not in prefix_list:
-        raise AuthenticationFailed('Access denied because of experiment sheet prefix!')
+        raise AuthenticationFailed("Access denied because of experiment sheet prefix!")
 
 
 # ------------------------------------------------------------------------------------
@@ -143,7 +142,7 @@ def next_header_code():
     Read inside the caller's transaction, so a batch that has already inserted rows there
     continues from its own maximum rather than the last committed one.
     """
-    max_code = Header.objects.aggregate(Max('code'))['code__max']
+    max_code = Header.objects.aggregate(Max("code"))["code__max"]
 
     return 1 if max_code is None else max_code + 1
 
@@ -157,13 +156,13 @@ def _is_code_collision(error):
     When the driver reports no constraint name the race is by far the likelier cause, so
     it is treated as one.
     """
-    cause = getattr(error, '__cause__', None)
-    constraint = getattr(cause, 'constraint', None)
+    cause = getattr(error, "__cause__", None)
+    constraint = getattr(cause, "constraint", None)
 
     if constraint is None:
         return True
 
-    return 'code' in constraint
+    return "code" in constraint
 
 
 def create_header_atomically(write):
@@ -185,11 +184,10 @@ def create_header_atomically(write):
 
             continue
 
-    raise APIException('Experiment sheet code is in use, please retry!')
+    raise APIException("Experiment sheet code is in use, please retry!")
 
 
 class HeaderMixin:
-
-    def update(self,header_instance): # save to update 'last update'; do not use serializer as there is no new data
+    def update(self, header_instance):  # save to update 'last update'; do not use serializer as there is no new data
         header_instance.last_update = datetime.now(UTC).astimezone().isoformat()
         header_instance.save()

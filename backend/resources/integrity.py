@@ -42,10 +42,10 @@ WEEKDAY_ALL = 0b1111111
 # everywhere). `ProcessRecipe.name` is not unique, so its group is a category and
 # the order adds `id` to stay deterministic.
 ORDERING_GROUPS = {
-    SampleType: (),                       # the whole table
-    ProcessCategory: (),                  # the whole table
-    Tool: ("object_type",),               # tools and operators are listed apart
-    ProcessRecipe: ("category_id",),      # one list per category
+    SampleType: (),  # the whole table
+    ProcessCategory: (),  # the whole table
+    Tool: ("object_type",),  # tools and operators are listed apart
+    ProcessRecipe: ("category_id",),  # one list per category
 }
 ORDERING_TIES = {
     SampleType: ("name",),
@@ -85,8 +85,7 @@ def _group_lock(model, group):
     if connection.vendor != "postgresql":
         return  # `select_for_update()` is the only primitive the backend offers.
 
-    key = f"{model._meta.db_table}:" + ",".join(f"{name}={group[name]}"
-                                                for name in sorted(group))
+    key = f"{model._meta.db_table}:" + ",".join(f"{name}={group[name]}" for name in sorted(group))
     with connection.cursor() as cursor:
         # Transaction-scoped: released at commit/rollback, so it cannot outlive the
         # request that took it, and it never blocks a read.
@@ -110,7 +109,8 @@ def renumber_previous_ids(model, *, instance=None, group=None):
         if instance is None:
             raise ValueError(
                 f"{model.__name__} is grouped by {field_name!r}: pass instance= "
-                f"or an explicit group= so that only that group is locked and renumbered")
+                f"or an explicit group= so that only that group is locked and renumbered"
+            )
         group.update(_group_filter(model, instance, field_name))
 
     _group_lock(model, group)
@@ -122,7 +122,8 @@ def renumber_previous_ids(model, *, instance=None, group=None):
         # Refuse rather than write a wrapped sequence into a small int column.
         raise ValueError(
             f"{model.__name__} ordering group holds {len(rows)} rows, past the "
-            f"{PREVIOUS_ID_LIMIT} values `previous_id` can name")
+            f"{PREVIOUS_ID_LIMIT} values `previous_id` can name"
+        )
 
     changed = []
     for position, row in enumerate(rows):
@@ -132,8 +133,9 @@ def renumber_previous_ids(model, *, instance=None, group=None):
 
     if changed:
         model.objects.bulk_update(changed, ["previous_id"])
-        logger.debug("ordering model=%s group=%s renumbered=%d rows=%d",
-                     model.__name__, group or "all", len(changed), len(rows))
+        logger.debug(
+            "ordering model=%s group=%s renumbered=%d rows=%d", model.__name__, group or "all", len(changed), len(rows)
+        )
 
     return len(changed)
 
@@ -152,8 +154,7 @@ def renumber_touched(model, instances):
     """
     by_group = {}
     for instance in instances:
-        key = tuple(_group_filter(model, instance, name)[name]
-                    for name in ORDERING_GROUPS[model])
+        key = tuple(_group_filter(model, instance, name)[name] for name in ORDERING_GROUPS[model])
         by_group.setdefault(key, instance)
 
     count = 0
@@ -178,8 +179,7 @@ def is_own_ancestor(instance):
         if node.id == instance.id:
             return True
         if node.id in seen:
-            logger.warning("category event=self_fk_cycle detail=pre_existing_cycle "
-                           "category=%s", instance.id)
+            logger.warning("category event=self_fk_cycle detail=pre_existing_cycle category=%s", instance.id)
             return False
         seen.add(node.id)
         node = node.parent_id
@@ -243,8 +243,7 @@ def dedupe_qualification_pairs():
         deleted = cursor.rowcount
 
     if pairs:
-        logger.warning("integrity event=qualification_duplicates_removed pairs=%s rows=%s",
-                       pairs, deleted)
+        logger.warning("integrity event=qualification_duplicates_removed pairs=%s rows=%s", pairs, deleted)
     return pairs, deleted
 
 
@@ -291,12 +290,10 @@ def normalise_recipe_batch_size():
         cursor.execute("select count(*) from resources_processrecipe where batch_size < 1")
         found = cursor.fetchone()[0]
         if found:
-            cursor.execute("update resources_processrecipe set batch_size = 1 "
-                           "where batch_size < 1")
+            cursor.execute("update resources_processrecipe set batch_size = 1 where batch_size < 1")
 
     if found:
-        logger.warning("integrity event=batch_size_normalised rows=%s detail=zero_set_to_one",
-                       found)
+        logger.warning("integrity event=batch_size_normalised rows=%s detail=zero_set_to_one", found)
     return found
 
 
@@ -327,19 +324,18 @@ def decode_double_encoded_custom_settings():
             logger.warning("integrity event=custom_settings_unparsable id=%s", pk)
             continue
         if not isinstance(value, list):
-            logger.warning("integrity event=custom_settings_wrong_shape id=%s detail=%s",
-                           pk, type(value).__name__)
+            logger.warning("integrity event=custom_settings_wrong_shape id=%s detail=%s", pk, type(value).__name__)
             continue
         decoded.append((pk, json.dumps(value)))
 
     for pk, payload in decoded:
         with connection.cursor() as cursor:
-            cursor.execute("update resources_processrecipe set custom_settings = %s::json "
-                           "where id = %s", (payload, pk))
+            cursor.execute("update resources_processrecipe set custom_settings = %s::json where id = %s", (payload, pk))
 
     if decoded:
-        logger.warning("integrity event=custom_settings_decoded rows=%s "
-                       "detail=json_string_replaced_by_array", len(decoded))
+        logger.warning(
+            "integrity event=custom_settings_decoded rows=%s detail=json_string_replaced_by_array", len(decoded)
+        )
     return len(decoded)
 
 
@@ -353,24 +349,37 @@ def report_tool_availability_values():
     counts and the choice are reported and the operator decides per row.
     """
     with connection.cursor() as cursor:
-        cursor.execute("""
+        cursor.execute(
+            """
             select count(*) filter (where week_days is null)         as null_week_days,
                    count(*) filter (where week_days = 0)             as no_day_selected,
                    count(*) filter (where week_days > %s)            as out_of_domain,
                    count(*) filter (where (start_time = '00:00:00')
                                         <> (end_time = '00:00:00'))  as partial_time_pair
             from resources_tool
-        """, (WEEKDAY_ALL,))
+        """,
+            (WEEKDAY_ALL,),
+        )
         null_week_days, no_day, out_of_domain, partial_pair = cursor.fetchone()
 
     if no_day or out_of_domain or partial_pair:
-        logger.warning("integrity event=tool_availability_out_of_domain week_days_zero=%s "
-                       "week_days_over_%s=%s partial_time_pair=%s",
-                       no_day, WEEKDAY_ALL, out_of_domain, partial_pair)
+        logger.warning(
+            "integrity event=tool_availability_out_of_domain week_days_zero=%s "
+            "week_days_over_%s=%s partial_time_pair=%s",
+            no_day,
+            WEEKDAY_ALL,
+            out_of_domain,
+            partial_pair,
+        )
     if null_week_days:
-        logger.info("integrity event=week_days_null_is_unrestricted rows=%s "
-                    "detail=scheduler_treats_them_as_every_day", null_week_days)
+        logger.info(
+            "integrity event=week_days_null_is_unrestricted rows=%s detail=scheduler_treats_them_as_every_day",
+            null_week_days,
+        )
 
-    return {"null_week_days": null_week_days, "week_days_zero": no_day,
-            "week_days_out_of_domain": out_of_domain, "partial_time_pair": partial_pair}
-
+    return {
+        "null_week_days": null_week_days,
+        "week_days_zero": no_day,
+        "week_days_out_of_domain": out_of_domain,
+        "partial_time_pair": partial_pair,
+    }
