@@ -350,6 +350,14 @@ Rows 10-12 were re-run on 2026-12-17 while reviewing this ledger, together with 
 formatted**) — they are listed here because Q5 and pip-audit were the two prompts/19 §2 items
 that had no deliverable when the phase's commits landed.
 
+**Follow-up, same day.** The review noted that `/healthz` bounded nothing — a wedged database
+left the probe hanging until uwsgi's `harakiri = 1800` reaped the worker. That is now fixed:
+the probe's `SELECT 1` is capped by `HEALTH_CHECK_STATEMENT_TIMEOUT_MS`
+(`AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS`, default 100 ms) and the previous session value is
+put back in a `finally`. `tests/test_healthz.py` went from 6 tests to **10** and the suite from
+**1133** to **1137**, so rows 3 and 6 above are the pre-follow-up run. `docs/deployment.md` §8
+and `docs/oncall.md` §2.2 are the operational write-up.
+
 Command 9 in full, because the answer matters:
 
 * **`tar.extractall()`** — appears only in comments, docstrings and tests. The one real call,

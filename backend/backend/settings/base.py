@@ -453,6 +453,23 @@ HOME = env("AZURA_HOME", "localhost:4200")
 AZURA_DEFAULT_TIMEZONE = env("AZURA_DEFAULT_TIMEZONE", "Europe/Amsterdam")
 
 # ------------------------------------------------------------------------------------
+# Health probe (Phase 7, prompts/19 §4; the bound is the review follow-up).
+#
+# `GET /healthz` issues `SELECT 1`. Unbounded, a wedged database turns the probe into
+# just another request that never answers: the only thing that would ever reap it is
+# uwsgi's `harakiri = 1800` (uwsgi/uwsgi.ini), which is ninety seconds per request and
+# kills the worker rather than reporting "unhealthy" - so a load balancer would keep
+# sending traffic to a dead instance for a minute and a half. Capping the statement means
+# a database that cannot answer the probe within the cap is reported unhealthy.
+#
+# It bounds the STATEMENT, not the connection attempt: an unreachable host is bounded by
+# PostgreSQL's `connect_timeout` (a DATABASES option, not set here - see the note in
+# backend/health.py). 0 disables the bound and leaves the probe unbounded.
+# ------------------------------------------------------------------------------------
+
+HEALTH_CHECK_STATEMENT_TIMEOUT_MS = int(env("AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS", 100))
+
+# ------------------------------------------------------------------------------------
 # Local overrides - imported LAST so they beat every value above.
 #
 # File: backend/settings_local.py (workspace path), i.e.

@@ -35,7 +35,7 @@ tail -n 50 /home/uwsgi/backend/logs/azura.log
 | `/healthz` says | The process is | Go to |
 |---|---|---|
 | `200 {"status": "ok"}` | alive and can reach the database | §4 (scheduler) or §5 (incidents) |
-| `503 {"status": "unavailable"}` | alive, **database unreachable** | §2.1 |
+| `503 {"status": "unavailable"}` | alive, **database unreachable or too slow to answer the probe** | §2.1, §2.2 |
 | connection refused / timeout | **uwsgi is not serving** | §3 |
 | `405` | you used a verb other than GET | §2 |
 
@@ -53,11 +53,13 @@ Do not "fix" that by moving it.
 | Success | `200 {"status": "ok"}` |
 | Failure | `503 {"status": "unavailable"}` |
 | Caching | `Cache-Control: no-store` — a proxy must not cache this |
-| Cost | exactly one `SELECT 1` on an already-open connection. No writes, no second connection, no model queries, no filesystem, no scheduler. |
+| Cost | one `SELECT 1` on an already-open connection, bracketed by the pair of statements that bounds the session's `statement_timeout` and puts it back. Four statements, all `SELECT`. No writes, no second connection, no model queries, no filesystem, no scheduler. |
+| Bounded | the probe's statement is capped at `AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS` (default **100 ms**), so a wedged database answers **unhealthy** instead of hanging until uwsgi's `harakiri = 1800` kills the worker a minute and a half later. The cap is restored to the value the session had before it, so it never outlives the probe (§2.2). |
 | Leaks | nothing. The driver's message, host and port stay in the log. |
 
 Because it is `no-store` and unauthenticated, it is safe to point a load balancer or systemd
-watchdog at it directly.
+watchdog at it directly. Set the cap below your watchdog's own probe timeout, with a margin —
+the point is that the *probe* gives up and reports, not that the watchdog gives up silently.
 
 **It only measures the database.** A `200` means "this instance can serve a request and reach
 PostgreSQL". It does **not** mean the scheduler is alive, that migrations are applied, or
@@ -65,7 +67,8 @@ that the mule is running. See §4.
 
 ### 2.1 `/healthz` returns 503
 
-The instance is up; the database is not.
+The instance is up; the database either could not be reached or could not answer the probe
+inside the cap.
 
 ```sh
 # Find the real error - it is logged, never returned.
@@ -73,12 +76,51 @@ grep 'health event=database_unreachable' /home/uwsgi/backend/logs/azura.log | ta
 ```
 
 The traceback beside that line is the driver's actual complaint (auth failure, connection
-refused, too many connections). Then check PostgreSQL itself. **Do not restart uwsgi** —
-that will not fix a database outage and will drop in-flight requests.
+refused, too many connections, `canceling statement due to statement timeout`). Then check
+PostgreSQL itself. **Do not restart uwsgi** — that will not fix a database outage and will drop
+in-flight requests.
+
+A `SELECT * FROM no_such_table`-class error and a cancellation are both `DatabaseError`s and so
+both produce the same 503 body. The traceback tells them apart, and the difference matters: one
+is "not reachable", the other is "reachable and too slow" (§2.2).
 
 Note this is *not* the same failure as `get-schedule-creation-settings` returning an empty
 settings payload: a **missing settings row** is tolerated and returns empty, while a
 **database outage** propagates as a 500. Different causes, similar-looking symptom.
+
+### 2.2 The 503 is a timeout, not an outage
+
+If the traceback says `canceling statement due to statement timeout`, PostgreSQL is alive and
+answering — just not within 100 ms. That is a slow or wedged database, and it is still the right
+answer for a load balancer: this instance cannot reliably serve traffic right now.
+
+```sh
+# `dbshell` opens a psql session configured by the production settings - no DSN to keep in
+# sync with them. Then look at what is holding the database:
+venv/bin/python manage.py dbshell
+```
+
+```sql
+SELECT pid, state, wait_event_type, wait_event,
+       now() - query_start AS running, left(query, 80) AS query
+FROM pg_stat_activity
+WHERE state <> 'idle'
+ORDER BY running DESC NULLS LAST;
+```
+
+Two follow-ups, in order of preference:
+
+* **Fix the slowness.** Long-running reports, a vacuum, a lock queue and connection exhaustion
+  all show up in that query. The probe is the symptom, not the problem.
+* **Raise the cap** only if the probe is crying wolf on a healthy-but-slow database: set
+  `AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS` (env, or in `settings_local.py`) to something below
+  your watchdog's timeout. It is a measurement threshold, not a tuning knob for the database.
+
+A third line to know about, `health event=statement_timeout_restore_failed`, means the probe
+could not put the session's timeout back after the probe failed. It only happens when the
+connection itself is unusable — Django discards such a connection on its next use — and it is
+logged beside the real failure, not instead of it.
+
 
 ---
 

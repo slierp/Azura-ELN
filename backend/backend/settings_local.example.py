@@ -145,3 +145,13 @@ DATABASES = {
 # it is opt-in until the switch is approved.
 #
 #   AZURA_SCHEDULER_RESOURCE_ORDER      "uuid_sorted" (default) or "previous_id"
+
+
+# Health probe statement cap (Phase 7, prompts/19 §4; prompts/19 review follow-up).
+# Env-only. `GET /healthz` caps how long its `SELECT 1` may run, so a database that is
+# wedged rather than down is reported unhealthy instead of leaving the probe hanging
+# until uwsgi's `harakiri = 1800` kills the worker ninety seconds later. The cap is put
+# back after the probe (`SET statement_timeout = DEFAULT`), so a pooled connection is
+# never left narrowed. Set it from your watchdog's own probe timeout minus a margin.
+#
+#   AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS   milliseconds, 0 disables the bound (default 100)

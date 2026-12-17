@@ -126,6 +126,8 @@ insecurely (`backend/settings/prod.py:24-52`).
 `AZURA_PROFILE_PICTURE_MAX_IMAGE_PIXELS` (4 000 000),
 `AZURA_PROFILE_PICTURE_MAX_SERVE_BYTES`, `AZURA_PROFILE_PICTURE_CACHE_MAX_AGE`,
 `AZURA_CACHE_BACKEND` / `_LOCATION` / `_TIMEOUT`, `AZURA_DEFAULT_TIMEZONE`,
+`AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS` (100 — the cap on the `/healthz` probe's statement;
+`0` disables the bound, see §8),
 `AZURA_DEFAULT_FROM_EMAIL`, `AZURA_SERVER_EMAIL`, `AZURA_ADMIN_EMAIL`,
 `AZURA_CONTACT_FORM_EMAIL`, `AZURA_CONTACT_FORM_REPLY`, `AZURA_DOMAIN`, `AZURA_HOME`,
 `AZURA_RESET`, `AZURA_COOKIE_VALUE` / `_ADMIN` / `_STAFF`,
@@ -297,7 +299,8 @@ there would mean editing that contract. `/healthz` sits beside it.
 | Verb | `GET` only. `require_GET` answers every other verb with **405** before the view runs, so the endpoint cannot be used to load the database by accident. |
 | Success | `200 {"status": "ok"}` |
 | Failure | `503 {"status": "unavailable"}` |
-| Read-only | The only statement issued is `SELECT 1` on an already-open connection. No writes, no second connection, no model queries, no filesystem, no scheduler. |
+| Read-only | The only statement that touches anything is `SELECT 1` on an already-open connection. No writes, no second connection, no model queries, no filesystem, no scheduler. |
+| Bounded | that statement is capped by `HEALTH_CHECK_STATEMENT_TIMEOUT_MS` (`AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS`, default **100 ms**), and the cap is put back afterwards. Without it the probe is just another request that never answers, and the only thing that would ever reap it is uwsgi's `harakiri = 1800` — ninety seconds of a load balancer still sending traffic to an instance that cannot read. A `0` turns the bound off. |
 | Non-leaking | A `DatabaseError` returns the fixed body above. The host, port, user and driver message go to the server log via `logger.exception` — an unauthenticated probe response must not be a map of the backend. |
 | Non-caching | `Cache-Control: no-store`, so a proxy cannot keep reporting healthy while the database is down — the exact failure the probe exists to surface. |
 
@@ -305,13 +308,30 @@ there would mean editing that contract. `/healthz` sits beside it.
 curl -i http://127.0.0.1:8000/healthz
 ```
 
-Wire it into the load balancer or systemd watchdog. It answers in milliseconds and touches
-nothing but the database connection.
+Wire it into the load balancer or systemd watchdog, and set the cap **below the watchdog's own
+probe timeout, with a margin** — the point of the bound is that the probe gives up and reports,
+rather than the watchdog giving up silently.
 
-Guarded by `tests/test_healthz.py` (6 tests): root-not-`/api/` registration, 200 on a
-reachable DB, 405 for post/put/patch/delete, `no-store`, 503 with a connection string
-planted in the driver error and asserting none of it reaches the body, and exactly one
-query which is a `SELECT`.
+The bound is bracketed, not assumed: the probe reads the session's existing `statement_timeout`,
+narrows it for the `SELECT 1`, and restores **the value it found** (not the server default, which
+would quietly un-configure a database whose operator set a global timeout, or one some other layer
+had narrowed). It uses `current_setting()` / `set_config()` rather than `SET` precisely because
+those are function calls and so take bind parameters; PostgreSQL's own `SET` grammar does not,
+which would have left string-interpolated SQL as the only option. The restore sits in a `finally`,
+so a cancelled probe cannot leave a narrowed timeout on a pooled connection.
+
+It bounds the **statement**, not the connection attempt. Dialing an unreachable host is bounded by
+PostgreSQL's `connect_timeout`, a `DATABASES` option that is deliberately not set here: how the
+production database is dialed is a deployment decision, and changing it now would apply to every
+query in the app, not to the probe.
+
+Guarded by `tests/test_healthz.py` (10 tests): root-not-`/api/` registration, 200 on a
+reachable DB, 405 for post/put/patch/delete, `no-store`, 503 with a connection string planted
+in the driver error and none of it reaching the body, the statement budget (one data statement,
+`SELECT 1`), the exact cap-then-probe-then-restore ordering **with a planted prior value asserted
+to come back**, the restore on a probe that fails, that the cap really cancels a slow statement
+(`SELECT pg_sleep(5)` dies in milliseconds, and as a `DatabaseError`, so it becomes a 503 and not
+a 500), and that `0` disables the bound.
 
 ---
 

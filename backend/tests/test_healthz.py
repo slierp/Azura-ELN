@@ -60,7 +60,7 @@ def test_healthz_returns_503_without_leaking_driver_details(client, monkeypatch)
         assert leaked not in body, f"healthz leaked {leaked!r} to an unauthenticated caller"
 
 
-def test_healthz_issues_exactly_one_query(client):
+def test_healthz_issues_exactly_one_data_statement(client):
     """The probe must stay cheap: it is called on every health check interval.
 
     `CaptureQueriesContext` forces the debug cursor on, because `connection.queries` is
@@ -74,11 +74,118 @@ def test_healthz_issues_exactly_one_query(client):
         response = client.get("/healthz")
 
     assert response.status_code == 200
-    # A successful probe issues exactly one statement. Anything more means the probe grew
-    # a dependency that can itself fail, which is what a probe is supposed to avoid.
-    assert len(captured.captured_queries) == 1, (
-        f"healthz issued {len(captured.captured_queries)} queries: {[q['sql'] for q in captured.captured_queries]}"
-    )
-    assert captured.captured_queries[0]["sql"].upper().startswith("SELECT"), (
-        f"healthz must be read-only, issued: {captured.captured_queries[0]['sql']!r}"
-    )
+    sql = [q["sql"] for q in captured.captured_queries]
+    # The bound costs statements (read the old cap, narrow it, restore it), so "exactly one
+    # statement" is no longer the property under test. What still is: exactly one statement
+    # touches anything other than this session's GUCs, and it is `SELECT 1`.
+    data_statements = [s for s in sql if "statement_timeout" not in s]
+    assert data_statements == ["SELECT 1"], f"healthz must issue only the probe at the data level, issued: {sql}"
+    assert len(captured.captured_queries) == 4, f"healthz grew beyond the probe and its timeout pair: {sql}"
+    for statement in sql:
+        assert statement.upper().startswith("SELECT"), f"healthz must be read-only, issued: {statement!r}"
+
+
+def test_healthz_bounds_the_probe_statement_and_restores_the_session(client):
+    """The cap goes on before `SELECT 1`, and the session is left exactly as it was found.
+
+    This is the half that is easy to break: a probe that narrows `statement_timeout` and
+    puts back the *server* default instead of what it found would quietly un-configure a
+    database whose operator set a global timeout, or a session some other layer had
+    narrowed. So the test plants a distinctive value first and demands to see it again.
+    """
+    from django.conf import settings
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    planted = "5s"
+    with connection.cursor() as cursor:
+        cursor.execute(f"SET statement_timeout = '{planted}'")
+
+    cap = settings.HEALTH_CHECK_STATEMENT_TIMEOUT_MS
+    with CaptureQueriesContext(connection) as captured:
+        response = client.get("/healthz")
+
+    assert response.status_code == 200
+    sql = [q["sql"] for q in captured.captured_queries]
+    # 1. read the old cap, 2. narrow it, 3. probe, 4. put the old cap back.
+    assert sql == [
+        "SELECT current_setting('statement_timeout')",
+        f"SELECT set_config('statement_timeout', '{cap}', false)",
+        "SELECT 1",
+        f"SELECT set_config('statement_timeout', '{planted}', false)",
+    ], f"healthz statement order changed: {sql}"
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting('statement_timeout')")
+        after = cursor.fetchone()[0]
+    assert after == planted, f"healthz left the pooled connection capped at {after!r}, expected {planted!r}"
+
+
+def test_bound_is_lifted_when_the_probe_fails():
+    """The `finally` is not decoration: a failed probe must not leave the cap behind.
+
+    The condition this defends against is a database that answers slowly rather than not at
+    all, so the failure path is the bound's normal path. The inner statement is made to fail
+    *without* the server aborting the surrounding test transaction, which is what the
+    production probe does: `ATOMIC_REQUESTS` is not enabled, so a request runs in autocommit
+    and a cancelled statement leaves the session usable and the restore intact.
+    """
+    from django.db import connection
+
+    from backend.health import bounded_statement_timeout
+
+    planted = "7s"
+    with connection.cursor() as cursor:
+        cursor.execute(f"SET statement_timeout = '{planted}'")
+
+    with pytest.raises(RuntimeError, match="probe failed"), bounded_statement_timeout(120):
+        raise RuntimeError("probe failed")
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting('statement_timeout')")
+        after = cursor.fetchone()[0]
+    assert after == planted, f"a failed probe left the connection capped at {after!r}, expected {planted!r}"
+
+
+def test_the_statement_bound_actually_cancels_a_slow_statement():
+    """The cap must be a real bound, not a hint: a 5 s statement dies in milliseconds.
+
+    `SELECT pg_sleep(5)` stands in for a wedged database. Two things are pinned. The wall
+    clock is bounded by the cap rather than by the statement - the promise the probe makes
+    to a watchdog. And the exception is a `django.db.utils.DatabaseError`, which is the only
+    thing `healthz` catches: a cancellation of any other class would surface as a 500 that
+    no load balancer acts on, instead of the 503 it does.
+    """
+    import time
+
+    from django.db import connection
+    from django.db.utils import DatabaseError
+
+    from backend.health import bounded_statement_timeout
+
+    started = time.monotonic()
+    with (
+        pytest.raises(DatabaseError) as caught,
+        bounded_statement_timeout(50),
+        connection.cursor() as cursor,
+    ):
+        cursor.execute("SELECT pg_sleep(5)")
+        cursor.fetchone()
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 1.0, f"the bound did not bite: a capped 5 s statement took {elapsed:.3f} s"
+    assert "cancel" in str(caught.value).lower(), f"unexpected cancellation error: {caught.value}"
+
+
+def test_healthz_ignores_the_bound_when_it_is_turned_off(client):
+    """`AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS=0` is documented as "no bound"."""
+    from django.db import connection
+    from django.test import override_settings
+    from django.test.utils import CaptureQueriesContext
+
+    with override_settings(HEALTH_CHECK_STATEMENT_TIMEOUT_MS=0), CaptureQueriesContext(connection) as captured:
+        response = client.get("/healthz")
+
+    assert response.status_code == 200
+    sql = [q["sql"] for q in captured.captured_queries]
+    assert sql == ["SELECT 1"], f"with the bound disabled, healthz must issue only the probe: {sql}"

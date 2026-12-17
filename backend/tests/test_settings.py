@@ -155,6 +155,9 @@ ENV_VAR_DOC = {
     # `Globals` cannot resolve one. It used to be a literal repeated in two modules, and
     # a report that could not resolve its zone silently moved to a different one.
     "AZURA_DEFAULT_TIMEZONE",
+    # Phase 7 follow-up: the cap on the `SELECT 1` the /healthz probe issues, so a wedged
+    # database is reported unhealthy instead of hanging until uwsgi's harakiri. 0 = off.
+    "AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS",
     # Phase 6b (prompts/16 §5, defect C23): which qualified resource the scheduler
     # picks when several are available. Default "uuid_sorted" keeps today's
     # np.intersect1d behaviour; "previous_id" is the deterministic alternative

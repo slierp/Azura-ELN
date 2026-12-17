@@ -2114,11 +2114,52 @@ identified no issues (0 silenced).` · `makemigrations --check --dry-run` → `N
 from the repo root → both hooks **Passed** · `pytest -q` → **1133 passed, 11 warnings**
 (unchanged from §7 row 3).
 
-**Recorded as an observation, not a defect:** `GET /healthz` bounds nothing. There is no statement
-timeout in `backend/health.py`, and no document promises one, so code and docs agree — but the
-only thing that will ever reap a probe stuck on a wedged database is uwsgi's `harakiri = 1800`
-(`uwsgi/uwsgi.ini:32`), which is ninety seconds per request and kills the worker rather than
-failing the probe. If this endpoint ever fronts a load balancer with its own short timeout, that
-timeout needs to be set in the view and restored around the call, so a pooled connection is not
-left narrowed.
+**The review recorded one thing Phase 7 left out, and it is now implemented.** `GET /healthz`
+bounded nothing: the only thing that could ever reap a probe stuck on a wedged — as opposed to down —
+database was uwsgi's `harakiri = 1800` (`uwsgi/uwsgi.ini:32`), which is ninety seconds per request and
+kills the worker rather than failing the probe. Meanwhile `docs/deployment.md` §8 tells an operator to
+point a load balancer or systemd watchdog at it, and its "Failure | `503`" row promises a verdict that
+automation can act on. The probe was correct about *down* and silent about *stuck*.
+
+It is now bounded, and the trap the review predicted is the reason the code looks the way it does —
+`SET statement_timeout` is session state, and Django holds one connection per thread open for the life
+of the process, so a probe that narrows it without putting it back hands the health-check budget to the
+next real request that borrows that connection. `backend/health.py` gained `bounded_statement_timeout`
+and `HEALTH_CHECK_STATEMENT_TIMEOUT_MS` (`AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS`, default 100 ms,
+`0` = off). Four details, each of which is a bug if simplified away:
+
+* It **reads the session's current `statement_timeout` and puts that back** rather than `RESET` /
+  `SET ... = DEFAULT`. `DEFAULT` restores the *server's* configured value, so it would quietly
+  un-configure a database whose operator set a global timeout, or a session another layer had narrowed.
+  The read costs one statement on a probe that costs three.
+* It uses `current_setting()` / `set_config()` instead of `SHOW` / `SET` because those are function
+  calls, so the cap and the restored value travel as **bind parameters**. PostgreSQL's `SET` grammar
+  rejects a placeholder (`SET statement_timeout = $1` is a syntax error) and psycopg3 binds
+  server-side, so `SET` would have forced string interpolation into SQL.
+* The restore is in a `finally`, so a cancelled probe cannot leave a narrowed timeout behind. A restore
+  that itself fails means the connection is unusable regardless; it is logged as
+  `health event=statement_timeout_restore_failed` and swallowed, beside the failure that matters.
+  Observed in the test run: inside a pytest-django transaction, which a cancellation aborts, the
+  restore does fail and the probe still answers 503. Real requests are not inside a transaction —
+  `ATOMIC_REQUESTS` is not set anywhere — so that path is a test artifact, not production behaviour.
+* It bounds the **statement**, not the connection. `connect_timeout` is a `DATABASES` option and was
+  deliberately not set: it would apply to every query in the app, and how the production database is
+  dialed is a deployment decision (deployment.md §4.3, §8).
+
+`tests/test_healthz.py` went from 6 tests to **10**. The old `test_healthz_issues_exactly_one_query`
+could not survive as written — the bound is three more statements — so it now pins the property that
+still matters: exactly one statement touches data, and that statement is `SELECT 1`. New: the exact
+read → cap → probe → restore ordering, **with a planted prior value asserted to come back**; the
+restore on the failure path; that the cap actually bites (`SELECT pg_sleep(5)` under a 50 ms cap raises
+in ~60 ms, and raises it as a `django.db.utils.DatabaseError`, the only class the view catches — so a
+wedged database produces the 503 a watchdog acts on, not a 500 it ignores); and
+`override_settings(HEALTH_CHECK_STATEMENT_TIMEOUT_MS=0)` proving the documented escape hatch.
+
+Measured after the change: `tests/test_healthz.py` **10 passed** · `tests/test_settings.py` **36
+passed** (the `ENV_VAR_DOC` guard had to learn the new variable, and `settings_local.example.py` now
+documents it) · full suite **1137 passed, 11 warnings in 111.55s** · `ruff check` → `All checks
+passed!` · `ruff format --check` → **149 files already formatted**. `docs/deployment.md` §8 and
+`docs/oncall.md` §2 (new §2.2, "The 503 is a timeout, not an outage") carry the operational side,
+including that the cap belongs below the watchdog's own probe timeout with a margin. `docs/ledger.md`
+§7 notes that rows 3 and 6 of that matrix are the pre-change run.
 

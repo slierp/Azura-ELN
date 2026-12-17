@@ -97,7 +97,7 @@ collected, because `pyproject.toml` sets `testpaths = ["tests"]`.
   root** (`/home/ronald/git/Azura-ELN`), so the local settings file resolves to
   `backend/backend/settings_local.py` — the `backend/settings_local.py` spelling used in some
   docs is the path *inside* this working directory.
-  Now present in this checkout: `tests/` (23 files, 1133 collected tests), the whole `docs/`
+  Now present in this checkout: `tests/` (23 files, 1137 collected tests), the whole `docs/`
   set listed in prompts/19 §5 (incl. `ledger.md`, `deployment.md`, `oncall.md`,
   `api/{shared,resources,runsheets,scheduling}.md`), `shared/backup.py`, `scripts/schema_diff.py`,
   the four committed `*/migrations/` packages, the `backend/settings/` package,
@@ -168,9 +168,12 @@ cannot prove the shape is preserved, do not change the view.
 added `GET /healthz` at the **root** of `backend/urls.py` — a read-only `SELECT 1` probe answering
 200/503 for a load balancer or watchdog. It is mounted outside `api/` precisely so the frozen
 surface above was never edited: no existing client sees it, no `/api/` path, verb, or body
-changed. Guard: `tests/test_healthz.py` (including the test that pins its registration at the
-root, so it cannot silently be moved under `api/`). Nothing else may be added to `backend/urls.py`
-under this exemption.
+changed. Its statement is capped by `HEALTH_CHECK_STATEMENT_TIMEOUT_MS`
+(`AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS`, default 100 ms, `0` = off) and the session's previous
+value is restored afterwards, so a wedged database is reported unhealthy instead of hanging until
+uwsgi's `harakiri`. Guard: `tests/test_healthz.py` (10 tests, including the one that pins its
+registration at the root, so it cannot silently be moved under `api/`). Nothing else may be added
+to `backend/urls.py` under this exemption.
 
 ## 5. Repo map with sizes
 
