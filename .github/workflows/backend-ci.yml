@@ -1,7 +1,9 @@
-# Azura-ELN backend CI - Phase 7, prompts/19 §6.
+# Azura-ELN backend CI - Phase 7, prompts/19 §6; gates extended by prompt 25 (Phase 8e).
 #
 # Runs: ruff check, ruff check --target-version py313 (the prompt 24 syntax floor),
-# ruff format --check, manage.py check, makemigrations --check --dry-run, pytest -q.
+# ruff format --check, pip-audit (requirements.txt), the mypy non-regression gate
+# (scripts/mypy_gate.py vs mypy-baseline.txt), manage.py check,
+# makemigrations --check --dry-run, pytest -q.
 #
 # NO DEPLOY STEP. prompts/19 §6 is explicit about this, and it is deliberate: a workflow
 # that can push to production is a workflow whose credentials are a production secret.
@@ -99,6 +101,26 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
+      # Prompt 25 §2 (H5): the dependency vulnerability gate, which requirements-dev.txt
+      # had been promising since Phase 7 and CI never ran. Audits requirements.txt
+      # DELIBERATELY and not requirements-dev.txt: the runtime manifest is what executes
+      # on the server; dev tooling never ships. pip-audit exits non-zero on a finding,
+      # so a vulnerability fails this job.
+      #
+      # ESCAPE HATCH: `--ignore-vuln <ID>` suppresses one advisory. Using it needs the
+      # maintainer's explicit approval AND a comment here naming the reason and the
+      # review date. Never add an ignore on your own initiative; a finding is reported,
+      # never silently upgraded or silenced (prompts/25 §0).
+      #
+      # The step needs network egress to the vulnerability service. Measured: when the
+      # service is unreachable pip-audit exits non-zero (connection error, exit 1), so
+      # the step fails loudly rather than reporting success.
+      # `--progress-spinner off` is load-bearing: the value `none` is not accepted by
+      # this version and the command exits 2 without auditing anything (prompts/25 §1) -
+      # a gate that fails to run and prints usage text is worse than no gate.
+      - name: pip-audit (requirements.txt)
+        run: python -m pip_audit -r requirements.txt --progress-spinner off
+
       - name: ruff check
         run: ruff check .
 
@@ -114,6 +136,25 @@ jobs:
 
       - name: ruff format --check
         run: ruff format --check .
+
+      # Prompt 25 §3 (H5): the mypy non-regression gate. `python -m mypy` reports 462
+      # known errors and Phase 8 rules out typing them (prompts/20 §5), so mypy cannot
+      # be a pass/fail step as it stands; scripts/mypy_gate.py compares the current
+      # (file, error-code) counts against the committed mypy-baseline.txt and fails only
+      # when the codebase got worse (a count increased, or a new pair appeared).
+      # Decreases are printed, not failed, so the baseline is refreshed deliberately via
+      # `python scripts/mypy_gate.py --update` and committed alone. [tool.mypy] is not
+      # loosened and no `# type: ignore` is added to lower the number (prompts/25 §3).
+      #
+      # Needs no database: mypy is a static pass. The django-stubs plugin reads
+      # `django_settings_module = "backend.settings.test"` from pyproject.toml, and the
+      # job's AZURA_* env above is what that settings module reads; the absence of
+      # settings_local.py is the designed production shape (docs/deployment.md §4.4).
+      # Note: requirements-dev.txt is unpinned, so a mypy version bump in CI can shift
+      # the counts - the gate then fails loudly and the baseline is refreshed by hand,
+      # which is the behaviour you want.
+      - name: mypy gate (non-regression vs mypy-baseline.txt)
+        run: python scripts/mypy_gate.py
 
       # `check` needs a reachable database for the connection-settings probe, so it runs
       # against the service container with the test flavour.
