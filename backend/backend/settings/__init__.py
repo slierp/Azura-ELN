@@ -25,6 +25,39 @@ still for diagnostics to echo the typo back as if it had been honoured.
 """
 
 import os
+import sys
+
+from django.core.exceptions import ImproperlyConfigured
+
+# Prompt 24 (H4): the interpreter floor. The host runs 3.14.4; this is what the *code*
+# requires, not what the host happens to be. The same floor is declared for the tooling
+# in pyproject.toml ([tool.ruff] target-version = "py313") and for operators in
+# docs/deployment.md §2 - the three must agree. Checked here because this is the earliest
+# point every entry point passes through (manage.py / wsgi.py / asgi.py resolve this
+# module, and pytest imports it as the parent package of backend.settings.test), so a
+# too-old server fails with one readable message instead of a SyntaxError three frames
+# deep in a dependency. See prompts/24-sub-quality-python-floor.md.
+PYTHON_FLOOR = (3, 13)
+
+
+def _ensure_python_floor(version_info=None):
+    """Raise ImproperlyConfigured when this interpreter is below PYTHON_FLOOR.
+
+    ``version_info`` is a parameter so tests can exercise the refusal without
+    downgrading the host interpreter; the module-level call below passes nothing and
+    reads the real ``sys.version_info``.
+    """
+    version = sys.version_info if version_info is None else version_info
+    if tuple(version[:2]) < PYTHON_FLOOR:
+        floor = ".".join(str(part) for part in PYTHON_FLOOR)
+        running = ".".join(str(part) for part in version[:3])
+        raise ImproperlyConfigured(
+            f"Azura-ELN requires Python >= {floor}; this interpreter is {running}. "
+            "See docs/deployment.md §2 (Requirements)."
+        )
+
+
+_ensure_python_floor()
 
 _REQUESTED_FLAVOUR = os.environ.get("AZURA_SETTINGS_FLAVOUR", "dev")
 # Unknown value -> dev. Deliberately not an error: the dev flavour is what every plain

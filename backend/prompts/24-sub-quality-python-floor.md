@@ -162,5 +162,79 @@ The parenthesis commit must be **separate** from the config/CI/test commit. Show
 
 ## Session log
 
-*(fill this in when the prompt is finished)*
+**2026-12-18 — executed.** Both tasks landed, plus §3's optional runtime guard (mechanism 4)
+and the mandated docs declaration (mechanism 3). Two commits: `8476581` (the parens, nothing
+else) and the config/CI/test/docs commit after it. Suite **1158 → 1161 (+3), none deleted**.
+
+**§1 probes, run verbatim first.** Probe 1: `ruff format --diff --target-version py314`
+rewrites a parenthesised `except (TypeError, ValueError):` to the bare form (exit=1).
+Probe 2: `ruff check --target-version py313` on the bare form prints exactly
+`invalid-syntax: Multiple exception types must be parenthesized on Python 3.13 (syntax was
+added in Python 3.14)` (exit=1). Trap confirmed: `format --target-version py313` on the
+bare file says "already formatted" (exit=0) — changing the target alone fixes nothing.
+
+**The count moved while this prompt waited: 16 sites / 10 files became 17 / 11.**
+Regenerated per §1, as it instructs. The extra site is `shared/views.py:164`
+(`except jwt.PyJWTError, RuntimeError:`): prompt 23 landed in between and its session log
+records the formatter rewriting it there ("do not fix it back" — superseded by this
+prompt). Other line numbers drifted as predicted (`shared/backup.py` 918→971,
+`shared/utils.py` 557/569/611→562/574/616, `tests/test_shared_auth.py` 218→221).
+
+**Task 1 — 17 one-line edits, hand-edited; the formatter never touched them.** Tuple order,
+trailing comments (`# prompt 13 §6: …`) and wrapping preserved; the three-type tuples
+(`shared/utils.py:616`, `scheduling/views.py:313`) verified unwrapped. Post-edit greps:
+bare form → no output, exit=1; parenthesised form → **17**. Suite identical before and
+after: **1158 passed** both times — behaviour-neutral, measured. Committed as `8476581`
+with `--no-verify`: the pre-commit format hook, under the still-py314 target, refuses
+exactly this state by design — the refusal *is* the defect, and §2's "formatter disabled"
+is honoured at the git level. The second commit moves the target; the hook passes on its
+own run from there.
+
+**Task 2 — `target-version = "py313"`** with the comment §3 asks for (names this prompt,
+records host 3.14.4, floor-not-host, warns against tidying back). Idempotence both ways:
+`ruff format --check .` → 159 files already formatted, exit=0; `ruff format --diff
+--target-version py314 .` → exit=1, listing the restored sites (11 files); `ruff check
+--target-version py313 .` → exit=0. Floor scan first: no `except*` anywhere, no
+`requires-python` anywhere, **no pyenv and no mise on this host** — so 3.13 is the floor
+and **mechanism 2 (`.python-version`) is refused**: nothing on this host reads it, and an
+unread declaration is decoration — §3's own objection to a `[project]` table.
+**Mechanism 4 added**: `backend/settings/__init__.py` gains `PYTHON_FLOOR = (3, 13)`,
+`_ensure_python_floor()` (injectable version, so no test downgrades the host) and the
+module-level call — the earliest point every entry point passes through.
+`django.core.exceptions` verified to import with no settings configured, so the guard's
+own import cannot recurse. `docs/deployment.md` §2 now states "Python >= 3.13; developed
+and CI-tested on 3.14.4", names the three declaring places, and carries §3's sentence:
+requirements were compiled on 3.14 with zero `python_version` markers, so "runs on 3.13"
+is a claim about *our* syntax, not about the pinned wheels. `manage.py check` → exit=0
+under **both** flavours — the guard is a silent no-op on 3.14, as §3.4 requires.
+
+**Task 3 — the floor is a failing test and a CI step.**
+`tests/test_structure.py::test_multi_exception_handlers_carry_parentheses` walks every
+`.py` file (cache dirs excluded), finds `ExceptHandler` nodes whose `type` is a >1-element
+`Tuple`, and reads the source back with `ast.get_source_segment`. Measured first: the
+segment **carries** the parens for a parenthesised tuple (CPython's position info spans
+them) and omits them for the bare form, so the read-back works; the docstring states the
+honest limitation (the parsed node alone cannot distinguish the forms on 3.14) and why
+the read-back beats the grep. Proven to fail per §6.4: parens temporarily removed from
+`runsheets/enums.py:57` → `AssertionError: unparenthesised multi-exception except
+(prompt 24): runsheets/enums.py:57: 'TypeError, ValueError'` → reverted via
+`git checkout --` (file clean, verified). `.github/workflows/backend-ci.yml` gains one
+step, `ruff check --target-version py313 .`, next to the existing `ruff check .`, with
+the comment §4 asks for (syntax floor, cheaper than a 3.13 matrix, what it does *not*
+prove); the header's "Runs:" line updated to match — one line, structure/env/defaults
+untouched, nothing reformatted. Two guard tests joined `tests/test_settings.py`: the
+functional refusal ((3,12,9)/(3,10,14)/(2,7,18) raise `ImproperlyConfigured` matching
+`Python >= 3\.13`; (3,13,0)/(3,14,4) silent) and an AST check that the module-level call
+exists (without it the guard is decoration).
+
+**Counts:** suite 1158 → **1161** · ruff format **159 files** · `ruff check .` exit=0 ·
+`ruff check --target-version py313 .` exit=0 · `ruff format --check .` exit=0 ·
+bare-except grep exit=1 · `manage.py check` exit=0 (both flavours) ·
+`makemigrations --check --dry-run` exit=0.
+
+**Not done, by design:** no `[project]` table (ask-before, §3); no `.python-version`
+(refused); requirements **not** recompiled for 3.13 (owner's decision, §3);
+`[tool.mypy] python_version` left at 3.14 (mypy is not a floor gate; prompt 25 owns the
+mypy baseline); prompt 23's "do not fix it back" note superseded, recorded in
+`90-session-log.md`.
 

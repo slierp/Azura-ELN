@@ -2245,3 +2245,43 @@ facts that outlive the prompt.
   10 → 12 · `tests/test_backup.py` 60 → 62 · full suite 1149 → **1158** · ruff format
   **159 files**. One weakness-pinning assertion replaced by two stronger ones (justified in
   the diff); no test deleted. Nothing committed — awaiting the user's go-ahead.
+
+---
+
+## 2026-12-18 — Phase 8d (prompt 24): the interpreter floor is declared, tested and fenced at 3.13
+
+Scope: `prompts/24-sub-quality-python-floor.md` executed end to end — the PEP-758
+parentheses-free `except` sites are restored to parenthesised (3.13-parseable) form,
+`[tool.ruff] target-version` moved py314 → py313 with a do-not-tidy-back comment,
+`docs/deployment.md` §2 declares "Python >= 3.13; developed and CI-tested on 3.14.4", a
+runtime `ImproperlyConfigured` guard lives in the settings flavour shim, and the syntax is
+pinned by an AST test plus a `ruff check --target-version py313 .` CI step. Full detail in
+that prompt's `## Session log`; below are the cross-cutting facts that outlive the prompt.
+
+- **The H4 count moved while this prompt waited: 16 sites / 10 files became 17 / 11.**
+  Prompt 23's formatter run produced one more site
+  (`shared/views.py::_logout_credential_user_pk`) and its session log said "do not fix it
+  back"; prompt 24 supersedes that instruction. Lesson for the wave: while the ruff target
+  is py314, *any* formatter run re-triggers H4 — the class closes only when the target
+  moves, which is why 24 lands before 25's floor step and why the second commit's
+  pre-commit run is the proof the hook is green again.
+- **`.python-version` refused, with the reason on the record.** Neither pyenv nor mise is
+  installed on this host (`command -v` both empty), so nothing would read the file; an
+  unread declaration is decoration — the same objection prompt 24 §3 raises against a
+  `[project]` table. The floor now lives in three places a person or a tool actually
+  reads: `[tool.ruff] target-version`, the settings-shim guard, and `docs/deployment.md` §2.
+- **`ast.get_source_segment` carries the parentheses** for a parenthesised except-tuple
+  (CPython's position information spans them; measured on 3.14) and omits them for the
+  bare form — that is what makes the read-back check in
+  `tests/test_structure.py::test_multi_exception_handlers_carry_parentheses` possible at
+  all. The parsed node alone cannot distinguish the two forms on 3.14; the docstring says so.
+- **Commit 1 carries `--no-verify`, deliberately.** The pre-commit format hook under the
+  py314 target refuses the parenthesised state — which is the defect, not a reason to
+  weaken the commit. The prompt's "do it with the formatter disabled" is honoured at the
+  git level; the hook passes again from the second commit onward (verified on its own run).
+- **The floor is a claim about syntax, not about dependencies.** `requirements.txt` was
+  pip-compiled on 3.14 with zero `python_version` markers; the CI step proves the syntax
+  floor only. Recompiling for 3.13 remains the owner's decision — recorded verbatim in
+  substance in `docs/deployment.md` §2 and in the prompt's session log.
+- **Counts:** suite 1158 → **1161** (+3: one AST syntax guard, two floor-guard tests) ·
+  ruff format **159 files** · no test deleted.

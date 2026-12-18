@@ -1,7 +1,7 @@
 # Azura-ELN backend CI - Phase 7, prompts/19 §6.
 #
-# Runs: ruff check, ruff format --check, manage.py check,
-# makemigrations --check --dry-run, pytest -q.
+# Runs: ruff check, ruff check --target-version py313 (the prompt 24 syntax floor),
+# ruff format --check, manage.py check, makemigrations --check --dry-run, pytest -q.
 #
 # NO DEPLOY STEP. prompts/19 §6 is explicit about this, and it is deliberate: a workflow
 # that can push to production is a workflow whose credentials are a production secret.
@@ -101,6 +101,16 @@ jobs:
 
       - name: ruff check
         run: ruff check .
+
+      # Prompt 24 (H4): the syntax floor. `--target-version py313` makes ruff refuse any
+      # 3.14-only syntax - the PEP-758 parentheses-free `except A, B:` form is the one
+      # that silently raised the floor (prompts/24 §1) - so it cannot creep back through
+      # a formatter default. Deliberately cheaper than a 3.13 matrix: no recompiled
+      # requirements, no second service container. What it does NOT prove: that the
+      # pinned wheels in requirements.txt exist on 3.13 - they were compiled on 3.14 and
+      # carry no python_version markers (docs/deployment.md §2 says so explicitly).
+      - name: ruff check (syntax floor py313)
+        run: ruff check --target-version py313 .
 
       - name: ruff format --check
         run: ruff format --check .

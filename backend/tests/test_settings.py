@@ -22,6 +22,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 PKG = REPO / "backend" / "settings"
 SETTINGS_MODULES = ["__init__.py", "base.py", "dev.py", "prod.py", "test.py"]
@@ -377,6 +379,51 @@ def test_flavour_shim_picks_the_right_module():
     assert _resolved(flavour="prod", env=_prod_env())["FLAVOUR"] == "prod"
     assert _resolved(flavour="test")["FLAVOUR"] == "test"
     assert _resolved(flavour="anything-else")["FLAVOUR"] == "dev", "unknown flavour -> dev"
+
+
+def test_python_floor_guard_refuses_old_interpreters():
+    """Prompt 24 (H4): the shim refuses interpreters below PYTHON_FLOOR at import time.
+
+    The guard is the runtime half of the floor declaration; the other halves are
+    `[tool.ruff] target-version = "py313"` and docs/deployment.md §2. `backend.settings`
+    is imported by every entry point (manage.py / wsgi.py / asgi.py resolve it, and
+    pytest imports it as the parent package of backend.settings.test), so a too-old
+    server fails with one readable ImproperlyConfigured instead of a SyntaxError three
+    frames deep in a dependency. The version is a parameter so this test can exercise
+    the refusal without downgrading the host interpreter; the module-level call is
+    pinned by the AST test below.
+    """
+    from backend.settings import PYTHON_FLOOR, _ensure_python_floor
+    from django.core.exceptions import ImproperlyConfigured
+
+    assert PYTHON_FLOOR == (3, 13), (
+        "the floor moved - update docs/deployment.md §2, pyproject.toml and the CI step with it"
+    )
+
+    for old in ((3, 12, 9), (3, 10, 14), (2, 7, 18)):
+        with pytest.raises(ImproperlyConfigured, match=r"Python >= 3\.13"):
+            _ensure_python_floor(old)
+
+    _ensure_python_floor((3, 13, 0))  # at the floor: silent
+    _ensure_python_floor((3, 14, 4))  # the host: silent
+
+
+def test_python_floor_guard_is_called_at_import_time():
+    """Prompt 24 (H4): the shim must *call* the guard at module level, not merely define it.
+
+    The functional test above proves the refusal; this proves the wiring - without the
+    module-level call the guard is decoration.
+    """
+    tree = _pkg_tree("__init__.py")
+    calls = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.Expr)
+        and isinstance(node.value, ast.Call)
+        and isinstance(node.value.func, ast.Name)
+        and node.value.func.id == "_ensure_python_floor"
+    ]
+    assert calls, "backend/settings/__init__.py defines _ensure_python_floor but never calls it at module level"
 
 
 def test_base_dir_still_points_at_the_repo_root():

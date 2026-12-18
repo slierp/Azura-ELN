@@ -13,7 +13,16 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ruff]
-target-version = "py314"   # host interpreter is Python 3.14.4
+# Prompt 24 (H4): target-version is the SYNTAX FLOOR, not the host. The host runs
+# Python 3.14.4, but "py314" made `ruff format` rewrite every `except (A, B):` into
+# the PEP-758 parentheses-free form - syntax only Python 3.14 parses - which moved
+# the project's interpreter floor with no decision recorded anywhere (prompts/24 §1).
+# The floor is 3.13: prompt 24 task 1 restored the parens at all 17 sites, and the
+# AST guard in tests/test_structure.py plus the CI step `ruff check --target-version
+# py313 .` keep the syntax at that level. Do NOT "tidy" this back to py314: the
+# formatter would then silently re-emit 3.14-only syntax and re-break every 3.13
+# interpreter. See docs/deployment.md §2 and prompts/24-sub-quality-python-floor.md.
+target-version = "py313"
 # Code's actual style, re-measured 2026-12-07: 623 lines longer than 88 chars across
 # shared/resources/runsheets/scheduling/backend (622 in the four apps alone), longest
 # single line 220 chars at resources/services.py:5 (a 220-char import). The earlier

@@ -25,7 +25,17 @@ the process-model decisions below.
 
 ## 2. Requirements
 
-* Python **3.14** (`pyproject.toml` `[tool.mypy] python_version`; the venv here is 3.14).
+* Python **>= 3.13**; developed and CI-tested on **3.14.4**. The floor is declared in
+  three places that must agree: `[tool.ruff] target-version = "py313"` in `pyproject.toml`
+  (prompt 24 §3 — the syntax floor, not the host), the `ImproperlyConfigured` guard in
+  `backend/settings/__init__.py` (prompt 24 §3.4 — a too-old server fails at startup with
+  one readable message), and this line. The syntax floor is enforced by
+  `tests/test_structure.py::test_multi_exception_handlers_carry_parentheses` and the CI
+  step `ruff check --target-version py313 .` (prompt 24 §4).
+  **What is NOT verified:** `requirements.txt` was pip-compiled with 3.14 and carries
+  zero `python_version` markers, so "runs on 3.13" is a claim about *our* syntax, not
+  evidence that the pinned wheels exist there. Verifying 3.13 end to end means
+  recompiling the requirements in a 3.13 environment (prompt 24 §3 — the owner's call).
 * PostgreSQL — engine `django.db.backends.postgresql` (the `_psycopg2` alias was removed
   in Django 6.0; `load_backend` still rewrites it, but the declared name is the modern one).
 * `psycopg` (v3) — `scheduling/locks.py` imports it directly for the advisory lock.
