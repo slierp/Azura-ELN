@@ -39,6 +39,7 @@ previous non-booking rows of the selected headers before writing).
 import json
 import uuid
 from datetime import datetime, timedelta, UTC
+from typing import Any
 
 import pytest
 
@@ -1070,7 +1071,12 @@ def test_chain_availability_matches_the_copy_reference():
 
     import numpy as np
 
-    configs = []
+    # Uniform nine slots: (n_intervals, n_resources, followers, busy_cells, deterministic,
+    # direction, resource_id, interval_index, pinned_verdict). The verdict is `None` except
+    # on the six edge cases. Named element type because `disallow_any_generics` is on.
+    configs: list[
+        tuple[int, int, list[dict[str, Any]], list[tuple[int, int]], bool, int, uuid.UUID, int, bool | None]
+    ] = []
     uid_one = uuid.UUID(int=1)
 
     # the grid: sizes x fills x chain lengths x same-day x deterministic x direction
@@ -1102,7 +1108,9 @@ def test_chain_availability_matches_the_copy_reference():
                             elif fill == "busy_current":
                                 # the current step's window [1, 3) - disjoint from every chain read
                                 busy_cells = [(row, col) for row in (1, 2) for col in range(n_resources)]
-                            config = (
+                            # the ninth slot is the pinned edge verdict; `None` here means
+                            # "agreement with the reference is all that is pinned for this one"
+                            grid_case = (
                                 n_intervals,
                                 n_resources,
                                 followers,
@@ -1111,8 +1119,9 @@ def test_chain_availability_matches_the_copy_reference():
                                 direction,
                                 uid_one,
                                 1,
+                                None,
                             )
-                            configs.append(config)
+                            configs.append(grid_case)
 
     # the edges: (state, expected verdict) - the verdict is pinned as well as the agreement
     edges = [
@@ -1157,8 +1166,8 @@ def test_chain_availability_matches_the_copy_reference():
         # empty qualified list: the intersection is empty, the chain is refused
         ((10, 3, [_follower(30, False, True, True, "empty", "all", True)], [], False, 0, uid_one, 1), False),
     ]
-    for state, expected in edges:
-        configs.append((*state, expected))
+    for state, pinned_verdict in edges:
+        configs.append((*state, pinned_verdict))
 
     # the seeded-random tail: random sizes, random busy cells, random chains
     rng = random.Random(26)
@@ -1188,6 +1197,7 @@ def test_chain_availability_matches_the_copy_reference():
                 rng.choice([0, 1]),
                 uid_one,
                 rng.randint(0, max(0, n_intervals - 4)),
+                None,
             )
         )
 
@@ -1196,7 +1206,7 @@ def test_chain_availability_matches_the_copy_reference():
     for position, config in enumerate(configs):
         n_intervals, n_resources, followers, busy_cells = config[:4]
         deterministic, direction, resource_id, interval_index = config[4:8]
-        expected = config[8] if len(config) > 8 else None
+        expected = config[8]
 
         worker = _build_chain_worker(n_intervals, n_resources, followers, busy_cells, deterministic)
         tool_before = worker.tool_load_np.copy()
