@@ -177,7 +177,100 @@ Self-checks before you report:
 
 ## Session log
 
-*(fill this in when the prompt is finished)*
+### 2026-12-18 — prompt 27 executed (Phase 8g, H3)
+
+Deliverable: `docs/ledger.md` reconciled against `060ed25` and re-verified against the working
+tree, committed as **`6569381`** (170 insertions, 92 deletions). One file outside the prompt's
+remit changed — see "Deviation" — commit **`d35ddee`**.
+
+**The parser and what it agreed with.** `.tmp/ledger_parser.py` (deleted with `.tmp/`, so the
+result is reproduced here) counted the four detail tables by regex on the ID and status cells and
+printed the per-family grid plus a duplicate-ID check. It agreed with the Summary grid in the file
+exactly: **B 10 (9 fixed, 1 not-a-defect) · S 16 (10 fixed, 3 deferred-contract, 2
+deferred-approved, 1 open) · C 35 (28 fixed, 2 deferred-contract, 4 not-a-defect, 1 open) ·
+Q 8 (6 fixed, 1 deferred-approved, 1 not-a-defect)** — 69 B/S/C/Q rows, no duplicate IDs — plus
+the six §8 rows → 75 total. It also caught the one markdown break this session introduced: an
+unescaped `|` inside `C7`'s code span (`.isna() | (… == "")`), now `\|`. Re-running the
+column-count check while ignoring escaped pipes reports **0 mismatches** across the file.
+
+**Rows changed, old → new, with the one-line reason:**
+
+| Row | → | Reason |
+|---|---|---|
+| C9 | `fixed (read side)` → `fixed` | write side landed and is pinned: `MinValueValidator(1)` at `resources/models.py:68` + `runsheets/models.py:89-91`, repairs in `resources/migrations/0002` / `runsheets/migrations/0006`, tests in `tests/test_resources_crud.py`. |
+| C31 | `fixed (read side)` → `fixed` | `unique_qualification_pair` real at `resources/models.py:115`, added by `resources/migrations/0003_integrity_constraints.py:63-67` after a lowest-id repair; three named tests. |
+| C2 | one row → `fixed` (**C2**) + `not-a-defect` (**C2b**) | the code race is pinned by `tests/test_runsheets_headers.py:156`, which injects the collision at `serializer.save`; the exhaustion half cannot be reached (`HEADER_CODE_MAX` vs `PositiveIntegerField`); the `IndexError` half was already C32's. |
+| C11 | `open` → `not-a-defect` | both arms of `if not resource_type:` (`utils_mixin.py:329-340`, `:421-432`) assign every variable; `resource_type` is `ct.bint` with two literal call sites. |
+| C34 | `open` → `not-a-defect` | `serializer.save()` (`shared/backup.py:525`) runs **inside** the `with open` that produced the handle (`:511-512`), so the `File` is consumed while the handle is open. |
+| C15 | → `fixed` | prompt 26 deleted the inert copy (`060ed25`), after repairing the crash in `8f056b8`. |
+| C30 | `open` (unanswered) → `open` (answered) | measured through every write path; the sentinel leak is disproven; stays open only because the columns lack `null=True`/a default. |
+| S14 | "no revocation, `verify_exp=False`" → `open`, scoped | `verify_exp` is on in both decoders and prompt 23 rotates `openid`; the residual is the **session JWT** alone, and nothing pins its expiry. |
+| C20 | print count 30 → 40 | recount: `schema_diff.py` 26 + `mypy_gate.py` 9 + `test_settings.py` 4 + `test_shared_auth.py` 1. App code still print-free. |
+| §6.3 / §7.1 row 8 / §7.3 / §7.5 / H5 | RED → green | the gate was failing at HEAD; `d35ddee` cleared both errors, baseline untouched. |
+
+Checked and **unchanged**: B2 (`USE_L10N` is inert, `check` exit 0), C22 (no `name` column exists
+in the deployed schema; the citation now points at `runsheets/models.py:70`), Q8 (`shared/html/*`
+still does not resolve through the loader, so §5.9 still stands), S10 / S12 / S15, Q1-Q6, and every
+`carried` row that names its test.
 
 
+
+
+**§5 decisions marked executed:** **5.5** (C9) and **5.8** (C31) — both recommendations landed and
+are pinned, so neither needs a ruling any more. **Still genuinely awaiting the maintainer:**
+**5.1** (iCal feed secret), **5.2** (narrowing the 45 bare `except:`), **5.3** (backup-key
+rotation), **5.6** (JSON-as-string columns), **5.7** (`SCHEDULER_RESOURCE_ORDER`). 5.4 stays
+RESOLVED; 5.9 stays open and **unfixed** — it is the highest-value pair of handlers in `shared/`
+and nobody has touched it.
+
+**Citation drift corrected** (measured today, never copied): `shared/views.py` sits +7 lines after
+the H2 rotation work — `except: raise` 65 → **72**, template opens 156/595 → **233/691**, the S7
+trio 634-655 / 572-607 / 610-631 → **730-752 / 668-703 / 706-727**, `rotate_openid` **112-143**;
+`shared/backup.py` extractall 297 → **310**, `legacy_pickle_loads` 217 → **230** (function at
+**222**), scratch dirs 524/541 → **556/594**, in-function `django.setup()` 876 → **929**;
+`scheduling/utils.py` dedup 1257/1462 → **1667/1684**; `tests/test_backup.py` 556-567 → the named
+`test_the_gated_reader_is_the_only_deserialiser_left` at **671-692**; `backend/settings/base.py`
+`LOGGING` 381 → **393**, the `EMAIL_*` block 421-429 → **433-441**, MAILERS NOTE **423**, TTLs
+**347/351/352**; `tests/test_settings.py` 613-616 → **664-666**; `runsheets/models.py` 51 → **70**
+(C22) and 20-26 → **20-27**; `test_resource_selection_gate` 347 → **351**;
+`test_prefix_mask_overflow_answers_html_500` 612 → **615**;
+`test_create_header_retries_after_losing_the_code_race` 157 → **156**;
+`tests/test_migrations_baseline.py` 198 → **202**. The checker printed every `file:NNN` reference in
+the ledger together with the content of that line; the only references it could not resolve are
+venv-internal (`django/core/cache/backends/base.py:275`, `django/db/utils.py:112`,
+`jwt/api_jwt.py:149`, `pytest_django/plugin.py:394`) — each was opened and confirmed — and
+`.github/workflows/backend-ci.yml:157`, which lives at the **repo root**, one directory above the
+search path; the citation itself is correct.
+
+**Verification matrix (§7.1), 2026-12-18, after both commits:** `manage.py check` → no issues,
+exit 0 · `makemigrations --check --dry-run` → No changes detected, exit 0 · `pytest -q` → **1170
+passed, 11 warnings in 127.30s** · `--collect-only` → 1170 collected · `ruff check .` → All checks
+passed · `ruff check --target-version py313 .` → All checks passed · `ruff format --check .` →
+**160 files already formatted** · `scripts/mypy_gate.py` → **462 errors, baseline 462, 0
+regressions**, exit 0 · the PEP-758 parentheses grep → **0** · the DoD grep (extractall / pickle /
+django.setup) → the same answer as §7.2. `grep -n 'TODO\|FIXME\|XXX' docs/ledger.md` → empty.
+Table rows 156 → 172.
+
+**Deviation from §0, stated plainly.** §0 says "this prompt changes no code", and the Phase 8
+review had recorded the mypy gate as stale bookkeeping. It was not bookkeeping:
+`scripts/mypy_gate.py` failed at HEAD with two real errors introduced by `060ed25`, and CI runs
+that gate, so the repository was red. The owner asked for them to be fixed, so
+`tests/test_scheduling_worker.py` is the one code file touched (`d35ddee`): uniform nine-slot tuple
+arity in `test_chain_availability_matches_the_copy_reference`, an explicit `configs` annotation, the
+grid loop's variable renamed so it stops shadowing the loop that reads the ninth element, and no
+`type: ignore` and no baseline change. The reconciliation's own process finding belongs in
+`90-session-log.md`: **a commit that adds mypy errors must refresh `mypy-baseline.txt` in the same
+commit**, or CI is red the moment it lands and the next prompt inherits a red gate as background
+noise.
+
+**Answer to the question the ledger exists to answer.** Deployable against a known user base today,
+with the three caveats §7.3 already carries and one now cleared. Nothing about the mypy gate blocks
+a deploy any more. What would still stop me: uwsgi has never been run here and `uwsgi/uwsgi.ini` is
+unexercised; the proxy config is not in this repository, so the `/files/` exposure proof covers
+Django routing only; and **S14** — a copied 8-hour session JWT survives logout and a password
+change — next to the untouched **§5.9** CWD-relative template open. Rotate the `root` password
+regardless: the hash sat in a plaintext file since 2025-05-25. My answer matches Phase 7's because
+the underlying surface genuinely did not move this phase — not because I did not look: the
+reconciliation moved three rows that were wrong in the pessimistic direction (C2b, C11, C34) and
+found one gate red in a way no report had flagged.
 

@@ -2366,3 +2366,48 @@ below are the cross-cutting facts that outlive the prompt.
   C11's chain-function citation refreshed to `:421-432`; prompt 27 still owes the full
   reconciliation (the C23 row's "line 347" citation for `test_resource_selection_gate` was
   already stale before prompt 26 — the test now sits at line 350).
+
+## 2026-12-18 — Phase 8g (prompt 27): the ledger was reconciled, and the mypy gate was **red** at HEAD
+
+Scope: `prompts/27-sub-docs-ledger-reconciliation.md` — `docs/ledger.md` re-derived row by row
+against `060ed25`, plus one code file the prompt nominally forbids. Full detail in that prompt's
+`## Session log`; below are the facts that outlive it.
+
+- **The gate was red and no report had said so.** `scripts/mypy_gate.py` failed at HEAD:
+  `mypy: 464 errors, baseline 462, 2 regressions`, exit 1, and CI runs that step. Both errors
+  came from `060ed25` (prompt 26), which added them without refreshing `mypy-baseline.txt`.
+  **Rule for every future prompt: a commit that adds mypy errors refreshes `mypy-baseline.txt`
+  in the same commit, or CI is red the moment it lands and the next session inherits a red gate
+  as background noise.** The errors here were genuine, so they were fixed at the source and the
+  baseline was left alone — the gate now reads `462 errors, baseline 462, 0 regressions`
+  (`d35ddee`).
+- **The mypy shape that caused it is worth remembering.** In
+  `tests/test_scheduling_worker.py::test_chain_availability_matches_the_copy_reference` a
+  `configs: list[tuple]` was built from tuples of **two different arities** (8 slots in the grid
+  rows, 9 in the edge/seeded rows), and the grid loop used the name `config` for the 8-tuple
+  before `for position, config in enumerate(configs)` reused that same name. mypy bound the name
+  to the 8-element shape, reported the ninth-element read as out of range and marked the seeded
+  branch unreachable. The fix is structural, not a `type: ignore`: **uniform arity in every
+  element of a heterogeneous list, an explicit annotation, and no name reuse across loops.**
+- **Ledger authority is symmetric.** Applying the ledger's own rule literally moved rows in both
+  directions — three that were wrong in the **pessimistic** direction are now `not-a-defect`
+  (**C2b** sequence exhaustion, unreachable; **C11** both arms assign; **C34** the `File` is
+  consumed inside its own `with`), and **C9 / C31** were upgraded from `fixed (read side)` because
+  the write side landed and is pinned. Only **S14** (stateless session JWT, no revocation) and
+  **C30** (seven `DateTimeField(blank=True)` columns) stay `open`. `§5.5` and `§5.8` are marked
+  **executed**; `§5.9` (CWD-relative template open swallowed by a bare `except:`) is still the
+  best cheap fix in `shared/` and nobody has taken it.
+- **Citations rot faster than prose.** ~30 line references in the ledger had drifted — most of
+  them `shared/views.py` (+7 lines after prompt 23's `rotate_openid`) and `shared/backup.py`. Two
+  habits prevent it: **qualify a path with its directory** (`backend/settings/base.py`, never
+  `base.py` — a bare `base.py:433` matches three files and hides the drift), and **cite a test by
+  name first, line second**.
+- **Environment fact, and it will bite again:** two pytest runs must not overlap. The second one
+  fails every test at setup with `psycopg.errors.DuplicateDatabase: database "azura_scratch_test"
+  already exists` — the suite owns that database name and does not share it. A wall of ERRORs of
+  that shape means "another suite is running", not "the code is broken".
+- **Counts:** suite **1170 passed** (unchanged) · mypy **464 → 462** in the baseline's own words,
+  gate exit 0 · ruff `check` / `check --target-version py313` / `format --check` all clean,
+  **160 files** · `docs/ledger.md` **449 → 527 lines**, table rows 156 → 172, markdown column
+  counts verified · commits `d35ddee` (test typing), `6569381` (ledger).
+
