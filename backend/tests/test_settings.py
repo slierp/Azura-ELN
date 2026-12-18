@@ -273,6 +273,7 @@ out = {
     "TEMPLATES_DIRS": s.TEMPLATES[0]["DIRS"],
     "TEMPLATES_APP_DIRS": s.TEMPLATES[0]["APP_DIRS"],
     "CACHE_BACKEND": s.CACHES["default"]["BACKEND"],
+    "CACHE_LOCATION": s.CACHES["default"].get("LOCATION", ""),
     "LOG_HANDLERS": sorted(s.LOGGING["handlers"]),
     "ROOT_LEVEL": s.LOGGING["root"]["level"],
     "DJANGO_REQUEST_LEVEL": s.LOGGING["loggers"].get("django.request", {}).get("level"),
@@ -657,6 +658,82 @@ def test_logging_has_console_rotating_file_and_the_azura_logger():
 
 def test_caches_default_to_locmem():
     assert "locmem" in _resolved()["CACHE_BACKEND"].lower()
+
+
+# ----------------------------------------------------------------------------------
+# prompts/22 (finding H1): the production cache must be shared, not per-worker
+# ----------------------------------------------------------------------------------
+
+
+def test_h1_prod_flavour_uses_a_shared_cache_backend():
+    """§4.1: `prod` resolves to DatabaseCache with a non-empty LOCATION; dev/test keep LocMemCache.
+
+    uwsgi/uwsgi.ini:12 runs four workers and the cache carries cross-process auth
+    state (the 2FA handoff marker, the OTP attempt cap, the single-use reset marker),
+    so a per-process LocMemCache quarters those controls in production. Asserted on
+    the BACKEND string, not on an import (prompts/22 §4.1).
+    """
+    prod = _resolved(flavour="prod", env=_prod_env())
+    assert prod["CACHE_BACKEND"] == "django.core.cache.backends.db.DatabaseCache", prod["CACHE_BACKEND"]
+    assert prod["CACHE_LOCATION"], "DatabaseCache's LOCATION is its table name; it must not be empty"
+    assert _resolved(flavour="dev")["CACHE_BACKEND"] == "django.core.cache.backends.locmem.LocMemCache"
+    assert _resolved(flavour="test")["CACHE_BACKEND"] == "django.core.cache.backends.locmem.LocMemCache"
+
+
+def test_h1_cache_backend_stays_env_overridable():
+    """§4.2: with AZURA_CACHE_BACKEND present in the env, prod honours it.
+
+    This is what proves an operator who runs Redis can move without a code change.
+    """
+    env = dict(_prod_env())
+    env["AZURA_CACHE_BACKEND"] = "django.core.cache.backends.redis.RedisCache"
+    assert _resolved(flavour="prod", env=env)["CACHE_BACKEND"] == "django.core.cache.backends.redis.RedisCache"
+
+
+# ----------------------------------------------------------------------------------
+# prompts/22 §3: the cache-table check (backend/checks.py)
+#
+# Not a subprocess probe and not an AST check: a direct unit test of the registered
+# check function. It is still database-blind - the introspection call is monkeypatched
+# and the LocMemCache path returns before any connection is opened, so this file's
+# "nothing here opens a connection" guarantee holds.
+# ----------------------------------------------------------------------------------
+
+
+def test_cache_table_check_is_silent_for_locmem_and_needs_no_database():
+    """The dev/test default must make the check return before touching the database.
+
+    A connection attempt on the LocMemCache path would break the DB-cheap property
+    prompt 02 §6.2 established for `manage.py check`.
+    """
+    from django.test import override_settings
+
+    from backend.checks import check_cache_table_exists
+
+    caches = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "azura-test"}}
+    with override_settings(CACHES=caches):
+        assert check_cache_table_exists() == []
+
+
+def test_cache_table_check_fires_only_when_the_database_table_is_absent(monkeypatch):
+    """§3: complain only when the backend is DatabaseCache AND the table is absent."""
+    from django.db import connections
+    from django.test import override_settings
+
+    from backend.checks import CHECK_ID, check_cache_table_exists
+
+    caches = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "azura_cache"}}
+    wrapper = connections["default"]  # lazy: no connection is opened by the subscript
+    with override_settings(CACHES=caches):
+        # Table absent -> exactly one Error whose HINT names the fix.
+        monkeypatch.setattr(wrapper.introspection, "table_names", lambda: ["shared_user"])
+        problems = check_cache_table_exists()
+        assert len(problems) == 1, problems
+        assert problems[0].id == CHECK_ID
+        assert "createcachetable" in problems[0].hint
+        # Table present -> silent.
+        monkeypatch.setattr(wrapper.introspection, "table_names", lambda: ["shared_user", "azura_cache"])
+        assert check_cache_table_exists() == []
 
 
 def test_email_backend_per_flavour():

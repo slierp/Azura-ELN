@@ -100,6 +100,51 @@ CORS_ALLOWED_ORIGINS = env_list("AZURA_CORS_ALLOWED_ORIGINS", [])
 
 EMAIL_BACKEND = env("AZURA_EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
 
+# ------------------------------------------------------------------------------------
+# Cache (prompts/22, finding H1): ONE auth budget per deployment, not per worker.
+#
+# uwsgi/uwsgi.ini:12 runs `processes = 4` (plus the scheduling mule), and the cache
+# carries cross-process auth state - the one-attempt 2FA handoff marker, the OTP
+# attempt counter behind AUTH_OTP_MAX_ATTEMPTS, the single-use password-reset marker
+# (shared/utils.py). base.py's LocMemCache default is PER-PROCESS, so with it every
+# one of those controls is effectively multiplied by the worker count: a spent handoff
+# token is redeemable against the other three workers, and the OTP cap is 4x its
+# configured value. DatabaseCache puts that state in the database, so all four workers
+# share ONE budget. dev.py and test.py keep LocMemCache on purpose (prompts/22 §2.2).
+#
+# The table is created by `manage.py createcachetable` (docs/deployment.md §11), NOT
+# by `migrate` - and backend/checks.py fails `manage.py check` (azura.E001) when a
+# DatabaseCache backend is configured without its table, so a forgotten step fails
+# loudly instead of 500-ing on login-otp (prompts/22 §2.3/§3).
+#
+# incr atomicity - MEASURED, prompts/22 §2.4 (.tmp/incr_probe.py): DatabaseCache
+# inherits BaseCache.incr (django/core/cache/backends/base.py:275-285), a get ->
+# +delta -> set, NOT an atomic increment (LocMemCache overrides it under a lock;
+# DatabaseCache does not). So the OTP counter is now (a) SHARED BUT RACY: two workers
+# incrementing the same subject in the same window can both read the same value and
+# both write value+1, losing one increment (measured: 75 of 100 concurrent increments
+# lost against a single key). That is still strictly better than four independent
+# budgets - the race only ever UNDER-counts (a stored value is always a previously
+# stored value + 1, so it can never fabricate attempts or lock out a legitimate
+# user), whereas LocMem deterministically quadrupled the ceiling. A real atomic
+# increment (row lock, or INSERT ... ON CONFLICT DO UPDATE ... RETURNING on a
+# dedicated counter table) is described in docs/ledger.md §8 and is the operator's
+# decision - prompts/22 explicitly does not build a custom cache backend.
+#
+# Everything stays env-overridable in base.py's style: an operator who runs Redis sets
+# AZURA_CACHE_BACKEND (and AZURA_CACHE_LOCATION) and needs no code change (prompts/22
+# §2.1, guarded by tests/test_settings.py).
+# ------------------------------------------------------------------------------------
+
+CACHES = {
+    "default": {
+        "BACKEND": env("AZURA_CACHE_BACKEND", "django.core.cache.backends.db.DatabaseCache"),
+        "LOCATION": env("AZURA_CACHE_LOCATION", "azura_cache"),
+        "TIMEOUT": int(env("AZURA_CACHE_TIMEOUT", 300)),
+        "KEY_PREFIX": "azura",
+    }
+}
+
 # Re-import so a settings_local.py override survives every assignment above.
 try:  # noqa: SIM105 - pinned as ast.Try by tests/test_settings.py (prompts/02 4.2)
     from backend.settings_local import *

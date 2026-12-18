@@ -2163,3 +2163,40 @@ passed!` · `ruff format --check` → **149 files already formatted**. `docs/dep
 including that the cap belongs below the watchdog's own probe timeout with a margin. `docs/ledger.md`
 §7 notes that rows 3 and 6 of that matrix are the pre-change run.
 
+---
+
+## 2026-12-18 — Phase 8b (prompt 22): the prod cache stops being per-process, H1 fixed
+
+Scope: `prompts/22-sub-settings-shared-cache.md` executed end to end — the `prod` flavour now
+resolves `CACHES` to Django's `DatabaseCache` (table `azura_cache`), so the 2FA handoff marker,
+the `AUTH_OTP_MAX_ATTEMPTS` counter and the single-use reset marker are ONE budget across the
+four uwsgi workers instead of four. Full detail in that prompt's `## Session log`; below are the
+cross-cutting facts that outlive the prompt.
+
+- **`BaseCache.incr` is not atomic, and `DatabaseCache` inherits it.**
+  `django/core/cache/backends/base.py:275-285` implements `incr` as get → +delta → set;
+  `LocMemCache` overrides it under `self._lock`, `DatabaseCache` does not. Measured: 4 threads ×
+  25 incr against one key → 75 of 100 lost on DatabaseCache, 0 on LocMemCache. Any future code
+  relying on `cache.incr` for a hard cap on a database-backed cache is racy (under-counts only —
+  it can never fabricate attempts). The smallest real fix (dedicated counter table +
+  `INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING count`, or `SELECT ... FOR UPDATE`) is
+  recorded in `docs/ledger.md` §8 as an operator decision; deliberately not built here.
+- **Django 6.1 API correction.** `CacheHandler.create_connection(alias)` takes only the alias
+  (`django/core/cache/__init__.py:43-53`) and reads `CACHES` from settings; the three-argument
+  `create_connection(alias, params, alias)` form sketch used in prompt 22 §4.3 does not exist in
+  this version. The test-side equivalent is constructing the backend class directly —
+  `DatabaseCache(table, params)` — which is the same call the framework makes internally.
+- **`.tmp/` hygiene.** Stale scratch modules in `.tmp/` (`inspect.py`, `probe.py`,
+  `inventory.py`) shadow the stdlib and break `django.setup()` for anything run from that
+  directory. Scratch scripts must strip their own directory off `sys.path` before importing
+  Django (`.tmp/incr_probe.py` does).
+- **`LocMemCache` is process-global** — an in-process "second worker" can never demonstrate
+  cross-process cache divergence. The honest probe for this class of finding is a real
+  subprocess (see `tests/test_shared_auth.py::_h1_run_fresh_worker`).
+- **Host state:** the §6 demo created a real `azura_cache` table in the scratch DB `azura_scratch`
+  (192.168.2.25). `azura_cache` is not app-prefixed, so
+  `tests/test_migrations_baseline.py::test_every_application_table_exists` is unaffected
+  (verified empirically).
+- **Counts:** `tests/test_settings.py` 36 → 40 · full suite 1142 → **1149** · ruff format
+  **158 files**. No test deleted. Nothing committed — awaiting the user's go-ahead.
+

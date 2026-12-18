@@ -304,10 +304,16 @@ USE_TZ = True
 CORS_ALLOW_CREDENTIALS = True
 
 # ------------------------------------------------------------------------------------
-# Cache. LocMemCache is PER-PROCESS: uwsgi runs 4 workers + a mule (uwsgi/uwsgi.ini), so
-# this is fine for single-process use only. Replace with a shared backend (Redis/
-# database) before anything cross-process depends on the cache - rate limiting, lockout
-# counters, feed-password caching would otherwise be silently per-worker.
+# Cache. LocMemCache is PER-PROCESS (uwsgi runs 4 workers + a mule, uwsgi/uwsgi.ini),
+# so this default is fine for single-process use only. Production no longer uses it:
+# backend/settings/prod.py overrides CACHES with Django's DatabaseCache (prompts/22,
+# finding H1), because the cache carries cross-process auth state - the 2FA handoff
+# marker, the OTP attempt cap behind AUTH_OTP_MAX_ATTEMPTS, the single-use password
+# reset marker - and per-process budgets silently quarter those controls on a
+# 4-worker deployment. dev.py and test.py deliberately keep this LocMemCache default:
+# requiring a cache table for `runserver` or for pytest is a downgrade with no security
+# upside (prompts/22 §2.2). Everything stays env-overridable, so an operator who runs
+# Redis sets AZURA_CACHE_BACKEND (and AZURA_CACHE_LOCATION) and needs no code change.
 # ------------------------------------------------------------------------------------
 
 CACHES = {
@@ -324,9 +330,15 @@ CACHES = {
 # `AUTH_HANDOFF_SALT` + `AUTH_HANDOFF_MAX_AGE` replace the date-derived Fernet key
 # (prompts/05 §3.0): the handoff token that `login` hands to `login-otp` is now a
 # `django.core.signing` token keyed by SECRET_KEY and expiring after 5 minutes.
-# The two attempt budgets are per user per window; `LocMemCache` above means they are
-# per-worker on uwsgi, which is why §3.3 stays logging-only until a shared backend
-# (or django-axes) is agreed on. `AUTH_SINGLE_USE_RESET_TOKEN` defaults to today's
+# The two attempt budgets are per user per window. Since prompts/22 the `prod` flavour
+# resolves CACHES to DatabaseCache, so on uwsgi they are per-DEPLOYMENT: one budget
+# shared by all four workers instead of one budget per worker (dev/test keep the
+# per-process LocMemCache). §3.3 stays logging-only regardless - a real 429 for login
+# failures needs django-axes (or equivalent), which is the user's call. The shared
+# counter is shared but NOT atomic (BaseCache.incr is a read-then-write; measured in
+# prompts/22 §2.4), so it can only under-count under concurrent attempts against the
+# same subject - see the CACHES comment in prod.py and docs/ledger.md §8.
+# `AUTH_SINGLE_USE_RESET_TOKEN` defaults to today's
 # behaviour (a reset link is replayable until it expires) and is a flagged contract
 # risk - see the §3.1 note in shared/utils.py.
 # ------------------------------------------------------------------------------------

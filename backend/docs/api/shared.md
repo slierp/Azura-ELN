@@ -67,7 +67,7 @@ Deliberately first: every route below is reachable by an anonymous client.
 
 | Route | View | Guard | Consequence |
 |---|---|---|---|
-| `login-otp` | `LoginOTPView` | **none** | S9: `user_id` is a Fernet blob keyed on `year+month+day` (≈100 keys, computable from source), so anyone can mint a blob for any user UUID → the route is a **pure TOTP oracle**, no attempt limit, no lockout, no consumed-token tracking |
+| `login-otp` | `LoginOTPView` | single-use handoff token + attempt cap (S9 closed, prompts/05) | S9 (**closed**): `user_id` is now a `django.core.signing` handoff token keyed on `SECRET_KEY` — the date-keyed Fernet blob is gone; `consume_handoff()` makes it single-use and `count_auth_attempt` caps OTP attempts at `AUTH_OTP_MAX_ATTEMPTS` per user per `AUTH_ATTEMPT_WINDOW`. Since prompts/22 (H1) those budgets are **per-deployment**: `prod` caches through `DatabaseCache`, so all four uwsgi workers (`uwsgi/uwsgi.ini:12`) share one marker and one counter; `dev`/`test` remain per-process `LocMemCache`. The counter is shared but not atomic — see `docs/ledger.md` §8 |
 | `register` | `RegisterView` | **none** | Public account creation, gated only by password validators + uniqueness |
 | `login` | `LoginView` | **none** (it *is* the credential check) | Unbounded password attempts; an unknown email 500s instead of 401 (`user.is_active` on `None`) |
 | `logout` | `LogoutView` | **none** | Any POST clears another user's cookies; the view is CSRF-exempt from Django's session CSRF because auth is cookie-JWT, not session |

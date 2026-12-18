@@ -31,6 +31,11 @@ CORS_ALLOWED_ORIGINS = env_list(
 # Nothing leaves the machine in dev; set AZURA_EMAIL_BACKEND to point at a real relay.
 EMAIL_BACKEND = env("AZURA_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 
+# Cache: dev keeps base.py's LocMemCache on purpose (prompts/22 §2.2). The shared
+# DatabaseCache is a prod-flavour concern - the auth budgets it carries only need to be
+# one-per-deployment where several workers run - and requiring a cache table for
+# `runserver` would be a downgrade with no security upside.
+
 INTERNAL_IPS = ["127.0.0.1"]
 
 # Last word again: a settings_local.py DEBUG / ALLOWED_HOSTS / CORS choice must survive

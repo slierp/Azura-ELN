@@ -42,6 +42,11 @@ EMAIL_BACKEND = env("AZURA_EMAIL_BACKEND", "django.core.mail.backends.locmem.Ema
 # name when the operator asks for one (None -> Django's own "test_<NAME>" convention).
 DATABASES["default"]["TEST"] = {"NAME": env("AZURA_TEST_DB_NAME", None)}
 
+# Cache: the test flavour PINS LocMemCache here regardless of AZURA_CACHE_BACKEND
+# (prompts/22 §2.2) - pytest must not need a cache table, and the auth suites isolate
+# their counters per test through the autouse `isolated_cache_and_log` fixture in
+# tests/test_shared_auth.py. The dedicated LOCATION/KEY_PREFIX keep these counters out
+# of any other LocMemCache user in the same process.
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",

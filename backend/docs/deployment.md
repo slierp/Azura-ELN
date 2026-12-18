@@ -125,7 +125,9 @@ insecurely (`backend/settings/prod.py:24-52`).
 `AZURA_PROFILE_PICTURE_MAX_UPLOAD_BYTES` (64 KiB),
 `AZURA_PROFILE_PICTURE_MAX_IMAGE_PIXELS` (4 000 000),
 `AZURA_PROFILE_PICTURE_MAX_SERVE_BYTES`, `AZURA_PROFILE_PICTURE_CACHE_MAX_AGE`,
-`AZURA_CACHE_BACKEND` / `_LOCATION` / `_TIMEOUT`, `AZURA_DEFAULT_TIMEZONE`,
+`AZURA_CACHE_BACKEND` (prod default `django.core.cache.backends.db.DatabaseCache`, dev/test
+`LocMemCache` — §5.2) / `_LOCATION` (prod default: table `azura_cache`, created by
+`createcachetable`, §11 step 4) / `_TIMEOUT` (300), `AZURA_DEFAULT_TIMEZONE`,
 `AZURA_HEALTH_CHECK_STATEMENT_TIMEOUT_MS` (100 — the cap on the `/healthz` probe's statement;
 `0` disables the bound, see §8),
 `AZURA_DEFAULT_FROM_EMAIL`, `AZURA_SERVER_EMAIL`, `AZURA_ADMIN_EMAIL`,
@@ -211,6 +213,41 @@ built for it:
 **Residual risk, stated honestly:** the orphan is invisible to the new worker, so
 `worker.is_alive()` under-reports. The DB probe compensates. An operator watching only
 process lists will see a scheduler child with no parent — that is expected, not a fault.
+
+### 5.2 The cache must be shared (prompts/22, H1)
+
+The cache is not optional decoration: it carries **cross-process auth state** — the
+one-attempt 2FA handoff marker, the OTP attempt counter behind `AUTH_OTP_MAX_ATTEMPTS`,
+and the single-use password-reset marker (`shared/utils.py`). Because `uwsgi/uwsgi.ini:12`
+runs `processes = 4`, a per-process cache silently quarters every one of those controls:
+a spent handoff token is redeemable against the other three workers, and the effective OTP
+ceiling is 4× the configured value. That was the state until prompts/22 (finding H1).
+
+The `prod` flavour therefore resolves `CACHES` to Django's `DatabaseCache`
+(`backend/settings/prod.py`), which puts that state in the database so all four workers
+share ONE budget. `dev` and `test` keep `LocMemCache` on purpose (one process each;
+requiring a cache table for `runserver` or pytest is a downgrade with no security upside).
+`AZURA_CACHE_BACKEND` / `_LOCATION` / `_TIMEOUT` stay env-overridable, so an operator who
+runs Redis needs no code change.
+
+Two operational facts follow:
+
+* The cache table (`azura_cache` by default) is created by `manage.py createcachetable`
+  (§11 step 4), **not** by `migrate` — `migrate` will never create it. Forgetting that step
+  makes `manage.py check` fail with `azura.E001` (`backend/checks.py`) instead of 500-ing
+  on `login-otp`.
+* `DatabaseCache.incr` is **not atomic** — it inherits `BaseCache.incr`, a get-then-set
+  (measured in prompts/22 §2.4). The shared OTP counter can under-count under concurrent
+  attempts against the same subject; it can never fabricate attempts or lock out a
+  legitimate user. A real atomic increment (row lock, or
+  `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`) is an operator decision and is not
+  built here — see `docs/ledger.md` §8.
+
+The requirement is tied to the worker count: `uwsgi/uwsgi.ini:12` and this section must not
+drift apart silently. If `processes` ever drops to `1` the analysis changes (a single process
+cannot diverge, so `DatabaseCache` becomes overhead rather than a requirement); if it rises,
+the same one-budget-per-deployment logic applies with more force. Either way, revisit this
+section before redeploying.
 
 ---
 
@@ -441,16 +478,22 @@ test -f backend/settings_local.py && echo "REMOVE IT" || echo "absent - good"
 venv/bin/python manage.py migrate --check --dry-run   # must report no changes
 venv/bin/python manage.py migrate
 
-# 4. Static
+# 4. Cache table (prompts/22, §5.2). This is NOT a migration - `migrate` will never
+#    create it. The prod cache is DatabaseCache; without this table every cache
+#    operation raises and login-otp 500s. Idempotent: re-running reports "already
+#    exists". A forgotten step fails `manage.py check` (step 6) with azura.E001.
+venv/bin/python manage.py createcachetable
+
+# 5. Static
 venv/bin/python manage.py collectstatic --noinput
 
-# 5. Checks
+# 6. Checks
 AZURA_SETTINGS_FLAVOUR=prod ... venv/bin/python manage.py check --deploy
 
-# 6. Restart. SIGTERM, so the mule's handler runs and stops its child cooperatively.
+# 7. Restart. SIGTERM, so the mule's handler runs and stops its child cooperatively.
 sudo systemctl restart azura
 
-# 7. Verify
+# 8. Verify
 curl -i http://127.0.0.1:8000/healthz          # expect 200 {"status":"ok"}
 sudo journalctl -u azura -n 50                 # expect no mule respawn loop (§7.1)
 ls -l /home/uwsgi/backend/logs/                # expect azura.log to exist (§7)

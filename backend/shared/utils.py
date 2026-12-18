@@ -294,11 +294,16 @@ def consume_handoff(blob):
 def count_auth_attempt(kind, subject):
     """§3.0 / §3.3: per-subject counter that resets on a window boundary.
 
-    `LocMemCache` is per-process (see `backend/settings/base.py` above the
-    `CACHES` block), so on `uwsgi` with 4 workers this budget is per-worker. The
-    counter is deliberately **logging-only** for `login` (§3.3: throttling needs a
-    new dependency, which is the user's call) and enforced only for the OTP
-    handoff (§3.0).
+    Scope (prompts/22, finding H1): the `prod` flavour resolves `CACHES` to
+    `DatabaseCache` (backend/settings/prod.py), so this budget is **per-deployment** -
+    all four uwsgi workers (uwsgi/uwsgi.ini:12) share ONE counter. `dev` and `test`
+    keep `LocMemCache` (backend/settings/dev.py, backend/settings/test.py), which is
+    per-process: there the budget is per-process, which is fine for a single process.
+    The shared counter is shared but NOT atomic - `BaseCache.incr` is a read-then-write
+    (measured in prompts/22 §2.4) - so concurrent increments against the same subject
+    can lose one; it can only under-count, never fabricate attempts. The counter is
+    deliberately **logging-only** for `login` (§3.3: throttling needs a new dependency,
+    which is the user's call) and enforced only for the OTP handoff (§3.0).
     """
     window = settings.AUTH_ATTEMPT_WINDOW
     bucket = int(time.time() // window)

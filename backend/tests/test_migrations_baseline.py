@@ -236,6 +236,12 @@ def test_every_app_declares_an_applied_initial_migration():
 # registered models + these 2 = the 28 application-prefixed tables of the deployed schema.
 AUTO_CREATED_THROUGH_TABLES = {"shared_user_groups", "shared_user_user_permissions"}
 
+# prompts/22 §4.4 (migration-free note): the DatabaseCache table (`azura_cache` in
+# production, `azura_cache_h1_test` in this suite) is deliberately OUTSIDE the
+# migration graph - `migrate` will never create it, `manage.py createcachetable`
+# does. It carries no app prefix, so the `app_prefixed` assertion below never sees
+# it; its absence from the baseline is correct, not a gap to "fix".
+
 
 def test_every_application_table_exists():
     """The 28 application tables must physically exist — `migrate --check` cannot say that."""

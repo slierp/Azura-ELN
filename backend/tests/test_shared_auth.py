@@ -26,6 +26,9 @@ cannot see it — the `auth_events` fixture below attaches a handler directly.
 import base64
 import json
 import logging
+import os
+import subprocess
+import sys
 import uuid
 from datetime import datetime, timedelta, UTC
 
@@ -878,3 +881,183 @@ def test_logout_clears_the_session_cookies_and_needs_no_credentials(users):
 
     users["boss"].refresh_from_db()
     assert users["boss"].openid is not None, "logout does not revoke the openid"
+
+
+# ----------------------------------------------------------------------------------
+# H1 (prompts/22 §4.3) - the auth budgets are ONE budget per DEPLOYMENT, not per worker
+#
+# uwsgi/uwsgi.ini:12 runs four workers. Before prompts/22 the cache was LocMemCache
+# (per-process) in every flavour, so the 2FA handoff marker, the OTP attempt cap and
+# the single-use reset marker were each effectively multiplied by the worker count.
+# The `prod` flavour now resolves to DatabaseCache (backend/settings/prod.py); these
+# tests prove the sharing, and prove - honestly - that the same shape FAILS against
+# LocMemCache across a real process boundary.
+# ----------------------------------------------------------------------------------
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# The "worker B" half of the cross-process proof: a FRESH Python process that runs
+# `consume_handoff(blob)` and prints its verdict. True  = it ACCEPTED the blob, i.e.
+# the marker the parent spent did NOT cross the process boundary (the defect, on
+# LocMemCache); False = it REFUSED it, i.e. the marker crossed (what DatabaseCache
+# buys). The DatabaseCache variant rebuilds the connection from the same params the
+# parent used, pointed at the pytest test database (the child inherits
+# settings_local's SOURCE database, so NAME is repointed at TEST["NAME"] - which
+# tests/conftest.py pins from AZURA_TEST_DB_NAME before any of this runs).
+_H1_FRESH_WORKER_CODE = """
+import os
+import sys
+
+sys.path.insert(0, os.environ["AZURA_REPO_ROOT"])
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.settings.test")
+import django
+
+django.setup()
+
+import shared.utils
+
+if os.environ.get("AZURA_H1_DB_CACHE"):
+    import json
+
+    from django.conf import settings
+    from django.core.cache.backends.db import DatabaseCache
+
+    database = settings.DATABASES["default"]
+    database["NAME"] = database["TEST"]["NAME"]
+    shared.utils.cache = DatabaseCache(
+        os.environ["AZURA_H1_TABLE"], json.loads(os.environ["AZURA_H1_PARAMS"])
+    )
+
+print("@@SPENT@@", shared.utils.consume_handoff(os.environ["AZURA_H1_BLOB"]))
+"""
+
+
+def _h1_run_fresh_worker(blob, db_cache=None):
+    """Run `consume_handoff(blob)` in a fresh process; return its verdict (True = accepted).
+
+    `db_cache=None` -> the child uses the default LocMemCache (the dev/test flavour);
+    a `(table, params)` tuple -> the child rebuilds a DatabaseCache connection from
+    the same params, pointed at the pytest test database.
+    """
+    env = dict(os.environ)
+    env["AZURA_REPO_ROOT"] = REPO
+    env["AZURA_H1_BLOB"] = blob
+    if db_cache is not None:
+        table, params = db_cache
+        env["AZURA_H1_DB_CACHE"] = "1"
+        env["AZURA_H1_TABLE"] = table
+        env["AZURA_H1_PARAMS"] = json.dumps(params)
+    result = subprocess.run(
+        [sys.executable, "-c", _H1_FRESH_WORKER_CODE],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, f"the fresh worker failed:\n{result.stderr}"
+    verdicts = [line for line in result.stdout.splitlines() if line.startswith("@@SPENT@@")]
+    assert verdicts, f"the fresh worker printed no verdict:\n{result.stdout}\n{result.stderr}"
+    return verdicts[-1].split()[-1] == "True"
+
+
+@pytest.mark.django_db
+def test_H1_databasecache_shares_the_auth_budget_across_connections(monkeypatch):
+    """§4.3: write the handoff marker through one database-backed connection, refuse through the other.
+
+    The two connections are built the way `caches.create_connection` builds them -
+    `backend_cls(location, params)` - constructed twice, which IS two independent
+    connections from the same database-backed params. (This Django's
+    `CacheHandler.create_connection` takes only the alias and reads CACHES from
+    settings, so the three-arg form prompts/22 §4.3 sketches does not exist here;
+    constructing `DatabaseCache(table, params)` is the equivalent, measured against
+    django/core/cache/__init__.py:43-53.) All three cache consumers are covered:
+    the handoff marker, the OTP attempt counter and the reset-token marker.
+    """
+    from django.core.cache.backends.db import DatabaseCache
+    from django.core.management import call_command
+
+    import shared.utils
+
+    table = "azura_cache_h1_test"
+    call_command("createcachetable", table)  # DDL inside the test transaction; rolled back after
+    params = {"TIMEOUT": 300, "KEY_PREFIX": "azura-h1-test"}
+    worker_a = DatabaseCache(table, params)
+    worker_b = DatabaseCache(table, params)
+
+    blob = "h1-blob-" + uuid.uuid4().hex
+
+    # consume_handoff: the one-attempt marker for the 2FA handoff (shared/utils.py).
+    monkeypatch.setattr(shared.utils, "cache", worker_a)
+    assert shared.utils.consume_handoff(blob) is True
+    monkeypatch.setattr(shared.utils, "cache", worker_b)
+    assert shared.utils.consume_handoff(blob) is False, (
+        "worker B must see the marker worker A spent - that is what DatabaseCache buys"
+    )
+
+    # count_auth_attempt: the counter behind AUTH_OTP_MAX_ATTEMPTS.
+    monkeypatch.setattr(shared.utils, "cache", worker_a)
+    assert shared.utils.count_auth_attempt("otp", "h1-user") == 1
+    monkeypatch.setattr(shared.utils, "cache", worker_b)
+    assert shared.utils.count_auth_attempt("otp", "h1-user") == 2
+
+    # token_is_spent: the single-use password-reset marker.
+    monkeypatch.setattr(shared.utils, "cache", worker_a)
+    assert shared.utils.token_is_spent("h1-reset-token") is False
+    monkeypatch.setattr(shared.utils, "cache", worker_b)
+    assert shared.utils.token_is_spent("h1-reset-token") is True
+
+
+def test_H1_locmemcache_lets_a_second_process_replay_a_spent_handoff():
+    """The other half of §4.3, done honestly: the same shape FAILS against LocMemCache.
+
+    Two LocMemCache connections inside ONE process DO share - LocMemCache keeps its
+    entries in a process-global dict - so an in-process "second worker" cannot
+    demonstrate the defect; the honest probe is a real second process (which is also
+    why the DatabaseCache proof below runs a real second process). No database is
+    involved: LocMemCache never touches one. This test would fail if LocMemCache ever
+    gained cross-process sharing - it pins the defect that prompts/22 fixes.
+    """
+    import shared.utils
+
+    blob = "h1-locmem-" + uuid.uuid4().hex
+    # This process is "worker A": it spends the one-attempt marker through the
+    # default LocMemCache - the backend dev and test run on.
+    assert shared.utils.consume_handoff(blob) is True
+
+    # "Worker B" is a fresh process: it must NOT see the marker, i.e. it accepts the
+    # replay. That is the defect prompts/22 closes for prod.
+    assert _h1_run_fresh_worker(blob) is True, (
+        "a fresh process must not see the parent's LocMemCache marker - if this ever "
+        "changes, the H1 story in docs/ledger.md §8 needs rewriting"
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_H1_databasecache_marker_crosses_a_real_second_process(monkeypatch):
+    """§4.3's point, observed: two PROCESSES see one budget on DatabaseCache.
+
+    `transaction=True` so the marker the parent writes is COMMITTED (no atomic
+    wrapper) and therefore visible to the child process - the point of the change is
+    that four uwsgi workers share one state, and no single-process cache test can
+    show that. The cache table is not a model table, so pytest-django's post-test
+    flush does not touch it; the scratch rows are cleaned up inside the test.
+    """
+    from django.core.cache.backends.db import DatabaseCache
+    from django.core.management import call_command
+
+    import shared.utils
+
+    table = "azura_cache_h1_test"
+    params = {"TIMEOUT": 300, "KEY_PREFIX": "azura-h1-test"}
+    call_command("createcachetable", table)  # committed DDL (transaction=True: no atomic wrapper)
+    cache_conn = DatabaseCache(table, params)
+    monkeypatch.setattr(shared.utils, "cache", cache_conn)
+    blob = "h1-cross-process-" + uuid.uuid4().hex
+    assert shared.utils.consume_handoff(blob) is True  # "worker A" spends it; COMMITTED
+
+    # "Worker B": a real second process, same table, same params. It must REFUSE.
+    assert _h1_run_fresh_worker(blob, db_cache=(table, params)) is False, (
+        "the second process must see the marker worker A spent - that is what "
+        "DatabaseCache buys across the four uwsgi workers (uwsgi/uwsgi.ini:12)"
+    )
+    cache_conn.clear()  # keep the scratch table tidy (it outlives this test)

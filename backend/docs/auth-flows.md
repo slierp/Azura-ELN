@@ -124,8 +124,15 @@ cookie, never a 500. The old key was `base64.b64encode((year+month+day).to_bytes
 Two budgets close the oracle: `consume_handoff()` makes a handoff usable **once** (a wrong
 OTP burns it, so another try requires a fresh `login`, i.e. the password check again), and
 `count_auth_attempt('otp', uid)` caps attempts at `AUTH_OTP_MAX_ATTEMPTS` per user per
-`AUTH_ATTEMPT_WINDOW`, cache-backed — note `CACHES` is `LocMemCache`, so under uwsgi the
-budget is per worker until a shared backend is configured. The TOTP check pins the clock:
+`AUTH_ATTEMPT_WINDOW`, cache-backed. Since prompts/22 (finding H1) the `prod` flavour uses
+`DatabaseCache`, so both budgets are **per-deployment**: all four uwsgi workers
+(`uwsgi/uwsgi.ini:12`) share one handoff marker and one counter. Before that the cache was
+`LocMemCache` — per-process — so under uwsgi each budget was per-worker, quadrupling the
+cap and letting a spent token replay against the other workers; `dev`/`test` still use
+`LocMemCache`. The shared counter is shared but not atomic (`BaseCache.incr` is a
+read-then-write; measured in prompts/22 §2.4) — it can under-count under concurrent
+attempts against the same subject, never fabricate attempts; see `docs/ledger.md` §8. The
+TOTP check pins the clock:
 `totp.verify(otp, for_time=now, valid_window=1)` = **±30 s**, chosen over pyotp's default
 window of 0 because real clocks drift; the budgets, not the window, bound brute force.
 A user with no `otp_base32` still answers `Please reset password! Two-factor
@@ -168,5 +175,8 @@ nor shortened, and it is not rate limited. Throttling it belongs with the §3.3 
 * **Refused (needs the user's decision):** uniform responses for `register` /
   `reset-request` enumeration; `AUTH_SINGLE_USE_RESET_TOKEN` on by default; requiring
   credentials at `logout`; a 429/throttle in place of the logging-only login-failure
-  guard; renaming the `COOKIE_VALUE*` secrets; a shared cache backend or `django-axes`.
+  guard; renaming the `COOKIE_VALUE*` secrets; `django-axes`. (The "shared cache backend"
+  formerly on this list was delivered by prompts/22: the `prod` flavour now runs
+  `DatabaseCache`, so the auth budgets are per-deployment — see §6 and
+  `docs/deployment.md` §5.2.)
 

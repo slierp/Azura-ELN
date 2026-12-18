@@ -419,3 +419,31 @@ was never pushed, and it is now purged from history and gitignored — verified 
 blob in the object database for `pbkdf2:`, which returns zero hits. The remaining rows in this
 ledger are known, documented risks rather than landmines. **Rotate the `root` password anyway**:
 the hash sat in a plaintext file since 2025-05-25, and removing it from git does not un-leak it.
+
+---
+
+## 8. Phase 8 hardening wave — rows added by the sub-prompts
+
+Prompt 27 reconciles this section against what prompts 21-26 actually did. The format follows
+the tables above (`| ID | Status | Where | Evidence |`); statuses follow the legend at the top.
+This section is additive: it does not restate or renumber the 68 rows of §6.
+
+| ID | Status | Where | Evidence |
+|---|---|---|---|
+| H1 | `fixed` | `backend/settings/prod.py` `CACHES`; `backend/checks.py`; `shared/apps.py` `ready()`; deploy step `docs/deployment.md` §11 | **measured** (prompts/22). `prod` now resolves `CACHES` to `django.core.cache.backends.db.DatabaseCache` (table `azura_cache`), so the 2FA handoff marker, the `AUTH_OTP_MAX_ATTEMPTS` counter and the single-use reset marker are ONE budget across all four uwsgi workers (`uwsgi/uwsgi.ini:12`), not one budget per worker; `dev`/`test` keep per-process `LocMemCache` on purpose. Guards: `tests/test_settings.py::test_h1_prod_flavour_uses_a_shared_cache_backend` + `::test_h1_cache_backend_stays_env_overridable` (flavour + env-override, asserted on the BACKEND string); `tests/test_shared_auth.py::test_H1_databasecache_shares_the_auth_budget_across_connections` (two DatabaseCache connections share marker/counter/reset state), `::test_H1_locmemcache_lets_a_second_process_replay_a_spent_handoff` (the same shape FAILS against LocMemCache across a real process boundary — the defect, pinned), `::test_H1_databasecache_marker_crosses_a_real_second_process` (the fix, observed across two processes); `tests/test_settings.py::test_cache_table_check_is_silent_for_locmem_and_needs_no_database` + `::test_cache_table_check_fires_only_when_the_database_table_is_absent` (the check). `manage.py check` fails with `azura.E001` when a DatabaseCache backend is configured without its table — demonstrated in prompts/22 §6: exit=1 without `createcachetable`, exit=0 after. |
+
+**Residual risk (prompts/22 §2.4, measured):** `DatabaseCache` inherits `BaseCache.incr`
+(`django/core/cache/backends/base.py:275-285`), a get → +delta → set — NOT an atomic
+increment (`LocMemCache` overrides `incr` under a lock; `DatabaseCache` does not). The OTP
+counter is therefore **shared but racy**: concurrent increments against the same subject in
+the same window can lose one (measured: a deterministic interleave loses 1 of 2; a 4-thread ×
+25-incr stress against a single key lost 75 of 100; the same LocMemCache stress lost 0). The
+race only ever UNDER-counts — a stored value is always a previously stored value + 1, so it can
+never fabricate attempts or lock out a legitimate user — and one shared racy budget is still
+strictly better than the previous four independent budgets (deterministic 4× ceiling,
+replayable handoff token). **Smallest real atomic increment** (described, NOT built — prompts/22
+§2.4 forbids a custom cache backend inside the prompt): a dedicated counter table plus
+`INSERT ... ON CONFLICT (subject, bucket) DO UPDATE SET count = counter.count + 1 RETURNING
+count` inside one transaction (the PostgreSQL atomic upsert), replacing `cache.incr` in
+`shared/utils.py::count_auth_attempt`; alternatively `SELECT ... FOR UPDATE` on the row. This
+is an operator/maintainer decision.
