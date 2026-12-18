@@ -29,12 +29,19 @@ from .utils import (
     password_token_generator,
 )
 from datetime import datetime, timedelta, UTC
+
 # import urllib.request
 # `import json` dropped here (lint sweep): this module's one reference to the name `json`
 # is line 109, `json = {'otp_auth_url': otp_auth_url}` - a plain local dict that shadows
 # any module-level import, so the original import was never actually reading JSON.
 # from jose import jwt as jose_jwt # JWT library used by microsoft
-# import uuid
+import uuid  # H2 (prompts/23 §2): fresh values for `rotate_openid` and the migration it mirrors
+
+# H2 (prompts/23 §2): the base of every database failure Django raises - `InterfaceError`
+# and `DatabaseError` both descend from `django.db.Error` - which is what the narrow
+# "the database misbehaved" catch around the openid rotation needs: narrower than
+# `Exception`, wider than any single subclass.
+from django.db import Error as DatabaseError
 
 from django.conf import settings
 
@@ -100,6 +107,76 @@ def check_authentication_superuser(payload):
 
     if not payload["spr"]:
         raise AuthenticationFailed("Current account is not superuser!")
+
+
+def rotate_openid(user_pk, reason):
+    """Revoke every outstanding auto-login credential of one user (H2, prompts/23 §2).
+
+    The auto-login cookie carries `User.openid`, and `AutoLoginView` resolves it
+    with `User.objects.filter(openid=...).first()`. Replacing the value therefore
+    invalidates every cookie that carries the old one for this user, immediately
+    and everywhere - the only revocation mechanism this credential has, because
+    the cookie itself is stateless and a copied one survives on the thief's side
+    for its full four weeks.
+
+    `openid_2fa` is reset together with it: the flag means "2FA has been passed
+    for automatic login" (`shared/models.py:25`) and gates `AutoLoginView`;
+    leaving it set would keep a second factor earned by the credential that was
+    just destroyed.
+
+    `.update()` rather than read-modify-write, for two reasons: two concurrent
+    requests cannot resurrect the old value (nothing reads it back), and the
+    field's `editable=False` - which governs forms and serializers, never the
+    ORM - is sidestepped entirely.
+
+    Returns True when the row was rotated. A database failure is caught narrowly
+    and logged, never raised: callers include `logout`, which must stay incapable
+    of answering anything but 200, and a password reset whose revocation step
+    fails must not turn a completed password change into a 500.
+    """
+    try:
+        User.objects.filter(pk=user_pk).update(openid=uuid.uuid4(), openid_2fa=False)
+    except DatabaseError as error:
+        logger.info("auth event=openid_rotation_failed reason=%s detail=%s", reason, type(error).__name__)
+        return False
+    logger.info("auth event=openid_rotated reason=%s user=%s", reason, user_pk)
+    return True
+
+
+def _logout_credential_user_pk(request):
+    """Best-effort: which user, if any, does this request's credential belong to?
+
+    Tried in the order prompts/23 §2 names: the session cookie first
+    (`check_authentication` -> `payload["id"]`), then the auto-login cookie
+    itself, decoded exactly as `AutoLoginView` decodes it (`payload["oid"]` ->
+    the row that carries it). Returns the user's primary key, or None when no
+    credential resolves - anonymous callers included, in which case there is
+    nothing whose openid could be rotated.
+
+    Never raises for the failures this endpoint already tolerates: a missing,
+    expired or undecodable session cookie (`jwt.PyJWTError` / `RuntimeError`),
+    an invalid auto-login cookie, or a database that misbehaves
+    (`DatabaseError`). Anything else is a programming error and is allowed to
+    surface.
+    """
+    try:
+        return check_authentication(request)["id"]
+    except jwt.PyJWTError, RuntimeError:
+        pass  # no cookie, expired or undecodable - fall through to the auto-login cookie
+
+    token = request.COOKIES.get(settings.AUTO_LOGIN_COOKIE)
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms="HS256", options={"require": ["oid", "exp"]})
+    except jwt.PyJWTError:
+        return None
+    try:
+        user = User.objects.filter(openid=payload["oid"]).first()
+    except DatabaseError as error:
+        logger.info("auth event=logout_rotation_lookup_failed detail=%s", type(error).__name__)
+        return None
+    return str(user.id) if user is not None else None
 
 
 # isvalidEmail moved to shared/utils.py (prompt 04 §5.3) and imported at the top.
@@ -564,6 +641,25 @@ class LogoutView(APIView):
             if cookie != settings.AUTO_LOGIN_COOKIE:
                 response.delete_cookie(cookie)
 
+        # H2 (prompts/23 §2): logout now revokes the auto-login credential too.
+        # The view has no auth guard and answers 200 anonymously - both stay, so
+        # the user is resolved best-effort and the rotation is best-effort with
+        # it; when no credential resolves (anonymous callers), nothing is rotated,
+        # because the view cannot know whose it would be.
+        #
+        # Security consequence, stated because it is real: a third party can
+        # already wipe another user's cookies (docs/auth-flows.md §7 says so),
+        # and after this change they can also force that user to log in again -
+        # the rotation lands on whoever the presented credential belongs to, not
+        # on the caller. Nuisance-level CSRF, not account takeover: nothing is
+        # read and nothing is granted, and it is strictly better than the status
+        # quo, where a copied auto-login cookie survived logout and password
+        # reset for its full four weeks. Flagged for prompts/27 (the ledger
+        # reconciliation), as prompts/23 §2.1 asks.
+        user_pk = _logout_credential_user_pk(request)
+        if user_pk is not None:
+            rotate_openid(user_pk, reason="logout")
+
         response.data = {"message": "success"}
 
         return response
@@ -726,6 +822,12 @@ class PasswordResetView(APIView, OTPMixin):
             if not globals_instance.enforce_2fa:
                 user.set_password(password1)
                 user.save()
+                # H2 (prompts/23 §2): changing the password ends existing sessions -
+                # the standard expectation. The auto-login credential is revoked with
+                # the same rotation logout uses; `rotate_openid` swallows database
+                # failures by design, so a completed password change never becomes a
+                # 500 because the revocation step could not land.
+                rotate_openid(user.pk, reason="password_reset")
 
                 return Response(status=status.HTTP_200_OK)
         except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
@@ -734,6 +836,9 @@ class PasswordResetView(APIView, OTPMixin):
         user.otp_base32 = pyotp.random_base32()  # generate new QR code
         user.set_password(password1)
         user.save()
+        # H2 (prompts/23 §2): the 2FA-enforced path rotates too - both `set_password`
+        # sites in this view end the outstanding auto-login sessions.
+        rotate_openid(user.pk, reason="password_reset")
 
         # generate otp
         return self.generate_otp(user.email, user.otp_base32)

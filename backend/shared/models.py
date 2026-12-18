@@ -21,7 +21,14 @@ class User(AbstractUser):  # new
     runsheet_access = models.PositiveIntegerField(default=0)  # prefix ids to allow access to
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     otp_base32 = models.CharField(max_length=200, null=True)
-    openid = models.UUIDField(default=uuid.uuid4, editable=False)  # unique user ID for automatic login
+    # H2 (prompts/23 §3): `unique=True` both constrains and indexes the column, so every
+    # auto-login lookup (`shared/views.py`, `User.objects.filter(openid=...)`) is
+    # index-backed instead of a sequential scan, and two users can no longer hold the
+    # same value. `db_index=True` is deliberately NOT added on top: it is redundant
+    # (the unique constraint is enforced by a unique index) and Django's own docs call
+    # the combination pointless. Migration `0003_user_openid_unique` repairs existing
+    # duplicates before the constraint lands.
+    openid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)  # unique user ID for automatic login
     openid_2fa = models.BooleanField(default=False)  # allow automatic login if 2FA is enabled
 
     USERNAME_FIELD = "email"

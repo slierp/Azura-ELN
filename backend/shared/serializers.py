@@ -119,6 +119,12 @@ class UserSerializer(serializers.ModelSerializer[User]):
         password = validated_data.pop("password", None)
         instance = self.Meta.model(**validated_data)
         if password is not None:
+            # The third `set_password` site in the app (the other two are
+            # `PasswordResetView`, `shared/views.py`). prompts/23 §2.3 asks for
+            # rotation at every reachable one — but this site needs none: the row
+            # is brand new, its `openid` is the fresh `uuid.uuid4` default, and no
+            # cookie can carry a value the row has never held. There is no
+            # outstanding auto-login credential to revoke.
             instance.set_password(password)
 
         instance.is_active = False

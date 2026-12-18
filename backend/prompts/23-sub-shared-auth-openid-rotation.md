@@ -176,5 +176,114 @@ diff by a comment naming this prompt.
 
 ## Session log
 
-*(fill this in when the prompt is finished)*
+### Prompt 23 — the auto-login credential is revoked (H2) — done
+
+**Defect (§1 re-measured before writing).** The auto-login cookie carries `User.openid`
+(`make_jwt`, `shared/views.py:418-423`, claims `{oid, exp}`; cookie max-age 4 weeks,
+`base.py:352`) and `AutoLoginView` resolves it with `User.objects.filter(openid=...).first()`
+(`shared/views.py:534`) — nothing else is checked, and nothing ever rotated the value, so a
+copied cookie survived logout AND password reset for its full four weeks. `openid` was
+unindexed and non-unique (`shared/migrations/0001_initial.py:97`), so every auto-login was a
+sequential scan of `shared_user` and two rows could hold one openid (`.first()` then picks
+arbitrarily). `verify_exp`: **enforced** — the decode at `shared/views.py:523-524` passes no
+`verify_exp` override, PyJWT's default checks expiry, and `ExpiredSignatureError` answers
+403 `Token is expired!` (`:526-528`); the ledger's S14 `verify_exp=False` wording is stale,
+not re-propagated. The weakness-pinning assertion existed exactly where §1 said:
+`test_logout_clears_the_session_cookies_and_needs_no_credentials` ended with
+`assert users["boss"].openid is not None, "logout does not revoke the openid"`.
+
+**Fix.**
+- §2: `shared/views.py` gained `rotate_openid(user_pk, reason)` —
+  `User.objects.filter(pk=...).update(openid=uuid.uuid4(), openid_2fa=False)`, narrow
+  `except DatabaseError` → logged (`auth event=openid_rotation_failed`), never raised — and
+  `_logout_credential_user_pk(request)` (session cookie via `check_authentication` first,
+  then the auto-login cookie decoded exactly as `AutoLoginView` decodes it; `None` for
+  anonymous callers). `LogoutView` rotates best-effort and keeps answering 200 for every
+  caller; the nuisance-level CSRF consequence is in the view's comment and
+  `docs/auth-flows.md` §7, flagged for 27. `PasswordResetView` rotates at **both**
+  `set_password` sites (the `enforce_2fa=False` early path and the main path). The third
+  `set_password` site (`shared/serializers.py:121`, registration) got a comment instead of
+  rotation: a brand-new row cannot carry an outstanding credential. No admin-side password
+  path exists in the four apps (grep re-run; `edit-profile` never writes `password`).
+- §3: `shared/models.py:31` → `unique=True`, **no** `db_index=True` (PostgreSQL UNIQUE is a
+  unique index; the combination is redundant — `manage.py check` passes either way, the
+  choice is recorded in `test_user_openid_is_unique_not_null_and_indexed`). Hand-written
+  `shared/migrations/0003_user_openid_unique.py` (the auto-generated
+  `0003_alter_user_openid.py` was deleted): `RunPython(reassign_duplicate_openids,
+  RunPython.noop)` **before** the `AlterField` — the lowest-pk row per duplicated openid
+  keeps the value, the rest get `uuid.uuid4()` + `openid_2fa=False`, each reassignment
+  logged `auth event=openid_duplicate_reassigned user=<name> migration=shared.0003` (the
+  migration docstring states this logs those users out of auto-login). NULL handling proven,
+  not assumed: NOT NULL in model, `0001_initial`, and the live column
+  (`test_user_openid_is_unique_not_null_and_indexed` pins all three layers); even a NULL
+  would be safe (PostgreSQL treats NULLs as distinct). Reverse is `RunPython.noop` with the
+  one-line reason (you cannot un-rotate a value you did not record).
+- §3 restore path: **measured, and no failure exists.** `UserBackupSerializer`
+  (`fields = "__all__"`) exposes `openid` with `read_only=True, validators=[],
+  required=False` (DRF's `editable=False` handling; probe `.tmp/probe_drf.py`, deleted with
+  `.tmp`) — the archive *carries* openid but never *writes* it: an overwritten row keeps its
+  own value, a new row takes the fresh default. A restore therefore cannot raise
+  IntegrityError on openid; for the failures that do exist the HTTP route's shape is
+  unchanged (`BackupRestoreProcess.run` catches everything → `logger.exception` + event-log
+  `"Error: ..."`, a logged survivable failure, never an unhandled 500). No contract change
+  needed, so no stop-and-ask. Two tests prove it end to end.
+
+**Deviations from the prompt text.**
+- §4.6 suggests `connection.introspection.get_indexes(...)` — that API no longer exists in
+  Django 6.1. Used `connection.introspection.get_constraints(cursor, table)` instead (dict
+  keyed by constraint name with `columns`/`unique`/`index`/`primary_key`), and introspection
+  rather than `EXPLAIN` as §4.6 prefers — at fixture scale the planner may pick a sequential
+  scan on a handful-row table, so an EXPLAIN assertion can pass by accident. Recorded in
+  `prompts/90-session-log.md`.
+- §6 counts "two assertions … replaced". The only weakness-pinning assertion in the suite
+  was the logout test's single `openid is not None`; it is replaced by **two** stronger
+  assertions (`openid != old_openid`, `openid_2fa is False`), each justified in the diff by
+  a comment naming prompts/23 §4.1, and the docstring paragraph that explained why the
+  openid is kept is rewritten. No test deleted anywhere.
+- `ruff format` (Python 3.14, PEP 758) rewrote `except (jwt.PyJWTError, RuntimeError):` to
+  the paren-less `except jwt.PyJWTError, RuntimeError:` — valid 3.14 syntax, left as the
+  formatter's output (`ruff format --check` enforces it).
+
+**Tests: 1149 → 1158 (+9), none deleted.** `tests/test_shared_auth.py` 31 → 36: the inverted
+logout test, plus `test_H2_logout_revokes_the_auto_login_cookie_end_to_end` (login → capture
+cookie → prove it works → logout → same cookie answers 403 `User not found!`, never a 500,
+with both log events asserted), `test_H2_password_reset_revokes_the_auto_login_cookie`,
+`test_H2_anonymous_logout_rotates_nothing` (200, no row moves),
+`test_H2_two_users_cannot_hold_the_same_openid` (IntegrityError),
+`test_H2_openid_column_carries_a_unique_index` (introspection).
+`tests/test_migrations_baseline.py` 10 → 12:
+`test_user_openid_is_unique_not_null_and_indexed` (model flags + live nullability + unique
+index) and `test_openid_unique_migration_repairs_duplicates_forward_and_backward` (un-apply
+0003, create 3 duplicates sharing one openid, apply: keeper keeps the value and its
+`openid_2fa`, the other two are re-assigned with the flag reset and logged by name, index
+lands; un-apply again: index gone, duplicates insertable; re-apply to leave the schema as
+the suite expects). `tests/test_backup.py` 60 → 62:
+`test_H2_restore_of_a_duplicate_openid_archive_resolves_the_duplicates` (a fabricated
+pre-migration archive whose two rows share one openid restores cleanly, each restored user
+ending with a distinct credential) and
+`test_H2_restore_into_a_database_holding_another_user_with_the_archived_openid` (the
+prompt's collision, constructed for real: archived user deleted, a different-pk user created
+holding the archived openid; restore finishes, the restored row takes a fresh default, the
+squatter is pruned, no `"Error:"` in the event log).
+
+**Docs.** `docs/auth-flows.md`: §4's no-revocation note now scopes itself to the access
+token and names the auto-login exception; §5 gained the revocation paragraph (mechanism,
+rotating events, the revoked-cookie answer, what rotation does *not* do); §7 rewritten
+(best-effort resolution, 200-always posture, the CSRF caveat, flagged for 27); the token
+table's auto-login row now reads "yes since prompts/23 (H2)". `docs/api/shared.md`: the
+auto-login cookie row (verify_exp corrected, uniqueness + rotation), the §2 `logout` /
+`auto-login` / `reset-password` behaviour rows, and the §3 `logout` contract row; the
+auto-login row's stale body-dump claim was also corrected (prompts/05 §3.8 already fixed
+it — the code logs field *names* only, `shared/views.py:505-514`). `docs/ledger.md`: §8
+gained the H2 row (`fixed`, guards named, residual noted); the S14 row gained a
+**stale-parts** note (verify_exp wording, auto-login now revoked) pointing at 27 for the
+rewrite — the row itself is untouched, per §5.
+
+**Gates (all exit=0).** `manage.py check` · `makemigrations --check --dry-run` → "No
+changes detected" · `tests/test_shared_auth.py::test_auto_login_openid_2fa_against_enforce_2fa`
+passed (§2's gate proof) · trio (`test_shared_auth` + `test_migrations_baseline` +
+`test_backup`) **110 passed** · full suite **1158 passed** (116 s) · `ruff check .` → All
+checks passed! · `ruff format --check .` → 159 files already formatted · `migrate --plan`
+shows `shared.0003` (Raw Python operation + Alter field). Not committed — awaiting the
+user's go-ahead.
 

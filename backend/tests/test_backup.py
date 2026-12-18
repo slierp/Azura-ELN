@@ -326,6 +326,121 @@ def test_internal_backup_then_external_download_upload_restore(media_root, super
 
 
 # ---------------------------------------------------------------------------------
+# H2 (prompts/23 §3) - the restore path under the unique `openid` constraint
+# ---------------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_H2_restore_of_a_duplicate_openid_archive_resolves_the_duplicates(media_root, super_user):
+    """prompts/23 §3: a pre-migration archive (two rows, one openid) restores cleanly.
+
+    Before `shared/migrations/0003` the database could hold two users with one
+    openid, and an archive taken from such a database carries that duplication.
+    The constraint makes the column unique, so the question §3 asks is what a
+    restore of such an archive does now. Measured answer: nothing breaks —
+    `UserBackupSerializer` makes `openid` read-only (DRF's `editable=False`
+    handling; verified: `read_only=True`, `validators=[]`, `required=False`), so
+    the archive *carries* openid but never *writes* it. Both rows are new here,
+    each takes the model's fresh `uuid.uuid4` default, and the duplicate is
+    resolved at restore time instead of being carried across it.
+    """
+    from shared.models import BackupEventLog, BackupInternal, User
+    from shared.services import PROFILES_BACKUP
+
+    client = client_for(super_user)
+
+    arc = User.objects.create(
+        name="arc1", email="arc@example.com", username="arc@example.com", password="unused", is_active=True
+    )
+    twin = User.objects.create(
+        name="twn1", email="twin@example.com", username="twin@example.com", password="unused", is_active=True
+    )
+    assert call(client, "GET", PATHS["internal"].format(word="profiles")).status_code == 200
+
+    # The archive really does carry openid (serialized, never deserialized).
+    internal = BackupInternal.objects.get(pk=1)
+    payload = json.loads(internal.users.read().decode("utf-8"))
+    by_email = {item["email"]: item for item in payload}
+    assert by_email["arc@example.com"]["openid"] == str(arc.openid)
+
+    # Simulate the pre-migration state in the archive: both rows carry one openid.
+    # The live database cannot hold this after 0003 - only the archive can.
+    shared = str(arc.openid)
+    by_email["arc@example.com"]["openid"] = shared
+    by_email["twin@example.com"]["openid"] = shared
+    from django.core.files.base import ContentFile
+
+    internal.users = ContentFile(json.dumps(payload).encode("utf-8"), name=internal.users.name)
+    internal.save()
+
+    # Both archived pks are gone, so both rows are restored as new rows.
+    User.objects.filter(pk__in=[arc.pk, twin.pk]).delete()
+    PROFILES_BACKUP.perform_restore(internal=True)
+
+    messages = [event.message for event in BackupEventLog.objects.order_by("id")]
+    assert "Backup restore of one table finished" in messages
+    assert "Backup restore from internal backup file finished" in messages
+    assert not [message for message in messages if message.startswith("Error:")], messages
+
+    restored_arc = User.objects.get(pk=arc.pk)
+    restored_twin = User.objects.get(pk=twin.pk)
+    assert restored_arc.openid != shared and restored_twin.openid != shared, "new rows take the fresh default"
+    assert restored_arc.openid != restored_twin.openid, "the duplicate is resolved at restore time"
+
+
+@pytest.mark.django_db
+def test_H2_restore_into_a_database_holding_another_user_with_the_archived_openid(media_root, super_user):
+    """prompts/23 §3: the collision the prompt names, and why it cannot fire.
+
+    "Restoring a profile archive into a database that already holds another user
+    with that openid." Constructed for real: the archived user is deleted and a
+    *different* user (different pk) is created holding the archived openid - legal
+    under the constraint, because only one row holds it at a time. The restore
+    then re-creates the archived row at its archived pk: `openid` is read-only, so
+    the new row takes a fresh default and never touches the squatter's value; the
+    squatter is pruned (§3.4, rows the archive does not carry). No IntegrityError,
+    no "Error:" in the event log, the restore finishes.
+
+    The HTTP route's shape for failures that do exist is unchanged:
+    `BackupRestoreProcess.run` catches everything and logs "Error: ..." plus a
+    traceback - a logged, survivable failure, never an unhandled 500. No contract
+    change was needed, because openid cannot produce a failure on this path.
+    """
+    from shared.models import BackupEventLog, User
+    from shared.services import PROFILES_BACKUP
+
+    client = client_for(super_user)
+
+    archived = User.objects.create(
+        name="arc2", email="arc2@example.com", username="arc2@example.com", password="unused", is_active=True
+    )
+    archived_openid = archived.openid
+    assert call(client, "GET", PATHS["internal"].format(word="profiles")).status_code == 200
+
+    # The archived user is gone; a different user now holds that openid.
+    User.objects.filter(pk=archived.pk).delete()
+    squatter = User.objects.create(
+        name="sqw1",
+        email="sqw@example.com",
+        username="sqw@example.com",
+        password="unused",
+        is_active=True,
+        openid=archived_openid,
+    )
+
+    PROFILES_BACKUP.perform_restore(internal=True)
+
+    messages = [event.message for event in BackupEventLog.objects.order_by("id")]
+    assert "Backup restore of one table finished" in messages
+    assert not [message for message in messages if message.startswith("Error:")], messages
+
+    restored = User.objects.get(pk=archived.pk)
+    assert restored.email == "arc2@example.com"
+    assert restored.openid != archived_openid, "the restored row takes a fresh default, never the squatter's"
+    assert not User.objects.filter(pk=squatter.pk).exists(), "§3.4: the squatter is pruned"
+
+
+# ---------------------------------------------------------------------------------
 # §1.1 - tar members of a client-supplied archive
 # ---------------------------------------------------------------------------------
 

@@ -2200,3 +2200,48 @@ cross-cutting facts that outlive the prompt.
 - **Counts:** `tests/test_settings.py` 36 → 40 · full suite 1142 → **1149** · ruff format
   **158 files**. No test deleted. Nothing committed — awaiting the user's go-ahead.
 
+---
+
+## 2026-12-18 — Phase 8c (prompt 23): the auto-login credential is revoked on logout and password reset, H2 fixed
+
+Scope: `prompts/23-sub-shared-auth-openid-rotation.md` executed end to end — `User.openid` is
+now rotated on logout and password reset (with `openid_2fa` reset) and carries a unique
+constraint, so a copied auto-login cookie dies at the next logout/reset instead of living its
+full four weeks. Full detail in that prompt's `## Session log`; below are the cross-cutting
+facts that outlive the prompt.
+
+- **Django 6.1 API correction.** `connection.introspection.get_indexes(...)` no longer exists.
+  The replacement is `connection.introspection.get_constraints(cursor, table)` — a dict keyed
+  by constraint name with `columns` / `unique` / `index` / `primary_key`. Prompt 23 §4.6
+  sketched the removed spelling; the schema test uses `get_constraints` and introspection
+  rather than `EXPLAIN` (at fixture scale the planner may pick a sequential scan on a
+  handful-row table, so an EXPLAIN assertion can pass by accident).
+- **Python 3.14 PEP 758 is in the tree.** `ruff format` (targeting py314) rewrites
+  `except (A, B):` to the paren-less `except A, B:` — valid 3.14 syntax, and
+  `ruff format --check` enforces it. Do not "fix" it back; the first such occurrence is
+  `shared/views.py::_logout_credential_user_pk`.
+- **The auto-login credential is now revocable, and revocation is the only mechanism it has.**
+  `LogoutView` and both `PasswordResetView` `set_password` sites call
+  `rotate_openid(user_pk, reason)` (`shared/views.py`): `openid=uuid.uuid4()` +
+  `openid_2fa=False`, `.update()` so concurrent requests cannot resurrect the old value,
+  `DatabaseError` caught narrowly and logged (`auth event=openid_rotation_failed`), never
+  raised — logout must stay 200-for-everyone. A revoked cookie answers auto-login with 403
+  `User not found!` and `auth event=auto_login_unknown_openid`. Registration's third
+  `set_password` site needs no rotation (a fresh row carries no credential) — commented, not
+  silent. Residual, flagged for prompt 27: logout rotation is unauthenticated, so a third
+  party can force another user to log in again — nuisance-level CSRF, not takeover.
+- **Migration `shared/0003_user_openid_unique` repairs before it constrains.** Hand-written
+  `RunPython(reassign_duplicate_openids, RunPython.noop)` ahead of the `AlterField`: the
+  lowest-pk row per duplicated openid keeps the value, the rest get a fresh `uuid4()` +
+  `openid_2fa=False`, each logged `auth event=openid_duplicate_reassigned user=<name>
+  migration=shared.0003` (those users are logged out of auto-login — the log is the only
+  record). Reverse is a deliberate no-op.
+- **Backup restore cannot violate openid uniqueness — measured, not assumed.**
+  `UserBackupSerializer` (`fields = "__all__"`) exposes `openid` as `read_only=True,
+  validators=[], required=False` because the model field is `editable=False`: the archive
+  carries openid but never writes it. An overwritten row keeps its own value, a new row takes
+  the fresh default; two tests pin both shapes end to end.
+- **Counts:** `tests/test_shared_auth.py` 31 → 36 · `tests/test_migrations_baseline.py`
+  10 → 12 · `tests/test_backup.py` 60 → 62 · full suite 1149 → **1158** · ruff format
+  **159 files**. One weakness-pinning assertion replaced by two stronger ones (justified in
+  the diff); no test deleted. Nothing committed — awaiting the user's go-ahead.

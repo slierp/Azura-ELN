@@ -855,15 +855,29 @@ def test_reset_password_token_is_replayable_today_and_can_be_made_single_use(use
 
 @pytest.mark.django_db
 def test_logout_clears_the_session_cookies_and_needs_no_credentials(users):
-    """§4 flow 7: session and both signal cookies; the `openid` itself is kept.
+    """§4 flow 7: session and both signal cookies; the auto-login credential is revoked.
 
     Pinned too that the endpoint answers 200 to an anonymous caller: a third party can
     already wipe another user's cookies. Reported, not changed — a 401 would be a
     contract change the frontend would have to absorb.
+
+    prompts/23 §4.1 rewrote the last paragraph of this docstring. It used to say the
+    `openid` itself is *kept*, and the test pinned that weakness with
+    `assert users["boss"].openid is not None, "logout does not revoke the openid"`.
+    H2 is fixed: logout rotates `openid` (and resets `openid_2fa`), so every
+    outstanding auto-login cookie for the calling user is dead the moment they log
+    out. The new assertions below are stronger — they pin the revocation, where the
+    old one pinned its absence.
     """
     client = Client(raise_request_exception=False)
     login = put(client, "login", {"email": "boss@example.com", "password": PASSWORD, "auto_login": True})
     assert login.status_code == 200, login.content
+
+    # prompts/23 §4.1: capture the credential the cookie carries, and set the 2FA
+    # flag first so its reset by the rotation is observable, not vacuous.
+    old_openid = users["boss"].openid
+    users["boss"].openid_2fa = True
+    users["boss"].save()
 
     sent = cookie_header({name: morsel.value for name, morsel in login.cookies.items()})
     holder = Client(raise_request_exception=False, headers=sent)
@@ -879,8 +893,179 @@ def test_logout_clears_the_session_cookies_and_needs_no_credentials(users):
     assert response.status_code == 200
     assert json.loads(response.content) == {"message": "success"}
 
+    # prompts/23 §4.1 — the replacement assertion (the old one, quoted above, pinned
+    # that logout does NOT revoke the openid; H2 inverts it).
     users["boss"].refresh_from_db()
-    assert users["boss"].openid is not None, "logout does not revoke the openid"
+    assert users["boss"].openid != old_openid, "logout must revoke the auto-login credential"
+    assert users["boss"].openid_2fa is False, "the rotation must not keep a 2FA factor it just destroyed"
+
+
+# ----------------------------------------------------------------------------------
+# H2 (prompts/23) — the auto-login credential is revoked.
+#
+# The four-week `AUTO_LOGIN_COOKIE` carries `User.openid` and nothing else: no
+# session, no server-side record, nothing to compare against. Before this section
+# existed, `openid` was never rotated, so a copied cookie survived logout AND
+# password reset for its full expiry — and `openid` had no unique constraint, so
+# `AutoLoginView`'s `.first()` picked arbitrarily among duplicates. Every test
+# here pins one of those three facts being gone.
+# ----------------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_H2_logout_revokes_the_auto_login_cookie_end_to_end(users, isolated_cache_and_log):
+    """prompts/23 §4.2: the cookie a thief copied at login is dead after the logout.
+
+    End to end, as §4.2 requires: login(auto_login=True) -> capture the cookie ->
+    prove it works -> logout with the full cookie set -> the SAME cookie is refused
+    afterwards. The refusal is `AutoLoginView`'s ordinary "User not found!" (403):
+    the lookup `User.objects.filter(openid=...).first()` no longer matches, so the
+    cookie resolves to no one. Nothing 500s, and the auto-login cookie itself is
+    never deleted by the endpoint — revocation is the rotation, not the deletion.
+    """
+    client = Client(raise_request_exception=False)
+    login = put(client, "login", {"email": "boss@example.com", "password": PASSWORD, "auto_login": True})
+    assert login.status_code == 200, login.content
+    auto_value = login.cookies[settings.AUTO_LOGIN_COOKIE].value
+
+    # The cookie works before the logout (boss skips the 2FA leg entirely).
+    thief = Client(raise_request_exception=False, headers=cookie_header({settings.AUTO_LOGIN_COOKIE: auto_value}))
+    before = thief.put(API + "auto-login", data=json.dumps({}), content_type="application/json")
+    assert before.status_code == 200, before.content
+
+    # The same cookie set the legitimate browser carries: session + auto-login.
+    holder = Client(
+        raise_request_exception=False,
+        headers=cookie_header({name: morsel.value for name, morsel in login.cookies.items()}),
+    )
+    logout = holder.post(API + "logout", data=json.dumps({}), content_type="application/json")
+    assert logout.status_code == 200, logout.content
+    assert json.loads(logout.content) == {"message": "success"}
+    # The endpoint still deletes the session cookies and leaves the auto-login one
+    # alone; its revocation is the rotation below, not a Set-Cookie on this response.
+    for name in (settings.HTTP_ONLY_COOKIE, settings.COOKIE):
+        assert name in logout.cookies, name
+
+    after = thief.put(API + "auto-login", data=json.dumps({}), content_type="application/json")
+    assert after.status_code == 403, after.content
+    assert json.loads(after.content) == {"detail": "User not found!"}
+    assert not after.cookies
+    assert any("event=auto_login_unknown_openid" in line for line in isolated_cache_and_log), isolated_cache_and_log
+    assert any("event=openid_rotated reason=logout" in line for line in isolated_cache_and_log), isolated_cache_and_log
+
+
+@pytest.mark.django_db
+def test_H2_password_reset_revokes_the_auto_login_cookie(users, isolated_cache_and_log):
+    """prompts/23 §4.3: completing a reset ends the outstanding auto-login sessions.
+
+    `reset-password` is where "lost my account" lands, and the standard expectation
+    is that the change ends existing sessions. Before H2 it ended none of the
+    auto-login kind: the password changed, the four-week cookie kept working.
+
+    (`users` already fixes `Globals(pk=1, enforce_2fa=True)`, so the reset takes
+    the main path: fresh otp QR back, 200.)
+    """
+    target = users["plain"]
+    old_openid = target.openid
+    target.openid_2fa = True  # so the flag reset is observable, not vacuous
+    target.save()
+    stolen = auto_cookie(target)  # the cookie copied at the original auto-login
+
+    client = Client(raise_request_exception=False)
+    token = token_for(target, "reset")
+    response = put(
+        client,
+        f"reset-password/{uid_of(target)}/{token}",
+        {"password1": "Rotated3Strong!", "password2": "Rotated3Strong!"},
+    )
+    # enforce_2fa=True takes the main path: 200 with the fresh otp QR.
+    assert response.status_code == 200, response.content
+
+    target.refresh_from_db()
+    assert target.openid != old_openid, "reset-password must rotate the openid"
+    assert target.openid_2fa is False, "the rotation must not keep a 2FA factor it just destroyed"
+
+    thief = Client(raise_request_exception=False, headers=cookie_header(stolen))
+    after = thief.put(API + "auto-login", data=json.dumps({}), content_type="application/json")
+    assert after.status_code == 403, after.content
+    assert json.loads(after.content) == {"detail": "User not found!"}
+    assert any("event=openid_rotated reason=password_reset" in line for line in isolated_cache_and_log), (
+        isolated_cache_and_log
+    )
+
+
+@pytest.mark.django_db
+def test_H2_anonymous_logout_rotates_nothing(users):
+    """prompts/23 §4.4: the anonymous caller still gets 200 — and nobody is revoked.
+
+    The endpoint has no auth guard and answers 200 to anyone (pinned above, and a
+    contract change the frontend would have to absorb). With H2 the view rotates
+    whoever the presented credential belongs to; with no credential there is
+    nobody, so the rotation is a no-op and the response is unchanged. No user row
+    moves.
+    """
+    from shared.models import User
+
+    before = {key: (user.openid, user.openid_2fa) for key, user in users.items()}
+
+    anonymous = Client(raise_request_exception=False)
+    response = anonymous.post(API + "logout", data=json.dumps({}), content_type="application/json")
+    assert response.status_code == 200
+    assert json.loads(response.content) == {"message": "success"}
+
+    for key, user in users.items():
+        row = User.objects.get(pk=user.pk)
+        assert (row.openid, row.openid_2fa) == before[key], key
+
+
+@pytest.mark.django_db
+def test_H2_two_users_cannot_hold_the_same_openid(users):
+    """prompts/23 §4.5: the database — not `.first()` picking arbitrarily — decides.
+
+    Before `shared/migrations/0003` the column was unindexed and non-unique, so two
+    rows could carry one openid and `AutoLoginView`'s `User.objects.filter(openid=
+    ...).first()` would silently pick one. The unique constraint makes the second
+    insert fail at the database, which is the only layer that can hold the line
+    across four uwsgi workers.
+    """
+    from django.db import IntegrityError, transaction
+
+    from shared.models import User
+
+    shared_openid = uuid.uuid4()
+    User.objects.create(
+        name="u1x", email="u1x@example.com", username="u1x@example.com", password="unused", openid=shared_openid
+    )
+    with pytest.raises(IntegrityError), transaction.atomic():
+        User.objects.create(
+            name="u2x",
+            email="u2x@example.com",
+            username="u2x@example.com",
+            password="unused",
+            openid=shared_openid,
+        )
+
+
+@pytest.mark.django_db
+def test_H2_openid_column_carries_a_unique_index():
+    """prompts/23 §4.6: the sequential scan is gone — proven by introspection, not EXPLAIN.
+
+    Introspection was chosen over an `EXPLAIN` probe deliberately, as §4.6 asks: at
+    fixture scale the planner may prefer a sequential scan on a handful-row table,
+    so an EXPLAIN assertion can pass by accident (planner mood) or fail for reasons
+    that have nothing to do with the index. The fact being pinned is "the column
+    carries a unique index", and PostgreSQL's own catalog answers that exactly.
+    (`connection.introspection.get_indexes` — the spelling the prompt suggests — no
+    longer exists in Django 6.1; `get_constraints` is its replacement and reports
+    the same facts.)
+    """
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        constraints = connection.introspection.get_constraints(cursor, "shared_user")
+
+    unique_on_openid = [name for name, info in constraints.items() if info["columns"] == ["openid"] and info["unique"]]
+    assert unique_on_openid, f"no unique index on shared_user.openid; constraints: {constraints}"
 
 
 # ----------------------------------------------------------------------------------

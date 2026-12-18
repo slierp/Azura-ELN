@@ -18,9 +18,13 @@ It needs a real database: `pytest -q` runs it against the scratch test database 
 by `tests/conftest.py`.
 """
 
-# `import uuid` dropped (lint sweep): this file's only references to the name are
-# string literals - "uuid" as the expected db_type() for a declared UUIDField (§6,
-# measured below), never the module itself.
+# `import uuid` was dropped in the Phase 7 lint sweep: this file's only references to
+# the name were then string literals - "uuid" as the expected db_type() for a declared
+# UUIDField (§6, measured below), never the module itself. prompts/23 §3 needs the
+# real module (the migration test mints duplicate openids with `uuid.uuid4`), so it
+# is back.
+
+import uuid
 
 import pytest
 from django.apps import apps
@@ -431,3 +435,148 @@ def test_c30_date_columns_still_have_no_default():
             "If the columns gained null=True or a default, update this guard and "
             "the C30 row in 00-CONTEXT.md §6.3."
         )
+
+
+# ----------------------------------------------------------------------------------
+# H2 (prompts/23 §3) — `shared/migrations/0003_user_openid_unique.py`.
+#
+# The migration has two halves: a `RunPython` data pass that repairs duplicates
+# before the constraint lands, and an `AlterField` that adds `unique=True`. Both
+# are tested here on a database that actually holds duplicates, forward and
+# backward, plus the model/column flags the data pass's NULL argument relies on.
+# ----------------------------------------------------------------------------------
+
+
+def _openid_unique_index_names():
+    """Unique index names on `shared_user.openid` alone, from the live schema.
+
+    (`connection.introspection.get_indexes` — the spelling older prompts suggest —
+    no longer exists in Django 6.1; `get_constraints` is its replacement.)
+    """
+    with connection.cursor() as cursor:
+        constraints = connection.introspection.get_constraints(cursor, "shared_user")
+    return sorted(name for name, info in constraints.items() if info["columns"] == ["openid"] and info["unique"])
+
+
+def test_user_openid_is_unique_not_null_and_indexed():
+    """Pins the flags `shared/migrations/0003`'s dedup pass argues from.
+
+    The migration's docstring says no NULL duplicates can exist because the column
+    is NOT NULL, and that the unique index is what makes the auto-login lookup
+    unambiguous. Both arguments are only as good as this pin: if `openid` ever
+    became nullable, PostgreSQL would treat NULLs as distinct and the constraint
+    would silently stop protecting `AutoLoginView`'s lookup. Pinned at three
+    layers — the model flags, the live column's nullability, and the migrated
+    schema's unique index.
+    """
+    from shared.models import User
+
+    field = User._meta.get_field("openid")
+    assert field.unique is True, "the auto-login credential column must be unique"
+    assert field.null is False, "0003's dedup argument assumes the column is NOT NULL"
+    assert field.editable is False, "openid is generated, never accepted from input"
+    assert field.db_index is False, (
+        "unique=True already creates a unique index in PostgreSQL; a second db_index "
+        "would be redundant (deliberate decision, prompts/23 §3)"
+    )
+
+    columns = _column_types("shared_user")
+    assert columns.get("openid") == "uuid"
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "select is_nullable from information_schema.columns "
+            "where table_schema = 'public' and table_name = 'shared_user' and column_name = 'openid'"
+        )
+        assert cursor.fetchone()[0] == "NO", "the live column is nullable; 0003's argument no longer holds"
+
+    assert _openid_unique_index_names(), "the migrated schema carries no unique index on shared_user.openid"
+
+
+def test_openid_unique_migration_repairs_duplicates_forward_and_backward():
+    """prompts/23 §3: migration 0003 forward *and* backward on duplicate data.
+
+    Forward: with 0003 un-applied (so duplicates can be created at all), three rows
+    share one openid. Applying 0003 keeps the value on the smallest-pk row,
+    re-assigns a fresh uuid4 to the other two (resetting their `openid_2fa`), logs
+    every reassignment as `auth event=openid_duplicate_reassigned user=<name>
+    migration=shared.0003` — the deploy-log trail the migration's docstring promises
+    — and lands the unique index. Backward: un-applying again drops the index and
+    the data step is a no-op (you cannot un-rotate a value you did not record), so
+    duplicates are insertable again. The test finishes by re-applying 0003, leaving
+    the schema exactly as the rest of the suite expects.
+    """
+    from django.core.management import call_command
+
+    from shared.models import User
+
+    # --- state before: 0003 is applied. Un-apply it so duplicates exist at all.
+    call_command("migrate", "shared", "0002_globals_singleton", verbosity=0)
+    assert not _openid_unique_index_names()
+
+    shared = uuid.uuid4()
+    dup_rows = [
+        User.objects.create(
+            name=f"d{i}",
+            email=f"dup{i}@example.com",
+            username=f"dup{i}@example.com",
+            password="unused",
+            openid=shared,
+        )
+        for i in range(3)
+    ]
+    keeper_pk = min(row.pk for row in dup_rows)
+    # Every row claims a 2FA factor, so the reassignments' flag reset is observable
+    # and the keeper's untouched flag is too.
+    for row in dup_rows:
+        User.objects.filter(pk=row.pk).update(openid_2fa=True)
+
+    # --- forward: capture the `azura` log, then apply.
+    import logging
+
+    azura = logging.getLogger("azura")
+    lines = []
+
+    class Collector(logging.Handler):
+        def emit(self, record):
+            lines.append(record.getMessage())
+
+    handler = Collector(level=logging.INFO)
+    azura.addHandler(handler)
+    previous_level, previous_propagation = azura.level, azura.propagate
+    azura.setLevel(logging.INFO)
+    azura.propagate = True
+    try:
+        call_command("migrate", "shared", verbosity=0)
+    finally:
+        azura.removeHandler(handler)
+        azura.setLevel(previous_level)
+        azura.propagate = previous_propagation
+
+    reassignment_lines = [line for line in lines if "event=openid_duplicate_reassigned" in line]
+    assert reassignment_lines, f"no reassignment was logged; azura lines: {lines}"
+    assert all("migration=shared.0003" in line for line in reassignment_lines)
+    logged_names = sorted(line.split("user=", 1)[1].split(" ", 1)[0] for line in reassignment_lines)
+    expected_names = sorted(row.name for row in dup_rows if row.pk != keeper_pk)
+    assert logged_names == expected_names, f"logged {logged_names}, expected {expected_names}"
+
+    keeper = User.objects.get(pk=keeper_pk)
+    assert keeper.openid == shared, "the smallest-pk row keeps the value"
+    assert keeper.openid_2fa is True, "the keeper is not touched at all"
+    for row in dup_rows:
+        if row.pk == keeper_pk:
+            continue
+        fresh = User.objects.get(pk=row.pk)
+        assert fresh.openid != shared, f"row {row.pk} was not re-assigned"
+        assert fresh.openid_2fa is False, f"row {row.pk} kept a 2FA factor earned by the destroyed credential"
+    assert _openid_unique_index_names(), "0003 must land the unique index"
+
+    # --- backward: the index is gone and duplicates are insertable again.
+    call_command("migrate", "shared", "0002_globals_singleton", verbosity=0)
+    assert not _openid_unique_index_names()
+    User.objects.create(
+        name="dup9", email="dup9@example.com", username="dup9@example.com", password="unused", openid=shared
+    )
+
+    # --- and forward once more, leaving the schema as the rest of the suite expects.
+    call_command("migrate", "shared", verbosity=0)
+    assert _openid_unique_index_names()

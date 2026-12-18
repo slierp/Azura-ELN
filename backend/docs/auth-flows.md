@@ -89,12 +89,16 @@ or unreadable), the body is one opaque string: the `django.core.signing` handoff
 | `AUTO_LOGIN_COOKIE` | auto-login JWT (`oid` + `exp`) | `httponly`, `samesite=Strict`, `secure`, `max-age=AUTH_AUTO_LOGIN_COOKIE_MAX_AGE` (4 weeks) |
 
 Access-token claims: `id`, `tag` (the 4-character code), `exp`, `stf`, `spr`, `res`, `acc`.
-**There is no revocation list**: logout clears cookies only, so an issued access token
-keeps working until it expires, and the payload does not bind to the password, so a
-password change does not invalidate it either. `COOKIE_VALUE` / `COOKIE_VALUE_STAFF` /
-`COOKIE_VALUE_ADMIN` are static shared secrets used as *cookie values*: anyone who reads
-that cookie can present as logged-in to the frontend, though nothing in the backend
-authorises on it. Left as an operator decision (prompts/05 §3.4).
+**There is no revocation list for the access token**: logout clears cookies only, so an
+issued access token keeps working until it expires, and the payload does not bind to the
+password, so a password change does not invalidate it either (ledger S14 — still open).
+The **auto-login credential** is the exception since prompts/23 (finding H2): logout and
+password reset rotate `User.openid`, and the auto-login cookie carries nothing but that
+value, so rotation revokes every outstanding auto-login cookie for the user (§5, §7).
+`COOKIE_VALUE` / `COOKIE_VALUE_STAFF` / `COOKIE_VALUE_ADMIN` are static shared secrets
+used as *cookie values*: anyone who reads that cookie can present as logged-in to the
+frontend, though nothing in the backend authorises on it. Left as an operator decision
+(prompts/05 §3.4).
 
 ## 5. Auto-login — `PUT /api/auto-login`, cookie `AUTO_LOGIN_COOKIE`
 
@@ -111,6 +115,23 @@ cookies; not enforced → session cookies; **missing `Globals` row → enforced*
 request body is no longer logged whole (it used to be — prompts/05 §3.8); only field
 *names* and the media type are, which is also what keeps the frozen 415 for an unparseable
 body reachable.
+
+**Revocation (prompts/23, finding H2).** The cookie is the credential: `oid` is
+`User.openid`, looked up with `User.objects.filter(openid=...).first()`, and nothing else
+is checked. Rotating that column therefore revokes every cookie carrying the old value —
+which is what `LogoutView` and `PasswordResetView` now do (`shared/views.py::rotate_openid`:
+`User.objects.filter(pk=...).update(openid=uuid.uuid4(), openid_2fa=False)`; the 2FA flag
+is reset with it, because the factor was earned by the credential being destroyed). A
+revoked cookie then produces `AuthenticationFailed` — the ordinary 403 `User not found!`
+and the log line `auth event=auto_login_unknown_openid` — which the frontend reads as
+"not logged in" and answers with a normal login. The events that rotate: **logout** (any
+caller whose session or auto-login cookie resolves), **password reset** (both
+`set_password` paths), and **migration `shared/0003`** for pre-existing duplicate
+openids (every re-assigned user is logged out of auto-login and logged as
+`auth event=openid_duplicate_reassigned`). `openid` is also `unique=True` since that
+migration, so the lookup is index-backed and cannot resolve to two users. What rotation
+does **not** do: delete the cookie (the frozen response keeps it) or revoke an issued
+access token (ledger S14 — still open for those).
 
 ## 6. OTP / 2FA — `PUT /api/login-otp` `{user_id, otp, auto_login}`
 
@@ -142,10 +163,26 @@ authentication not set up fully!`.
 ## 7. Logout — `POST /api/logout`
 
 Always 200 `{"message": "success"}`, for anonymous callers too, and it expires the session
-cookie and the signal cookies. It does **not** expire `AUTO_LOGIN_COOKIE`, does not rotate
-`User.openid`, and does not invalidate an issued access token: a stolen cookie or token
-keeps working until it expires. A third party can therefore wipe another user's cookies;
-requiring credentials would be a contract change, so it is reported, not done.
+cookie and the signal cookies. Since prompts/23 (finding H2) it also **rotates
+`User.openid`** — revoking every outstanding auto-login cookie for the user whose
+credential the request presents (§5). The user is resolved best-effort: the session cookie
+first (`check_authentication` → `payload["id"]`), then the auto-login cookie itself
+(decoded exactly as `AutoLoginView` decodes it → `payload["oid"]`). When neither resolves
+(anonymous callers), nothing is rotated — the view cannot know whose it would be — and the
+response is unchanged. The view stays incapable of answering anything but 200, and a
+database failure during rotation is logged and swallowed, never raised: changing what
+logout *does* was the point, changing what it *says* would be a contract change.
+
+It does **not** expire `AUTO_LOGIN_COOKIE` itself (the frozen response deletes every
+cookie except that one) and does not invalidate an issued access token: a stolen access
+token keeps working until it expires (ledger S14 — still open for those). A third party
+can therefore wipe another user's cookies — and, since H2, also force that user to log in
+again, because the rotation lands on whoever the presented credential belongs to, not on
+the caller. Nuisance-level CSRF, not account takeover: nothing is read and nothing is
+granted, and it is strictly better than the status quo, where a copied auto-login cookie
+survived logout for its full four weeks. Requiring credentials would be a contract
+change, so it is reported, not done — flagged for prompts/27 (the ledger reconciliation),
+as prompts/23 §2.1 asks.
 
 ## 8. `resend-token` — `GET /api/resend-token`
 
@@ -163,7 +200,7 @@ nor shortened, and it is not rate limited. Throttling it belongs with the §3.3 
 | reset-password | reset link | `password_token_generator`, hashes **email** | `PASSWORD_RESET_TIMEOUT` | **no by default** — replayable; yes behind `AUTH_SINGLE_USE_RESET_TOKEN` | `check_token`, plus a cache marker when strict |
 | 2FA handoff | `login` → `login-otp` | `signing.dumps({"uid": ...}, salt=AUTH_HANDOFF_SALT)` | `AUTH_HANDOFF_MAX_AGE` (300 s) | **yes** — `consume_handoff` | signature, then cache marker |
 | access JWT | session credential | `jwt.encode(..., SECRET_KEY, HS256)` | `AUTH_LOGIN_COOKIE_MAX_AGE` (8 h) | no — **no revocation list** | `jwt.decode`, `verify_exp` on, claims `require`d |
-| auto-login JWT | `openid` session | same, claims `{oid, exp}` | `AUTH_AUTO_LOGIN_COOKIE_MAX_AGE` (4 weeks) | no — `openid` is not rotated at logout | `jwt.decode`, `verify_exp` on |
+| auto-login JWT | `openid` session | same, claims `{oid, exp}` | `AUTH_AUTO_LOGIN_COOKIE_MAX_AGE` (4 weeks) | **yes since prompts/23 (H2)** — `openid` is rotated at logout and password reset (and at migration `shared/0003` for duplicates), with `openid_2fa` reset together; a revoked cookie answers 403 `User not found!` | `jwt.decode`, `verify_exp` on |
 
 ## Contract risks taken, and refusals
 
