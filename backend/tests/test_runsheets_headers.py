@@ -38,6 +38,7 @@ from typing import ClassVar
 
 import pytest
 from django.db import connection
+from django.test import override_settings
 
 API = "/api/"
 
@@ -48,6 +49,7 @@ NOT_OWNER_BODY = '{"detail":"Not owner of experiment sheet!"}'
 DRAFT_BODY = '{"detail":"Experiment sheet is not in draft mode!"}'
 UNKNOWN_STATE_BODY = '{"detail":"Unknown experiment sheet state!"}'
 BAD_TRANSITION_BODY = '{"detail":"Experiment sheet state transition is not allowed!"}'
+NO_STEPS_BODY = '{"detail":"No steps to copy! Create at least one step first."}'  # prompt 25 §4
 HTML500 = "HTML500"
 
 NOW = datetime(2026, 1, 15, 10, 30, tzinfo=UTC)
@@ -248,18 +250,26 @@ def test_create_header_copy_is_one_transaction(resource_users, client_for, monke
 
 @pytest.mark.django_db
 def test_a_failed_random_batch_leaves_no_sheets_at_all(resource_users, client_for, settings, monkeypatch):
-    """§5: the batch is one transaction, so a failure half-way leaves nothing behind."""
+    """§5: the batch is one transaction, so a failure half-way leaves nothing behind.
+
+    Prompt 25 §4 added a refusal for an empty `Step` table BEFORE the batch, so this
+    test plants one step to copy: the batch must run far enough to meet the exploding
+    `StepSerializer` inside the retried transaction, which is what §5 is about. Before
+    prompt 25 it passed by accident - the empty table crashed the batch earlier still.
+    """
     from runsheets.models import Header
     from runsheets.views import headers as headers_module
 
     settings.DEBUG = True
+    source = make_header(code=0, owner="opn", state=1)
+    make_step(source, previous_id=0)
     monkeypatch.setattr(headers_module, "StepSerializer", lambda *a, **k: ExplodingSerializer())
 
     client = client_for(resource_users["user_open"], spr=True)
     response = put_json(client, "create-random-headers", 10)
 
     assert response.status_code == 500, body_of(response)[:300]
-    assert Header.objects.count() == 0, "a half-written batch was committed"
+    assert Header.objects.exclude(code=0).count() == 0, "a half-written batch was committed"
 
 
 @pytest.mark.django_db
@@ -283,21 +293,59 @@ def test_create_random_headers_starts_every_sheet_active(resource_users, client_
 
 
 @pytest.mark.django_db
-def test_create_random_headers_crashes_when_there_are_no_steps_to_copy(resource_users, client_for, settings):
-    """Defect found while writing this file, **not** fixed by prompt 12 - reported.
+@override_settings(DEBUG=True)
+def test_create_random_headers_refuses_when_there_are_no_steps_to_copy(resource_users, client_for):
+    """Prompt 25 §4 fixed the HTML-500 crash prompt 12 pinned here.
 
-    The batch builds each sheet by copying random existing steps
-    (`headers.py`: `random.randint(0, len(steps)-1)`), and on an empty `Step` table that
-    is `randint(0, -1)` -> `ValueError: empty range` outside any handler, so a
-    superuser on a fresh database gets Django's HTML 500 and cannot seed sheets at all.
-    Pinned so the next prompt sees it; the fix belongs with whoever owns the route's
-    seeding use case, because "copy nothing" is a product decision, not a guard.
+    The batch used to run `random.randint(0, len(steps)-1)` on an empty `Step` table:
+    `randint(0, -1)` -> `ValueError: empty range` -> Django's HTML 500, and only 52 of
+    53 calls crashed, which is what an "intermittent bug" report looks like. The route
+    now refuses BEFORE the first header is written: **400** `{"detail": ...}` via
+    `ParseError`. The frozen contract does not move - the route is superuser- and
+    `DEBUG`-gated, so the cells an external client can observe are still the 403s and
+    the 500 `Not in debug mode!` pinned at tests/test_runsheets_contract.py:418 - and
+    the decision is recorded in docs/api/runsheets.md §3.1 and docs/ledger.md §5.10.
     """
-    settings.DEBUG = True
+    from runsheets.models import Header
+
     client = client_for(resource_users["user_open"], spr=True)
     response = put_json(client, "create-random-headers", 3)
 
-    assert marker_of(response) == HTML500
+    assert (response.status_code, body_of(response)) == (400, NO_STEPS_BODY)
+    assert Header.objects.count() == 0, "the refusal wrote headers anyway"
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_create_random_headers_succeeds_with_exactly_one_step_to_copy(resource_users, client_for, monkeypatch):
+    """Prompt 25 §4, the other side of the refusal: one step is enough, the feature still runs.
+
+    `random.randint(0, len(steps)-1)` was already legal with exactly one row -
+    `randint(0, 0)` - so the batch must copy that step, not refuse. The module's
+    `random` is seeded to make the copy count deterministic (unseeded, a sheet can
+    legitimately draw zero steps); the assertions hold for this seed by construction.
+    """
+    import random
+
+    from runsheets.models import Header, Step
+    from runsheets.views import headers as headers_module
+
+    source = make_header(code=0, owner="opn", state=1)
+    make_step(source, previous_id=0)
+    monkeypatch.setattr(headers_module, "random", random.Random(20261218))
+
+    client = client_for(resource_users["user_open"], spr=True)
+    response = put_json(client, "create-random-headers", 3)
+
+    assert response.status_code == 200, body_of(response)[:300]
+    codes = sorted(header.code for header in Header.objects.exclude(code=0))
+    assert codes == [1, 2, 3], codes
+    # the source sheet keeps exactly its own step; nothing was copied onto it
+    assert Step.objects.filter(header_id=source).count() == 1
+    copies = Step.objects.exclude(header_id=source)
+    assert copies.count() >= 1, "the batch ran but copied no steps from a non-empty table"
+    new_header_ids = set(Header.objects.exclude(code=0).values_list("id", flat=True))
+    assert set(copies.values_list("header_id", flat=True)) <= new_header_ids
 
 
 # --------------------------------------------------------------------------------------

@@ -237,6 +237,17 @@ class CreateRandomHeadersView(APIView):
         except (TypeError, ValueError):
             raise APIException("Invalid input!") from None
 
+        # Prompt 25 §4: with an empty `Step` table the copy loop below ran
+        # `random.randint(0, -1)` -> ValueError -> Django's HTML 500, and only
+        # nondeterministically (52 of 53 calls crash, one does not). Refuse BEFORE
+        # the first header is written: the batch is one retried transaction, so a
+        # refusal partway through it would be worse than the bug it replaces.
+        # ParseError -> 400 {"detail": ...}; the route is superuser- and DEBUG-gated,
+        # so no production client observes the change (docs/api/runsheets.md §3.1 and
+        # docs/ledger.md §5.10 record the decision).
+        if not Step.objects.exists():
+            raise ParseError("No steps to copy! Create at least one step first.")
+
         name = payload["tag"]
 
         now = datetime.now(UTC).replace(second=0, microsecond=0)  # current time without (micro)seconds

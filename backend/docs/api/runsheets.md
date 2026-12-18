@@ -92,7 +92,7 @@ Oddities preserved deliberately:
 |---|---|---|---|
 | `create-header` (PUT) | `{"code_copy": int, "copy_notes": bool, "title": str, "prefix": str}` — **plus nothing that matters**: `code`, `name`, `state`, every date and `filenames` in the body are ignored | the **new `code` as a bare JSON number**, e.g. `8` | `code = max(code)+1`; `name` = the session `tag`; `state=0`, `priority=1`, `budget_code/involved/description=""`, `filenames={}`; `created = last_update = activation_date` = now **truncated to the minute**; `earliest_date` = now rounded down to the hour **+1 h**; `completion_date = earliest_date + 1 day` (`views.py:97-98, 180-184`) |
 | `create-header` (copy) | same, `code_copy` = the code to duplicate | the new code | duplicates every `Group` and `Step` in order; the copy is always **unstarted** (sentinel `start`/`stop`, empty `operator_start`/`operator_stop`), `state` forced to 0; `copy_notes: false` empties `notes`, `true` copies them **without re-keying them to the copying user**; unknown source → **404** `{"detail":"Object to be copied not found!"}` |
-| `create-random-headers` (PUT) | ignored | — | superuser **and** `settings.DEBUG`; with `DEBUG=False` it answers **500** `{"detail":"Not in debug mode!"}`. It mass-creates headers, groups and steps with random data (§11 F1) |
+| `create-random-headers` (PUT) | ignored | — | superuser **and** `settings.DEBUG`; with `DEBUG=False` it answers **500** `{"detail":"Not in debug mode!"}`. It mass-creates headers, groups and steps with random data (§11 F1). With `DEBUG=True` and an empty `Step` table it refuses **400** `{"detail":"No steps to copy! Create at least one step first."}` (`ParseError`) **before the first header is written** — prompt 25 §4; it used to crash with Django's HTML 500 via `random.randint(0, -1)`, nondeterministically. The decision is recorded in `docs/ledger.md` §5.10: the route is superuser- and DEBUG-gated, so no production client observes the change and no frozen cell moves |
 | `get-headers` (PUT) | **all six**: `{"page_number","page_size","search","filter_state","filter_age","filter_user"}` | `{"data": [row], "num_pages": int}`; `row` keys exactly `prefix, title, code, name, state, last_update` | `order_by('-code')`; page numbers outside the range **clamp** (too big → last page), non-integer page → first page (`PageNotAnInteger`/`EmptyPage`, `views.py:364-369`); `filter_state` → `state__lte=1`; `filter_age` → `created >= now-1y` (a `ValueError` guard exists for 29 February, `views.py:336`); `filter_user` → rows owned by the session tag; `search` is a substring filter; prefix claim filters rows, and an empty page still reports `num_pages: 1` |
 | `update-header` (PUT) | the **header UUID as a raw JSON string** | **200 with an empty body** | writes **only** `last_update` = now, at **microsecond precision** (§6); unknown id → **404** `{"detail":"Object not found!"}`; non-owner → **403** `{"detail":"Not owner of experiment sheet!"}`. This is the "somebody changed your sheet" ping the editor uses |
 | `edit-header` (POST) | **all nine or a 500**: `{"id","title","budget_code","description","involved","earliest_date","completion_date","priority","state","filenames"}` | the whole `Header` through `HeaderSerializer` (16 keys, §7.1) | `form[key] = request.data[key]` with **no membership guard** (`views.py:438-439`) → dropping any key is an uncaught `KeyError` = **HTML 500**; `description` is HTML-stripped (`re.sub(CLEANHTML,'',…)`); `state` 0 → non-0 stamps `activation_date` = now, further edits leave it; `prefix`/`code`/`name`/`created` are `read_only_fields`; non-owner → 403 `Not owner of experiment sheet!` |
@@ -476,12 +476,16 @@ new behaviour is pinned in `tests/test_runsheets_headers.py` (27 tests).
 | the guards | bare `except:` around auth, bare `object.objects.get` + manual compare | `AUTH_ERRORS = (jwt.PyJWTError, RuntimeError)`, `LOOKUP_ERRORS = (ValidationError, ValueError, TypeError)` via `row_or_not_found`, and the shared `require_sheet_owner` / `require_draft` / `require_prefix_allowed` chain | `test_the_anonymous_wall_survives_the_narrowed_except` (401 preserved on all three paths) |
 | `get_prefix_list` | two copies (`runsheets/views.py`, `resources/views.py`) | one copy in `shared/utils.py` with `ACCESS_MASK_BITS` / `PREFIX_ALPHABET`; both apps import it | contract suite unchanged (140) |
 
-**New defect found while writing the tests, reported not fixed:** `create-random-headers`
-crashes on an empty `Step` table — it builds each sheet by copying random existing steps, so
-`random.randint(0, len(steps)-1)` is `randint(0, -1)` → `ValueError: empty range` outside any
-handler → HTML 500. A superuser on a fresh database cannot seed sheets at all. Pinned by
-`test_create_random_headers_crashes_when_there_are_no_steps_to_copy`; the fix is a product
-decision ("copy nothing" vs "copy only steps"), not a guard.
+**New defect found while writing the tests, reported not fixed — `Fixed by prompt 25 §4`.**
+`create-random-headers` crashed on an empty `Step` table — it builds each sheet by copying
+random existing steps, so `random.randint(0, len(steps)-1)` is `randint(0, -1)` →
+`ValueError: empty range` outside any handler → HTML 500. A superuser on a fresh database
+could not seed sheets at all. The product decision prompt 12 deferred ("copy nothing" vs
+"copy only steps") was taken in prompt 25 §4: the route now refuses **400** `{"detail":"No
+steps to copy! Create at least one step first."}` before the first header is written
+(decision recorded in `docs/ledger.md` §5.10), pinned by
+`test_create_random_headers_refuses_when_there_are_no_steps_to_copy`, with the one-row
+success case beside it proving the feature still runs.
 
 **Deliberately not changed** (recorded so the next prompt does not re-litigate them):
 
