@@ -205,7 +205,7 @@ column-count check while ignoring escaped pipes reports **0 mismatches** across 
 | C15 | → `fixed` | prompt 26 deleted the inert copy (`060ed25`), after repairing the crash in `8f056b8`. |
 | C30 | `open` (unanswered) → `open` (answered) | measured through every write path; the sentinel leak is disproven; stays open only because the columns lack `null=True`/a default. |
 | S14 | "no revocation, `verify_exp=False`" → `open`, scoped | `verify_exp` is on in both decoders and prompt 23 rotates `openid`; the residual is the **session JWT** alone, and nothing pins its expiry. |
-| C20 | print count 30 → 40 | recount: `schema_diff.py` 26 + `mypy_gate.py` 9 + `test_settings.py` 4 + `test_shared_auth.py` 1. App code still print-free. |
+| C20 | print count 30 → 40 | Phase 7's anchored `grep -rnE '^\s*print\('` answers 40 today: `schema_diff.py` 26 + `mypy_gate.py` 9 + `test_settings.py` 4 + `test_shared_auth.py` 1. The unanchored `grep -rn 'print('` answers 54, and the row now accounts for the 14 non-calls (comments in `scheduling/`, `resources/views.py:30`, `backend/settings/base.py:357,358,403`, the two `get_random_secret_key()` snippets, two test docstrings). App code still print-free. |
 | §6.3 / §7.1 row 8 / §7.3 / §7.5 / H5 | RED → green | the gate was failing at HEAD; `d35ddee` cleared both errors, baseline untouched. |
 
 Checked and **unchanged**: B2 (`USE_L10N` is inert, `check` exit 0), C22 (no `name` column exists
