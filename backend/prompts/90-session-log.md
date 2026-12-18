@@ -2285,3 +2285,55 @@ that prompt's `## Session log`; below are the cross-cutting facts that outlive t
   substance in `docs/deployment.md` §2 and in the prompt's session log.
 - **Counts:** suite 1158 → **1161** (+3: one AST syntax guard, two floor-guard tests) ·
   ruff format **159 files** · no test deleted.
+
+---
+
+## 2026-12-18 — Phase 8e (prompt 25): the quality gates that exist but never run, now running
+
+Scope: `prompts/25-sub-quality-ci-gates.md` executed end to end — `pip-audit` and a mypy
+non-regression gate wired into `.github/workflows/backend-ci.yml`, `create-random-headers`
+refusing an empty `Step` table before the first write, and `/healthz` exception coverage made
+durable by tests. Full detail in that prompt's `## Session log`; below are the cross-cutting
+facts that outlive the prompt.
+
+- **The 455 mypy errors were never the current number — and the gate is the fix for that class
+  of staleness.** Preflight measured **462 errors / 53 files / 109 sources**; a git worktree at
+  the pre-wave commit `93c58be` measures exactly **455 / 48 / 106**, so the whole delta is
+  prompts 21–24 landing after the figure was recorded. `docs/ledger.md` Q4 still says "455
+  across 48 files" and is now visibly stale; the committed `mypy-baseline.txt` (105 rows, 462
+  errors) is the durable replacement — future drift is caught by `scripts/mypy_gate.py`, not by
+  prose that has to be re-measured by hand. The gate's contract: fail on any increased
+  `(file, error-code)` count or new pair, print decreases, `--update` for a deliberate refresh,
+  exit 2 when mypy cannot run at all. Proven to bite on an injected error (§3.4) before commit.
+- **`pip-audit` fails loudly, measured.** Pointed at an unreachable vulnerability service it
+  exits 1 with a `ConnectionError`; the local baseline is green (`No known vulnerabilities
+  found`, exit 0). The step audits `requirements.txt` only — the runtime manifest is what
+  executes on the server — and the workflow comment carries the `--ignore-vuln` escape-hatch
+  rule: maintainer approval plus a named reason and review date, never on the agent's initiative.
+- **A test that passed by accident is still a hole.** `test_a_failed_random_batch_leaves_no_sheets_at_all`
+  (prompt 12 §5) asserted the random batch rolls back on failure, but with an empty `Step` table
+  the batch crashed earlier — via the very `randint(0, -1)` defect prompt 25 fixes — so the
+  `ExplodingSerializer` it plants was never reached. Re-planted with one step, it now exercises
+  what it names. Lesson for the wave: when a defect pin and a behaviour pin share a fixture, the
+  defect can silently swallow the behaviour test.
+- **The `create-random-headers` empty-table decision is 400 `ParseError`**, recorded in
+  `docs/api/runsheets.md` §3.1/§13 and `docs/ledger.md` §5.10: the route is superuser- and
+  DEBUG-gated, so no production client observes the change and no frozen cell moves; the cell
+  that changed (Django's HTML 500 crash) was a defect, not a contract. The one-row success case
+  is pinned beside it so the refusal cannot quietly become a disabled feature.
+- **`/healthz` exception coverage is now a test, not an argument.** The dead finding ("catches
+  `django.db.DatabaseError`, misses psycopg errors") stays dead: the handler imports
+  `django.db.utils.Error`, the base of every Django database failure — and `InterfaceError` sits
+  *outside* the narrower `DatabaseError` subtree (measured `__mro__`), so only catching `Error`
+  covers it. A parametrised test pins 503 for `OperationalError`/`ProgrammingError`/
+  `InterfaceError` with the connection usable afterwards, and the negative pins that a non-DB
+  exception propagates (it does today — §5.3 found nothing to fix). Handed to prompt 27 for the
+  ledger.
+- **Proposed, not shipped:** the `[tool.mypy]` override at `pyproject.toml:191` uses
+  `module = ["backend.*", "manage", "test_*", "conftest", "schema_diff"]`, and mypy warns the
+  bare-name patterns must be fully qualified. Renaming them (`tests.*`, …) changes counts and
+  needs a baseline refresh in the same commit — the owner's call; prompt 25 §3 forbids touching
+  `[tool.mypy]` to make the gate pass, so it was reported instead.
+- **Counts:** suite 1161 → **1166** (+5: three parametrised healthz classes, one healthz
+  negative, one one-step success; the prompt-12 crash pin rewritten in place, none deleted) ·
+  ruff format **159 → 160 files** · commits `0f37fc9`, `1ada583`, `26796c8` + the docs commit.
