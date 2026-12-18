@@ -318,7 +318,7 @@ class RestrictedCategoriesMixin:
         """The session's mask as an int inside the declared domain, else None."""
         try:
             mask = int(payload["acc"])
-        except TypeError, ValueError:
+        except (TypeError, ValueError):
             return None
 
         if mask < 0 or mask >> ACCESS_MASK_BITS:

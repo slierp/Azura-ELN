@@ -234,7 +234,7 @@ class CreateRandomHeadersView(APIView):
 
         try:
             max_headers = int(request.data)
-        except TypeError, ValueError:
+        except (TypeError, ValueError):
             raise APIException("Invalid input!") from None
 
         name = payload["tag"]

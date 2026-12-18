@@ -54,7 +54,7 @@ def state_is_known(value):
     """True when `value` is one of the states this app has a name and a behaviour for."""
     try:
         return int(value) in STATE_DOMAIN
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return False
 
 

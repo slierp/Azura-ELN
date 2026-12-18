@@ -1349,7 +1349,7 @@ def serializer_meta_of(class_name):
                 if isinstance(sub, ast.Assign):
                     try:
                         value = ast.literal_eval(sub.value)
-                    except ValueError, SyntaxError:
+                    except (ValueError, SyntaxError):
                         value = "<not a literal>"
                     for target in sub.targets:
                         if isinstance(target, ast.Name):

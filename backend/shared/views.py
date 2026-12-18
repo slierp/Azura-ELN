@@ -161,7 +161,7 @@ def _logout_credential_user_pk(request):
     """
     try:
         return check_authentication(request)["id"]
-    except jwt.PyJWTError, RuntimeError:
+    except (jwt.PyJWTError, RuntimeError):
         pass  # no cookie, expired or undecodable - fall through to the auto-login cookie
 
     token = request.COOKIES.get(settings.AUTO_LOGIN_COOKIE)

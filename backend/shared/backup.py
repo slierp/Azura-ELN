@@ -968,7 +968,7 @@ class BackupAPIView(APIView):
         """True when the session is authenticated and the claim says superuser."""
         try:
             payload = check_authentication(request)
-        except DatabaseError, InterfaceError:
+        except (DatabaseError, InterfaceError):
             logger.exception("backup scope=%s event=authentication_query_failed", self.service.scope)
             raise
         except Exception as error:

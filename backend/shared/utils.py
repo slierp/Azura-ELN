@@ -559,7 +559,7 @@ def reencode_profile_picture(content):
         if image.width * image.height > settings.PROFILE_PICTURE_MAX_IMAGE_PIXELS:
             return None
         image.load()  # the full decode; nothing after it is read
-    except OSError, ValueError:  # unidentified / truncated / decompression bomb
+    except (OSError, ValueError):  # unidentified / truncated / decompression bomb
         return None
 
     try:
@@ -571,7 +571,7 @@ def reencode_profile_picture(content):
         buffer = io.BytesIO()
         image.save(buffer, format=detected, **PROFILE_PICTURE_SAVE_KWARGS[detected])
         data = buffer.getvalue()
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return None
     finally:
         image.close()
@@ -613,7 +613,7 @@ def finalize_profile_picture_write(user, previous_name):
     try:
         new_path = default_storage.path(new_name)
         old_path = default_storage.path(previous_name)
-    except NotImplementedError, SuspiciousFileOperation, ValueError:
+    except (NotImplementedError, SuspiciousFileOperation, ValueError):
         # A legacy row whose stored name escapes the media root: never follow it.
         # The new file stays where Django wrote it, which is inside the media root.
         logger.warning("profile-picture promotion refused: a stored name is outside the media root")

@@ -218,7 +218,7 @@ def date_scheme_blob(user_id, day_offset=0):
     for key in (base64.b64encode(raw), base64.urlsafe_b64encode(raw), base64.b64encode(raw)[:32]):
         try:
             return Fernet(key).encrypt(str(user_id).encode()).decode()
-        except ValueError, TypeError:
+        except (ValueError, TypeError):
             continue
     raise AssertionError("no Fernet-legal key is derivable from the date scheme")
 

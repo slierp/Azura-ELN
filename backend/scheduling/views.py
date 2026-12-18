@@ -310,7 +310,7 @@ class EditPriorityListView(APIView):
         try:
             for _, request_id in enumerate(request.data["selected_ids"]):  # convert to uuid
                 selected_ids.append(uuid.UUID(request_id))
-        except KeyError, TypeError, ValueError:
+        except (KeyError, TypeError, ValueError):
             # Prompt 17 §7: was a bare `except:` - the pinned 'Invalid input!'
             # now covers only the input shapes it can actually come from: a
             # missing key, a non-iterable body, a malformed UUID string.
@@ -738,7 +738,7 @@ class AddItemView(APIView):
 
         try:
             form["step_id"] = step.id
-        except KeyError, AttributeError:
+        except (KeyError, AttributeError):
             # Prompt 17 §7: was a bare `except:` - a missing 'code' key in the
             # body and a missing step both keep the pinned 404; a database
             # error now propagates instead of answering "not found".

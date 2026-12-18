@@ -122,7 +122,7 @@ class AddStepView(APIView, RestrictedCategoriesMixin, HeaderMixin):
             # copy step settings from selected recipe
             try:
                 recipe = ProcessRecipe.objects.filter(id=selected_recipe_id).first()
-            except TypeError, ValueError:  # prompt 13 §6: only an unparseable id raises here;
+            except (TypeError, ValueError):  # prompt 13 §6: only an unparseable id raises here;
                 # a missing row answers None, which §3 (commit F) owns
                 raise NotFound("Recipe not found!") from None
 

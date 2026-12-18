@@ -62,7 +62,7 @@ class AddNoteView(APIView):
             if step_instance.notes:
                 try:
                     json_object = json.loads(step_instance.notes)
-                except TypeError, ValueError:  # prompt 13 §6: `None`, a raw list or an
+                except (TypeError, ValueError):  # prompt 13 §6: `None`, a raw list or an
                     # unparseable string are the input failures
                     raise ParseError("JSON storage error!") from None
             else:
@@ -73,7 +73,7 @@ class AddNoteView(APIView):
             try:
                 step_instance.notes = json.dumps(json_object)
                 step_instance.save()
-            except TypeError, ValueError:  # prompt 13 §6: a DB outage now surfaces as a 500,
+            except (TypeError, ValueError):  # prompt 13 §6: a DB outage now surfaces as a 500,
                 # not as a JSON error; the dumps TypeError stays 400
                 raise ParseError("Error saving JSON object!") from None
 
@@ -107,7 +107,7 @@ class DeleteNoteView(APIView):
 
             try:
                 json_object = json.loads(step_instance.notes)
-            except TypeError, ValueError:  # prompt 13 §6: no truthiness guard here, so
+            except (TypeError, ValueError):  # prompt 13 §6: no truthiness guard here, so
                 # `notes=None` lands as TypeError, not AttributeError
                 raise ParseError("JSON storage error!") from None
 
@@ -130,7 +130,7 @@ class DeleteNoteView(APIView):
             try:
                 step_instance.notes = json.dumps(json_object)
                 step_instance.save()
-            except TypeError, ValueError:  # prompt 13 §6: as above - a DB outage is a 500 now
+            except (TypeError, ValueError):  # prompt 13 §6: as above - a DB outage is a 500 now
                 raise ParseError("Error saving JSON object!") from None
 
         return Response(step_instance.notes, status=status.HTTP_200_OK)
