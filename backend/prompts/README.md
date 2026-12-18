@@ -40,9 +40,23 @@ is also where every "see §9" reference in the prompts resolves.
 | 17 | `17-sub-scheduling-jobs.md` | 6b — start/cancel/replace, atomicity | 1 day |
 | 18 | `18-sub-scheduling-items-feed.md` | 6c — item writes + `/feed` auth | 0.5 day |
 | 19 | `19-phase-7-quality-deploy.md` | 7 — tests, ruff, deploy hardening | 1 day |
+| 20 | `20-phase-8-hardening.md` | 8 — post-Phase-7 hardening overview + dispatch | — |
+| 21 | `21-sub-shared-backup-uuid-encoder.md` | 8a — internal backup 500 on UUID keys (F14) | 0.25 day |
+| 22 | `22-sub-settings-shared-cache.md` | 8b — per-process cache vs 4 workers (H1) | 0.5 day |
+| 23 | `23-sub-shared-auth-openid-rotation.md` | 8c — logout/password revocation, `openid` index (H2) | 0.5 day |
+| 24 | `24-sub-quality-python-floor.md` | 8d — Python 3.13 syntax floor, PEP 758 sites (H4) | 0.25 day |
+| 25 | `25-sub-quality-ci-gates.md` | 8e — `pip-audit`, mypy non-regression, two proofs (H5) | 0.5 day |
+| 26 | `26-sub-scheduling-chain-copy.md` | 8f — inert load-matrix copy in the scheduler (C15) | 0.5 day |
+| 27 | `27-sub-docs-ledger-reconciliation.md` | 8g — reconcile `docs/ledger.md` (H3) | 0.5 day |
 | 90 | `90-session-log.md` | session journal — reference, not a task | — |
 
-Total: roughly 12 working days of agent+reviewer time.
+Total: roughly 15 working days of agent+reviewer time.
+
+Phase 8 (20-27) is **contingent**: it presumes 01-19 are committed and that the tree passes the
+matrix in `20` §4. `20` is overview and dispatch only — it carries the findings table and the ground
+rules, and pastes none of its own work. Each of 21-27 is written for an empty context window and
+must be finished, verified and committed on its own. **Run 27 last**: it describes what 21-26 did,
+so running it earlier guarantees stale output.
 
 ## Rules for using these prompts
 
