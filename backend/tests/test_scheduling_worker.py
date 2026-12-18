@@ -92,6 +92,8 @@ def make_step(
     same_day_needed=False,
     dependency=False,
     dependency_needed=False,
+    chain=False,
+    chain_needed=False,
 ):
     from runsheets.models import Step
 
@@ -110,6 +112,8 @@ def make_step(
         same_day_needed=same_day_needed,
         dependency=dependency,
         dependency_needed=dependency_needed,
+        chain=chain,
+        chain_needed=chain_needed,
     )
 
 
@@ -435,6 +439,160 @@ def test_block_unblock_off_by_one(scheduling_fixture):
         "2026-01-15T10:30:00+00:00",
         "2026-01-15T11:00:00+00:00",
     ]
+
+
+# --------------------------------------------------------------------------------------
+# chain availability (prompt 26). `_check_chain_availability` crashed with a
+# ValueError on *every* call until prompt 26's step-1 repair: `self.tool_ids` /
+# `self.operator_ids` are Python lists (scheduling/utils.py:979), so
+# `resource_ids == resource_id` is the scalar False, and NumPy >= 2 rejects
+# `np.where(False)` ("Calling nonzero on 0d arrays is not allowed"). The path only
+# runs with `strict_prioritization` on and a step's `chain & chain_needed`, and no
+# fixture set that combination, so nothing ever entered the function and the crash
+# was never caught. The unit test below pins the repair; the two DB tests are the
+# fit / no-fit pair prompt 26 §5(b) asks for - without a test that enters the
+# function, "the suite is green" says nothing about the chain walk.
+# --------------------------------------------------------------------------------------
+
+
+def test_chain_availability_does_not_raise_with_list_ids():
+    """Production-shaped state (ids as Python lists) must yield verdicts, not a
+    ValueError, and the call must leave the load matrix bit-identical - the
+    writes go into the function's local copy, never into `self.*_load_np`."""
+    import numpy as np
+    import pandas as pd
+
+    from scheduling.utils import WorkerProcess
+
+    worker = WorkerProcess()  # no args: construction returns before any DB access
+    intervals = [datetime(2026, 1, 15, 8, 0, tzinfo=UTC) + timedelta(minutes=15 * i) for i in range(12)]
+    worker.intervals = intervals
+    worker.time_interval = timedelta(minutes=15)
+    worker.time_interval_int = 15
+
+    ids = [uuid.UUID(int=1), uuid.UUID(int=2), uuid.UUID(int=3)]
+    worker.tool_ids = ids  # production shape: a list, exactly as process_resources binds it
+    worker.tool_ids_np = np.array(ids)
+    worker.tool_load_np = np.zeros((len(intervals), len(ids)), dtype=bool)
+    worker.tool_load_max_np = np.ones((len(intervals), len(ids)), dtype=bool)
+    worker.operator_ids = ids
+    worker.operator_ids_np = np.array(ids)
+    worker.operator_load_np = np.zeros((len(intervals), len(ids)), dtype=bool)
+    worker.operator_load_max_np = np.ones((len(intervals), len(ids)), dtype=bool)
+
+    # two rows: step 0 is the current step (its own row is never read by the
+    # chain walk); step 1 is the follower the walk must process, qualified for
+    # ids[0] only so blocking that one column refuses the chain
+    frame = pd.DataFrame(
+        [
+            {
+                "previous_id": 0,
+                "time_remaining": 30,
+                "same_day_needed": False,
+                "tool_needed": True,
+                "qualified_tools": [ids[0]],
+                "chain_needed": True,
+                "operator_needed": False,
+                "qualified_operators": [],
+            },
+            {
+                "previous_id": 1,  # != 0 keeps the walk alive past chain_index 1
+                "time_remaining": 30,
+                "same_day_needed": False,
+                "tool_needed": True,
+                "qualified_tools": [ids[0]],
+                "chain_needed": False,  # the walk stops after this follower
+                "operator_needed": True,
+                "qualified_operators": [ids[0]],
+            },
+        ]
+    )
+    worker._load_steps_frame(frame)
+
+    # everything free: the chain fits, and the call leaves the load matrix alone
+    before = worker.tool_load_np.copy()
+    assert worker.check_chain_availability(False, 0, 0, 2, ids[0]) is True
+    assert np.array_equal(worker.tool_load_np, before)
+
+    # the follower's window [2, 4) busy on its only qualified tool: refused,
+    # and still no write to the real matrix
+    worker.tool_load_np[2:4, 0] = True
+    before = worker.tool_load_np.copy()
+    assert worker.check_chain_availability(False, 0, 0, 2, ids[0]) is False
+    assert np.array_equal(worker.tool_load_np, before)
+
+    # ... and the same verdict pair on the operator side
+    before = worker.operator_load_np.copy()
+    assert worker.check_chain_availability(True, 0, 0, 2, ids[0]) is True
+    assert np.array_equal(worker.operator_load_np, before)
+    worker.operator_load_np[2:4, 0] = True
+    before = worker.operator_load_np.copy()
+    assert worker.check_chain_availability(True, 0, 0, 2, ids[0]) is False
+    assert np.array_equal(worker.operator_load_np, before)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_chain_that_fits_is_scheduled(scheduling_fixture):
+    """A `chain & chain_needed` step under strict prioritization whose follower's
+    tool is free in the advanced window is scheduled normally: A 08:00-08:30,
+    B 08:30-09:00 UTC. Enters `check_chain_availability` (prompt 26 §5(b): no
+    pre-existing fixture did - chaining is disabled without strict
+    prioritization, `utils_mixin.py:128`)."""
+    from scheduling.models import ScheduleCreationSettings
+
+    fx = scheduling_fixture
+    ScheduleCreationSettings.objects.filter(pk=1).update(strict_prioritization=True)
+
+    header = make_header(110, "K")
+    make_step(header, 0, fx["categories"]["beta"].name, tool=True, tool_needed=True, chain=True, chain_needed=True)
+    make_step(header, 1, fx["categories"]["beta"].name, tool=True, tool_needed=True)
+
+    run_worker([header.id])
+
+    rows = [row for row in item_rows() if not row[6]]
+    assert len(rows) == 2
+    assert rows[0][3] == rows[1][3] == "sched-tool-beta"
+    assert rows[0][4] == "2026-01-15T08:00:00+00:00" and rows[0][5] == "2026-01-15T08:30:00+00:00"
+    assert rows[1][4] == "2026-01-15T08:30:00+00:00" and rows[1][5] == "2026-01-15T09:00:00+00:00"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_chain_refused_when_follower_tool_busy(scheduling_fixture):
+    """The same sheet, but the tool is user-booked for 08:30-09:00 UTC: A's own
+    window [08:00, 08:30) is free, yet the chain is refused because the
+    follower's window [08:30, 09:00) is booked out - so A slips to 09:00 and
+    the schedule differs from the fit case. This is what proves the chain walk
+    is entered and its verdict honoured; before prompt 26's repair this run
+    died with the np.where ValueError instead of scheduling."""
+    from scheduling.models import ScheduleCreationSettings
+
+    fx = scheduling_fixture
+    ScheduleCreationSettings.objects.filter(pk=1).update(strict_prioritization=True)
+
+    header = make_header(111, "L")
+    step_a = make_step(
+        header, 0, fx["categories"]["beta"].name, tool=True, tool_needed=True, chain=True, chain_needed=True
+    )
+    make_step(header, 1, fx["categories"]["beta"].name, tool=True, tool_needed=True)
+
+    # book the tool for 08:30-09:00 UTC: one interval after A's window starts,
+    # exactly inside the follower's advanced window
+    make_booking(
+        fx["tools"]["beta"], step_a, datetime(2026, 1, 15, 8, 30, tzinfo=UTC), datetime(2026, 1, 15, 9, 0, tzinfo=UTC)
+    )
+
+    run_worker([header.id])
+
+    rows = item_rows()
+    booking = [row for row in rows if row[6]]
+    assert len(booking) == 1
+    assert (booking[0][4], booking[0][5]) == ("2026-01-15T08:30:00+00:00", "2026-01-15T09:00:00+00:00")
+    scheduled = [row for row in rows if not row[6]]
+    assert len(scheduled) == 2
+    # the chain refusal pushed A past the booking - the schedule differs from
+    # test_chain_that_fits_is_scheduled, which starts at 08:00
+    assert scheduled[0][4] == "2026-01-15T09:00:00+00:00" and scheduled[0][5] == "2026-01-15T09:30:00+00:00"
+    assert scheduled[1][4] == "2026-01-15T09:30:00+00:00" and scheduled[1][5] == "2026-01-15T10:00:00+00:00"
 
 
 # --------------------------------------------------------------------------------------

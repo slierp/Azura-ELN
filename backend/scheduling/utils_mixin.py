@@ -419,14 +419,12 @@ class WorkerProcessMixIn:  # cython class can only use simple base classes so us
         chain_available: ct.bint = True
 
         if not resource_type:  # tool
-            resource_ids = self.tool_ids
             resource_load_np = self.tool_load_np
             resource_load_max_np = self.tool_load_max_np
             resource_ids_np = self.tool_ids_np
             resource_needed = "tool_needed"
             qualified_resources = "qualified_tools"
         else:  # operator
-            resource_ids = self.operator_ids
             resource_load_np = self.operator_load_np
             resource_load_max_np = self.operator_load_max_np
             resource_ids_np = self.operator_ids_np
@@ -437,7 +435,16 @@ class WorkerProcessMixIn:  # cython class can only use simple base classes so us
         stop_index: ct.int = start_index + no_intervals_step
 
         # place current step into copy of load dataframe
-        resource_id_np = np.where(resource_ids == resource_id)  # return type is tuple; cannot do cython type hint
+        # Prompt 26 §3 (crash repair): the lookup must go through the numpy
+        # mirror. `self.tool_ids`/`self.operator_ids` are Python lists
+        # (utils.py:979), so `resource_ids == resource_id` is the scalar False,
+        # and NumPy >= 2 rejects `np.where(False)` with "Calling nonzero on 0d
+        # arrays is not allowed" - the chain path crashed the whole scheduling
+        # run on every call. Under NumPy 1.x the same line silently selected
+        # zero columns, so the write never fired either; the verdicts are
+        # unchanged by the repair. Pinned by
+        # test_chain_availability_does_not_raise_with_list_ids.
+        resource_id_np = np.where(resource_ids_np == resource_id)  # return type is tuple; cannot do cython type hint
         resource_load_np_copy: npt.NDArray[np.bool_] = resource_load_np.copy()
         resource_load_np_copy[start_index:stop_index, resource_id_np] = True
 
@@ -517,7 +524,8 @@ class WorkerProcessMixIn:  # cython class can only use simple base classes so us
                         first_index = available_and_qualified[0]
 
                     # if resources available for chained step, place it in copy of load dataframe
-                    resource = np.where(resource_ids == first_index)
+                    # (numpy mirror, as above - a Python list would crash np.where)
+                    resource = np.where(resource_ids_np == first_index)
 
                     resource_load_np_copy[start_index:stop_index, resource] = True
                 else:
