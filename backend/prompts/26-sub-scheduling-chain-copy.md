@@ -180,6 +180,81 @@ list them and explain why each is not the same pattern.
 
 ## Session log
 
-*(fill this in when the prompt is finished)*
+**2026-12-18 — completed in two commits.** The prompt's premise was broken at preflight: the
+chain path was crashing, not merely slow. Per the owner's decision the crash repair landed
+as its own commit (`8f056b8`), and the C15 deletion as the second.
+
+### What was found
+
+- **§5(b) answered: no pre-existing test reached `check_chain_availability`.** No fixture sets
+  a step's `chain`/`chain_needed` together with `strict_prioritization`. That silence hid a
+  live crash: the function's two `np.where` lookups ran against `self.tool_ids`/
+  `self.operator_ids`, which are Python lists (`utils.py:979`), so
+  `resource_ids == resource_id` was the scalar `False`, and NumPy >= 2 rejects
+  `np.where(False)` with `ValueError: Calling nonzero on 0d arrays is not allowed`. Any run
+  with `strict_prioritization` on and a step's `chain & chain_needed` died uncaught. Proven
+  with throwaway probes (list ids -> ValueError; ndarray ids -> works). Under NumPy 1.x the
+  same lines silently selected zero columns, so the writes never fired there either - **the
+  repair changes no verdict**.
+- **§2 derivation: agreed** - re-derived against the repaired code (function at `:410-541`
+  then). The walk advances `start_index = stop_index` before every read (`:474-475`), so the
+  first read is at `[interval_index + n, …)` - disjoint from the current-step write - and
+  each later write happens after its window's read and before the next read's start;
+  `resource_load_np_copy` appears only at the copy, the two writes and the one read, and is
+  discarded at `return`. The reads therefore saw exactly `resource_load_np`.
+- **§4 addendum:** deleting the two writes and their `np.where`s leaves the whole
+  `first_index` selection dead - nothing reads it, ruff F841 fails, and §4's own rationale
+  (dead code makes it slower, not faster) applies. The selection was deleted with them and
+  the refusal reduces to `if not len(available_and_qualified)`. The selection in
+  `_check_resource_availability` is untouched - there it picks a real resource.
+
+### What was done
+
+1. `8f056b8` - crash repair: both lookups go through the numpy mirrors
+   (`resource_ids_np`); the dead list bindings were removed. Three guards added to
+   `tests/test_scheduling_worker.py`: `test_chain_availability_does_not_raise_with_list_ids`
+   (unit pin, production shape), `test_chain_that_fits_is_scheduled` and
+   `test_chain_refused_when_follower_tool_busy` (the §5(b) fit/no-fit DB pair; `make_step`
+   gained `chain`/`chain_needed` params). All three RED on the unfixed code (ValueError at
+   the `np.where`), GREEN after.
+2. This commit - the deletion: the copy, the current-step write, the chain-step write, the
+   `first_index` selection and both addressing `np.where`s deleted; the sole read redirected
+   to `resource_load_np`; §4's load-bearing comment left at the read site. The differential
+   test `test_chain_availability_matches_the_copy_reference` (642 configs: a 576-config grid
+   of 3 matrix sizes x 4 fill patterns x chain lengths 0-5 x same-day x resource-order mode x
+   direction, plus 6 edge configs and 60 seeded-random configs at seed 26) passed **before**
+   the deletion and **after** it.
+
+### Numbers
+
+- Logs: worker set 33 -> 33 passed; five-file set 170 -> 170 passed with the normalized diff
+  IDENTICAL (the raw diff differs only in deprecation-warning ordering and wall time); full
+  suite **1170 passed** (1166 at the pre-prompt-26 baseline, +4 new here);
+  `tests/golden/utilization.csv` untouched. DoD: `manage.py check` 0 issues,
+  `makemigrations --check` clean, `ruff check` + `ruff format --check` clean, and
+  `grep 'copy()\|resource_id_np\|resource_load_np_copy' scheduling/utils_mixin.py` -> no
+  matches (no `copy()` remains in the file at all, so there are no other instances to list).
+- Benchmark (§5(c), scratch `.tmp/bench_chain.py`, deliberately not committed): 3000
+  intervals x 200 resources x 200 chained steps at 50% occupancy; 600 (interval, step) pairs
+  x 3 passes. Best pass **33.81 s -> 30.26 s** (56.3 -> 50.4 ms/call, **-10.5%**);
+  tracemalloc peak **0.6 MiB -> 0.0 MiB** (one live 586 KiB copy per call = 343 MiB/pass of
+  churn, now zero). **Regime: interpreted Python** (`cython.compiled = False`), x86_64,
+  Python 3.14.4, numpy 2.5.5 - do not extrapolate to a Cython-compiled production build. The
+  improvement is measurable in wall time as well as churn, so the deletion earns its diff;
+  the owner still makes that call on these numbers. (The ~10.5% includes the dead selection
+  block the addendum deleted with the writes.)
+- Docs: `docs/scheduling-map.md` §2.3 note, §5 regime note, new §9 addendum;
+  `docs/ledger.md` C15 -> `fixed` (evidence, with the crash finding folded into the row),
+  C11's chain-function line citation refreshed to `:421-432`, summary and open-row counts
+  updated (6 -> 5 open). Prompt 27 still owes the full reconciliation - note the C23 row's
+  "line 347" citation for `test_resource_selection_gate` was already stale before this prompt
+  (the test now sits at line 350).
+
+### Verdicts, explicitly
+
+Every verdict the function can return is unchanged by both commits: the repair restored the
+intended behaviour (zero columns selected == writes that never fired), and the deletion
+removed machinery whose writes were unobservable by construction and by a 642-config
+differential proof. No scheduled minute moved.
 
 

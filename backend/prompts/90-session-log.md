@@ -2337,3 +2337,32 @@ facts that outlive the prompt.
 - **Counts:** suite 1161 → **1166** (+5: three parametrised healthz classes, one healthz
   negative, one one-step success; the prompt-12 crash pin rewritten in place, none deleted) ·
   ruff format **159 → 160 files** · commits `0f37fc9`, `1ada583`, `26796c8` + the docs commit.
+
+## 2026-12-18 — Phase 8f (prompt 26): the scheduler's chain path was crashing on every call, and the C15 copy it was blamed for was inert
+
+Scope: `prompts/26-sub-scheduling-chain-copy.md` executed end to end in two commits —
+`8f056b8` (crash repair) and the C15 deletion. Full detail in that prompt's `## Session log`;
+below are the cross-cutting facts that outlive the prompt.
+
+- **The prompt's premise was broken, and the breakage was the finding.** C15 said the chain
+  path was an O(n²) hot spot; in production shape it was a **crash site**:
+  `_check_chain_availability` ran `np.where` against Python-list ids (`utils.py:979`), which
+  NumPy >= 2 rejects with `ValueError` — every scheduling run with `strict_prioritization`
+  on and a step's `chain & chain_needed` died uncaught. No fixture ever entered the path
+  (§5(b) confirmed exactly that), so the crash survived every suite run. The owner chose a
+  two-step landing: repair first as its own commit, deletion second.
+- **Verdicts are unchanged by the repair.** Under NumPy 1.x the same lines silently selected
+  zero columns, so the copy's writes never fired there either; the repair restores the
+  intended semantics and makes the prompt's "exactly equivalent" deletion claim meaningful
+  rather than lucky.
+- **The C15 copy was provably inert — now proven, not argued.** A 642-configuration
+  differential sweep against a verbatim copy-and-write transcription passed before and after
+  the deletion; measured −10.5% wall time and tracemalloc peak 0.6 → 0.0 MiB, in the
+  interpreted-Python regime only (no extrapolation to a Cython-compiled build). §4 addendum:
+  the `first_index` selection died with the writes (ruff F841 + §4's own dead-code rationale);
+  deleting it was the only ruff-clean completion of the deletion, and it is recorded as such.
+- **Counts:** suite 1166 → **1170** (+4: three chain-path guards from the repair, one
+  differential sweep) · ruff format **160 files** · ledger C15 → `fixed` (open rows 6 → 5),
+  C11's chain-function citation refreshed to `:421-432`; prompt 27 still owes the full
+  reconciliation (the C23 row's "line 347" citation for `test_resource_selection_gate` was
+  already stale before prompt 26 — the test now sits at line 350).

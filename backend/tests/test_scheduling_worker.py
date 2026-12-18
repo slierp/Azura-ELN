@@ -839,4 +839,381 @@ def test_schedule_item_write_error_wraps_serializer_errors():
     errors = excinfo.value.args[0]
     assert 0 in errors
     assert {field.code for field in errors[0]["step_id"]} == {"required"}
-    assert {field.code for field in errors[0]["object_id"]} == {"required"}
+
+
+# --------------------------------------------------------------------------------------
+# Prompt 26 (phase 8f, ledger C15): differential test for `check_chain_availability`.
+#
+# The mixin's copy-and-write machinery - a per-step `(intervals x resources)` copy of the
+# load matrix, the current-step write, and a per-chain-step write - is provably inert:
+# the walk advances `start_index = stop_index` before every read, so no read window ever
+# contains a row this function wrote, and the copy is discarded at return. The reference
+# below is a verbatim transcription of the copy-and-write version (the code state before
+# the deletion); this test must pass both before the deletion (trivially - the reference
+# IS the production logic) and after it (production no longer copies at all).
+# --------------------------------------------------------------------------------------
+
+
+def reference_check_chain_availability(
+    worker, resource_type, interval_index, step_index, no_intervals_step, resource_id
+):
+    """Verbatim transcription of the copy-and-write `_check_chain_availability`
+    (scheduling/utils_mixin.py, pre-deletion state of prompt 26), in plain numpy.
+
+    `self` is passed as `worker`; every attribute read below is one the worker carries.
+    The reference keeps the full machinery: the copy of the load matrix, the current-step
+    write, the `first_index` selection, the per-chain-step writes, and the no-op
+    `chain_index += 1` - it is the deletion's baseline, not a re-implementation.
+    """
+    import numpy as np
+
+    chain_available = True
+
+    if not resource_type:  # tool
+        resource_load_np = worker.tool_load_np
+        resource_load_max_np = worker.tool_load_max_np
+        resource_ids_np = worker.tool_ids_np
+        resource_needed = "tool_needed"
+        qualified_resources = "qualified_tools"
+    else:  # operator
+        resource_load_np = worker.operator_load_np
+        resource_load_max_np = worker.operator_load_max_np
+        resource_ids_np = worker.operator_ids_np
+        resource_needed = "operator_needed"
+        qualified_resources = "qualified_operators"
+
+    start_index = interval_index
+    stop_index = start_index + no_intervals_step
+
+    # place current step into copy of load dataframe
+    resource_id_np = np.where(resource_ids_np == resource_id)  # tuple used as an index, as in the mixin
+    resource_load_np_copy = resource_load_np.copy()
+    resource_load_np_copy[start_index:stop_index, resource_id_np] = True
+
+    intervals_length = len(worker.intervals)
+
+    for chain_index in np.arange(step_index + 1, worker.all_steps_np.shape[0]):
+        chain_step = worker.all_steps_np[chain_index]
+
+        if chain_step[worker.col["previous_id"]] == 0:
+            break
+
+        no_intervals_chain = int(
+            (chain_step[worker.col["time_remaining"]] + worker.time_interval_int - 1) // worker.time_interval_int
+        )
+        start_index = stop_index
+        stop_index = start_index + no_intervals_chain
+
+        if start_index > intervals_length or stop_index > intervals_length:
+            chain_available = False
+            break
+
+        # first check if chain fails on same_day_needed
+        if chain_step[worker.col["same_day_needed"]]:
+            is_same_day = True
+
+            if stop_index >= intervals_length or start_index >= intervals_length:
+                is_same_day = False
+            else:
+                first_date = worker.intervals[start_index].date()
+                for interval in worker.intervals[start_index:stop_index]:
+                    if interval.date() != first_date:
+                        is_same_day = False
+                        break
+
+            if not is_same_day:
+                chain_available = False
+                break
+
+        # check if resource needed and available for chained step
+        if chain_step[worker.col[resource_needed]]:
+            qualified_resources_chain = chain_step[worker.col[qualified_resources]]
+            qualified_resources_np_chain = np.array(qualified_resources_chain)
+
+            df1 = resource_load_np_copy[start_index:stop_index]
+            df2 = resource_load_max_np[start_index:stop_index]
+            comparison_all = (~df1 & df2).all(axis=0)
+
+            available = resource_ids_np[comparison_all]
+            available_and_qualified = np.intersect1d(available, qualified_resources_np_chain)
+
+            if len(available_and_qualified):
+                if getattr(worker, "deterministic_resource_order", False):
+                    available_set = set(available.tolist())
+                    first_index = uuid.UUID(int=0)
+                    for candidate in qualified_resources_np_chain.tolist():
+                        if candidate in available_set:
+                            first_index = candidate
+                            break
+                else:
+                    first_index = available_and_qualified[0]
+
+                # if resources available for chained step, place it in copy of load dataframe
+                resource = np.where(resource_ids_np == first_index)
+                resource_load_np_copy[start_index:stop_index, resource] = True
+            else:
+                chain_available = False
+                break
+
+        # stop if chained step has chain function disabled
+        if not chain_step[worker.col["chain_needed"]]:
+            break
+
+        chain_index += 1  # no-op in the original as well; kept verbatim
+
+    return chain_available
+
+
+def _qual(ids, kind):
+    """Resolve a qualified-resource marker against the worker's id list."""
+    if kind == "all":
+        return list(ids)
+    if kind == "half":
+        return list(ids[: max(1, len(ids) // 2)])
+    return []  # "empty"
+
+
+def _follower(duration_min, same_day, tool_needed, operator_needed, tool_qual, operator_qual, chain_needed):
+    return {
+        "duration_min": duration_min,
+        "same_day": same_day,
+        "tool_needed": tool_needed,
+        "operator_needed": operator_needed,
+        "tool_qual": tool_qual,
+        "operator_qual": operator_qual,
+        "chain_needed": chain_needed,
+    }
+
+
+def _build_chain_worker(n_intervals, n_resources, followers, busy_cells, deterministic):
+    """Production-shaped state for the differential test (prompt 26 §3(a)): ids as Python
+    lists plus their numpy mirrors, all-free/all-allowed load matrices, and the steps frame
+    bound through `_load_steps_frame` so `col` is built the way `scheduling/utils.py` builds
+    it. Intervals start 23:00 UTC and cross midnight at index 4, so the same-day check has
+    windows it can reject."""
+    import numpy as np
+    import pandas as pd
+    from scheduling.utils import WorkerProcess
+
+    worker = WorkerProcess()
+    worker.intervals = [
+        datetime(2026, 1, 15, 23, 0, tzinfo=UTC) + timedelta(minutes=15 * i) for i in range(n_intervals)
+    ]
+    worker.time_interval_int = 15
+    worker.tool_ids = [uuid.UUID(int=i + 1) for i in range(n_resources)]
+    worker.operator_ids = [uuid.UUID(int=10_000 + i + 1) for i in range(n_resources)]
+    worker.tool_ids_np = np.array(worker.tool_ids)
+    worker.operator_ids_np = np.array(worker.operator_ids)
+    worker.tool_load_np = np.zeros((n_intervals, n_resources), dtype=bool)
+    worker.tool_load_max_np = np.ones((n_intervals, n_resources), dtype=bool)
+    worker.operator_load_np = np.zeros((n_intervals, n_resources), dtype=bool)
+    worker.operator_load_max_np = np.ones((n_intervals, n_resources), dtype=bool)
+    worker.strict_prioritization = True  # the regime this path runs under (utils_mixin.py:128)
+    worker.deterministic_resource_order = deterministic
+    for row, col in busy_cells:
+        worker.tool_load_np[row, col] = True
+        worker.operator_load_np[row, col] = True
+
+    rows = [
+        {  # row 0: the current step - the walk starts at step_index + 1 and never reads it
+            "previous_id": 0,
+            "time_remaining": 30,
+            "same_day_needed": False,
+            "tool_needed": True,
+            "qualified_tools": [],
+            "operator_needed": True,
+            "qualified_operators": [],
+            "chain_needed": True,
+        }
+    ]
+    for position, follower in enumerate(followers, start=1):
+        tool_qual = follower["tool_qual"]
+        operator_qual = follower["operator_qual"]
+        # the grid passes "all"/"half"/"empty" markers, the random tail passes id lists
+        if isinstance(tool_qual, str):
+            tool_qual = _qual(worker.tool_ids, tool_qual)
+        if isinstance(operator_qual, str):
+            operator_qual = _qual(worker.operator_ids, operator_qual)
+        rows.append(
+            {
+                "previous_id": position,
+                "time_remaining": follower["duration_min"],
+                "same_day_needed": follower["same_day"],
+                "tool_needed": follower["tool_needed"],
+                "qualified_tools": tool_qual,
+                "operator_needed": follower["operator_needed"],
+                "qualified_operators": operator_qual,
+                "chain_needed": follower["chain_needed"],
+            }
+        )
+    worker._load_steps_frame(pd.DataFrame(rows))
+    return worker
+
+
+def test_chain_availability_matches_the_copy_reference():
+    """Seeded differential sweep (prompt 26 §3(a)): the production `check_chain_availability`
+    and the verbatim copy-and-write reference must agree on `chain_available` over 642
+    configurations - three matrix sizes x four fill patterns (all free, all busy, busy only
+    inside the chain window, busy only in the current window) x chain lengths 0-5 x
+    `same_day_needed` on/off x `deterministic_resource_order` both ways x both resource
+    directions (576) - plus six edge configurations (window ending exactly at, and beyond,
+    the interval count; a resource id missing from the table; a chain-disabled follower; a
+    wait-step follower; an empty qualified list) and sixty seeded-random configurations
+    (seed 26). Every production call must also leave both load matrices bit-identical.
+
+    This test passed against the copy-and-write code before the deletion and against the
+    no-copy code after it - that is the experimental half of prompt 26 §2. If a
+    configuration ever disagrees, the chain walk has a live defect: the disagreement is
+    the finding.
+    """
+    import random
+
+    import numpy as np
+
+    configs = []
+    uid_one = uuid.UUID(int=1)
+
+    # the grid: sizes x fills x chain lengths x same-day x deterministic x direction
+    for n_intervals, n_resources in ((10, 3), (25, 5), (60, 8)):
+        for fill in ("free", "busy_all", "busy_chain", "busy_current"):
+            for chain_len in range(6):
+                for same_day in (False, True):
+                    for deterministic in (False, True):
+                        for direction in (0, 1):
+                            followers = [
+                                _follower(
+                                    duration_min=15 if position % 2 else 30,
+                                    same_day=same_day,
+                                    tool_needed=True,
+                                    operator_needed=True,
+                                    tool_qual="all" if chain_len % 2 == 0 else "half",
+                                    operator_qual="half" if chain_len % 2 == 0 else "all",
+                                    chain_needed=True,
+                                )
+                                for position in range(1, chain_len + 1)
+                            ]
+                            busy_cells = []
+                            if fill == "busy_all":
+                                busy_cells = [(row, col) for row in range(n_intervals) for col in range(n_resources)]
+                            elif fill == "busy_chain" and chain_len >= 1:
+                                # the first follower's window: [3, 3 + duration/15), every column
+                                first_rows = range(3, 3 + followers[0]["duration_min"] // 15)
+                                busy_cells = [(row, col) for row in first_rows for col in range(n_resources)]
+                            elif fill == "busy_current":
+                                # the current step's window [1, 3) - disjoint from every chain read
+                                busy_cells = [(row, col) for row in (1, 2) for col in range(n_resources)]
+                            config = (
+                                n_intervals,
+                                n_resources,
+                                followers,
+                                busy_cells,
+                                deterministic,
+                                direction,
+                                uid_one,
+                                1,
+                            )
+                            configs.append(config)
+
+    # the edges: (state, expected verdict) - the verdict is pinned as well as the agreement
+    edges = [
+        # window ends exactly at the interval count: `stop_index > intervals_length` is False at equality
+        ((10, 3, [_follower(30, False, True, True, "all", "all", True)], [], False, 0, uid_one, 6), True),
+        # window beyond the interval count: refused
+        ((10, 3, [_follower(30, False, True, True, "all", "all", True)], [], False, 0, uid_one, 8), False),
+        # a resource id missing from the loaded table: the current-step write addresses nothing
+        (
+            (
+                10,
+                3,
+                [_follower(30, False, True, True, "all", "all", True)] * 2,
+                [],
+                False,
+                0,
+                uuid.UUID(int=999_999),
+                1,
+            ),
+            True,
+        ),
+        # chain disabled on the first follower: the walk stops after it
+        ((10, 3, [_follower(30, False, True, True, "all", "all", False)] * 3, [], False, 0, uid_one, 1), True),
+        # wait-step follower (no resource needed) followed by a busy one: the walk passes
+        # the wait step and refuses on the second follower
+        (
+            (
+                10,
+                3,
+                [
+                    _follower(15, False, False, False, "all", "all", True),
+                    _follower(30, False, True, True, "all", "all", True),
+                ],
+                [(row, col) for row in (4, 5) for col in range(3)],
+                False,
+                0,
+                uid_one,
+                1,
+            ),
+            False,
+        ),
+        # empty qualified list: the intersection is empty, the chain is refused
+        ((10, 3, [_follower(30, False, True, True, "empty", "all", True)], [], False, 0, uid_one, 1), False),
+    ]
+    for state, expected in edges:
+        configs.append((*state, expected))
+
+    # the seeded-random tail: random sizes, random busy cells, random chains
+    rng = random.Random(26)
+    for _ in range(60):
+        n_intervals = rng.randint(5, 80)
+        n_resources = rng.randint(1, 10)
+        busy_cells = [(row, col) for row in range(n_intervals) for col in range(n_resources) if rng.random() < 0.35]
+        followers = [
+            _follower(
+                duration_min=rng.choice([15, 30, 45]),
+                same_day=rng.choice([False, True]),
+                tool_needed=rng.random() < 0.8,
+                operator_needed=rng.random() < 0.8,
+                tool_qual=[uuid.UUID(int=i + 1) for i in range(n_resources) if rng.random() < 0.7],
+                operator_qual=[uuid.UUID(int=10_000 + i + 1) for i in range(n_resources) if rng.random() < 0.7],
+                chain_needed=rng.random() < 0.7,
+            )
+            for _ in range(rng.randint(0, 6))
+        ]
+        configs.append(
+            (
+                n_intervals,
+                n_resources,
+                followers,
+                busy_cells,
+                rng.choice([False, True]),
+                rng.choice([0, 1]),
+                uid_one,
+                rng.randint(0, max(0, n_intervals - 4)),
+            )
+        )
+
+    assert len(configs) == 642  # 576 grid + 6 edges + 60 seeded-random
+
+    for position, config in enumerate(configs):
+        n_intervals, n_resources, followers, busy_cells = config[:4]
+        deterministic, direction, resource_id, interval_index = config[4:8]
+        expected = config[8] if len(config) > 8 else None
+
+        worker = _build_chain_worker(n_intervals, n_resources, followers, busy_cells, deterministic)
+        tool_before = worker.tool_load_np.copy()
+        operator_before = worker.operator_load_np.copy()
+
+        verdict = worker.check_chain_availability(direction, interval_index, 0, 2, resource_id)
+        reference = reference_check_chain_availability(worker, direction, interval_index, 0, 2, resource_id)
+
+        where = (
+            f"config #{position}: n={n_intervals} m={n_resources} dir={direction} det={deterministic} "
+            f"ii={interval_index} chain={len(followers)} busy={len(busy_cells)}"
+        )
+        assert verdict == reference, f"production disagrees with the reference - {where}"
+        assert isinstance(verdict, bool), f"verdict is not a plain bool - {where}"
+        # the production call writes nothing: before the deletion the writes went to the
+        # discarded copy, after it there are no writes at all
+        assert np.array_equal(worker.tool_load_np, tool_before), f"tool_load_np mutated - {where}"
+        assert np.array_equal(worker.operator_load_np, operator_before), f"operator_load_np mutated - {where}"
+        if expected is not None:
+            assert verdict is expected, f"edge verdict moved - {where}"

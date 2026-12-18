@@ -98,6 +98,9 @@ Both are numpy-based; only annotations changed (`bool`/`int` → `ct.bint`/`ct.i
 pandas `.iterrows()` / `chain_step['col']` → numpy `np.arange` /
 `chain_step[self.step_columns.index('col')]`. Both carry the same no-op `chain_index += 1`.
 
+**Prompt 26 (phase 8f) update:** the live side no longer matches the dead block it replaced -
+the load matrix is read, never copied, and the copy-and-write machinery is gone (§9).
+
 ### 2.4 `check_dependencies` — live-side behavioural differences
 
 - **No-first-step fallback.** Live returns `False` when the resource has no first step
@@ -176,6 +179,11 @@ compiled, so the code imports and runs as ordinary Python with cython merely ins
 `ct.*` import block inside `utils.py` (38-44) is a dead string-literal duplicate; all live
 cython usage is in the mixin.
 
+**Prompt 26 (phase 8f):** this environment runs the mixin as **interpreted Python**
+(`cython.compiled = False`, verified 2026-12-18); the §9 benchmark numbers describe that
+regime only. The chain path now reads `tool_load_np`/`operator_load_np` directly - there is
+no `copy()` left anywhere in `utils_mixin.py`.
+
 ---
 
 ## 6. Notes for prompt 16 (scheduler core) / 17
@@ -238,3 +246,52 @@ New in P16 and not mapped above: §1 column map (`step_columns` list → `col` d
 §8 exception taxonomy (`scheduling/exceptions.py`). Full measurement-backed findings, including
 the §7.4 `isin`→boolean-mask result that is **measured slower** (kept for correctness): the
 prompt-16 §11 report in `prompts/90-session-log.md` (2026-12-16).
+
+---
+
+## 9. Prompt 26 addendum (phase 8f): the chain-path crash repair and the C15 copy deletion
+
+Two commits touch `_check_chain_availability` (`scheduling/utils_mixin.py`, now at
+**:410-519**; every line number elsewhere in this map is pre-P16):
+
+1. **Crash repair (`8f056b8`).** The function's two `np.where` lookups ran against
+   `self.tool_ids`/`self.operator_ids` - Python *lists* (`utils.py:979`) - so
+   `resource_ids == resource_id` was the scalar `False`, and NumPy >= 2 rejects
+   `np.where(False)` with `ValueError: Calling nonzero on 0d arrays is not allowed`. The
+   chain path therefore crashed the whole scheduling run on **every call** whenever
+   `strict_prioritization` was on and a step had `chain & chain_needed`; no fixture ever
+   entered the path, so nothing caught it (prompt 26 §5(b) asked exactly that question).
+   Both lookups now go through the numpy mirrors (`tool_ids_np`/`operator_ids_np`). Under
+   NumPy 1.x the same lines silently selected zero columns, so the writes never fired there
+   either - **the verdicts are unchanged by the repair**. Guards, all in
+   `tests/test_scheduling_worker.py`: `test_chain_availability_does_not_raise_with_list_ids`
+   (unit pin - list ids, production shape), `test_chain_that_fits_is_scheduled` and
+   `test_chain_refused_when_follower_tool_busy` (the DB fit/no-fit pair; before prompt 26
+   **no test reached the function at all**).
+
+2. **The C15 deletion (prompt 26 §4).** The per-step `(intervals × resources)` copy of the
+   load matrix, the current-step write, the chain-step write, the `first_index` selection
+   and the two `np.where`s that addressed them are **deleted**; the function reads the load
+   matrix, never a copy. Why that is exactly equivalent, not "probably": the walk advances
+   `start_index = stop_index` before every read, so no read window ever contains a row this
+   function wrote, and the copy was discarded at return - the writes were unobservable. The
+   `first_index` selection went with the writes because nothing read it once they were gone
+   (§4 addendum; leaving it would also fail ruff F841). Enforced by
+   `test_chain_availability_matches_the_copy_reference` - a 642-configuration differential
+   sweep (3 matrix sizes × 4 fill patterns × chain lengths 0-5 × same-day × resource-order
+   mode × direction, plus 6 edge and 60 seeded-random configs) against a verbatim
+   transcription of the copy-and-write version, which passed **before** the deletion and
+   **after** it.
+
+Measured (prompt 26 §5(c), scratch benchmark): 3000 intervals × 200 resources × 200 chained
+steps at 50% occupancy, 600 (interval, step) pairs × 3 passes, best pass **33.81 s → 30.26 s**
+(56.3 → 50.4 ms/call, −10.5%); tracemalloc peak **0.6 MiB → 0.0 MiB** - the copy was one live
+586 KiB matrix per call, i.e. 343 MiB/pass of churn, now zero. **Regime: interpreted Python**
+(`cython.compiled = False`) on x86_64, Python 3.14.4, numpy 2.5.5 - production may run the
+mixin Cython-compiled, where a numpy `.copy()` behaves differently relative to the surrounding
+loop; do not extrapolate these numbers to that regime.
+
+Nothing moved: the five-file scheduling set is identical before and after the deletion
+(`170 passed`; only deprecation-warning ordering and wall time differ between runs), the
+worker set `33 passed`, the full suite `1170 passed`, and `tests/golden/utilization.csv` is
+untouched.

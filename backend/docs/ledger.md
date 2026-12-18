@@ -30,8 +30,8 @@ Rows are split into two kinds of evidence, and the ledger says which is which:
   file exists, but I did not re-run that specific test. The row is still `fixed` only if the
   test is named; otherwise it is downgraded.
 
-Where a carried claim could not be confirmed, it is **downgraded and says so**. Six rows are
-`open` because no named test exists: **C2** (partial), **C11, C15, C30, C34** and **S14**. Three
+Where a carried claim could not be confirmed, it is **downgraded and says so**. Five rows are
+`open` because no named test exists: **C2** (partial), **C11, C30, C34** and **S14**. Three
 rows are `not-a-defect` — **B2**, **C22** and **Q8** — and each one's
 original analysis is shown to be wrong rather than merely unconfirmed. **Q8's refutation
 uncovered a new latent bug**, recorded as §5.9.
@@ -42,23 +42,22 @@ uncovered a new latent bug**, recorded as §5.9.
 |---|---|---|---|---|---|---|
 | **B** blocks | 9 | 0 | 0 | 1 | 0 | 10 |
 | **S** security | 10 | 3 | 2 | 0 | **1** | 16 |
-| **C** correctness | 26 | 2 | 0 | 1 | **5** | 34 |
+| **C** correctness | 27 | 2 | 0 | 1 | **4** | 34 |
 | **Q** quality | 6 | 0 | 1 | 1 | 0 | 8 |
-| **Total** | **51** | **5** | **3** | **3** | **6** | **68** |
+| **Total** | **52** | **5** | **3** | **3** | **5** | **68** |
 
 *The counts above were produced by parsing the four tables below programmatically rather than
 by eye — all 68 ids are present and none is double-counted. `C9` and `C31` count as `fixed`
 because the read side is fixed and pinned; the deferred half of each is recorded in §5.5 and
 §5.8.*
 
-**The six `open` rows are the ones that matter for a deploy decision:**
+**The five `open` rows are the ones that matter for a deploy decision:**
 
 | Row | What is open |
 |---|---|
 | **S14** | JWT HS256 has **no revocation** — a stolen access token survives logout and a password change. |
 | **C2** | The `IndexError` half is fixed and tested; the **duplicate-prefix race and sequence-exhaustion** halves have no test. |
 | **C11** | `utils_mixin.py` still assigns `resource_load_np` via an uninitialised `if/else`; a third resource type would silently reuse the wrong arrays. |
-| **C15** | The O(n²) per-step-per-chain copy in the scheduling hot loop is unaddressed. |
 | **C30** | Seven `DateTimeField(blank=True)` with commented-out `auto_now*`, no `null=True`, no default — and **the original question was never answered**. Weakest-evidenced row. |
 | **C34** | `File(file=f, ...)` inside a `with` block at `shared/backup.py:499`; `ContentFile` is used nowhere. |
 
@@ -128,11 +127,11 @@ ones marked **measured** and downgraded the rest where the evidence did not hold
 | C8 | `fixed` | nullable booleans in `&` truth tests | **carried.** Prompt 16 §6.4. The four capability/need pairs are normalised to non-null booleans before the `&`. |
 | C9 | `fixed` (read side) | `amount / batch_size` | **carried.** Prompt 16 §6.1. `steps['batch_size'].where(steps['batch_size'] >= 1, other=1)` reads a NULL/0 as 1, covering the `inf` case `fillna` cannot catch. **The write-side `MinValueValidator(1)` + repair migration was prompt 10's and I found no test for it** — see §5.5. |
 | C10 | `fixed` | bare `[0]` on possibly-empty `np.where` | **carried.** Prompt 16 §2.1. Every bare `[0]` guarded; a resource missing from the loaded table is handled. |
-| C11 | **`open`** | `scheduling/utils_mixin.py` | **measured open.** The `if not resource_type: … else:` assignment pattern with no initialisation is **still present** at `utils_mixin.py:330/336` and `:423/425/430`. A future third resource type would silently reuse the wrong arrays. No test. |
+| C11 | **`open`** | `scheduling/utils_mixin.py` | **measured open.** The `if not resource_type: … else:` assignment pattern with no initialisation is **still present** at `utils_mixin.py:330/336` and `:421-432` (the chain function, post-prompt-26 numbering). A future third resource type would silently reuse the wrong arrays. No test. |
 | C12 | `fixed` | float rounding of intervals | **carried.** Prompt 16 §2.4. `time_remaining` and the interval are integer minutes end to end; no float rounding, no spurious interval. Guard: `test_completion_uses_le_zero` (C14) and the integer-minutes conversion. |
 | C13 | `fixed` | off-by-one excluding the final step | **carried.** Prompt 16 §2.2. Slice end is now **inclusive** (`utils_mixin.py:242,276`); measured behaviourally neutral on a purpose-built 4-step sheet (byte-identical). Guard: `test_block_unblock_off_by_one`. |
 | C14 | `fixed` | `== timedelta(0)` completion test | **carried.** Prompt 16 §2.3. Completion is `<= timedelta(0)` with a clamp. Guard: `test_completion_uses_le_zero`. |
-| C15 | **`open`** | `utils_mixin.py` O(n²) churn | **measured open.** No fix recorded and no test. The per-step-per-chain-copy pattern is unaddressed. Performance, not correctness — but it is the hot loop. |
+| C15 | `fixed` | `utils_mixin.py` O(n²) churn | **measured.** Prompt 26 (phase 8f), two commits. The per-step `(intervals × resources)` copy, both chain writes, the `first_index` selection and the two addressing `np.where`s are deleted - the function reads the load matrix, never a copy: the walk's read windows are disjoint from every write window, and the copy was discarded at return. Working on it also surfaced and repaired a **latent crash** in the same function: the `np.where` lookups ran against Python-list ids, so NumPy >= 2 raised `ValueError` on every chain-path call under `strict_prioritization` (`8f056b8`; verdicts unchanged - NumPy 1.x silently selected zero columns there too). Guards, all in `tests/test_scheduling_worker.py`: `test_chain_availability_matches_the_copy_reference` (642-config differential sweep against a verbatim copy-and-write transcription; passed before and after the deletion), `test_chain_availability_does_not_raise_with_list_ids`, `test_chain_that_fits_is_scheduled`, `test_chain_refused_when_follower_tool_busy`. Measured: best pass 33.81 s → 30.26 s (−10.5%), tracemalloc peak 0.6 → 0.0 MiB (interpreted-Python regime; see `docs/scheduling-map.md` §9). |
 | C16 | `fixed` | module-level worker singleton | **carried + measured.** Prompt 15 commit A. Lazy `get_worker()`/`get_updater()`; `run_scheduling()` must hold advisory lock **741001** (`scheduling/locks.py`) before running, so a double-start is fenced with `SKIPPED_RUN_MESSAGE`. Verified in `scheduling/locks.py`: `SCHEDULING_LOCK_KEY = 741001`, fail-closed child, fail-open view probe. |
 | C17 | `fixed` | mule vs in-process concurrency | **carried + measured.** Prompt 15 commit A. The same advisory lock serialises the two entry points; whichever wins runs, the other gets `SKIPPED_RUN_MESSAGE`. They can no longer double-schedule. |
 | C18 | `fixed` | backup duplicated across apps | **measured.** The three `assistant.py` modules are **gone** (verified: no such files) and the implementation lives in `shared/backup.py`. What remains is a thin per-app view subclass — `shared/services.py:59`, `resources/services.py:91`, `runsheets/services.py:71` — all inheriting the shared `BackupAPIView`. The duplication that drifted is gone. Survey: `docs/backup-duplication.md`; current design: `docs/backup-subsystem.md`. |

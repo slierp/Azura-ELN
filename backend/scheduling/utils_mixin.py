@@ -434,20 +434,6 @@ class WorkerProcessMixIn:  # cython class can only use simple base classes so us
         start_index: ct.int = interval_index
         stop_index: ct.int = start_index + no_intervals_step
 
-        # place current step into copy of load dataframe
-        # Prompt 26 §3 (crash repair): the lookup must go through the numpy
-        # mirror. `self.tool_ids`/`self.operator_ids` are Python lists
-        # (utils.py:979), so `resource_ids == resource_id` is the scalar False,
-        # and NumPy >= 2 rejects `np.where(False)` with "Calling nonzero on 0d
-        # arrays is not allowed" - the chain path crashed the whole scheduling
-        # run on every call. Under NumPy 1.x the same line silently selected
-        # zero columns, so the write never fired either; the verdicts are
-        # unchanged by the repair. Pinned by
-        # test_chain_availability_does_not_raise_with_list_ids.
-        resource_id_np = np.where(resource_ids_np == resource_id)  # return type is tuple; cannot do cython type hint
-        resource_load_np_copy: npt.NDArray[np.bool_] = resource_load_np.copy()
-        resource_load_np_copy[start_index:stop_index, resource_id_np] = True
-
         # assess resource requirements of any other steps in chain
 
         intervals_length: ct.int = len(self.intervals)
@@ -501,34 +487,26 @@ class WorkerProcessMixIn:  # cython class can only use simple base classes so us
                 qualified_resources_chain = chain_step[self.col[qualified_resources]]
                 qualified_resources_np_chain = np.array(qualified_resources_chain)
 
-                df1 = resource_load_np_copy[start_index:stop_index]
+                # Prompt 26 §4 (ledger C15): this function reads the load matrix, never a copy.
+                # The per-step `(intervals x resources)` copy, the current-step write and the
+                # chain-step writes were deleted: the walk advances `start_index = stop_index`
+                # before every read, so no read window ever contains a row this function wrote,
+                # and the copy was discarded at return - the writes were unobservable. Pinned by
+                # test_chain_availability_matches_the_copy_reference (a 642-configuration
+                # differential sweep against the copy-and-write version).
+                df1 = resource_load_np[start_index:stop_index]
                 df2 = resource_load_max_np[start_index:stop_index]
                 comparison_all = (~df1 & df2).all(axis=0)
 
                 available = resource_ids_np[comparison_all]
                 available_and_qualified = np.intersect1d(available, qualified_resources_np_chain)
 
-                if len(available_and_qualified):
-                    # Prompt 16 §5: same gated selection as
-                    # `_check_resource_availability` - first available in the
-                    # qualified list's order under "previous_id", today's
-                    # smallest-UUID pick otherwise.
-                    if getattr(self, "deterministic_resource_order", False):
-                        available_set = set(available.tolist())
-                        first_index: uuid.UUID = uuid.UUID(int=0)
-                        for candidate in qualified_resources_np_chain.tolist():
-                            if candidate in available_set:
-                                first_index = candidate
-                                break
-                    else:
-                        first_index = available_and_qualified[0]
-
-                    # if resources available for chained step, place it in copy of load dataframe
-                    # (numpy mirror, as above - a Python list would crash np.where)
-                    resource = np.where(resource_ids_np == first_index)
-
-                    resource_load_np_copy[start_index:stop_index, resource] = True
-                else:
+                # Prompt 26 §4 (ledger C15), addendum: the `first_index` selection and the
+                # per-chain-step write existed only to mark the discarded copy, so both are
+                # deleted with it - the verdict depends only on whether any qualified resource
+                # is available in this window. The selection in `_check_resource_availability`
+                # is untouched: there it picks a real resource to schedule.
+                if not len(available_and_qualified):
                     chain_available = False
                     break
 
