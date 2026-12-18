@@ -7,7 +7,7 @@ because that is what keeps the frozen API contract untouched.
 """
 
 import pytest
-from django.db.utils import OperationalError
+from django.db.utils import InterfaceError, OperationalError, ProgrammingError
 from django.urls import reverse
 
 pytestmark = pytest.mark.django_db
@@ -58,6 +58,59 @@ def test_healthz_returns_503_without_leaking_driver_details(client, monkeypatch)
     # None of the connection details may appear in an unauthenticated response.
     for leaked in ("db.internal", "5432", "azura", "hunter2", "authentication failed"):
         assert leaked not in body, f"healthz leaked {leaked!r} to an unauthenticated caller"
+
+
+@pytest.mark.parametrize("error_class", [OperationalError, ProgrammingError, InterfaceError])
+def test_healthz_answers_503_for_every_database_error_class(client, monkeypatch, error_class):
+    """The 503 covers the whole `django.db.utils.Error` family, not one class (prompt 25 §5).
+
+    A dead finding said `/healthz` "catches `django.db.DatabaseError` and so misses psycopg
+    errors". Measured, it does not: `backend/health.py:37` imports
+    `django.db.utils.Error as DatabaseError` - the base class every Django database failure
+    descends from - and `backend/health.py:63-67` documents that psycopg3's `QueryCanceled`
+    arrives as an `OperationalError`. This test makes the claim durable for the three classes
+    a reviewer is most likely to name. `InterfaceError` is the sharpest case: it sits
+    directly under `Error` and OUTSIDE the narrower `DatabaseError` subtree (measured:
+    `InterfaceError.__mro__` = Error, Exception), so only a handler that catches `Error`
+    covers it. Each case also asserts the connection survives the failure, so a pooled
+    session is usable by whoever borrows it next.
+    """
+    from django.db import connection
+
+    def explode(*args, **kwargs):
+        raise error_class("simulated database failure")
+
+    monkeypatch.setattr("django.db.connection.cursor", explode)
+
+    response = client.get("/healthz")
+
+    assert response.status_code == 503, f"{error_class.__name__} must surface as 503, not {response.status_code}"
+    assert response.json() == {"status": "unavailable"}
+
+    monkeypatch.undo()
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+        assert cursor.fetchone()[0] == 1, f"{error_class.__name__} left the connection unusable"
+
+
+def test_healthz_does_not_swallow_non_database_exceptions(client, monkeypatch):
+    """The negative: a programming error must not masquerade as a database outage (prompt 25 §5.3).
+
+    The handler catches `django.db.utils.Error` and nothing else, so an exception outside
+    that family - a bug in the probe code itself - propagates to the caller. A health
+    endpoint that turns a programming error into "database is down" sends the operator to
+    the wrong console. Measured, the code already propagates it; this test pins the
+    property rather than changing it (the test client raises request exceptions by
+    default, which is what makes the propagation observable here).
+    """
+
+    def explode(*args, **kwargs):
+        raise RuntimeError("not a database error")
+
+    monkeypatch.setattr("django.db.connection.cursor", explode)
+
+    with pytest.raises(RuntimeError, match="not a database error"):
+        client.get("/healthz")
 
 
 def test_healthz_issues_exactly_one_data_statement(client):

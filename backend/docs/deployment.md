@@ -372,13 +372,22 @@ PostgreSQL's `connect_timeout`, a `DATABASES` option that is deliberately not se
 production database is dialed is a deployment decision, and changing it now would apply to every
 query in the app, not to the probe.
 
-Guarded by `tests/test_healthz.py` (10 tests): root-not-`/api/` registration, 200 on a
+Guarded by `tests/test_healthz.py` (14 tests): root-not-`/api/` registration, 200 on a
 reachable DB, 405 for post/put/patch/delete, `no-store`, 503 with a connection string planted
 in the driver error and none of it reaching the body, the statement budget (one data statement,
 `SELECT 1`), the exact cap-then-probe-then-restore ordering **with a planted prior value asserted
 to come back**, the restore on a probe that fails, that the cap really cancels a slow statement
 (`SELECT pg_sleep(5)` dies in milliseconds, and as a `DatabaseError`, so it becomes a 503 and not
-a 500), and that `0` disables the bound.
+a 500), that `0` disables the bound, a parametrised 503 for `OperationalError` / `ProgrammingError`
+/ `InterfaceError` with the connection asserted usable afterwards, and the negative that a
+non-database exception propagates instead of becoming a 503.
+
+The handler catches `django.db.utils.Error`, the base class every Django database failure descends
+from, so psycopg's failures all become the documented 503 — including `InterfaceError`, which sits
+outside the narrower `DatabaseError` subtree and would be missed by a handler catching only that.
+`tests/test_healthz.py::test_healthz_answers_503_for_every_database_error_class` pins the claim
+per class and `test_healthz_does_not_swallow_non_database_exceptions` pins the negative, so the
+dead finding that `/healthz` "misses psycopg errors" stays dead (hand it to prompt 27 for the ledger).
 
 ---
 
