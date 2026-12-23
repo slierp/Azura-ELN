@@ -36,7 +36,11 @@ export const appConfig: ApplicationConfig = {
   ]
 };
 
-
+// NOTE (prompt 02, B8): this legacy static patch IS live — the Angular router
+// calls `Location.stripTrailingSlash(...)` (see @angular/router), so it affects
+// routing semantics and is intentionally kept unchanged here (routing fixes are
+// prompt 03 scope). Verified in prompt 02: it runs during SSR/prerender without
+// throwing (build prerendered 28 routes, exit 0).
 const __stripTrailingSlash = (Location as any).stripTrailingSlash;
 Location.stripTrailingSlash = function (url) {
 
@@ -56,4 +60,4 @@ Location.stripTrailingSlash = function (url) {
   }
 
   return /[^\/]\/$/.test(url) ? url + '.' : __stripTrailingSlash(url);
-};  
+};

@@ -1,12 +1,20 @@
-import { Component, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Inject, DOCUMENT, ChangeDetectionStrategy, DestroyRef, OnDestroy } from '@angular/core';
 
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RouterLink, Router, ActivatedRoute  } from '@angular/router';
 import { AppService } from '../app.service';
 import { apiresponses } from '../app.enums';
+import { FAIL_NOTICE_MS, FAIL_NOTICE_LONG_MS } from '../app.constants';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { QrCodeModule } from 'ng-qrcode';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RegisterComponent } from '../register/register.component';
+
+/** Safe extraction of the backend error detail from any error shape. */
+function errorDetail(err: unknown): string {
+  const detail = (err as { error?: { detail?: string } })?.error?.detail;
+  return detail ?? apiresponses.noresponse;
+}
 
 @Component({
     selector: 'app-reset',
@@ -15,7 +23,7 @@ import { RegisterComponent } from '../register/register.component';
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './reset.component.css'
 })
-export class ResetComponent extends RegisterComponent {
+export class ResetComponent extends RegisterComponent implements OnDestroy {
   reset_form: FormGroup;
   request_fail: boolean = false;
   reset_success: boolean = false;
@@ -25,9 +33,10 @@ export class ResetComponent extends RegisterComponent {
     private _appService: AppService,
     private _router: Router,
     @Inject(DOCUMENT) private __doc: Document,
-    private route: ActivatedRoute,        
+    private route: ActivatedRoute,       
+    private _destroyRef: DestroyRef,
   ) {    
-    super(_formBuilder,_appService,_router,__doc);
+    super(_formBuilder,_appService,_router,__doc,_destroyRef);
     this.reset_form = this._formBuilder.group({
       password1: [null, [Validators.required]],
       password2: [null, [Validators.required]],
@@ -61,7 +70,7 @@ export class ResetComponent extends RegisterComponent {
       return;
     }
 
-    this._appService.reset_password(this.reset_form.getRawValue(),id,token).subscribe({
+    this._appService.reset_password(this.reset_form.getRawValue(),id,token).pipe(takeUntilDestroyed(this._destroyRef)).subscribe({
       next: (res: any) => {
         this.reset_success = true;
 
@@ -71,20 +80,24 @@ export class ResetComponent extends RegisterComponent {
 
           const secretIndex: number = this.qrcode.indexOf('secret');
           if(secretIndex !== -1) {
-            const substring: string = this.qrcode.substr(secretIndex + 7).replace('&issuer=Azura', '');
+            const substring: string = this.qrcode.substring(secretIndex + 7).replace('&issuer=Azura', '');
             this.qrcode_copy_text = substring || '';    
           }
         }
       },
-      error: (err) => {
-        this.error = `${err.status} ${err.error.detail || apiresponses.noresponse}`;
-        this.showRequestFail(10000);
+      error: (err: unknown) => {
+        this.error = `${(err as { status?: number })?.status} ${errorDetail(err)}`;
+        this.showRequestFail(FAIL_NOTICE_LONG_MS);
       },
     });
   }
 
-  private showRequestFail(timeout: number = 5000): void {
+  private showRequestFail(timeout: number = FAIL_NOTICE_MS): void {
     this.request_fail = true;
-    setTimeout(() => { this.request_fail = false; this.error = ''; }, timeout);
+    this.timers.add(setTimeout(() => { this.request_fail = false; this.error = ''; }, timeout));
+  }
+
+  override ngOnDestroy(): void {
+    super.ngOnDestroy();
   }
 }

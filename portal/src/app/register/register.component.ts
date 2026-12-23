@@ -1,13 +1,21 @@
-import { Component, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Inject, DOCUMENT, ChangeDetectionStrategy, DestroyRef, OnDestroy } from '@angular/core';
 
 import { RouterLink, Router  } from '@angular/router';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { AppService } from '../app.service';
 import { routefields, extrafields, formfields, buttonfields, apiresponses } from '../app.enums';
+import { FAIL_NOTICE_MS, FAIL_NOTICE_LONG_MS, COPY_CONFIRM_MS } from '../app.constants';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { QrCodeModule } from 'ng-qrcode';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faEnvelope, faLock, faUser, faUserPlus, faCopy, faCheck } from '@fortawesome/free-solid-svg-icons';
 import { faGooglePlay, faAppStore } from '@fortawesome/free-brands-svg-icons';
+
+/** Safe extraction of the backend error detail from any error shape. */
+function errorDetail(err: unknown): string {
+  const detail = (err as { error?: { detail?: string } })?.error?.detail;
+  return detail ?? apiresponses.noresponse;
+}
 
 @Component({
     selector: 'app-register',
@@ -16,7 +24,7 @@ import { faGooglePlay, faAppStore } from '@fortawesome/free-brands-svg-icons';
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './register.component.css'
 })
-export class RegisterComponent {
+export class RegisterComponent implements OnDestroy {
   faEnvelope = faEnvelope;
   faLock = faLock;
   faUser = faUser;
@@ -47,7 +55,8 @@ export class RegisterComponent {
     private formBuilder: FormBuilder,
     private appService: AppService,
     private router: Router,
-    @Inject(DOCUMENT) private _doc: Document       
+    @Inject(DOCUMENT) private _doc: Document,
+    private destroyRef: DestroyRef,
   ) { 
     this.registration_form = this.formBuilder.group({
       email: [null, [Validators.email, Validators.required]],
@@ -65,12 +74,11 @@ export class RegisterComponent {
 
     if (!this.registration_form.valid) {
       this.error = apiresponses.invalid;
-      this.register_fail = true;
-      setTimeout(() => { this.register_fail = false; this.error = ''; }, 5000);
+      this.showRegisterFail(FAIL_NOTICE_MS);
       return;
     }
 
-    this.appService.register(this.registration_form.getRawValue()).subscribe({
+    this.appService.register(this.registration_form.getRawValue()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res: any) => {
         this.register_success = true;
 
@@ -85,10 +93,9 @@ export class RegisterComponent {
           }            
         }
       },
-      error: (err) => {
-        this.error = `${err.status} ${err.error.detail || apiresponses.noresponse}`;
-        this.register_fail = true;
-        setTimeout(() => { this.register_fail = false; this.error = ''; }, 10000);
+      error: (err: unknown) => {
+        this.error = `${(err as { status?: number })?.status} ${errorDetail(err)}`;
+        this.showRegisterFail(FAIL_NOTICE_LONG_MS);
       },
     });
   }
@@ -115,10 +122,22 @@ export class RegisterComponent {
     }
 
     this.text_copy_confirm = true;
-    setTimeout(() => { this.text_copy_confirm = false; }, 3000);
+    this.timers.add(setTimeout(() => { this.text_copy_confirm = false; }, COPY_CONFIRM_MS));
   }
 
   goToLink(url: string){
     if(this._doc.defaultView) {this._doc.defaultView.open(url, "_blank");}
+  }
+
+  protected timers = new Set<ReturnType<typeof setTimeout>>();
+
+  private showRegisterFail(timeout: number = FAIL_NOTICE_MS): void {
+    this.register_fail = true;
+    this.timers.add(setTimeout(() => { this.register_fail = false; this.error = ''; }, timeout));
+  }
+
+  ngOnDestroy(): void {
+    this.timers.forEach((id) => clearTimeout(id));
+    this.timers.clear();
   }
 }
