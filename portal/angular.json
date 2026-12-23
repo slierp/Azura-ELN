@@ -54,6 +54,13 @@
             "prerender": true,
             "ssr": {
               "entry": "server.ts"
+            },
+            "security": {
+              "allowedHosts": [
+                "localhost",
+                "127.0.0.1",
+                "ng-localhost"
+              ]
             }
           },
           "configurations": {

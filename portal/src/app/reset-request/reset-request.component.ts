@@ -1,4 +1,4 @@
-import { Component, Inject, LOCALE_ID } from '@angular/core';
+import { Component, Inject, LOCALE_ID, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RouterLink  } from '@angular/router';
 import { AppService } from '../app.service';
@@ -10,6 +10,7 @@ import { faEnvelope } from '@fortawesome/free-solid-svg-icons';
     selector: 'app-reset-request',
     imports: [ReactiveFormsModule, RouterLink, FontAwesomeModule],
     templateUrl: './reset-request.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './reset-request.component.css'
 })
 export class ResetRequestComponent {

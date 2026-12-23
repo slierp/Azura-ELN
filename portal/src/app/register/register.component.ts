@@ -1,4 +1,4 @@
-import { Component, Inject, DOCUMENT } from '@angular/core';
+import { Component, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 
 import { RouterLink, Router  } from '@angular/router';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
@@ -13,6 +13,7 @@ import { faGooglePlay, faAppStore } from '@fortawesome/free-brands-svg-icons';
     selector: 'app-register',
     imports: [RouterLink, ReactiveFormsModule, QrCodeModule, FontAwesomeModule],
     templateUrl: './register.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './register.component.css'
 })
 export class RegisterComponent {
@@ -94,7 +95,7 @@ export class RegisterComponent {
 
   cancelQR() {
     this.qrcode_mode = false;
-    this.router.navigate(['/login/.'])
+    this.router.navigate(['/login'])
   }
 
   copyText() {

@@ -43,6 +43,31 @@ yourself). Do NOT skip ahead — each step depends on the previous one being gre
    arrays correct.
 6. **Commit-sized steps**: each prompt should leave the repo in a working, deployable state.
 
+## Response protocol (agent operating rules — mandatory)
+
+This environment has a nested shell (a `.venv` Python venv is active before the project
+`.nenv` Node venv is layered on top). Because of that nesting the VS Code terminal
+integration cannot reliably detect command completion, so long or backgrounded commands
+print *"Command completion could not be observed; the terminal has been left open"* and
+can look like a stalled or finished turn when nothing was actually wrong with the command.
+To keep the session moving, follow these rules on EVERY turn:
+
+1. **Never end a turn with prose alone.** Every assistant turn must contain at least one
+   tool call. Prose explaining the plan is fine, but it must be in the *same* message as
+   the tool call it sets up. A turn may be text-only ONLY when the whole task is finished
+   and you are delivering the final summary.
+2. **Analysis → action in one message.** If you write an analysis or a decision, emit the
+   corresponding tool call in that same response. Do not stop after the analysis.
+3. **Foreground + poll, don't orphan.** Prefer running a long command in the foreground
+   redirecting to a log (`cmd > /tmp/x.log 2>&1; echo EXIT=$?`) and reading the log, rather
+   than backgrounding and leaving the terminal "open". If you must background, poll the log
+   file to completion in a follow-up tool call — never assume success.
+4. **One source of activation per command.** Start every shell command with
+   `cd /home/ronald/git/Azura-ELN/portal && source .nenv/bin/activate && ...` so each is
+   self-contained; do not rely on state from a previous command's shell.
+5. **Verify before claiming.** State a step as done only after a tool call has shown the
+   result (build exit code, log tail, `npm ls`, HTTP status, etc.).
+
 ## Order of work
 | # | File | Goal |
 |---|------|------|

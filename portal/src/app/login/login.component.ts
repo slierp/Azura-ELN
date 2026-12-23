@@ -1,4 +1,5 @@
-import { Component, Inject, LOCALE_ID } from '@angular/core';
+import { Component, Inject, LOCALE_ID, ChangeDetectionStrategy, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { AppService } from '../app.service';
 import { RouterLink } from '@angular/router';
@@ -10,6 +11,7 @@ import { faEnvelope, faLock, faRightToBracket, faToggleOn, faToggleOff } from '@
     selector: 'app-login',
     imports: [ReactiveFormsModule, FontAwesomeModule, RouterLink],
     templateUrl: './login.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './login.component.css'
 })
 export class LoginComponent {
@@ -41,6 +43,7 @@ export class LoginComponent {
     private formBuilder: FormBuilder,
     private appService: AppService,
     @Inject(LOCALE_ID) private locale: string,
+    @Inject(PLATFORM_ID) private platformId: string,
   ) {
     this.login_form = this.formBuilder.group({
       email: [null, [Validators.email, Validators.required]],
@@ -53,7 +56,7 @@ export class LoginComponent {
     }, { updateOn: 'submit' });
 
     this.home = this.appService.get_home_location();
-    if(this.appService.get_auto_login_localstorage()) {
+    if (isPlatformBrowser(this.platformId) && this.appService.get_auto_login_localstorage()) {
       this.auto_login?.setValue(true);
       this.auto_login_counter_enabled = true;
       this.auto_login_progress();

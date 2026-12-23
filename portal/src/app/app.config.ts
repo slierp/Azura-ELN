@@ -1,10 +1,10 @@
-import { ApplicationConfig, provideZoneChangeDetection, isDevMode } from '@angular/core';
+import { APP_INITIALIZER, ApplicationConfig, provideZoneChangeDetection, inject, isDevMode } from '@angular/core';
 import { provideHttpClient, withFetch } from '@angular/common/http';
-import { provideRouter, withInMemoryScrolling } from '@angular/router';
-import { Location } from '@angular/common';
+import { provideRouter, withInMemoryScrolling, NavigationEnd, Router } from '@angular/router';
+import { Location, TrailingSlashPathLocationStrategy, LocationStrategy } from '@angular/common';
 
 import { routes } from './app.routes';
-import { provideClientHydration } from '@angular/platform-browser';
+import { provideClientHydration, withNoIncrementalHydration } from '@angular/platform-browser';
 import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
@@ -16,12 +16,26 @@ export const appConfig: ApplicationConfig = {
 
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideClientHydration(),
+    provideClientHydration(withNoIncrementalHydration()),
     provideRouter(routes, withInMemoryScrolling({scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled', }),),
     provideHttpClient(withFetch()),
-    provideServiceWorker('ngsw-worker.js', {enabled: !isDevMode(),registrationStrategy: 'registerWhenStable:30000'}),
+    // Keep the legacy trailing-slash URL convention (e.g. /portal/en/login/) that the
+    // backend serves, using the first-party v22 strategy instead of the old monkey-patch
+    // of Location.stripTrailingSlash.
+    { provide: LocationStrategy, useClass: TrailingSlashPathLocationStrategy },
+    // Normalize router-generated link hrefs ("." internal form) to the trailing-slash
+    // external form the backend serves, by calling location.go() on every navigation.
+    { provide: APP_INITIALIZER, multi: true, deps: [Router, Location], useFactory: (router: Router, location: Location) => () => {
+      router.events.subscribe((e) => {
+        if (e instanceof NavigationEnd) {
+          location.go(location.path());
+        }
+      });
+    } },
+    provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:30000' }),
   ]
 };
+
 
 const __stripTrailingSlash = (Location as any).stripTrailingSlash;
 Location.stripTrailingSlash = function (url) {

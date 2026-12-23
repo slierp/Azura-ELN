@@ -1,4 +1,4 @@
-import { Component, Inject, DOCUMENT } from '@angular/core';
+import { Component, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RouterLink, Router, ActivatedRoute  } from '@angular/router';
@@ -12,6 +12,7 @@ import { RegisterComponent } from '../register/register.component';
     selector: 'app-reset',
     imports: [ReactiveFormsModule, RouterLink, QrCodeModule, FontAwesomeModule],
     templateUrl: './reset.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './reset.component.css'
 })
 export class ResetComponent extends RegisterComponent {
