@@ -1,35 +1,35 @@
 <div class="modal is-active" role="dialog" aria-modal="true" [attr.aria-label]="uifields.qr_dialog" (keydown.escape)="on_keydown($event)">
   <div class="modal-background" (click)="on_close()"></div>
-  <div class="modal-content has-background-dark p-4" tabindex="-1">
+  <div class="modal-content az-dialog p-4" tabindex="-1">
 
     <div class="buttons is-right">
       <button class="delete" [attr.aria-label]="uifields.close" (click)="on_close()"></button>
     </div>
 
-    <div class="notification is-success is-light">
+    <div class="az-notice az-notice-success">
       {{apiresponses.register_success}}
     </div>
 
-    <div class="notification is-success is-light">
-      {{apiresponses.qrcode}}
+    <p class="az-muted">{{apiresponses.qrcode}}</p>
 
-      <div class="buttons is-centered">
-        <button class="button is-link" [attr.aria-label]="uifields.open_google_play" (click)="on_go_to_link(google_play_url)">
-          <span class="icon">
-            <fa-icon [icon]="faGooglePlay" size="xl"></fa-icon>
-          </span>
-        </button>
+    <div class="buttons is-centered">
+      <button class="az-btn-primary" [attr.aria-label]="uifields.open_google_play" (click)="on_go_to_link(google_play_url)">
+        <span class="icon">
+          <fa-icon [icon]="faGooglePlay" size="xl"></fa-icon>
+        </span>
+      </button>
 
-        <button class="button is-link" [attr.aria-label]="uifields.open_app_store" (click)="on_go_to_link(app_store_url)">
-          <span class="icon">
-            <fa-icon [icon]="faAppStore" size="xl"></fa-icon>
-          </span>
-        </button>
-      </div>
+      <button class="az-btn-primary" [attr.aria-label]="uifields.open_app_store" (click)="on_go_to_link(app_store_url)">
+        <span class="icon">
+          <fa-icon [icon]="faAppStore" size="xl"></fa-icon>
+        </span>
+      </button>
     </div>
 
     <div class="has-text-centered">
-      <qr-code value="{{qrcode}}" size="300" errorCorrectionLevel="Q" role="img" [attr.aria-label]="uifields.qrcode"></qr-code>
+      <div class="az-qr-frame">
+        <qr-code value="{{qrcode}}" size="300" errorCorrectionLevel="Q" role="img" [attr.aria-label]="uifields.qrcode"></qr-code>
+      </div>
     </div>
 
     <div class="columns is-centered is-vcentered is-mobile pt-2">
@@ -39,14 +39,14 @@
       <div class="column is-one-fifth">
 
         @if(!text_copy_confirm) {
-          <button class="button is-link" [attr.aria-label]="uifields.copy_secret" (click)="on_copy()">
+          <button class="az-btn-primary" [attr.aria-label]="uifields.copy_secret" (click)="on_copy()">
             <span class="icon is-small">
               <fa-icon [icon]="faCopy"></fa-icon>
             </span>
           </button>
         }
         @else {
-          <button class="button is-link" disabled [attr.aria-label]="uifields.copied">
+          <button class="az-btn-primary" disabled [attr.aria-label]="uifields.copied">
             <span class="icon is-small">
               <fa-icon [icon]="faCheck"></fa-icon>
             </span>

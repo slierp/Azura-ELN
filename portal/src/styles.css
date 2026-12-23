@@ -1,5 +1,5 @@
-/* You can add global styles to this file, and also import other style files */
-/* NOTE: Bulma (and bulma-switch) are injected via `angular.json`
- * (architect.build.options.styles). Do NOT @import them here —
- * that would double-load the stylesheet.
+/* App-specific global styles only.
+ * NOTE: Bulma and the Azura theme (`src/themes/*.css`) are injected via
+ * `angular.json` (architect.build.options.styles), in that order. Do NOT
+ * @import them here — that would double-load the stylesheets.
  */

@@ -1,0 +1,134 @@
+/* ==========================================================================
+   Azura theme — Bulma 1.0 mapped onto the `--az-*` design tokens.
+   --------------------------------------------------------------------------
+   MUST be loaded immediately AFTER `bulma.css` (see angular.json styles).
+   It overrides Bulma's `:root` variables, which deterministically forces
+   the dark Azura scheme regardless of the OS `prefers-color-scheme`.
+
+   Bulma derives every shade/hover/active state from HSL triplets
+   (`--bulma-<name>-h/-s/-l`), so the accent mappings below re-skin whole
+   component families (`is-link`, `is-primary`, `is-success`, …) from one
+   place. Where Bulma components re-declare their variables locally
+   (`.box`, `.card`, …), exact token colors are applied at that selector —
+   later in the cascade, same specificity, so this file wins.
+   ========================================================================== */
+
+:root {
+  /* ---- Scheme / neutrals (dark-first) ---------------------------------- */
+  --bulma-scheme-brightness: dark;
+  --bulma-scheme-h: var(--az-neutral-h);
+  --bulma-scheme-s: var(--az-neutral-s);
+  --bulma-scheme-main-l: var(--az-bg-l);
+  --bulma-scheme-main-bis-l: var(--az-surface-l);
+  --bulma-scheme-main-ter-l: var(--az-surface-alt-l);
+  --bulma-background-l: var(--az-surface-alt-l);
+  --bulma-border-weak-l: var(--az-border-weak-l);
+  --bulma-border-l: var(--az-border-l);
+
+  /* Text scale (hue/saturation shared with the neutral ramp) */
+  --bulma-text-h: var(--az-neutral-h);
+  --bulma-text-s: var(--az-neutral-s);
+  --bulma-text-weak-l: var(--az-text-muted-l);
+  --bulma-text-l: var(--az-text-l);
+  --bulma-text-strong-l: var(--az-text-strong-l);
+  --bulma-text-title-l: 100%;
+
+  /* Hover/active deltas use dark-mode signs: surfaces LIGHTEN on hover
+     (Bulma's own dark scheme does the same; we force it, not follow the OS). */
+  --bulma-hover-background-l-delta: 5%;
+  --bulma-active-background-l-delta: 10%;
+  --bulma-hover-border-l-delta: 10%;
+  --bulma-active-border-l-delta: 20%;
+  --bulma-hover-color-l-delta: 5%;
+  --bulma-active-color-l-delta: 10%;
+  --bulma-hover-shadow-a-delta: 0.05;
+  --bulma-active-shadow-a-delta: 0.1;
+
+  /* Exact token colors for the derived scheme surfaces (the `-l` triplets
+     above keep Bulma's own hsl() derivations — e.g. hover states — in sync). */
+  --bulma-scheme-main: var(--az-bg);
+  --bulma-scheme-main-bis: var(--az-surface);
+  --bulma-scheme-main-ter: var(--az-surface-alt);
+  --bulma-background: var(--az-surface-alt);
+  --bulma-border: var(--az-border);
+  --bulma-border-weak: var(--az-border);
+  --bulma-text: var(--az-text);
+  --bulma-text-strong: var(--az-text-strong);
+  --bulma-text-title: var(--az-text-strong);
+  --bulma-text-weak: var(--az-text-muted);
+
+  /* Body */
+  --bulma-body-background-color: var(--az-bg);
+  --bulma-body-color: var(--az-text);
+  --bulma-body-family: var(--az-font-sans);
+  --bulma-body-size: calc(1em * var(--az-font-scale));
+  --bulma-body-font-size: calc(1em * var(--az-font-scale));
+  --bulma-body-line-height: 1.5;
+
+  /* Typography */
+  --bulma-family-primary: var(--az-font-sans);
+  --bulma-family-secondary: var(--az-font-sans);
+  --bulma-family-code: var(--az-font-mono);
+  --bulma-content-heading-family: var(--az-font-sans);
+  --bulma-size-small: calc(0.75rem * var(--az-font-scale));
+  --bulma-size-normal: calc(1rem * var(--az-font-scale));
+  --bulma-size-medium: calc(1.25rem * var(--az-font-scale));
+  --bulma-size-large: calc(1.5rem * var(--az-font-scale));
+
+  /* Radii, shadow, spacing */
+  --bulma-radius-small: var(--az-radius-sm);
+  --bulma-radius: var(--az-radius);
+  --bulma-radius-large: var(--az-radius-lg);
+  --bulma-shadow: var(--az-shadow);
+  --bulma-block-spacing: calc(var(--az-space) * 1.5);
+
+  /* ---- Accents: HSL triplets feed every Bulma shade/hover derivation ---- */
+  --bulma-link-h: var(--az-primary-h);
+  --bulma-link-s: var(--az-primary-s);
+  --bulma-link-l: var(--az-primary-l);
+  --bulma-primary-h: var(--az-primary-h);
+  --bulma-primary-s: var(--az-primary-s);
+  --bulma-primary-l: var(--az-primary-l);
+  --bulma-info-h: var(--az-info-h);
+  --bulma-info-s: var(--az-info-s);
+  --bulma-info-l: var(--az-info-l);
+  --bulma-success-h: var(--az-success-h);
+  --bulma-success-s: var(--az-success-s);
+  --bulma-success-l: var(--az-success-l);
+  --bulma-warning-h: var(--az-warning-h);
+  --bulma-warning-s: var(--az-warning-s);
+  --bulma-warning-l: var(--az-warning-l);
+  --bulma-danger-h: var(--az-danger-h);
+  --bulma-danger-s: var(--az-danger-s);
+  --bulma-danger-l: var(--az-danger-l);
+
+  /* "Dark" surface utilities (`has-background-dark`, `is-dark`) = app bg */
+  --bulma-dark-h: var(--az-neutral-h);
+  --bulma-dark-s: var(--az-neutral-s);
+  --bulma-dark-l: var(--az-bg-l);
+  --bulma-dark: var(--az-bg);
+}
+
+/* Bulma re-declares these variables inside the component selector, so the
+   exact token colors must be applied there too (same specificity, later
+   cascade position — this file loads after bulma.css). */
+.box {
+  --bulma-box-background-color: var(--az-surface);
+  --bulma-box-color: var(--az-text);
+  --bulma-box-radius: var(--az-radius);
+  --bulma-box-shadow: var(--az-shadow);
+}
+
+.card {
+  --bulma-card-background-color: var(--az-surface);
+  --bulma-card-color: var(--az-text);
+  --bulma-card-radius: var(--az-radius);
+  --bulma-card-shadow: var(--az-shadow);
+  --bulma-card-header-color: var(--az-text-strong);
+}
+
+/* Progress bar: brand-colored fill (Bulma declares its variables locally,
+   so the override must happen at the component selector). */
+.progress {
+  --bulma-progress-value-background-color: var(--az-primary);
+}

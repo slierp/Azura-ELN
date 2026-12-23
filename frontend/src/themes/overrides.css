@@ -1,0 +1,27 @@
+/* ==========================================================================
+   frontend brand layer — consumer-side override (prompt 07, step 3).
+   --------------------------------------------------------------------------
+   Loaded AFTER the copied Azura theme (see the angular.json styles array).
+   Redefine only the `--az-*` values this app wants to differ; everything
+   else stays on the shared portal identity. This file is NOT part of the
+   portable theme — `scripts/copy-theme.sh` never overwrites it.
+
+   frontend currently shares the portal theme 1:1, so this layer is
+   intentionally value-free: it proves the wiring and documents the pattern.
+
+   To re-skin, change BOTH forms of a color token (hex + HSL triplet), e.g.:
+
+     :root {
+       --az-primary: #7c3aed;
+       --az-primary-h: 262deg;
+       --az-primary-s: 83%;
+       --az-primary-l: 53%;
+       --az-primary-hover: #6d28d9;
+     }
+
+   See themes/README.md ("Token map", "Override layer") for the full contract.
+   ========================================================================== */
+
+:root {
+  /* No divergences yet — shared identity with portal. */
+}

@@ -15,7 +15,7 @@ import { interval } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { takeWhile } from 'rxjs/operators';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faEnvelope, faLock, faRightToBracket } from '@fortawesome/free-solid-svg-icons';
+import { faEnvelope, faEye, faEyeSlash, faLock, faRightToBracket } from '@fortawesome/free-solid-svg-icons';
 import { NoticeService, errorDetail } from '../shared/notice.service';
 
 @Component({
@@ -27,8 +27,13 @@ import { NoticeService, errorDetail } from '../shared/notice.service';
 })
 export class LoginComponent implements AfterViewChecked {
   faEnvelope = faEnvelope;
+  faEye = faEye;
+  faEyeSlash = faEyeSlash;
   faLock = faLock;
   faRightToBracket = faRightToBracket;
+
+  /** Password show/hide toggle — pure UI, no contract change (prompt 05). */
+  show_password = false;
 
   login_form: FormGroup;
   login_fail: boolean = false;
@@ -180,6 +185,10 @@ export class LoginComponent implements AfterViewChecked {
     if (!this.auto_login?.value) {
       this.auto_login_counter_enabled = false;
     }
+  }
+
+  toggle_password_visibility(): void {
+    this.show_password = !this.show_password;
   }
 
   private startAutoLoginCountdown(): void {

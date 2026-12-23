@@ -26,6 +26,8 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h2')?.textContent).toContain('AZURA');
+    const logo = compiled.querySelector('.az-brand-link img') as HTMLImageElement | null;
+    expect(logo?.getAttribute('alt')).toContain('AZURA');
+    expect(logo?.getAttribute('src')).toContain('azura_logo.svg');
   });
 });

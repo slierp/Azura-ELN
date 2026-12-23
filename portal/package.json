@@ -7,7 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "node scripts/run-tests.mjs",
-    "serve:ssr:portal": "node dist/portal/server/server.mjs"
+    "serve:ssr:portal": "node dist/portal/server/en/server.mjs"
   },
   "private": true,
   "dependencies": {
@@ -26,7 +26,6 @@
     "@fortawesome/free-brands-svg-icons": "^6.5.2",
     "@fortawesome/free-solid-svg-icons": "^6.5.2",
     "bulma": "^1.0.2",
-    "bulma-switch": "^2.0.4",
     "express": "^4.18.2",
     "ng-qrcode": "^22.0.0",
     "rxjs": "~7.8.0",

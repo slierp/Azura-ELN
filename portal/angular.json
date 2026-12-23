@@ -45,11 +45,17 @@
               }
             ],
             "styles": [
-              "src/styles.css",
               "node_modules/bulma/css/bulma.css",
-              "node_modules/bulma-switch/dist/css/bulma-switch.min.css" 
+              "src/themes/_tokens.css",
+              "src/themes/azura-theme.css",
+              "src/themes/base.css",
+              "src/themes/utilities.css",
+              "src/styles.css"
             ],
             "scripts": [],
+            "allowedCommonJsDependencies": [
+              "qrcode"
+            ],
             "server": "src/main.server.ts",
             "prerender": true,
             "ssr": {
@@ -68,8 +74,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "2MB",
-                  "maximumError": "2MB"
+                  "maximumWarning": "1.15MB",
+                  "maximumError": "1.5MB"
                 },
                 {
                   "type": "anyComponentStyle",

@@ -1,23 +1,9 @@
-<div class="has-text-dark has-background-light">
+<div class="az-card">
+  <h1 class="az-card-title">{{routefields.error}}</h1>
 
-    <section class="hero is-link is-small">
-      <div class="hero-body">
-        <p class="title">
-          {{routefields.error}}
-        </p>
-      </div>
-    </section>
-  
-    <div class="p-4">
-      {{extrafields.error_page}}
-  
-      <div class="buttons is-centered p-2 pt-4">
-          <button routerLink="/login" class="button is-link">{{buttonfields.back}}</button>
-      </div>
-    </div>
-  
+  <p class="az-muted">{{extrafields.error_page}}</p>
+
+  <div class="buttons is-centered p-2 pt-4">
+    <button routerLink="/login" class="az-btn-primary">{{buttonfields.back}}</button>
+  </div>
 </div>
-  
-<!-- Some minimal whitespace underneath -->
-<div class="pt-6 noprint"></div>
-  

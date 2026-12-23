@@ -13,7 +13,6 @@ import { LanguageService, LanguageLink } from './core/language.service';
 export class AppComponent {
   title = 'portal';
 
-  topBarActivelang: boolean = false;
   buttonfields = buttonfields;
   uifields = uifields;
 
@@ -23,9 +22,5 @@ export class AppComponent {
 
   constructor(languageService: LanguageService) {
     this.language_links = languageService.language_links();
-  }
-
-  toggleTopBarLang() {
-    this.topBarActivelang = !this.topBarActivelang;
   }
 }

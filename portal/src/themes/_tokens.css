@@ -1,0 +1,79 @@
+/* ==========================================================================
+   Azura design tokens — the SINGLE SOURCE OF TRUTH for the theme.
+   --------------------------------------------------------------------------
+   Every brand decision (colors, radii, shadows, spacing, type) lives here
+   as an `--az-*` custom property. `azura-theme.css` maps Bulma onto these
+   tokens; `base.css` and `utilities.css` consume them. A consuming app can
+   re-skin the whole theme by overriding these variables in its own layer —
+   no other file needs to change.
+
+   Color tokens come in two synchronized forms:
+     * a hex/composite token (e.g. `--az-primary`) used directly, and
+     * an HSL triplet (`--az-primary-h/-s/-l`) that Bulma consumes, because
+       Bulma derives every shade, hover and active state from the triplet.
+   If you change a brand color, change BOTH forms (see themes/README.md).
+   ========================================================================== */
+
+:root {
+  /* ---- Neutrals: app chrome -------------------------------------------- */
+  --az-bg: #0b1220;            /* app background */
+  --az-surface: #131c2e;       /* card / box surface */
+  --az-surface-alt: #1b2740;   /* lifted surface (hero, inputs-on-surface) */
+  --az-text: #e6ecf5;          /* primary text */
+  --az-text-strong: #f8fafc;   /* headings / emphasized text */
+  --az-text-muted: #9fb0c8;    /* secondary text, labels */
+  --az-border: rgba(255, 255, 255, 0.10);
+
+  /* Neutral HSL triplet + lightness steps. These keep Bulma-derived shades
+     (borders, hover/active deltas, navbar, footer, …) on the same hue as
+     the hex tokens above. Keep the `-l` values in sync with the hex ramp. */
+  --az-neutral-h: 220deg;
+  --az-neutral-s: 45%;
+  --az-bg-l: 8%;               /* ≈ --az-bg */
+  --az-surface-l: 13%;         /* ≈ --az-surface */
+  --az-surface-alt-l: 18%;     /* ≈ --az-surface-alt */
+  --az-text-l: 93%;            /* ≈ --az-text */
+  --az-text-strong-l: 97%;     /* ≈ --az-text-strong */
+  --az-text-muted-l: 70%;      /* ≈ --az-text-muted */
+  --az-border-l: 30%;          /* visible border on dark surfaces */
+  --az-border-weak-l: 24%;
+
+  /* ---- Accents ---------------------------------------------------------- */
+  --az-primary: #2f6fed;       /* replaces the scattered `is-link` blue */
+  --az-primary-h: 220deg;
+  --az-primary-s: 85%;
+  --az-primary-l: 56%;
+  --az-primary-hover: #2a63d4; /* hsl(220, 67%, 50%) */
+  --az-on-primary: #ffffff;
+  --az-focus: var(--az-primary);
+
+  --az-success: #1f9d55;       /* hsl(146, 67%, 37%) */
+  --az-success-h: 146deg;
+  --az-success-s: 67%;
+  --az-success-l: 37%;
+
+  --az-danger: #e5484d;        /* hsl(358, 75%, 59%) */
+  --az-danger-h: 358deg;
+  --az-danger-s: 75%;
+  --az-danger-l: 59%;
+
+  --az-info: #0ea5e9;          /* hsl(199, 89%, 48%) */
+  --az-info-h: 199deg;
+  --az-info-s: 89%;
+  --az-info-l: 48%;
+
+  --az-warning: #d97706;       /* hsl(32, 95%, 44%) */
+  --az-warning-h: 32deg;
+  --az-warning-s: 95%;
+  --az-warning-l: 44%;
+
+  /* ---- Scale: radii, shadow, spacing, type ------------------------------ */
+  --az-radius-sm: 0.375rem;
+  --az-radius: 0.75rem;
+  --az-radius-lg: 1.25rem;
+  --az-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --az-space: 1rem;            /* spacing scale: use calc(var(--az-space) * n) */
+  --az-font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+  --az-font-mono: ui-monospace, SFMono-Regular, "Roboto Mono", Menlo, Consolas, monospace;
+  --az-font-scale: 1;          /* bump to 1.1 for comfortable reading */
+}

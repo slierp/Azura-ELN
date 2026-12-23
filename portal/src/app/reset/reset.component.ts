@@ -3,11 +3,11 @@ import { Component, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { AppService, OtpEnrolmentResponse } from '../app.service';
-import { routefields, formfields, buttonfields, apiresponses } from '../app.enums';
+import { routefields, formfields, buttonfields, apiresponses, uifields } from '../app.enums';
 import { FAIL_NOTICE_MS } from '../app.constants';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faLock } from '@fortawesome/free-solid-svg-icons';
+import { faEye, faEyeSlash, faLock } from '@fortawesome/free-solid-svg-icons';
 import { NoticeService, errorDetail } from '../shared/notice.service';
 import { TwoFactorQrModalComponent } from '../shared/two-factor-qr-modal.component';
 import { extract_qr_secret } from '../shared/qrcode';
@@ -28,7 +28,13 @@ import { extract_qr_secret } from '../shared/qrcode';
     styleUrl: './reset.component.css'
 })
 export class ResetComponent {
+  faEye = faEye;
+  faEyeSlash = faEyeSlash;
   faLock = faLock;
+
+  /** Password show/hide toggles — pure UI, no contract change (prompt 05). */
+  show_password1 = false;
+  show_password2 = false;
 
   reset_form: FormGroup;
   request_fail: boolean = false;
@@ -39,6 +45,7 @@ export class ResetComponent {
   formfields = formfields;
   buttonfields = buttonfields;
   apiresponses = apiresponses;
+  uifields = uifields;
 
   qrcode: string = 'otpauth://';
   qrcode_copy_text: string = '-';
@@ -69,6 +76,14 @@ export class ResetComponent {
 
   get password1() { return this.reset_form.get('password1'); }
   get password2() { return this.reset_form.get('password2'); }
+
+  toggle_password1_visibility(): void {
+    this.show_password1 = !this.show_password1;
+  }
+
+  toggle_password2_visibility(): void {
+    this.show_password2 = !this.show_password2;
+  }
 
   submit(): void {
     this.reset_form.markAllAsTouched();

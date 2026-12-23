@@ -1,173 +1,157 @@
-<section class="hero is-link is-small">
-    <div class="hero-body">
-      <p class="title">
-        {{routefields.login}}
-      </p>
+<div class="az-card">
+  <h1 class="az-card-title">{{routefields.login}}</h1>
+
+  <form [formGroup]="login_form" (submit)="submit()">
+    <div class="field">
+      <label class="az-field-label" for="email">{{formfields.email}}</label>
+      <div class="control has-icons-left">
+        <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-medium" autocomplete="on" required>
+        <span class="icon is-small is-left">
+          <fa-icon [icon]="faEnvelope"></fa-icon>
+        </span>
+      </div>
+
+      @if(email?.invalid && (email?.dirty || email?.touched)) {
+        <p class="az-notice az-notice-danger az-notice-sm">
+          @if(email?.errors?.['email']) {
+            {{formfields.email_inv}}
+          }
+          @if(email?.errors?.['required']) {
+            {{formfields.email_req}}
+          }
+        </p>
+      }
     </div>
-  </section>
-  
-  <div class="box has-text-light has-background-dark p-4">
-    <form [formGroup]="login_form" (submit)="submit()">
+
+    <div class="field">
+      <label class="az-field-label" for="password">{{formfields.passw}}</label>
+      <div class="control has-icons-left has-icons-right">
+        <input formControlName="password" type="{{show_password ? 'text' : 'password'}}" id="password" name="password" placeholder="**************" class="input is-medium az-input--toggle" autocomplete="current-password" required>
+        <span class="icon is-small is-left">
+          <fa-icon [icon]="faLock"></fa-icon>
+        </span>
+        <button type="button" class="az-input-toggle" (click)="toggle_password_visibility()"
+                [attr.aria-label]="show_password ? uifields.hide_password : uifields.show_password"
+                [attr.aria-pressed]="show_password">
+          <fa-icon [icon]="show_password ? faEyeSlash : faEye"></fa-icon>
+        </button>
+      </div>
+
+      @if(password?.invalid && (password?.dirty || password?.touched)) {
+        <p class="az-notice az-notice-danger az-notice-sm">
+          @if(password?.errors?.['required']) {
+            {{formfields.passw_req}}
+          }
+        </p>
+      }
+    </div>
+
+    <div class="field">
+      <label class="az-switch" for="auto_login">
+        <input formControlName="auto_login" type="checkbox" id="auto_login" name="auto_login" class="az-switch-input" (click)="toggle_auto_login()">
+        <span class="az-switch-track" aria-hidden="true"></span>
+        <span class="az-switch-text">{{formfields.auto_login}}</span>
+      </label>
+    </div>
+
+    @if(auto_login?.value && auto_login_counter_enabled) {
       <div class="field">
-        <label class="label" for="email">{{formfields.email}}</label>
-        <div class="control has-icons-left">
-          <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-link is-medium" autocomplete="on" required>
-          <span class="icon is-small is-left">
-              <fa-icon [icon]="faEnvelope"></fa-icon>
-          </span>
-        </div>
-
-        @if(email?.invalid && (email?.dirty || email?.touched)) {
-            <div class="notification is-danger is-light m-0 p-1">
-              @if(email?.errors?.['email']) {
-                {{formfields.email_inv}}
-              }
-              @if(email?.errors?.['required']) {
-                {{formfields.email_req}}
-              }
-            </div>
-        }
-
+        <progress class="progress is-small" value="{{auto_login_counter}}" max="10"></progress>
       </div>
-      <div class="field">
-        <label class="label" for="password">{{formfields.passw}}</label>
-
-        <div class="control has-icons-left">
-          <input formControlName="password" type="password" id="password" name="password" placeholder="**************" class="input is-link is-medium" required>
-          <span class="icon is-small is-left">
-              <fa-icon [icon]="faLock"></fa-icon>
-          </span>
-        </div>    
-
-        @if(password?.invalid && (password?.dirty || password?.touched)) {
-            <div class="notification is-danger is-light m-0 p-1">
-              @if(password?.errors?.['required']) {
-                {{formfields.passw_req}}
-              }
-            </div>
-        }
-      </div>
-
-      
-
-      <div class="columns is-mobile is-vcentered pl-2 pr-2">
-        <div class="column control is-narrow">
-
-          <div class="field">
-            <input formControlName="auto_login" type="checkbox" id="auto_login" name="auto_login" class="switch is-rounded is-link" (click)="toggle_auto_login()">
-            <label class="label" for="auto_login">{{formfields.auto_login}}</label>
-          </div>
-          
-        </div>
-        <div class="column">
-          @if(auto_login?.value && auto_login_counter_enabled) {
-            <progress class="progress is-link is-small" value="{{auto_login_counter}}" max="10"></progress>
-          }         
-        </div>   
-        <div class="column"></div>
-      </div>
-
-      <div class="field buttons is-centered p-2">
-        <button class="button is-link">
-          <span class="icon is-small">
-              <fa-icon [icon]="faRightToBracket"></fa-icon>
-          </span>
-          <span>{{buttonfields.login}}</span>
-        </button>      
-      </div>
-  
-    </form>
-  
-    @if(login_success) {
-        <div class="notification is-success is-light">
-        <p>{{apiresponses.login_success}}</p>
-        <div class="buttons is-centered p-2">
-            <a class="button is-link is-small" href="{{home}}">{{buttonfields.click_here}}</a>
-        </div>
-        </div>
     }
-  
-    @if(login_fail) {
-        <div class="notification is-danger is-light">
-            {{apiresponses.error}}: {{error}}
-        </div>
-    }
-  
-    <hr class="has-background-grey-lighter m-2 p-0" />
-    <aside class="menu is-medium has-text-centered">
-      <p>
-        <a routerLink="/sign-up">
-          {{buttonfields.signup}}
-        </a>
-      </p>
 
-      <p>
-        <a routerLink="/reset-request">
-          {{buttonfields.reset}}
-        </a>
-      </p>
-    </aside>
-  
-  </div>
-  
-  @if(otp_mode) {
-    <div class="modal is-active" role="dialog" aria-modal="true" [attr.aria-label]="formfields.otp_title">
-        <div class="modal-background" (click)="cancelOTP()"></div>
-        <div class="modal-content has-background-dark p-4">
-      
-          <div class="buttons is-right">
-            <button class="delete" [attr.aria-label]="uifields.close" (click)="cancelOTP()"></button>
-          </div>
-      
-          <div class="notification">
-            <div class="title">
-              {{formfields.otp_title}}
-            </div>
-      
-            {{formfields.otp_subtitle}}
-          </div>
-      
-          <form [formGroup]="otp_form" (submit)="submit_otp()">
-            <div class="field">
-              <label class="label is-sr-only" for="otp">{{formfields.otp_title}}</label>
-              <div class="control has-icons-left">
-                <input formControlName="otp" #otpInput type="text" id="otp" name="otp" placeholder="******" class="input is-link is-medium" required>
-                <span class="icon is-small is-left">
-                    <fa-icon [icon]="faLock"></fa-icon>
-                </span>
-              </div>
+    <div class="field buttons is-centered p-2">
+      <button class="az-btn-primary">
+        <span class="icon is-small">
+          <fa-icon [icon]="faRightToBracket"></fa-icon>
+        </span>
+        <span>{{buttonfields.login}}</span>
+      </button>
+    </div>
+  </form>
 
-                @if(otp?.invalid && (otp?.dirty || otp?.touched)) {
-                    <div class="notification is-danger is-light m-0 p-1">
-                        @if(otp?.errors?.['required']) {
-                        {{formfields.otp_req}}
-                        }
-                        @if(otp?.errors?.['minLength']) {
-                        {{formfields.otp_min}}
-                        }
-                        @if(otp?.errors?.['maxLength']) {
-                        {{formfields.otp_max}}
-                        }                                    
-                    </div>
-                }
-
-            </div>
-            <div class="field buttons is-centered p-2">
-              <button class="button is-link">
-                <span class="icon is-small">
-                    <fa-icon [icon]="faRightToBracket"></fa-icon>
-                </span>
-                <span>{{buttonfields.login}}</span>
-              </button>
-            </div>
-      
-          </form>
-                
-        </div>
-        <button class="modal-close is-large" [attr.aria-label]="uifields.close" (click)="cancelOTP()"></button>
+  @if(login_success) {
+    <div class="az-notice az-notice-success">
+      <p>{{apiresponses.login_success}}</p>
+      <div class="buttons is-centered p-2">
+        <a class="az-btn-primary az-btn-sm" href="{{home}}">{{buttonfields.click_here}}</a>
+      </div>
     </div>
   }
 
-  
-  
-  
+  @if(login_fail) {
+    <div class="az-notice az-notice-danger">
+      {{apiresponses.error}}: {{error}}
+    </div>
+  }
+
+  <hr class="az-divider">
+  <div class="az-links">
+    <p>
+      <a routerLink="/sign-up">
+        {{buttonfields.signup}}
+      </a>
+    </p>
+
+    <p>
+      <a routerLink="/reset-request">
+        {{buttonfields.reset}}
+      </a>
+    </p>
+  </div>
+</div>
+
+@if(otp_mode) {
+  <div class="modal is-active" role="dialog" aria-modal="true" [attr.aria-label]="formfields.otp_title">
+    <div class="modal-background" (click)="cancelOTP()"></div>
+    <div class="modal-content az-dialog p-4">
+
+      <div class="buttons is-right">
+        <button class="delete" [attr.aria-label]="uifields.close" (click)="cancelOTP()"></button>
+      </div>
+
+      <div class="az-card-title">
+        {{formfields.otp_title}}
+      </div>
+
+      <p class="az-muted">{{formfields.otp_subtitle}}</p>
+
+      <form [formGroup]="otp_form" (submit)="submit_otp()">
+        <div class="field">
+          <label class="label is-sr-only" for="otp">{{formfields.otp_title}}</label>
+          <div class="control has-icons-left">
+            <input formControlName="otp" #otpInput type="text" id="otp" name="otp" placeholder="******" class="input is-medium" required>
+            <span class="icon is-small is-left">
+              <fa-icon [icon]="faLock"></fa-icon>
+            </span>
+          </div>
+
+          @if(otp?.invalid && (otp?.dirty || otp?.touched)) {
+            <p class="az-notice az-notice-danger az-notice-sm">
+              @if(otp?.errors?.['required']) {
+                {{formfields.otp_req}}
+              }
+              @if(otp?.errors?.['minLength']) {
+                {{formfields.otp_min}}
+              }
+              @if(otp?.errors?.['maxLength']) {
+                {{formfields.otp_max}}
+              }
+            </p>
+          }
+        </div>
+
+        <div class="field buttons is-centered p-2">
+          <button class="az-btn-primary">
+            <span class="icon is-small">
+              <fa-icon [icon]="faRightToBracket"></fa-icon>
+            </span>
+            <span>{{buttonfields.login}}</span>
+          </button>
+        </div>
+      </form>
+
+    </div>
+    <button class="modal-close is-large" [attr.aria-label]="uifields.close" (click)="cancelOTP()"></button>
+  </div>
+}

@@ -1,122 +1,119 @@
-<section class="hero is-link is-small">
-    <div class="hero-body">
-      <p class="title">
-        {{routefields.signup}}
-      </p>
+<div class="az-card">
+  <h1 class="az-card-title">{{routefields.signup}}</h1>
+
+  <form [formGroup]="registration_form" (submit)="submit()">
+    <div class="field">
+      <label class="az-field-label" for="tag">{{formfields.tag}}</label>
+      <div class="control has-icons-left">
+        <input formControlName="name" type="text" id="tag" name="tag" placeholder="JDo" class="input is-medium" maxlength="4" autocomplete="off" required>
+        <span class="icon is-small is-left">
+          <fa-icon [icon]="faUser"></fa-icon>
+        </span>
+      </div>
+
+      @if(name?.invalid && (name?.dirty || name?.touched)) {
+        <p class="az-notice az-notice-danger az-notice-sm">
+          @if(name?.errors?.['required']) {
+            {{formfields.tag_req}}
+          }
+        </p>
+      }
+
+      <p class="az-field-hint">{{formfields.hint}}: John Doe - JDo</p>
     </div>
-  </section>
-  
-  <div class="box has-text-light has-background-dark p-4">
-    <form [formGroup]="registration_form" (submit)="submit()">
-  
-      <div class="field">
-        <label class="label" for="tag">{{formfields.tag}}</label>
-        <div class="control has-icons-left">
-          <input formControlName="name" type="text" id="tag" name="tag" placeholder="JDo" class="input is-link is-medium" maxlength="4" autocomplete="off" required>
-          <span class="icon is-small is-left">
-            <fa-icon [icon]="faUser"></fa-icon>
-          </span>
-        </div>
 
-        @if(name?.invalid && (name?.dirty || name?.touched)) {
-          <div class="notification is-danger is-light m-0 p-1">
-            @if(name?.errors?.['required']) {
-              {{formfields.tag_req}}
-            }
-          </div>
-        }
-
-        <div class="is-size-7">{{formfields.hint}}: John Doe - JDo</div>
+    <div class="field">
+      <label class="az-field-label" for="email">{{formfields.email}}</label>
+      <div class="control has-icons-left">
+        <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-medium" autocomplete="on" required>
+        <span class="icon is-small is-left">
+          <fa-icon [icon]="faEnvelope"></fa-icon>
+        </span>
       </div>
-      <div class="field">
-        <label class="label" for="email">{{formfields.email}}</label>
-        <div class="control has-icons-left">
-          <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-link is-medium" autocomplete="on" required>
-          <span class="icon is-small is-left">
-            <fa-icon [icon]="faEnvelope"></fa-icon>
-          </span>
-        </div>
 
-        @if(email?.invalid && (email?.dirty || email?.touched)) {
-          <div class="notification is-danger is-light m-0 p-1">
-            @if(email?.errors?.['email']) {
-              {{formfields.email_inv}}
-            }
-            @if(email?.errors?.['required']) {
-              {{formfields.email_req}}
-            }
-          </div>
-        }
+      @if(email?.invalid && (email?.dirty || email?.touched)) {
+        <p class="az-notice az-notice-danger az-notice-sm">
+          @if(email?.errors?.['email']) {
+            {{formfields.email_inv}}
+          }
+          @if(email?.errors?.['required']) {
+            {{formfields.email_req}}
+          }
+        </p>
+      }
+    </div>
 
-      </div>
-      <div class="field">
-        <label class="label" for="password">{{formfields.passw}}</label>
-        <div class="control has-icons-left">
-          <input formControlName="password" type="password" id="password" name="password" placeholder="**************" class="input is-link is-medium" required>
-          <span class="icon is-small is-left">
-            <fa-icon [icon]="faLock"></fa-icon>
-          </span>
-        </div>
-
-        @if(password?.invalid && (password?.dirty || password?.touched)) {
-          <div class="notification is-danger is-light m-0 p-1">
-            @if(password?.errors?.['required']) {
-              {{formfields.passw_req}}
-            }
-          </div>
-        }
-
-        <div class="is-size-7">{{formfields.hint}}: {{formfields.right_click}}</div>
-      </div>
-      <div class="field buttons is-centered p-2">
-        <button class="button is-link">
-          <span class="icon is-small">
-            <fa-icon [icon]="faUserPlus"></fa-icon>
-          </span>          
-          <span>{{buttonfields.signup}}</span>
+    <div class="field">
+      <label class="az-field-label" for="password">{{formfields.passw}}</label>
+      <div class="control has-icons-left has-icons-right">
+        <input formControlName="password" type="{{show_password ? 'text' : 'password'}}" id="password" name="password" placeholder="**************" class="input is-medium az-input--toggle" autocomplete="new-password" required>
+        <span class="icon is-small is-left">
+          <fa-icon [icon]="faLock"></fa-icon>
+        </span>
+        <button type="button" class="az-input-toggle" (click)="toggle_password_visibility()"
+                [attr.aria-label]="show_password ? uifields.hide_password : uifields.show_password"
+                [attr.aria-pressed]="show_password">
+          <fa-icon [icon]="show_password ? faEyeSlash : faEye"></fa-icon>
         </button>
       </div>
-    </form>
-  
-    @if(register_success) {
-      <div class="notification is-success is-light">
-        {{apiresponses.register_success}}
-      </div>
-    }
 
-    @if(register_fail) {
-      <div class="notification is-danger is-light">
-        {{apiresponses.error}}: {{error}}
-      </div>
-    }
-  
-    <div class="is-size-7 p-2 content">
-      <i>{{extrafields.passw_req}}: </i>
-      <ul>
-        <li>{{extrafields.passw_req1}} (&#64;#$%^&+=)</li>
-        <li>{{extrafields.passw_req2}}</li>
-        <li>{{extrafields.passw_req3}}</li>
-        <li>{{extrafields.passw_req4}}</li>
-      </ul>
+      @if(password?.invalid && (password?.dirty || password?.touched)) {
+        <p class="az-notice az-notice-danger az-notice-sm">
+          @if(password?.errors?.['required']) {
+            {{formfields.passw_req}}
+          }
+        </p>
+      }
+
+      <p class="az-field-hint">{{formfields.hint}}: {{formfields.right_click}}</p>
     </div>
-  
-    <hr class="has-background-grey-lighter m-2 p-0" />
-    <aside class="menu is-medium has-text-centered">
-      <p>
-        <a routerLink="/login">
-          {{buttonfields.login_exist}}
-        </a>
-      </p>
-    </aside>
 
-  </div>
-  
-  @if(qrcode_mode) {
-    <app-two-factor-qr-modal
-      [qrcode]="qrcode"
-      [qrcodeCopyText]="qrcode_copy_text"
-      (closed)="cancelQR()">
-    </app-two-factor-qr-modal>
+    <div class="field buttons is-centered p-2">
+      <button class="az-btn-primary">
+        <span class="icon is-small">
+          <fa-icon [icon]="faUserPlus"></fa-icon>
+        </span>
+        <span>{{buttonfields.signup}}</span>
+      </button>
+    </div>
+  </form>
+
+  @if(register_success) {
+    <div class="az-notice az-notice-success">
+      {{apiresponses.register_success}}
+    </div>
   }
 
-  
+  @if(register_fail) {
+    <div class="az-notice az-notice-danger">
+      {{apiresponses.error}}: {{error}}
+    </div>
+  }
+
+  <div class="az-surface az-checklist">
+    <p class="az-field-label">{{extrafields.passw_req}}</p>
+    <ul>
+      <li>{{extrafields.passw_req1}} (&#64;#$%^&+=)</li>
+      <li>{{extrafields.passw_req2}}</li>
+      <li>{{extrafields.passw_req3}}</li>
+      <li>{{extrafields.passw_req4}}</li>
+    </ul>
+  </div>
+
+  <hr class="az-divider">
+  <div class="az-links">
+    <p>
+      <a routerLink="/login">
+        {{buttonfields.login_exist}}
+      </a>
+    </p>
+  </div>
+</div>
+
+@if(qrcode_mode) {
+  <app-two-factor-qr-modal
+    [qrcode]="qrcode"
+    [qrcodeCopyText]="qrcode_copy_text"
+    (closed)="cancelQR()">
+  </app-two-factor-qr-modal>
+}

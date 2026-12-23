@@ -3,11 +3,11 @@ import { Component, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
 import { RouterLink, Router } from '@angular/router';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { AppService, OtpEnrolmentResponse } from '../app.service';
-import { routefields, extrafields, formfields, buttonfields, apiresponses } from '../app.enums';
+import { routefields, extrafields, formfields, buttonfields, apiresponses, uifields } from '../app.enums';
 import { FAIL_NOTICE_MS } from '../app.constants';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faEnvelope, faLock, faUser, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { faEnvelope, faEye, faEyeSlash, faLock, faUser, faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import { NoticeService, errorDetail } from '../shared/notice.service';
 import { TwoFactorQrModalComponent } from '../shared/two-factor-qr-modal.component';
 import { extract_qr_secret } from '../shared/qrcode';
@@ -21,9 +21,14 @@ import { extract_qr_secret } from '../shared/qrcode';
 })
 export class RegisterComponent {
   faEnvelope = faEnvelope;
+  faEye = faEye;
+  faEyeSlash = faEyeSlash;
   faLock = faLock;
   faUser = faUser;
   faUserPlus = faUserPlus;
+
+  /** Password show/hide toggle — pure UI, no contract change (prompt 05). */
+  show_password = false;
 
   registration_form: FormGroup;
   register_fail: boolean = false;
@@ -35,6 +40,7 @@ export class RegisterComponent {
   formfields = formfields;
   buttonfields = buttonfields;
   apiresponses = apiresponses;
+  uifields = uifields;
 
   //qrcode: string = 'otpauth://totp/Azura:test%40test.com?secret=6TQYXR63BUDBFYYZZ4BVIWGKLUW7KLWW&issuer=Azura';  
   qrcode: string = 'otpauth://';
@@ -90,6 +96,10 @@ export class RegisterComponent {
         this.noticeService.show_server_failure(`${(err as { status?: number })?.status} ${errorDetail(err)}`);
       },
     });
+  }
+
+  toggle_password_visibility(): void {
+    this.show_password = !this.show_password;
   }
 
   cancelQR() {

@@ -1,32 +1,22 @@
-<div class="columns is-centered">
-  <div class="column is-5-tablet is-4-desktop is-3-widescreen">
-
-    <a routerLink="/login" title="{{buttonfields.back}}">
-      <h2 class="is-size-4 has-text-white">&nbsp;AZURA</h2>
+<div class="az-shell">
+  <header class="az-shell-header">
+    <a routerLink="/login" class="az-brand-link" title="{{buttonfields.back}}">
+      <img class="az-logo" src="assets/azura_logo.svg" alt="AZURA" width="600" height="665">
     </a>
+  </header>
 
+  <main class="az-shell-main">
     <router-outlet></router-outlet>
+  </main>
 
-    <nav class="is-dark" [attr.aria-label]="uifields.language">
-      <aside class="menu is-medium has-text-white has-text-centered p-4">
-        @for (lang of language_links; track lang.code) {
-          <a [href]="lang.url" class="has-text-white"
-             [attr.aria-current]="lang.is_current ? 'true' : null">{{lang.name}}</a>
-          @if (!$last) {
-            &#x2022;
-          }
-        }
-      </aside>
-    </nav>
+  <nav class="az-langbar" [attr.aria-label]="uifields.language">
+    @for (lang of language_links; track lang.code) {
+      <a [href]="lang.url" class="az-lang-pill"
+         [attr.aria-current]="lang.is_current ? 'true' : null">{{lang.name}}</a>
+    }
+  </nav>
 
-    <div class="content has-text-centered has-text-white p-2">
-      <p>
-        Copyright &copy; AZURA APP
-      </p>
-    </div>
-  </div>
-
+  <footer class="az-shell-footer az-muted">
+    <p><a href="https://github.com/slierp/Azura-ELN" target="_blank" rel="noopener noreferrer">Azura ELN on GitHub</a></p>
+  </footer>
 </div>
-
-<!-- Some minimal whitespace underneath -->
-<div class="pt-6 noprint"></div>

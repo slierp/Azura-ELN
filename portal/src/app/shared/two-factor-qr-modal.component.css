@@ -4,3 +4,30 @@
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+/* Prompt 05: theme the dialog internals with tokens. */
+.az-dialog pre {
+  background-color: var(--az-bg);
+  border: 1px solid var(--az-border);
+  border-radius: var(--az-radius-sm);
+  color: var(--az-text);
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.az-dialog pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+/* White frame around the QR graphic so the dark modules keep full scan
+ * contrast on the dark dialog surface. */
+.az-qr-frame {
+  display: inline-block;
+  background-color: #ffffff;
+  border-radius: var(--az-radius);
+  padding: 0.75rem;
+}

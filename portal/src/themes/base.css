@@ -1,0 +1,89 @@
+/* ==========================================================================
+   Azura theme — global, app-agnostic base styles.
+   --------------------------------------------------------------------------
+   Element-level styling only: no component selectors, nothing app-specific.
+   Depends on the `--az-*` tokens from `_tokens.css`.
+   ========================================================================== */
+
+:root {
+  /* The Azura theme is dark-first. `color-scheme: dark` makes native UI
+     (form controls, scrollbars, auto-fill) render dark. A consuming app
+     that wants a light theme overrides the `--az-*` tokens instead. */
+  color-scheme: dark;
+
+  /* Thin, theme-consistent scrollbars (Firefox / Firefox-prefixed) */
+  scrollbar-width: thin;
+  scrollbar-color: var(--az-surface-alt) var(--az-bg);
+}
+
+html {
+  background-color: var(--az-bg);
+}
+
+body {
+  background-color: var(--az-bg);
+  color: var(--az-text);
+  font-family: var(--az-font-sans);
+  font-size: calc(1em * var(--az-font-scale));
+  line-height: 1.5;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Modern, clearly visible focus ring for keyboard users */
+:focus-visible {
+  outline: 2px solid var(--az-focus);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Selection */
+::selection {
+  background-color: var(--az-primary);
+  color: var(--az-on-primary);
+}
+
+/* Links */
+a {
+  color: var(--az-primary);
+}
+
+a:hover {
+  color: var(--az-primary-hover);
+}
+
+/* Scrollbars (WebKit/Blink) */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--az-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--az-surface-alt);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--az-text-muted);
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

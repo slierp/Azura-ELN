@@ -79,4 +79,6 @@ export const uifields = {
   'open_app_store': $localize`Open the Apple App Store in a new tab`,
   'language': $localize`Language`,
   'qr_dialog': $localize`Two-factor authentication setup`,
+  'show_password': $localize`Show password`,
+  'hide_password': $localize`Hide password`,
 };

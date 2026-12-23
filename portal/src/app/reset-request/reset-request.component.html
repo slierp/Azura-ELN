@@ -1,61 +1,51 @@
-<section class="hero is-link is-small">
-    <div class="hero-body">
-      <p class="title">
-        {{routefields.passw_reset_request}}
-      </p>
+<div class="az-card">
+  <h1 class="az-card-title">{{routefields.passw_reset_request}}</h1>
+
+  <form [formGroup]="reset_request_form" (submit)="submit()">
+    <div class="field">
+      <label class="az-field-label" for="email">{{formfields.email}}</label>
+      <div class="control has-icons-left">
+        <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-medium" autocomplete="on" required>
+        <span class="icon is-small is-left">
+          <fa-icon [icon]="faEnvelope"></fa-icon>
+        </span>
+      </div>
+
+      @if(email?.invalid && (email?.dirty || email?.touched)) {
+        <p class="az-notice az-notice-danger az-notice-sm">
+          @if(email?.errors?.['email']) {
+            {{formfields.email_inv}}
+          }
+          @if(email?.errors?.['required']) {
+            {{formfields.email_req}}
+          }
+        </p>
+      }
     </div>
-  </section>
-  
-  <div class="box has-text-light has-background-dark p-4">
-  
-    <form [formGroup]="reset_request_form" (submit)="submit()">
-  
-      <div class="field">
-        <label class="label" for="email">{{formfields.email}}</label>
-        <div class="control has-icons-left">
-          <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-link is-medium" autocomplete="on" required>
-          <span class="icon is-small is-left">
-            <fa-icon [icon]="faEnvelope"></fa-icon>
-          </span>
-        </div>
 
-        @if(email?.invalid && (email?.dirty || email?.touched)) {
-            <div class="notification is-danger is-light m-0 p-1">
-              @if(email?.errors?.['email']) {
-                {{formfields.email_inv}}
-              }
-              @if(email?.errors?.['required']) {
-                {{formfields.email_req}}
-              }
-            </div>
-        }
+    <div class="field buttons is-centered p-2">
+      <button class="az-btn-primary">{{buttonfields.send}}</button>
+    </div>
+  </form>
 
-      </div>
-      <div class="field buttons is-centered p-2">
-        <button class="button is-link">{{buttonfields.send}}</button>
-      </div>
-    </form>
-  
-    @if(request_success) {
-        <div class="notification is-success is-light">
-          {{apiresponses.request_success}}
-        </div>
-    }
+  @if(request_success) {
+    <div class="az-notice az-notice-success">
+      {{apiresponses.request_success}}
+    </div>
+  }
 
-    @if(request_fail) {
-        <div class="notification is-danger is-light">
-            {{apiresponses.error}}: {{error}}
-        </div>
-    }
-  
-    <hr class="has-background-grey-lighter m-2 p-0" />
-    <aside class="menu is-medium has-text-centered">
-      <p>
-        <a routerLink="/login">
-          {{buttonfields.login_exist}}
-        </a>
-      </p>
-    </aside>
-  
+  @if(request_fail) {
+    <div class="az-notice az-notice-danger">
+      {{apiresponses.error}}: {{error}}
+    </div>
+  }
+
+  <hr class="az-divider">
+  <div class="az-links">
+    <p>
+      <a routerLink="/login">
+        {{buttonfields.login_exist}}
+      </a>
+    </p>
   </div>
-  
+</div>

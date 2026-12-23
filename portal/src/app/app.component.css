@@ -1,9 +1,75 @@
-div.columns {
-    height: 100vh;
-  }
-  
-  @media print { /* needs to be after all other elements */
-    .noprint {
-      display: none;
-    }
-  }
+/* App shell: centered, token-driven layout (prompt 05). */
+.az-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--az-space) * 1.25);
+  padding: calc(var(--az-space) * 2) var(--az-space) calc(var(--az-space) * 1.5);
+  box-sizing: border-box;
+  background: linear-gradient(168deg, var(--az-surface-alt) 0%, var(--az-bg) 58%);
+}
+
+.az-shell-header {
+  flex-shrink: 0;
+}
+
+.az-brand-link {
+  display: inline-flex;
+  border-radius: var(--az-radius-sm);
+}
+
+.az-logo {
+  display: block;
+  height: 3.25rem;
+  width: auto;
+}
+
+.az-shell-main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 27rem;
+}
+
+/* Language switcher: pill buttons; the current locale is marked (aria-current). */
+.az-langbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.az-lang-pill {
+  display: inline-block;
+  padding: 0.3125rem 0.75rem;
+  border: 1px solid var(--az-border);
+  border-radius: 9999px;
+  color: var(--az-text-muted);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.az-lang-pill:hover {
+  color: var(--az-text);
+  background-color: var(--az-surface);
+  border-color: var(--az-text-muted);
+}
+
+.az-lang-pill[aria-current="true"] {
+  color: var(--az-on-primary);
+  background-color: var(--az-primary);
+  border-color: var(--az-primary);
+  font-weight: 600;
+}
+
+.az-shell-footer {
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.az-shell-footer p {
+  margin: 0;
+}

@@ -1,0 +1,298 @@
+/* ==========================================================================
+   Azura theme — portable helper classes.
+   --------------------------------------------------------------------------
+   A FEW app-agnostic helpers built purely from `--az-*` tokens. These are
+   the vocabulary screen templates use during the restyling pass (prompt 05)
+   and are safe to carry into any consuming app. Depends on `_tokens.css`.
+   ========================================================================== */
+
+/* A raised panel on the app background */
+.az-surface {
+  background-color: var(--az-surface);
+  border: 1px solid var(--az-border);
+  border-radius: var(--az-radius);
+}
+
+/* The standard content card: surface + border + shadow + padding */
+.az-card {
+  background-color: var(--az-surface);
+  border: 1px solid var(--az-border);
+  border-radius: var(--az-radius-lg);
+  box-shadow: var(--az-shadow);
+  padding: calc(var(--az-space) * 1.5);
+}
+
+/* Secondary / de-emphasized text */
+.az-muted {
+  color: var(--az-text-muted);
+}
+
+/* Brand mark / wordmark styling */
+.az-brand {
+  color: var(--az-primary);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* Page-level hero band: subtle gradient from lifted surface into the bg */
+.az-hero {
+  background: linear-gradient(180deg, var(--az-surface-alt) 0%, var(--az-bg) 100%);
+  border: 1px solid var(--az-border);
+  border-radius: var(--az-radius-lg);
+  padding: calc(var(--az-space) * 2);
+}
+
+/* Label above form fields */
+.az-field-label {
+  display: block;
+  color: var(--az-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin-bottom: calc(var(--az-space) * 0.5);
+}
+
+/* ==========================================================================
+   Prompt 05 additions — the component vocabulary used by the restyled
+   screens (buttons, notices, switch, dialog, checklist, …). All built purely
+   from `--az-*` tokens.
+   ========================================================================== */
+
+/* ---- Card title ---------------------------------------------------------- */
+.az-card-title {
+  color: var(--az-text-strong);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0 0 var(--az-space);
+}
+
+/* ---- Primary action button ---------------------------------------------- */
+.az-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  background-color: var(--az-primary);
+  color: var(--az-on-primary);
+  border: 1px solid transparent;
+  border-radius: var(--az-radius);
+  padding: 0.5em 1.25em;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.az-btn-primary:hover {
+  background-color: var(--az-primary-hover);
+  color: var(--az-on-primary);
+}
+
+.az-btn-primary:focus-visible {
+  outline: 2px solid var(--az-focus);
+  outline-offset: 2px;
+}
+
+.az-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.az-btn-primary .icon {
+  color: inherit;
+}
+
+.az-btn-sm {
+  padding: 0.3125rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+/* ---- Notices (validation, success/failure banners) ---------------------- */
+.az-notice {
+  border: 1px solid var(--az-border);
+  border-left-width: 3px;
+  border-radius: var(--az-radius-sm);
+  padding: calc(var(--az-space) * 0.75) var(--az-space);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  margin: calc(var(--az-space) * 0.75) 0;
+}
+
+.az-notice-sm {
+  padding: 0.375rem 0.625rem;
+  font-size: 0.8125rem;
+  margin: 0.375rem 0 0;
+}
+
+.az-notice-danger {
+  background-color: var(--az-surface-alt); /* fallback when color-mix unsupported */
+  background-color: color-mix(in srgb, var(--az-danger) 12%, var(--az-surface));
+  border-color: color-mix(in srgb, var(--az-danger) 35%, transparent);
+  border-left-color: var(--az-danger);
+  color: color-mix(in srgb, var(--az-danger) 72%, white);
+}
+
+.az-notice-success {
+  background-color: var(--az-surface-alt); /* fallback when color-mix unsupported */
+  background-color: color-mix(in srgb, var(--az-success) 12%, var(--az-surface));
+  border-color: color-mix(in srgb, var(--az-success) 35%, transparent);
+  border-left-color: var(--az-success);
+  color: color-mix(in srgb, var(--az-success) 55%, white);
+}
+
+/* ---- Modern toggle switch (replaces the bulma-switch classes) ----------- */
+.az-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--az-space) * 0.75);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Visually hidden but stays focusable (keyboard accessible via the label). */
+.az-switch-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.az-switch-track {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-block;
+  width: 2.75rem;
+  height: 1.5rem;
+  border: 1px solid var(--az-border);
+  border-radius: 9999px;
+  background-color: var(--az-surface-alt);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.az-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  transform: translateY(-50%);
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  background-color: var(--az-text-muted);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.az-switch-input:checked + .az-switch-track {
+  background-color: var(--az-primary);
+  border-color: var(--az-primary);
+}
+
+.az-switch-input:checked + .az-switch-track::after {
+  transform: translate(1.25rem, -50%);
+  background-color: var(--az-on-primary);
+}
+
+.az-switch-input:focus-visible + .az-switch-track {
+  outline: 2px solid var(--az-focus);
+  outline-offset: 2px;
+}
+
+.az-switch-text {
+  color: var(--az-text);
+  font-size: 0.9375rem;
+}
+
+/* ---- Password show/hide toggle inside a field control -------------------- */
+.az-input-toggle {
+  position: absolute;
+  right: 0.625rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--az-radius-sm);
+  background: transparent;
+  color: var(--az-text-muted);
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.az-input-toggle:hover {
+  color: var(--az-text);
+}
+
+.az-input-toggle:focus-visible {
+  outline: 2px solid var(--az-focus);
+  outline-offset: 2px;
+}
+
+/* Extra right padding so text never runs under the toggle button. */
+.az-input--toggle {
+  padding-right: 3rem;
+}
+
+/* ---- Themed dialog (QR / OTP modals) ------------------------------------- */
+.az-dialog {
+  background-color: var(--az-surface);
+  border: 1px solid var(--az-border);
+  border-radius: var(--az-radius-lg);
+  box-shadow: var(--az-shadow);
+  color: var(--az-text);
+}
+
+/* ---- Divider between the form body and secondary links -------------------- */
+.az-divider {
+  border: 0;
+  border-top: 1px solid var(--az-border);
+  margin: var(--az-space) 0;
+}
+
+/* ---- Secondary link block under the divider ------------------------------- */
+.az-links {
+  text-align: center;
+}
+
+.az-links p {
+  margin: 0.5rem 0;
+}
+
+/* ---- Password-requirements checklist panel -------------------------------- */
+.az-checklist {
+  padding: var(--az-space);
+  margin-top: calc(var(--az-space) * 1.25);
+}
+
+.az-checklist ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.az-checklist li {
+  position: relative;
+  padding-left: 1.625rem;
+  margin-top: 0.375rem;
+  color: var(--az-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.az-checklist li::before {
+  content: "\2713"; /* ✓ — decorative, not a translatable string */
+  position: absolute;
+  left: 0.25rem;
+  color: var(--az-success);
+  font-weight: 700;
+}
+
+/* ---- Small hint text under a field ---------------------------------------- */
+.az-field-hint {
+  color: var(--az-text-muted);
+  font-size: 0.8125rem;
+  margin: 0.375rem 0 0;
+}

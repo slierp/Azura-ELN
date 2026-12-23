@@ -1,83 +1,84 @@
-<section class="hero is-link is-small">
-    <div class="hero-body">
-      <p class="title">
-        {{routefields.passw_reset}}
-      </p>
+<div class="az-card">
+  <h1 class="az-card-title">{{routefields.passw_reset}}</h1>
+
+  <form [formGroup]="reset_form" (submit)="submit()">
+    <div class="field">
+      <label class="az-field-label" for="password1">{{formfields.passw}}</label>
+      <div class="control has-icons-left has-icons-right">
+        <input formControlName="password1" type="{{show_password1 ? 'text' : 'password'}}" id="password1" name="password1" placeholder="**************" class="input is-medium az-input--toggle" autocomplete="new-password" required>
+        <span class="icon is-small is-left">
+          <fa-icon [icon]="faLock"></fa-icon>
+        </span>
+        <button type="button" class="az-input-toggle" (click)="toggle_password1_visibility()"
+                [attr.aria-label]="show_password1 ? uifields.hide_password : uifields.show_password"
+                [attr.aria-pressed]="show_password1">
+          <fa-icon [icon]="show_password1 ? faEyeSlash : faEye"></fa-icon>
+        </button>
+      </div>
+
+      @if(password1?.invalid && (password1?.dirty || password1?.touched)) {
+        <p class="az-notice az-notice-danger az-notice-sm">
+          @if(password1?.errors?.['required']) {
+            {{formfields.passw_req}}
+          }
+        </p>
+      }
     </div>
-  </section>
-  
-  <div class="box has-text-light has-background-dark p-4">
-  
-    <form [formGroup]="reset_form" (submit)="submit()">
-      <div class="field">
-        <label class="label" for="password1">{{formfields.passw}}</label>
-        <div class="control has-icons-left">
-          <input formControlName="password1" type="password" id="password1" name="password1" placeholder="**************" class="input is-link is-medium" required>
-          <span class="icon is-small is-left">
-            <fa-icon [icon]="faLock"></fa-icon>
-          </span>
-        </div>
 
-        @if(password1?.invalid && (password1?.dirty || password1?.touched)) {
-            <div class="notification is-danger is-light m-0 p-1">
-              @if(password1?.errors?.['required']) {
-                {{formfields.passw_req}}
-              }
-            </div>
-        }
-
+    <div class="field">
+      <label class="az-field-label" for="password2">{{formfields.passw}} ({{formfields.again}})</label>
+      <div class="control has-icons-left has-icons-right">
+        <input formControlName="password2" type="{{show_password2 ? 'text' : 'password'}}" id="password2" name="password2" placeholder="**************" class="input is-medium az-input--toggle" autocomplete="new-password" required>
+        <span class="icon is-small is-left">
+          <fa-icon [icon]="faLock"></fa-icon>
+        </span>
+        <button type="button" class="az-input-toggle" (click)="toggle_password2_visibility()"
+                [attr.aria-label]="show_password2 ? uifields.hide_password : uifields.show_password"
+                [attr.aria-pressed]="show_password2">
+          <fa-icon [icon]="show_password2 ? faEyeSlash : faEye"></fa-icon>
+        </button>
       </div>
-      <div class="field">
-        <label class="label" for="password2">{{formfields.passw}} ({{formfields.again}})</label>
-        <div class="control has-icons-left">
-          <input formControlName="password2" type="password" id="password2" name="password2" placeholder="**************" class="input is-link is-medium" required>
-          <span class="icon is-small is-left">
-            <fa-icon [icon]="faLock"></fa-icon>
-          </span>
-        </div>
 
-        @if(password2?.invalid && (password2?.dirty || password2?.touched)) {
-            <div class="notification is-danger is-light m-0 p-1">
-              @if(password2?.errors?.['required']) {
-                {{formfields.passw_req}}
-              }
-            </div>
-        }
-
-      </div>
-      <div class="field buttons is-centered p-2">
-        <button class="button is-link">{{buttonfields.send}}</button>
-      </div>
-    </form>
-
-    @if(reset_success) {
-        <div class="notification is-success is-light">
-          {{apiresponses.reset_success}}
-        </div>
-    }
-
-    @if(request_fail) {
-    <div class="notification is-danger is-light">
-        {{apiresponses.error}}: {{error}}
+      @if(password2?.invalid && (password2?.dirty || password2?.touched)) {
+        <p class="az-notice az-notice-danger az-notice-sm">
+          @if(password2?.errors?.['required']) {
+            {{formfields.passw_req}}
+          }
+        </p>
+      }
     </div>
-    }
-  
-    <hr class="has-background-grey-lighter m-2 p-0" />
-    <aside class="menu is-medium has-text-centered">
-      <p>
-        <a routerLink="/login">
-          {{buttonfields.login_exist}}
-        </a>
-      </p>
-    </aside>
-  
-  </div>
-  
-  @if(qrcode_mode) {
-    <app-two-factor-qr-modal
-      [qrcode]="qrcode"
-      [qrcodeCopyText]="qrcode_copy_text"
-      (closed)="cancelQR()">
-    </app-two-factor-qr-modal>
+
+    <div class="field buttons is-centered p-2">
+      <button class="az-btn-primary">{{buttonfields.send}}</button>
+    </div>
+  </form>
+
+  @if(reset_success) {
+    <div class="az-notice az-notice-success">
+      {{apiresponses.reset_success}}
+    </div>
   }
-  
+
+  @if(request_fail) {
+    <div class="az-notice az-notice-danger">
+      {{apiresponses.error}}: {{error}}
+    </div>
+  }
+
+  <hr class="az-divider">
+  <div class="az-links">
+    <p>
+      <a routerLink="/login">
+        {{buttonfields.login_exist}}
+      </a>
+    </p>
+  </div>
+</div>
+
+@if(qrcode_mode) {
+  <app-two-factor-qr-modal
+    [qrcode]="qrcode"
+    [qrcodeCopyText]="qrcode_copy_text"
+    (closed)="cancelQR()">
+  </app-two-factor-qr-modal>
+}
