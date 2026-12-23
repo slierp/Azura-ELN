@@ -13,10 +13,10 @@ export const appConfig: ApplicationConfig = {
     provideClientHydration(withNoIncrementalHydration()),
     provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' })),
     provideHttpClient(withFetch()),
-    // Legacy trailing-slash URL convention (TrailingSlashPathLocationStrategy +
-    // the documented Location.stripTrailingSlash patch + URL normalisation on
-    // navigation). See src/app/core/url.ts for why this exists and what backend
-    // contract it satisfies.
+    // Legacy trailing-slash URL convention: `TrailingSlashPathLocationStrategy`
+    // plus the address-bar normalisation defined in src/app/core/url.ts (which
+    // also documents why the old `Location.stripTrailingSlash` monkey-patch was
+    // removed and what backend contract the trailing slash satisfies).
     ...TRAILING_SLASH_URL_PROVIDERS,
     provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:30000' }),
   ]

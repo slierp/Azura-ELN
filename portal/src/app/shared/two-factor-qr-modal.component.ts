@@ -42,6 +42,13 @@ export class TwoFactorQrModalComponent implements AfterViewInit, OnDestroy {
   @Input({ required: true }) qrcode: string = 'otpauth://';
   /** Raw TOTP secret shown below the QR code and copied by the copy button. */
   @Input({ required: true }) qrcodeCopyText: string = '-';
+  /**
+   * Confirmation banner shown at the top of the dialog. The parent supplies the
+   * message that matches its own flow: `apiresponses.register_success` for
+   * sign-up, `apiresponses.reset_success` for a password reset (the modal used
+   * to hardcode the register text for both).
+   */
+  @Input() successMessage: string = apiresponses.register_success;
 
   /** Emitted when the user dismisses the modal (close button / backdrop / ESC). */
   @Output() closed = new EventEmitter<void>();

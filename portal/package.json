@@ -4,9 +4,10 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build && node scripts/add-root-index.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "node scripts/run-tests.mjs",
+    "extract-i18n": "ng extract-i18n --output-path src/locale",
     "serve:ssr:portal": "node dist/portal/server/en/server.mjs"
   },
   "private": true,

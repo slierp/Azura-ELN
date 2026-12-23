@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { routefields, extrafields, formfields, buttonfields, apiresponses } from '../app.enums';
+import { routefields, extrafields, buttonfields } from '../app.enums';
 
 @Component({
     selector: 'app-error',
@@ -12,7 +12,5 @@ import { routefields, extrafields, formfields, buttonfields, apiresponses } from
 export class ErrorComponent {
   routefields = routefields;
   extrafields = extrafields;
-  formfields = formfields;
   buttonfields = buttonfields;
-  apiresponses = apiresponses;
 }

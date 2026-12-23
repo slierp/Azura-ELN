@@ -1,5 +1,4 @@
-import { Injectable, Inject, DOCUMENT, PLATFORM_ID, LOCALE_ID } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
+import { Injectable, Inject, DOCUMENT, LOCALE_ID } from '@angular/core';
 import { languages } from '../app.enums';
 
 /** One entry of the language switch bar. */
@@ -25,7 +24,6 @@ export class LanguageService {
   constructor(
     @Inject(LOCALE_ID) private locale: string,
     @Inject(DOCUMENT) private doc: Document,
-    @Inject(PLATFORM_ID) private platformId: object,
   ) {}
 
   /** All available locales in declaration order. */
@@ -40,14 +38,15 @@ export class LanguageService {
 
   /**
    * Absolute switch URL for the given locale code, e.g. `/portal/nl/`.
-   * The `/portal/` base mirrors `baseHref` in `angular.json`; the origin comes
-   * from the document so the same code works in the browser and under SSR.
+   *
+   * The application root is derived from the document's `<base href>` (`/portal/`
+   * in dev, `/portal/<locale>/` in the localized build) instead of being
+   * hardcoded here, so this file does not duplicate `baseHref` from
+   * `angular.json` and produces the SAME URL during SSR/prerender and in the
+   * browser (a differing value would be a hydration mismatch waiting to happen).
    */
   switch_url(code: string): string {
-    const base = isPlatformBrowser(this.platformId)
-      ? `${this.doc.location.origin}/portal/`
-      : `/portal/`;
-    return `${base}${code}/`;
+    return `${this.app_root()}${code}/`;
   }
 
   /** Language links (code, endonym, URL, is_current) for the language bar. */
@@ -62,5 +61,29 @@ export class LanguageService {
       url: this.switch_url(code),
       is_current: code === this.locale,
     }));
+  }
+
+  /**
+   * Deployment root path, always with a trailing slash and WITHOUT the locale
+   * segment: `/portal/en/` -> `/portal/`, `/portal/` -> `/portal/`, `/` -> `/`.
+   *
+   * Implemented with plain string handling on purpose: the SSR document is a
+   * domino DOM and domino throws `NotYetImplemented` on `document.baseURI`.
+   */
+  private app_root(): string {
+    let href = this.doc.querySelector('base')?.getAttribute('href') ?? '/';
+    // Drop query/fragment, then an absolute origin if the base href has one
+    // (`http://host/portal/en/` and `//host/portal/en/` -> `/portal/en/`).
+    href = href.split(/[?#]/)[0];
+    href = href.replace(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\/[^/]*/, '').replace(/^\/\/[^/]*/, '');
+
+    const segments = href.split('/').filter((segment) => segment.length > 0);
+    const last = segments[segments.length - 1];
+    // Drop the locale segment (`/portal/en/` -> `/portal/`) when present.
+    if (last !== undefined && (languages as Record<string, string>)[last] !== undefined) {
+      segments.pop();
+    }
+
+    return segments.length > 0 ? `/${segments.join('/')}/` : '/';
   }
 }

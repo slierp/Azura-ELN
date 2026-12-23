@@ -114,6 +114,7 @@
   <app-two-factor-qr-modal
     [qrcode]="qrcode"
     [qrcodeCopyText]="qrcode_copy_text"
+    [successMessage]="apiresponses.register_success"
     (closed)="cancelQR()">
   </app-two-factor-qr-modal>
 }
