@@ -48,8 +48,11 @@ route + title.
 ## G. Tests
 ```bash
 source .nenv/bin/activate
-npm run test             # headless if CI
+npm run test -- --watch=false --browsers=ChromeHeadless
 ```
+`npm run test` runs via `scripts/run-tests.mjs`, which resolves/installs Chrome for
+Testing automatically (cache: `~/.cache/puppeteer`, override with `PORTAL_CHROME_DIR`;
+a pre-set `CHROME_BIN` is honoured and skips detection).
 Update `*.spec.ts` for the refactor (shared components/services, no longer RegisterComponent
 base). Ensure no test asserts removed behavior.
 

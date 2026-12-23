@@ -35,6 +35,13 @@ yourself). Do NOT skip ahead — each step depends on the previous one being gre
    capture the exact error and escalate (see prompt 01).
 2. **Validate as you go**: after each prompt run `source .nenv/bin/activate && npm run build`
    and, where relevant, `npm run test`. A prompt is only DONE when the build is green.
+   Tests need a Chrome binary. `npm run test` goes through `scripts/run-tests.mjs`,
+   which resolves Chrome automatically: it downloads the current stable Chrome for
+   Testing into `~/.cache/puppeteer` on first use (override the location with
+   `PORTAL_CHROME_DIR`; a pre-set `CHROME_BIN` is honoured and skips detection):
+   ```bash
+   npm run test -- --watch=false --browsers=ChromeHeadless
+   ```
 3. **Preserve i18n**: every new/changed user-facing string must keep using `$localize`
    (in `.ts` enums/templates) so `ng extract-i18n` keeps working. Do not hardcode English.
 4. **Preserve the backend contract**: do not change API URLs, HTTP verbs, request/response
