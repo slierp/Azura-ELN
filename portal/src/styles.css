@@ -1,2 +1,5 @@
 /* You can add global styles to this file, and also import other style files */
-@import "../node_modules/bulma/css/bulma.css";
+/* NOTE: Bulma (and bulma-switch) are injected via `angular.json`
+ * (architect.build.options.styles). Do NOT @import them here —
+ * that would double-load the stylesheet.
+ */
