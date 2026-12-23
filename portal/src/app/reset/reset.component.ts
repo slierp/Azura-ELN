@@ -9,11 +9,10 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RegisterComponent } from '../register/register.component';
 
 @Component({
-  selector: 'app-reset',
-  standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, QrCodeModule, FontAwesomeModule],
-  templateUrl: './reset.component.html',
-  styleUrl: './reset.component.css'
+    selector: 'app-reset',
+    imports: [ReactiveFormsModule, RouterLink, QrCodeModule, FontAwesomeModule],
+    templateUrl: './reset.component.html',
+    styleUrl: './reset.component.css'
 })
 export class ResetComponent extends RegisterComponent {
   reset_form: FormGroup;

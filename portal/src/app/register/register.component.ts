@@ -10,11 +10,10 @@ import { faEnvelope, faLock, faUser, faUserPlus, faCopy, faCheck } from '@fortaw
 import { faGooglePlay, faAppStore } from '@fortawesome/free-brands-svg-icons';
 
 @Component({
-  selector: 'app-register',
-  standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, QrCodeModule, FontAwesomeModule],
-  templateUrl: './register.component.html',
-  styleUrl: './register.component.css'
+    selector: 'app-register',
+    imports: [RouterLink, ReactiveFormsModule, QrCodeModule, FontAwesomeModule],
+    templateUrl: './register.component.html',
+    styleUrl: './register.component.css'
 })
 export class RegisterComponent {
   faEnvelope = faEnvelope;

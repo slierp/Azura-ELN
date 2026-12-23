@@ -7,11 +7,10 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { faEnvelope } from '@fortawesome/free-solid-svg-icons';
 
 @Component({
-  selector: 'app-reset-request',
-  standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, FontAwesomeModule],
-  templateUrl: './reset-request.component.html',
-  styleUrl: './reset-request.component.css'
+    selector: 'app-reset-request',
+    imports: [ReactiveFormsModule, RouterLink, FontAwesomeModule],
+    templateUrl: './reset-request.component.html',
+    styleUrl: './reset-request.component.css'
 })
 export class ResetRequestComponent {
 
