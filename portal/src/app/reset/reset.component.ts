@@ -1,57 +1,80 @@
-import { Component, Inject, DOCUMENT, ChangeDetectionStrategy, DestroyRef, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
 
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
-import { RouterLink, Router, ActivatedRoute  } from '@angular/router';
-import { AppService } from '../app.service';
-import { apiresponses } from '../app.enums';
-import { FAIL_NOTICE_MS, FAIL_NOTICE_LONG_MS } from '../app.constants';
+import { RouterLink, Router, ActivatedRoute } from '@angular/router';
+import { AppService, OtpEnrolmentResponse } from '../app.service';
+import { routefields, formfields, buttonfields, apiresponses } from '../app.enums';
+import { FAIL_NOTICE_MS } from '../app.constants';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { QrCodeModule } from 'ng-qrcode';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { RegisterComponent } from '../register/register.component';
+import { faLock } from '@fortawesome/free-solid-svg-icons';
+import { NoticeService, errorDetail } from '../shared/notice.service';
+import { TwoFactorQrModalComponent } from '../shared/two-factor-qr-modal.component';
+import { extract_qr_secret } from '../shared/qrcode';
 
-/** Safe extraction of the backend error detail from any error shape. */
-function errorDetail(err: unknown): string {
-  const detail = (err as { error?: { detail?: string } })?.error?.detail;
-  return detail ?? apiresponses.noresponse;
-}
-
+/**
+ * Password-reset screen (route `:id/:token/.`).
+ *
+ * Prompt 03 (section A): this component NO LONGER extends `RegisterComponent`
+ * just to reuse the QR enrolment modal — that UI is now the standalone
+ * `TwoFactorQrModalComponent`, notices go through the shared `NoticeService`,
+ * and clipboard/store-link handling lives in `ClipboardService`.
+ */
 @Component({
     selector: 'app-reset',
-    imports: [ReactiveFormsModule, RouterLink, QrCodeModule, FontAwesomeModule],
+    imports: [ReactiveFormsModule, RouterLink, FontAwesomeModule, TwoFactorQrModalComponent],
     templateUrl: './reset.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './reset.component.css'
 })
-export class ResetComponent extends RegisterComponent implements OnDestroy {
+export class ResetComponent {
+  faLock = faLock;
+
   reset_form: FormGroup;
   request_fail: boolean = false;
   reset_success: boolean = false;
+  error: string = '';
+
+  routefields = routefields;
+  formfields = formfields;
+  buttonfields = buttonfields;
+  apiresponses = apiresponses;
+
+  qrcode: string = 'otpauth://';
+  qrcode_copy_text: string = '-';
+  qrcode_mode: boolean = false;
 
   constructor(
-    private _formBuilder: FormBuilder,
-    private _appService: AppService,
-    private _router: Router,
-    @Inject(DOCUMENT) private __doc: Document,
-    private route: ActivatedRoute,       
-    private _destroyRef: DestroyRef,
+    private formBuilder: FormBuilder,
+    private appService: AppService,
+    private router: Router,
+    private route: ActivatedRoute,
+    private noticeService: NoticeService,
+    private destroyRef: DestroyRef,
   ) {    
-    super(_formBuilder,_appService,_router,__doc,_destroyRef);
-    this.reset_form = this._formBuilder.group({
+    this.reset_form = this.formBuilder.group({
       password1: [null, [Validators.required]],
       password2: [null, [Validators.required]],
     }, { updateOn: 'submit' });
-  } 
+
+    // Shared notice state (prompt 03, section B): start fresh on mount and
+    // mirror failures/successes into the template flags. Auto-cleaned on destroy.
+    this.noticeService.clear();
+    this.noticeService.state$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((state) => {
+      this.request_fail = state.active && state.kind === 'failure';
+      this.reset_success = state.active && state.kind === 'success';
+      this.error = state.message;
+    });
+  }
 
   get password1() { return this.reset_form.get('password1'); }
   get password2() { return this.reset_form.get('password2'); }
 
-  override submit(): void {
+  submit(): void {
     this.reset_form.markAllAsTouched();
 
     if (!this.reset_form.valid) {
-      this.error = apiresponses.invalid;
-      this.showRequestFail();
+      this.noticeService.show_failure(apiresponses.invalid, FAIL_NOTICE_MS);
       return;
     }
 
@@ -59,45 +82,33 @@ export class ResetComponent extends RegisterComponent implements OnDestroy {
     const token: string | null = this.route.snapshot.paramMap.get('token');
 
     if (!id || !token) {
-      this.error = apiresponses.credentials;
-      this.showRequestFail();
+      this.noticeService.show_failure(apiresponses.credentials, FAIL_NOTICE_MS);
       return;
     }
 
     if (this.password1?.value !== this.password2?.value) {
-      this.error = apiresponses.identical;
-      this.showRequestFail();
+      this.noticeService.show_failure(apiresponses.identical, FAIL_NOTICE_MS);
       return;
     }
 
-    this._appService.reset_password(this.reset_form.getRawValue(),id,token).pipe(takeUntilDestroyed(this._destroyRef)).subscribe({
-      next: (res: any) => {
-        this.reset_success = true;
+    this.appService.reset_password(this.reset_form.getRawValue(), id, token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res: OtpEnrolmentResponse | null) => {
+        this.noticeService.show_success();
 
         if (res?.otp_auth_url) {
           this.qrcode = res.otp_auth_url;
+          this.qrcode_copy_text = extract_qr_secret(res.otp_auth_url);
           this.qrcode_mode = true;
-
-          const secretIndex: number = this.qrcode.indexOf('secret');
-          if(secretIndex !== -1) {
-            const substring: string = this.qrcode.substring(secretIndex + 7).replace('&issuer=Azura', '');
-            this.qrcode_copy_text = substring || '';    
-          }
         }
       },
       error: (err: unknown) => {
-        this.error = `${(err as { status?: number })?.status} ${errorDetail(err)}`;
-        this.showRequestFail(FAIL_NOTICE_LONG_MS);
+        this.noticeService.show_server_failure(`${(err as { status?: number })?.status} ${errorDetail(err)}`);
       },
     });
   }
 
-  private showRequestFail(timeout: number = FAIL_NOTICE_MS): void {
-    this.request_fail = true;
-    this.timers.add(setTimeout(() => { this.request_fail = false; this.error = ''; }, timeout));
-  }
-
-  override ngOnDestroy(): void {
-    super.ngOnDestroy();
+  cancelQR() {
+    this.qrcode_mode = false;
+    this.router.navigate(['/login'])
   }
 }

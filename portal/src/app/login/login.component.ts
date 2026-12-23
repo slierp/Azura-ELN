@@ -1,12 +1,11 @@
-import { Component, Inject, LOCALE_ID, ChangeDetectionStrategy, PLATFORM_ID, DestroyRef, OnDestroy } from '@angular/core';
+import { Component, Inject, LOCALE_ID, ChangeDetectionStrategy, PLATFORM_ID, DestroyRef, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
-import { AppService } from '../app.service';
+import { AppService, LoginResponse } from '../app.service';
 import { RouterLink } from '@angular/router';
-import { routefields, extrafields, formfields, buttonfields, apiresponses } from '../app.enums';
+import { routefields, formfields, buttonfields, apiresponses, uifields } from '../app.enums';
 import {
   FAIL_NOTICE_MS,
-  FAIL_NOTICE_LONG_MS,
   SUCCESS_NOTICE_MS,
   AUTO_LOGIN_TICK_MS,
   AUTO_LOGIN_TICK_STEP,
@@ -16,13 +15,8 @@ import { interval } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { takeWhile } from 'rxjs/operators';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faEnvelope, faLock, faRightToBracket, faToggleOn, faToggleOff } from '@fortawesome/free-solid-svg-icons';
-
-/** Safe extraction of the backend error detail from any error shape. */
-function errorDetail(err: unknown): string {
-  const detail = (err as { error?: { detail?: string } })?.error?.detail;
-  return detail ?? apiresponses.noresponse;
-}
+import { faEnvelope, faLock, faRightToBracket } from '@fortawesome/free-solid-svg-icons';
+import { NoticeService, errorDetail } from '../shared/notice.service';
 
 @Component({
     selector: 'app-login',
@@ -31,12 +25,10 @@ function errorDetail(err: unknown): string {
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './login.component.css'
 })
-export class LoginComponent implements OnDestroy {
+export class LoginComponent implements AfterViewChecked {
   faEnvelope = faEnvelope;
   faLock = faLock;
   faRightToBracket = faRightToBracket;
-  faToggleOn = faToggleOn;
-  faToggleOff = faToggleOff;
 
   login_form: FormGroup;
   login_fail: boolean = false;
@@ -48,19 +40,23 @@ export class LoginComponent implements OnDestroy {
   auto_login_counter_enabled: boolean = false;
 
   routefields = routefields;
-  extrafields = extrafields;
   formfields = formfields;
   buttonfields = buttonfields;
   apiresponses = apiresponses;
+  uifields = uifields;
 
   user_id: string = '';
   otp_mode: boolean = false;
+
+  @ViewChild('otpInput') private otp_input?: ElementRef<HTMLInputElement>;
+  private focus_otp_pending = false;
 
   constructor(
     private formBuilder: FormBuilder,
     private appService: AppService,
     @Inject(LOCALE_ID) private locale: string,
     @Inject(PLATFORM_ID) private platformId: string,
+    private noticeService: NoticeService,
     private destroyRef: DestroyRef,
   ) {
     this.login_form = this.formBuilder.group({
@@ -80,39 +76,54 @@ export class LoginComponent implements OnDestroy {
       this.auto_login?.setValue(true);
       this.startAutoLoginCountdown();
     }
+
+    // Shared notice state (prompt 03, section B): start fresh on mount and
+    // mirror failures/successes into the template flags. Auto-cleaned on destroy.
+    this.noticeService.clear();
+    this.noticeService.state$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((state) => {
+      this.login_fail = state.active && state.kind === 'failure';
+      this.login_success = state.active && state.kind === 'success';
+      this.error = state.message;
+    });
   }
 
   get email() { return this.login_form?.get('email'); }
   get password() { return this.login_form?.get('password'); }
-  get auto_login() { return this.login_form?.get('auto_login'); }  
+  get auto_login() { return this.login_form?.get('auto_login'); }
   get otp() { return this.otp_form?.get('otp'); }
+
+  /** Basic focus handling for the OTP modal (prompt 03, section F). */
+  ngAfterViewChecked(): void {
+    if (this.focus_otp_pending && this.otp_mode && isPlatformBrowser(this.platformId)) {
+      this.otp_input?.nativeElement.focus();
+      this.focus_otp_pending = false;
+    }
+  }
 
   // login using email/password
   submit(): void {
     this.auto_login_counter_enabled = false;
     this.login_form?.markAllAsTouched();
 
-    if (!this.login_form?.valid) {          
-      this.error = apiresponses.invalid;
-      this.showLoginFail(FAIL_NOTICE_MS);
+    if (!this.login_form?.valid) {
+      this.noticeService.show_failure(apiresponses.invalid, FAIL_NOTICE_MS);
       return;
     }
 
     this.appService.login(this.login_form?.getRawValue()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      complete: () => {},
-      next: (res: any) => {
+      next: (res: LoginResponse) => {
         if (!res) { // login without 2FA
           this.appService.redirect_to(encodeURI(this.home + '/' + this.locale + '/'));
-          this.showSuccessNotice(); // will only show if not redirected
+          this.noticeService.show_success_after(SUCCESS_NOTICE_MS); // will only show if not redirected
         }
         else {
           this.user_id = res;
           this.otp_mode = true;
+          this.focus_otp_pending = true;
         }
       },
       error: (err: unknown) => {
-        this.error = `${(err as { status?: number })?.status} ${errorDetail(err)}`;
-        this.showLoginFail(FAIL_NOTICE_LONG_MS);
+        this.noticeService.show_server_failure(`${(err as { status?: number })?.status} ${errorDetail(err)}`);
       }
     });
   }
@@ -122,13 +133,11 @@ export class LoginComponent implements OnDestroy {
     this.auto_login_counter_enabled = false;
 
     this.appService.auto_login().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      complete: () => {},
-      next: (res: any) => {
+      next: () => {
         this.redirectAndShowSuccess();
       },
       error: (err: unknown) => {
-        this.error = `${(err as { status?: number })?.status} ${errorDetail(err)}`;
-        this.showLoginFail(FAIL_NOTICE_LONG_MS);
+        this.noticeService.show_server_failure(`${(err as { status?: number })?.status} ${errorDetail(err)}`);
       },
     });
   }
@@ -140,8 +149,7 @@ export class LoginComponent implements OnDestroy {
     this.otp_form?.markAllAsTouched();
 
     if (!this.otp_form?.valid) {
-      this.error = apiresponses.invalid;
-      this.showLoginFail(FAIL_NOTICE_MS);
+      this.noticeService.show_failure(apiresponses.invalid, FAIL_NOTICE_MS);
       return;
     }
 
@@ -149,7 +157,7 @@ export class LoginComponent implements OnDestroy {
 
     this.appService.login_otp(form).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(
       {
-        complete: () => {         
+        complete: () => {
           this.user_id = '';
           this.otp_mode = false;
           this.redirectAndShowSuccess();
@@ -158,8 +166,7 @@ export class LoginComponent implements OnDestroy {
           this.user_id = '';
           this.otp_mode = false;
 
-          this.error = `${(err as { status?: number })?.status} ${errorDetail(err)}`;
-          this.showLoginFail(FAIL_NOTICE_LONG_MS);
+          this.noticeService.show_server_failure(`${(err as { status?: number })?.status} ${errorDetail(err)}`);
         },
       }
     );
@@ -170,7 +177,7 @@ export class LoginComponent implements OnDestroy {
     this.auto_login?.setValue(!this.auto_login.value);
     this.auto_login?.markAsTouched();
 
-    if(!this.auto_login?.value) {
+    if (!this.auto_login?.value) {
       this.auto_login_counter_enabled = false;
     }
   }
@@ -198,28 +205,8 @@ export class LoginComponent implements OnDestroy {
     });
   }
 
-  private showSuccessNotice(): void {
-    this.trackTimeout(setTimeout(() => { this.login_success = true; }, SUCCESS_NOTICE_MS));
-  }
-
-  private trackTimeout(id: ReturnType<typeof setTimeout>): void {
-    this.timers.add(id);
-  }
-
-  private timers = new Set<ReturnType<typeof setTimeout>>();
-
-  ngOnDestroy(): void {
-    this.timers.forEach((id) => clearTimeout(id));
-    this.timers.clear();
-  }
-
   private redirectAndShowSuccess(): void {
     this.appService.redirect_to(encodeURI(`${this.home}/${this.locale}/`));
-    this.showSuccessNotice(); // will only show if not redirected
-  }
-
-  private showLoginFail(timeout: number = FAIL_NOTICE_MS): void {
-    this.login_fail = true;
-    this.trackTimeout(setTimeout(() => { this.login_fail = false; this.error = ''; }, timeout));
+    this.noticeService.show_success_after(SUCCESS_NOTICE_MS); // will only show if not redirected
   }
 }

@@ -112,68 +112,11 @@
   </div>
   
   @if(qrcode_mode) {
-    <div class="modal is-active">
-      <div class="modal-background"></div>
-      <div class="modal-content has-background-dark p-4">
-    
-        <div class="buttons is-right">
-          <button class="delete" (click)="cancelQR()"></button>
-        </div>
-    
-        <div class="notification is-success is-light">
-          {{apiresponses.register_success}}
-        </div>
-    
-        <div class="notification is-success is-light">
-          {{apiresponses.qrcode}}
-
-              
-          <div class="buttons is-centered">
-            <button class="button is-link" (click)="goToLink('https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2')">
-              <span class="icon">
-                <fa-icon [icon]="faGooglePlay" size="xl"></fa-icon>
-              </span>              
-            </button>
-      
-            <button class="button is-link" (click)="goToLink('https://apps.apple.com/nl/app/microsoft-authenticator/id983156458')">
-              <span class="icon">
-                <fa-icon [icon]="faAppStore" size="xl"></fa-icon>
-              </span>  
-            </button>
-          </div>
-        </div>
-    
-        <div class="has-text-centered">
-          <qr-code value="{{qrcode}}" size="300" errorCorrectionLevel="Q"></qr-code>
-        </div>
-    
-        <div class="columns is-centered is-vcentered is-mobile pt-2">
-          <div class="column is-three-fifths">
-            <pre><code>{{qrcode_copy_text}}</code></pre>
-          </div>
-          <div class="column is-one-fifth">
-    
-            @if(!text_copy_confirm) {
-              <button class="button is-link" (click)="copyText()">
-                <span class="icon is-small">
-                  <fa-icon [icon]="faCopy"></fa-icon>
-                </span>                   
-              </button>              
-            }
-            @else {
-              <button class="button is-link" disabled>
-                <span class="icon is-small">
-                  <fa-icon [icon]="faCheck"></fa-icon>
-                </span>                   
-              </button>
-            }  
-    
-          </div>
-        </div>
-    
-      </div>
-      <button class="modal-close is-large" (click)="cancelQR()"></button>
-    </div>    
+    <app-two-factor-qr-modal
+      [qrcode]="qrcode"
+      [qrcodeCopyText]="qrcode_copy_text"
+      (closed)="cancelQR()">
+    </app-two-factor-qr-modal>
   }
 
   

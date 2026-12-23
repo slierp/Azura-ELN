@@ -1,0 +1,6 @@
+/* Shared two-factor QR modal (prompt 03). Keep a visible focus outline for
+ * keyboard users once focus is moved into the dialog. */
+.modal-content:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

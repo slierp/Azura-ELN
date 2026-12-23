@@ -111,12 +111,12 @@
   </div>
   
   @if(otp_mode) {
-    <div class="modal is-active">
-        <div class="modal-background"></div>
+    <div class="modal is-active" role="dialog" aria-modal="true" [attr.aria-label]="formfields.otp_title">
+        <div class="modal-background" (click)="cancelOTP()"></div>
         <div class="modal-content has-background-dark p-4">
       
           <div class="buttons is-right">
-            <button class="delete" (click)="cancelOTP()"></button>
+            <button class="delete" [attr.aria-label]="uifields.close" (click)="cancelOTP()"></button>
           </div>
       
           <div class="notification">
@@ -129,8 +129,9 @@
       
           <form [formGroup]="otp_form" (submit)="submit_otp()">
             <div class="field">
+              <label class="label is-sr-only" for="otp">{{formfields.otp_title}}</label>
               <div class="control has-icons-left">
-                <input formControlName="otp" type="text" id="otp" name="otp" placeholder="******" class="input is-link is-medium" required>
+                <input formControlName="otp" #otpInput type="text" id="otp" name="otp" placeholder="******" class="input is-link is-medium" required>
                 <span class="icon is-small is-left">
                     <fa-icon [icon]="faLock"></fa-icon>
                 </span>
@@ -163,7 +164,7 @@
           </form>
                 
         </div>
-        <button class="modal-close is-large" (click)="cancelOTP()"></button>
+        <button class="modal-close is-large" [attr.aria-label]="uifields.close" (click)="cancelOTP()"></button>
     </div>
   }
 

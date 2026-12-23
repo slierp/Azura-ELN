@@ -7,21 +7,15 @@
 
     <router-outlet></router-outlet>
 
-    <nav class="is-dark">
+    <nav class="is-dark" [attr.aria-label]="uifields.language">
       <aside class="menu is-medium has-text-white has-text-centered p-4">
-        <a href="/portal/en/" class="has-text-white">{{languages.en}}</a>
-        &#x2022;
-        <a href="/portal/nl/" class="has-text-white">{{languages.nl}}</a>
-        &#x2022;
-        <a href="/portal/de/" class="has-text-white">{{languages.de}}</a>
-        &#x2022;
-        <a href="/portal/fr/" class="has-text-white">{{languages.fr}}</a>
-        &#x2022;
-        <a href="/portal/it/" class="has-text-white">{{languages.it}}</a>
-        &#x2022;
-        <a href="/portal/es/" class="has-text-white">{{languages.es}}</a>
-        &#x2022;
-        <a href="/portal/pt/" class="has-text-white">{{languages.pt}}</a>
+        @for (lang of language_links; track lang.code) {
+          <a [href]="lang.url" class="has-text-white"
+             [attr.aria-current]="lang.is_current ? 'true' : null">{{lang.name}}</a>
+          @if (!$last) {
+            &#x2022;
+          }
+        }
       </aside>
     </nav>
 

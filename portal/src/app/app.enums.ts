@@ -68,3 +68,15 @@ export const apiresponses = {
   'reset_success': $localize`Your password was reset successfully`,
   'qrcode': $localize`Please use the QR code below to activate two-factor authentication, by using an authenticator app.`,
 };
+
+// Accessibility labels and non-visual UI strings (prompt 03, sections A & F).
+export const uifields = {
+  'close': $localize`Close`,
+  'copy_secret': $localize`Copy the two-factor secret to the clipboard`,
+  'copied': $localize`Secret copied to clipboard`,
+  'qrcode': $localize`QR code containing the two-factor authentication secret`,
+  'open_google_play': $localize`Open Google Play in a new tab`,
+  'open_app_store': $localize`Open the Apple App Store in a new tab`,
+  'language': $localize`Language`,
+  'qr_dialog': $localize`Two-factor authentication setup`,
+};

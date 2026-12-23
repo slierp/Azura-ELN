@@ -358,6 +358,70 @@
                 </context-group>
                 <target>Utilice el código QR a continuación para activar la autenticación de dos factores, utilizando una aplicación Authenticator.</target>
             </trans-unit>
+            <trans-unit id="7819314041543176992" datatype="html">
+                <source>Close</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">74</context>
+                </context-group>
+                <target>Cerrar</target>
+            </trans-unit>
+            <trans-unit id="7363741864102445324" datatype="html">
+                <source>Copy the two-factor secret to the clipboard</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">75</context>
+                </context-group>
+                <target>Copiar el secreto de dos factores al portapapeles</target>
+            </trans-unit>
+            <trans-unit id="1003551437054487628" datatype="html">
+                <source>Secret copied to clipboard</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">76</context>
+                </context-group>
+                <target>Secreto copiado al portapapeles</target>
+            </trans-unit>
+            <trans-unit id="1101929689262631999" datatype="html">
+                <source>QR code containing the two-factor authentication secret</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">77</context>
+                </context-group>
+                <target>Código QR que contiene el secreto de autenticación de dos factores</target>
+            </trans-unit>
+            <trans-unit id="7021620209191052383" datatype="html">
+                <source>Open Google Play in a new tab</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">78</context>
+                </context-group>
+                <target>Abrir Google Play en una pestaña nueva</target>
+            </trans-unit>
+            <trans-unit id="2327588195968038714" datatype="html">
+                <source>Open the Apple App Store in a new tab</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">79</context>
+                </context-group>
+                <target>Abrir el Apple App Store en una pestaña nueva</target>
+            </trans-unit>
+            <trans-unit id="2826581353496868063" datatype="html">
+                <source>Language</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">80</context>
+                </context-group>
+                <target>Idioma</target>
+            </trans-unit>
+            <trans-unit id="5292357275411209529" datatype="html">
+                <source>Two-factor authentication setup</source>
+                <context-group purpose="location">
+                    <context context-type="sourcefile">src/app/app.enums.ts</context>
+                    <context context-type="linenumber">81</context>
+                </context-group>
+                <target>Configuración de la autenticación de dos factores</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
