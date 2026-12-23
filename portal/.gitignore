@@ -1,0 +1,20 @@
+# Python / Node virtual environments
+.venv
+.nenv
+
+# Node / npm
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Angular build output & caches
+dist/
+.angular/
+out-tsc/
+tmp/
+
+# Service worker / misc
+.sass-cache/
+coverage/
+*.tsbuildinfo
