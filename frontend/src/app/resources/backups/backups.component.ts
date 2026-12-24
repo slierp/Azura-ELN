@@ -8,11 +8,10 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-backups',
-  standalone: true,
-  imports: [FontAwesomeModule,TooltipDirective,RouterLink,PageHeaderComponent,NotificationDirective],
-  templateUrl: '../../shared/backups/backups.component.html',
-  styleUrl: '../../shared/backups/backups.component.css'
+    selector: 'app-backups',
+    imports: [FontAwesomeModule, TooltipDirective, RouterLink, PageHeaderComponent, NotificationDirective],
+    templateUrl: '../../shared/backups/backups.component.html',
+    styleUrl: '../../shared/backups/backups.component.css'
 })
 export class ResourcesBackupsComponent extends SharedBackupsComponent {
 

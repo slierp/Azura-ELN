@@ -16,11 +16,10 @@ import dayjs from 'dayjs';
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-edit-schedule',
-  standalone: true,
-  imports: [TooltipDirective,NgClass,DragDropModule,ReactiveFormsModule,FormsModule,FontAwesomeModule,NotificationDirective], // FormsModule needed for NgModel
-  templateUrl: './edit-schedule.component.html',
-  styleUrls: ['../gantt-chart/gantt-chart.component.css','./edit-schedule.component.css']
+    selector: 'app-edit-schedule',
+    imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule, NotificationDirective], // FormsModule needed for NgModel
+    templateUrl: './edit-schedule.component.html',
+    styleUrls: ['../gantt-chart/gantt-chart.component.css', './edit-schedule.component.css']
 })
 export class EditScheduleComponent extends GanttChartComponent implements OnInit, OnDestroy {
 

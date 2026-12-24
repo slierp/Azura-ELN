@@ -13,17 +13,16 @@ import { StepComponent } from './step/step.component';
 import { NotesComponent } from './notes/notes.component';
 
 @Component({
-  selector: 'app-steps',
-  standalone: true,
-  imports: [
-    TooltipDirective,
-    FontAwesomeModule,
-    NotificationDirective,
-    StepComponent,
-    NotesComponent
-  ],
-  templateUrl: './steps.component.html',
-  styleUrl: './steps.component.css'
+    selector: 'app-steps',
+    imports: [
+        TooltipDirective,
+        FontAwesomeModule,
+        NotificationDirective,
+        StepComponent,
+        NotesComponent
+    ],
+    templateUrl: './steps.component.html',
+    styleUrl: './steps.component.css'
 })
 export class StepsComponent implements OnInit, OnDestroy {
   @Input() headerId: number = 0;

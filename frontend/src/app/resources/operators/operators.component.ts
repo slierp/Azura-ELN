@@ -10,11 +10,10 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-operators',
-  standalone: true,
-  imports: [TooltipDirective,FontAwesomeModule,RouterLink,NgClass,ReactiveFormsModule,PageHeaderComponent,NotificationDirective],
-  templateUrl: '../tools/tools.component.html',
-  styleUrl: '../tools/tools.component.css'
+    selector: 'app-operators',
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    templateUrl: '../tools/tools.component.html',
+    styleUrl: '../tools/tools.component.css'
 })
 export class OperatorsComponent extends ToolsComponent {
 

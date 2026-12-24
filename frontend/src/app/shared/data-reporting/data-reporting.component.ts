@@ -14,11 +14,10 @@ import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-data-reporting',
-  standalone: true,
-  imports: [FontAwesomeModule, RouterLink, TooltipDirective, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
-  templateUrl: './data-reporting.component.html',
-  styleUrls: ['./data-reporting.component.css']
+    selector: 'app-data-reporting',
+    imports: [FontAwesomeModule, RouterLink, TooltipDirective, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    templateUrl: './data-reporting.component.html',
+    styleUrls: ['./data-reporting.component.css']
 })
 export class DataReportingComponent implements OnInit {
 

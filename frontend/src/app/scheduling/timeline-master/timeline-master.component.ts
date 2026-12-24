@@ -14,11 +14,10 @@ import { navfields } from '../scheduling.enums'
 import { tooltips, extrafields } from '../scheduling-master/scheduling-master.enums'
 
 @Component({
-  selector: 'app-timeline-master',
-  standalone: true,
-  imports: [TooltipDirective,NgClass,FontAwesomeModule,RouterLink,ViewTimelineComponent,MakeBookingTimelineComponent,EditScheduleTimelineComponent,NotificationDirective],
-  templateUrl: './timeline-master.component.html',
-  styleUrl: './timeline-master.component.css'
+    selector: 'app-timeline-master',
+    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewTimelineComponent, MakeBookingTimelineComponent, EditScheduleTimelineComponent, NotificationDirective],
+    templateUrl: './timeline-master.component.html',
+    styleUrl: './timeline-master.component.css'
 })
 export class TimelineMasterComponent extends SchedulingMasterComponent {
 

@@ -12,11 +12,10 @@ import { NgClass } from '@angular/common';
 import { NotificationDirective } from '../../../ui/notification.directive';
 
 @Component({
-  selector: 'app-categories',
-  standalone: true,
-  imports: [TooltipDirective,FontAwesomeModule,RouterLink,NgClass,ReactiveFormsModule,NotificationDirective],
-  templateUrl: './categories.component.html',
-  styleUrl: './categories.component.css'
+    selector: 'app-categories',
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, NotificationDirective],
+    templateUrl: './categories.component.html',
+    styleUrl: './categories.component.css'
 })
 export class CategoriesComponent implements OnInit {
 

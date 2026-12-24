@@ -10,11 +10,10 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { NotificationDirective } from '../../../ui/notification.directive';
 
 @Component({
-  selector: 'app-groups',
-  standalone: true,
-  imports: [TooltipDirective,ReactiveFormsModule,FontAwesomeModule,NotificationDirective],
-  templateUrl: './groups.component.html',
-  styleUrl: './groups.component.css'
+    selector: 'app-groups',
+    imports: [TooltipDirective, ReactiveFormsModule, FontAwesomeModule, NotificationDirective],
+    templateUrl: './groups.component.html',
+    styleUrl: './groups.component.css'
 })
 export class GroupsComponent implements OnInit {
   @Input() headerId: number = 0;

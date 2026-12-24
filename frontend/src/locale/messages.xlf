@@ -2755,7 +2755,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">562</context>
+          <context context-type="linenumber">562,563</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4808589666930368915" datatype="html">
@@ -3651,7 +3651,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">780</context>
+          <context context-type="linenumber">780,781</context>
         </context-group>
       </trans-unit>
       <trans-unit id="723187031361396103" datatype="html">
@@ -3669,7 +3669,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">789</context>
+          <context context-type="linenumber">789,790</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7862535319446053186" datatype="html">
@@ -3680,7 +3680,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">798</context>
+          <context context-type="linenumber">798,799</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1417241087948340838" datatype="html">
@@ -4585,7 +4585,7 @@
         <source>Demo version with static content</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/page-header/page-header.component.ts</context>
-          <context context-type="linenumber">35</context>
+          <context context-type="linenumber">34</context>
         </context-group>
       </trans-unit>
       <trans-unit id="109383804414601009" datatype="html">
@@ -4930,7 +4930,7 @@
         <source> Administrators can decide to restrict access to particular types of experiment sheets for any individual user, by selecting prefix values that the user should have access to. Any change in these settings only take effect after the user logs in again. Users can see their restrictions on their profile settings page. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">284,288</context>
+          <context context-type="linenumber">284,289</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4355811328102678119" datatype="html">
@@ -5042,14 +5042,14 @@
         <source> An experiment step is always made using a recipe and each recipe is tied to a particular category. An overview of all available categories and recipes can be found on the facilities overview page. Facilities can be defined by a user with controller access rights. When a user adds a experiment step, the predefined recipe is copied. A change to a recipe therefore does not affect any experiment step that has already been created. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">431,438</context>
+          <context context-type="linenumber">431,439</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7406586057809121983" datatype="html">
         <source> In draft mode, steps can be added using the menu. As a first step, the user needs to select a category from the menu. If the selected category has subcategories then the list of subcategories will appear in the same selection menu. Any recipes associated with the selected category will appear in the recipe selection menu. After selecting a recipe, an experiment step can be added. There is a reset button to go back to the root category. The maximum number of steps in one experiment is 128. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">451,460</context>
+          <context context-type="linenumber">451,461</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3889791642990743518" datatype="html">
@@ -5161,7 +5161,7 @@
         <source>Step dependency</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">507</context>
+          <context context-type="linenumber">507,508</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4268455077342757757" datatype="html">
@@ -5175,7 +5175,7 @@
         <source>Step chaining</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">521</context>
+          <context context-type="linenumber">521,522</context>
         </context-group>
       </trans-unit>
       <trans-unit id="291988338101363560" datatype="html">
@@ -5196,7 +5196,7 @@
         <source>Step duration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">536</context>
+          <context context-type="linenumber">536,537</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5267374731465192615" datatype="html">
@@ -5210,14 +5210,14 @@
         <source>Active mode</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">547</context>
+          <context context-type="linenumber">547,548</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1633525445768551235" datatype="html">
         <source> When the experiment is placed into an active state then the experiment sheet can be executed using the start and stop buttons. Any user can start and stop a step. When starting or stopping a step, the time and date and the user tag of the user who performed the action are saved in the database. Azura is designed in such a way that a stopped step can no longer be modified in any way. To that end, also the experiment groups that were used for the experiment step are saved when a step is stopped. Any subsequent changes to the groups will therefore not affect any step which has already been executed. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">549,557</context>
+          <context context-type="linenumber">549,559</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3918678786776186839" datatype="html">
@@ -5315,7 +5315,7 @@
         <source>Experiment list</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">771</context>
+          <context context-type="linenumber">771,772</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1098945498892381459" datatype="html">
@@ -5350,7 +5350,7 @@
         <source>Daily business hours</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">811</context>
+          <context context-type="linenumber">811,812</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5917211910505305899" datatype="html">
@@ -5378,7 +5378,7 @@
         <source>Start and stop</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">828</context>
+          <context context-type="linenumber">828,829</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5920468474789530676" datatype="html">
@@ -5455,7 +5455,7 @@
         <source> Categories can be added and defined on the categories and recipes page. The page shows a tree-like view, starting with the top categories. With the subcategories button the page enters a tree branch and shows the defined subcategories within it. Clicking the reset button returns the view to the root of the tree. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">964,968</context>
+          <context context-type="linenumber">964,969</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6256953372906884677" datatype="html">
@@ -5469,7 +5469,7 @@
         <source> Deleting a category automatically deletes any associated subcategories, recipes and qualifications. Schedule items that were based on such qualifications are not automatically removed. Categories can also be de-activated. A de-activated category or any of its subcategories will no longer be available for making a new experiment step. Automated schedule creation will also stop using any of the associated facilities. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">988,995</context>
+          <context context-type="linenumber">988,996</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5476703682414730797" datatype="html">
@@ -5644,7 +5644,7 @@
         <source> Azura has functions for making internal backups, which are stored on the Azura server itself. An internal backup can be used to restore an earlier state of being. Restoring a backup can affect other things, such as existing schedule items, because the information in the backup is linked to these objects within the database. Adequate warnings will be given when trying to start a backup restore operation. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1209,1215</context>
+          <context context-type="linenumber">1209,1216</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4969302575295014526" datatype="html">

@@ -20,11 +20,10 @@ import dayjs from 'dayjs';
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-scheduling-master',
-  standalone: true,
-  imports: [TooltipDirective,NgClass,FontAwesomeModule,RouterLink,ViewScheduleComponent,MakeBookingComponent,EditScheduleComponent,NotificationDirective],
-  templateUrl: './scheduling-master.component.html',
-  styleUrl: './scheduling-master.component.css'
+    selector: 'app-scheduling-master',
+    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewScheduleComponent, MakeBookingComponent, EditScheduleComponent, NotificationDirective],
+    templateUrl: './scheduling-master.component.html',
+    styleUrl: './scheduling-master.component.css'
 })
 export class SchedulingMasterComponent implements OnInit, OnDestroy {
 

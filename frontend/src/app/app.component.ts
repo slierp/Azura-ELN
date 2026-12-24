@@ -9,11 +9,10 @@ import { SharedService } from './shared/shared.service';
 import { AppComponentCore } from './app.component.core';
 
 @Component({
-  selector: 'app-root',
-  standalone: true,
-  imports: [RouterOutlet, RouterLink, NgClass, TooltipDirective, FontAwesomeModule],
-  templateUrl: './app.component.html',
-  styleUrl: './app.component.css'
+    selector: 'app-root',
+    imports: [RouterOutlet, RouterLink, NgClass, TooltipDirective, FontAwesomeModule],
+    templateUrl: './app.component.html',
+    styleUrl: './app.component.css'
 })
 export class AppComponent extends AppComponentCore {
 

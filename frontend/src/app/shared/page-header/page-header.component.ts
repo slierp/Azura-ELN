@@ -15,11 +15,10 @@ import {
 import { privileges } from '../../app.enums';
 
 @Component({
-  selector: 'app-page-header',
-  standalone: true,
-  imports: [FontAwesomeModule],
-  templateUrl: './page-header.component.html',
-  styleUrl: './page-header.component.css'
+    selector: 'app-page-header',
+    imports: [FontAwesomeModule],
+    templateUrl: './page-header.component.html',
+    styleUrl: './page-header.component.css'
 })
 export class PageHeaderComponent implements OnInit {
   @Input() title_input: string = '';

@@ -14,11 +14,10 @@ import minMax from 'dayjs/plugin/minMax';
 dayjs.extend(minMax);
 
 @Component({
-  selector: 'app-make-booking-timeline',
-  standalone: true,
-  imports: [TooltipDirective,NgClass,ReactiveFormsModule,FontAwesomeModule,NotificationDirective],
-  templateUrl: './make-booking-timeline.component.html',
-  styleUrls: ['../gantt-chart/gantt-chart.component.css','../make-booking/make-booking.component.css']
+    selector: 'app-make-booking-timeline',
+    imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule, NotificationDirective],
+    templateUrl: './make-booking-timeline.component.html',
+    styleUrls: ['../gantt-chart/gantt-chart.component.css', '../make-booking/make-booking.component.css']
 })
 export class MakeBookingTimelineComponent extends MakeBookingComponent {
 

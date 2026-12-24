@@ -6,11 +6,10 @@ import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 
 @Component({
-  selector: 'app-view-timeline',
-  standalone: true,
-  imports: [TooltipDirective,NgClass,RouterLink,FontAwesomeModule],
-  templateUrl: './view-timeline.component.html',
-  styleUrls: ['../gantt-chart/gantt-chart.component.css','../view-schedule/view-schedule.component.css']
+    selector: 'app-view-timeline',
+    imports: [TooltipDirective, NgClass, RouterLink, FontAwesomeModule],
+    templateUrl: './view-timeline.component.html',
+    styleUrls: ['../gantt-chart/gantt-chart.component.css', '../view-schedule/view-schedule.component.css']
 })
 export class ViewTimelineComponent extends ViewScheduleComponent {
 

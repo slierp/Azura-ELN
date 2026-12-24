@@ -13,11 +13,10 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-eventlog',
-  standalone: true,
-  imports: [FontAwesomeModule,TooltipDirective,NgClass,ReactiveFormsModule,PageHeaderComponent,NotificationDirective],
-  templateUrl: './eventlog.component.html',
-  styleUrl: './eventlog.component.css'
+    selector: 'app-eventlog',
+    imports: [FontAwesomeModule, TooltipDirective, NgClass, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    templateUrl: './eventlog.component.html',
+    styleUrl: './eventlog.component.css'
 })
 export class EventlogComponent implements OnInit, OnDestroy {
   events: any[] = [];

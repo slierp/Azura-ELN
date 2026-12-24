@@ -14,11 +14,10 @@ import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-profile-settings',
-  standalone: true,
-  imports: [TooltipDirective,FontAwesomeModule,ReactiveFormsModule,RouterLink,PageHeaderComponent,NotificationDirective],
-  templateUrl: './profile-settings.component.html',
-  styleUrl: './profile-settings.component.css'
+    selector: 'app-profile-settings',
+    imports: [TooltipDirective, FontAwesomeModule, ReactiveFormsModule, RouterLink, PageHeaderComponent, NotificationDirective],
+    templateUrl: './profile-settings.component.html',
+    styleUrl: './profile-settings.component.css'
 })
 export class ProfileSettingsComponent implements OnInit, OnDestroy {
   locale: string = 'en-GB';

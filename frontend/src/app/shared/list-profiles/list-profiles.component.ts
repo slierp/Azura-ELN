@@ -9,11 +9,10 @@ import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-list-profiles',
-  standalone: true,
-  imports: [FontAwesomeModule, PageHeaderComponent, NotificationDirective],
-  templateUrl: './list-profiles.component.html',
-  styleUrl: './list-profiles.component.css'
+    selector: 'app-list-profiles',
+    imports: [FontAwesomeModule, PageHeaderComponent, NotificationDirective],
+    templateUrl: './list-profiles.component.html',
+    styleUrl: './list-profiles.component.css'
 })
 export class ListProfilesComponent implements OnInit {
   // Array to store profiles

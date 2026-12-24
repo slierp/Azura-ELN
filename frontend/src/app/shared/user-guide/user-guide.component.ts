@@ -13,11 +13,10 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 
 @Component({
-  selector: 'app-user-guide',
-  standalone: true,
-  imports: [FontAwesomeModule, RouterLink, NgClass, TooltipDirective, PageHeaderComponent],
-  templateUrl: './user-guide.component.html',
-  styleUrl: './user-guide.component.css'
+    selector: 'app-user-guide',
+    imports: [FontAwesomeModule, RouterLink, NgClass, TooltipDirective, PageHeaderComponent],
+    templateUrl: './user-guide.component.html',
+    styleUrl: './user-guide.component.css'
 })
 export class UserGuideComponent implements OnInit {
   id: string | null = '';

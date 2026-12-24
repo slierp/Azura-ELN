@@ -23,11 +23,10 @@ dayjs.extend(localizedFormat);
 dayjs.extend(customParseFormat);
 
 @Component({
-  selector: 'app-gantt-chart',
-  standalone: true,
-  imports: [],
-  template: '',
-  styleUrl: './gantt-chart.component.css'
+    selector: 'app-gantt-chart',
+    imports: [],
+    template: '',
+    styleUrl: './gantt-chart.component.css'
 })
 export class GanttChartComponent { // destroy for cancelling subscription to shared methods/variables
   // sets position of table element in HTML template

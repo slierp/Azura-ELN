@@ -14,14 +14,13 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-tools',
-  standalone: true,
-  imports: [
-    TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule,
-    PageHeaderComponent, NotificationDirective
-  ],
-  templateUrl: './tools.component.html',
-  styleUrl: './tools.component.css'
+    selector: 'app-tools',
+    imports: [
+        TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule,
+        PageHeaderComponent, NotificationDirective
+    ],
+    templateUrl: './tools.component.html',
+    styleUrl: './tools.component.css'
 })
 export class ToolsComponent implements OnInit {
   locale: string = 'en-GB';

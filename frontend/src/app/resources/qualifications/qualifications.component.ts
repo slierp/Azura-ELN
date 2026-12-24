@@ -16,11 +16,10 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-qualifications',
-  standalone: true,
-  imports: [TooltipDirective,FontAwesomeModule,RouterLink,PageHeaderComponent,NotificationDirective],
-  templateUrl: './qualifications.component.html',
-  styleUrl: './qualifications.component.css'
+    selector: 'app-qualifications',
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective],
+    templateUrl: './qualifications.component.html',
+    styleUrl: './qualifications.component.css'
 })
 export class QualificationsComponent implements OnInit {
   locale: string = 'en-GB';

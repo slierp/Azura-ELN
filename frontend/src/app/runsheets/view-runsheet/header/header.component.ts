@@ -14,11 +14,10 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { NotificationDirective } from '../../../ui/notification.directive';
 
 @Component({
-  selector: 'app-header',
-  standalone: true,
-  imports: [TooltipDirective,ReactiveFormsModule,NgClass,LinkyModule,FontAwesomeModule,NotificationDirective],
-  templateUrl: './header.component.html',
-  styleUrl: './header.component.css'
+    selector: 'app-header',
+    imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule, NotificationDirective],
+    templateUrl: './header.component.html',
+    styleUrl: './header.component.css'
 })
 export class HeaderComponent implements OnInit, OnDestroy {
   @Input() header_view: Header = new Header();

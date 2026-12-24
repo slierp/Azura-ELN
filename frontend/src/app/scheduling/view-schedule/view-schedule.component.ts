@@ -12,11 +12,10 @@ import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 
 @Component({
-  selector: 'app-view-schedule',
-  standalone: true,
-  imports: [TooltipDirective,NgClass,RouterLink,FontAwesomeModule],
-  templateUrl: './view-schedule.component.html',
-  styleUrls: ['../gantt-chart/gantt-chart.component.css','./view-schedule.component.css']
+    selector: 'app-view-schedule',
+    imports: [TooltipDirective, NgClass, RouterLink, FontAwesomeModule],
+    templateUrl: './view-schedule.component.html',
+    styleUrls: ['../gantt-chart/gantt-chart.component.css', './view-schedule.component.css']
 })
 export class ViewScheduleComponent extends GanttChartComponent implements OnInit, OnDestroy {
 

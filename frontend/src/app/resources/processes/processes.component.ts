@@ -11,11 +11,10 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 
 @Component({
-  selector: 'app-processes',
-  standalone: true,
-  imports: [CategoriesComponent,RecipesComponent,FontAwesomeModule,PageHeaderComponent],
-  templateUrl: './processes.component.html',
-  styleUrl: './processes.component.css'
+    selector: 'app-processes',
+    imports: [CategoriesComponent, RecipesComponent, FontAwesomeModule, PageHeaderComponent],
+    templateUrl: './processes.component.html',
+    styleUrl: './processes.component.css'
 })
 export class ProcessesComponent implements OnInit, OnDestroy {
   toggle: boolean = true;

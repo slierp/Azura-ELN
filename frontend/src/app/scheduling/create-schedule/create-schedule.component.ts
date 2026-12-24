@@ -16,11 +16,10 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-create-schedule',
-  standalone: true,
-  imports: [DragDropModule,FontAwesomeModule,TooltipDirective,RouterLink,NgClass,ReactiveFormsModule,PageHeaderComponent,NotificationDirective],
-  templateUrl: './create-schedule.component.html',
-  styleUrl: './create-schedule.component.css'
+    selector: 'app-create-schedule',
+    imports: [DragDropModule, FontAwesomeModule, TooltipDirective, RouterLink, NgClass, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    templateUrl: './create-schedule.component.html',
+    styleUrl: './create-schedule.component.css'
 })
 export class CreateScheduleComponent implements OnInit, OnDestroy {
   locale: string = 'en-GB';

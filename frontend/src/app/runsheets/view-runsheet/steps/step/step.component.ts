@@ -10,11 +10,10 @@ import { ChildEditStepComponent } from './child-edit-step.component';
 import { Step } from '../../../models/step.model'
 
 @Component({
-  selector: 'app-step',
-  standalone: true,
-  imports: [TooltipDirective,ReactiveFormsModule,NgClass,LinkyModule,FontAwesomeModule,NotificationDirective],
-  templateUrl: './step.component.html',
-  styleUrl: '../steps.component.css'
+    selector: 'app-step',
+    imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule, NotificationDirective],
+    templateUrl: './step.component.html',
+    styleUrl: '../steps.component.css'
 })
 export class StepComponent extends ChildEditStepComponent { // child class with printing/viewing functions only
 

@@ -13,11 +13,10 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-new-runsheet',
-  standalone: true,
-  imports: [ReactiveFormsModule,FontAwesomeModule,TooltipDirective,PageHeaderComponent,NotificationDirective],
-  templateUrl: './new-runsheet.component.html',
-  styleUrl: './new-runsheet.component.css'
+    selector: 'app-new-runsheet',
+    imports: [ReactiveFormsModule, FontAwesomeModule, TooltipDirective, PageHeaderComponent, NotificationDirective],
+    templateUrl: './new-runsheet.component.html',
+    styleUrl: './new-runsheet.component.css'
 })
 export class NewRunsheetComponent implements OnInit, OnDestroy {
   headerModel: Header = new Header();;

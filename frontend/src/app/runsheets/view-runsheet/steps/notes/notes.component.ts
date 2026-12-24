@@ -12,18 +12,17 @@ import { buttonfields, apiresponses } from '../../../runsheets.enums'
 import { Step } from '../../../models/step.model'
 
 @Component({
-  selector: 'app-notes',
-  standalone: true,
-  imports: [
-    LinkyModule,
-    TooltipDirective,
-    AutofocusDirective,
-    ReactiveFormsModule,
-    FontAwesomeModule,
-    NotificationDirective,
-  ],
-  templateUrl: './notes.component.html',
-  styleUrl: '../steps.component.css'
+    selector: 'app-notes',
+    imports: [
+        LinkyModule,
+        TooltipDirective,
+        AutofocusDirective,
+        ReactiveFormsModule,
+        FontAwesomeModule,
+        NotificationDirective,
+    ],
+    templateUrl: './notes.component.html',
+    styleUrl: '../steps.component.css'
 })
 export class NotesComponent implements OnInit {
   @Input() headerId: number = 0;

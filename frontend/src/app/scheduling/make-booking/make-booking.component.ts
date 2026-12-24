@@ -18,11 +18,10 @@ import { navfields, apiresponses, buttonfields } from '../scheduling.enums'
 import { extrafields } from './make-bookings.enums'
 
 @Component({
-  selector: 'app-make-booking',
-  standalone: true,
-  imports: [TooltipDirective,NgClass,ReactiveFormsModule,FontAwesomeModule,NotificationDirective],
-  templateUrl: './make-booking.component.html',
-  styleUrls: ['../gantt-chart/gantt-chart.component.css','./make-booking.component.css']
+    selector: 'app-make-booking',
+    imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule, NotificationDirective],
+    templateUrl: './make-booking.component.html',
+    styleUrls: ['../gantt-chart/gantt-chart.component.css', './make-booking.component.css']
 })
 // inherit both component and CSS from GanttChartComponent
 export class MakeBookingComponent extends GanttChartComponent implements OnInit, OnDestroy {

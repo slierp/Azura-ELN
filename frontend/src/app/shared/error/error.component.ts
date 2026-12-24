@@ -4,11 +4,10 @@ import { extrafields } from './error.enums'
 import { PageHeaderComponent } from '../page-header/page-header.component';
 
 @Component({
-  selector: 'app-error',
-  standalone: true,
-  imports: [PageHeaderComponent],
-  templateUrl: './error.component.html',
-  styleUrl: './error.component.css'
+    selector: 'app-error',
+    imports: [PageHeaderComponent],
+    templateUrl: './error.component.html',
+    styleUrl: './error.component.css'
 })
 export class ErrorComponent {
   navfields = navfields;

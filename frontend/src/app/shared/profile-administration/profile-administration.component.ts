@@ -15,11 +15,10 @@ import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-profile-administration',
-  standalone: true,
-  imports: [NgClass,TooltipDirective,FontAwesomeModule,ReactiveFormsModule,PageHeaderComponent,NotificationDirective],
-  templateUrl: './profile-administration.component.html',
-  styleUrl: './profile-administration.component.css'
+    selector: 'app-profile-administration',
+    imports: [NgClass, TooltipDirective, FontAwesomeModule, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    templateUrl: './profile-administration.component.html',
+    styleUrl: './profile-administration.component.css'
 })
 export class ProfileAdministrationComponent implements OnInit, OnDestroy {
   public profiles: any[]; // for receiving django objects

@@ -6,11 +6,10 @@ import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontaweso
 import { ParentStepComponent } from './parent-step.component';
 
 @Component({
-  selector: 'app-child-edit-step',
-  standalone: true,
-  imports: [ReactiveFormsModule,LinkyModule,FontAwesomeModule],
-  templateUrl: './empty.component.html',
-  styleUrl: '../steps.component.css'
+    selector: 'app-child-edit-step',
+    imports: [ReactiveFormsModule, LinkyModule, FontAwesomeModule],
+    templateUrl: './empty.component.html',
+    styleUrl: '../steps.component.css'
 })
 export class ChildEditStepComponent extends ParentStepComponent { // child class with editing functions only
 

@@ -22,14 +22,13 @@ interface Message {
 }
 
 @Component({
-  selector: 'app-messages',
-  standalone: true,
-  imports: [
-    TooltipDirective, NgClass, ReactiveFormsModule, RouterLink, LinkyModule,
-    FontAwesomeModule, PageHeaderComponent, NotificationDirective
-  ],
-  templateUrl: './messages.component.html',
-  styleUrl: './messages.component.css'
+    selector: 'app-messages',
+    imports: [
+        TooltipDirective, NgClass, ReactiveFormsModule, RouterLink, LinkyModule,
+        FontAwesomeModule, PageHeaderComponent, NotificationDirective
+    ],
+    templateUrl: './messages.component.html',
+    styleUrl: './messages.component.css'
 })
 export class MessagesComponent implements OnInit {
 

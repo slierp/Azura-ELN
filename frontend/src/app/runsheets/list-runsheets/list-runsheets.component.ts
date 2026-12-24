@@ -17,11 +17,10 @@ import { NotificationDirective } from '../../ui/notification.directive';
 import { Header } from '../models/header.model';
 
 @Component({
-  selector: 'app-list-runsheets',
-  standalone: true,
-  imports: [FontAwesomeModule,TooltipDirective,AutofocusDirective,ReactiveFormsModule,NgClass,PageHeaderComponent,NotificationDirective],
-  templateUrl: './list-runsheets.component.html',
-  styleUrl: './list-runsheets.component.css'
+    selector: 'app-list-runsheets',
+    imports: [FontAwesomeModule, TooltipDirective, AutofocusDirective, ReactiveFormsModule, NgClass, PageHeaderComponent, NotificationDirective],
+    templateUrl: './list-runsheets.component.html',
+    styleUrl: './list-runsheets.component.css'
 })
 export class ListRunsheetsComponent implements OnInit, OnDestroy {
   headers: Header[] = [];

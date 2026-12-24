@@ -12,11 +12,10 @@ import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-shared-backups',
-  standalone: true,
-  imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective],
-  templateUrl: './backups.component.html',
-  styleUrls: ['./backups.component.css']
+    selector: 'app-shared-backups',
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective],
+    templateUrl: './backups.component.html',
+    styleUrls: ['./backups.component.css']
 })
 export class SharedBackupsComponent implements OnInit {
   locale: string = 'en-GB';

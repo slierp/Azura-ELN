@@ -15,11 +15,10 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-automatic-update',
-  standalone: true,
-  imports: [FontAwesomeModule,TooltipDirective,ReactiveFormsModule,NgClass,RouterLink,PageHeaderComponent,NotificationDirective],
-  templateUrl: './automatic-update.component.html',
-  styleUrl: './automatic-update.component.css'
+    selector: 'app-automatic-update',
+    imports: [FontAwesomeModule, TooltipDirective, ReactiveFormsModule, NgClass, RouterLink, PageHeaderComponent, NotificationDirective],
+    templateUrl: './automatic-update.component.html',
+    styleUrl: './automatic-update.component.css'
 })
 export class AutomaticUpdateComponent implements OnInit, OnDestroy {
   locale: string = 'en-GB';

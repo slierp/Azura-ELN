@@ -15,13 +15,12 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-list-resources',
-  standalone: true,
-  imports: [
-    TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective
-  ],
-  templateUrl: './list-resources.component.html',
-  styleUrl: './list-resources.component.css'
+    selector: 'app-list-resources',
+    imports: [
+        TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective
+    ],
+    templateUrl: './list-resources.component.html',
+    styleUrl: './list-resources.component.css'
 })
 export class ListResourcesComponent implements OnInit {
   private _categories: Category[] = [];

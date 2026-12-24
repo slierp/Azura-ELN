@@ -13,11 +13,10 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-samples',
-  standalone: true,
-  imports: [TooltipDirective,FontAwesomeModule,RouterLink,ReactiveFormsModule,PageHeaderComponent,NotificationDirective],
-  templateUrl: './samples.component.html',
-  styleUrl: './samples.component.css'
+    selector: 'app-samples',
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    templateUrl: './samples.component.html',
+    styleUrl: './samples.component.css'
 })
 export class SamplesComponent implements OnInit {
 

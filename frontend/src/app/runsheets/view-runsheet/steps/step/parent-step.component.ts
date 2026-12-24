@@ -21,11 +21,10 @@ const cellTemplate = (createElement: any, elem: any) => {
 */
 
 @Component({
-  selector: 'app-parent-step',
-  standalone: true,
-  imports: [ReactiveFormsModule,LinkyModule,FontAwesomeModule],
-  templateUrl: './empty.component.html',
-  styleUrl: '../steps.component.css'
+    selector: 'app-parent-step',
+    imports: [ReactiveFormsModule, LinkyModule, FontAwesomeModule],
+    templateUrl: './empty.component.html',
+    styleUrl: '../steps.component.css'
 })
 export class ParentStepComponent implements OnInit, OnDestroy {
 

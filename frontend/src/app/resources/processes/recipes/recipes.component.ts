@@ -15,11 +15,10 @@ import { NgClass } from '@angular/common';
 import { NotificationDirective } from '../../../ui/notification.directive';
 
 @Component({
-  selector: 'app-recipes',
-  standalone: true,
-  imports: [TooltipDirective,FontAwesomeModule,RouterLink,NgClass,ReactiveFormsModule,NotificationDirective],
-  templateUrl: './recipes.component.html',
-  styleUrl: './recipes.component.css'
+    selector: 'app-recipes',
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, NotificationDirective],
+    templateUrl: './recipes.component.html',
+    styleUrl: './recipes.component.css'
 })
 export class RecipesComponent implements OnInit, OnDestroy {
   public recipes: Recipe[]; // for receiving django objects

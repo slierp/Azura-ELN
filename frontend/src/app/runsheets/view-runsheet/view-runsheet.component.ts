@@ -20,11 +20,10 @@ import { RouterLink } from '@angular/router';
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-view-runsheet',
-  standalone: true,
-  imports: [TooltipDirective,AutofocusDirective,HeaderComponent,GroupsComponent,StepsComponent,ReactiveFormsModule,FontAwesomeModule,RouterLink,NotificationDirective],
-  templateUrl: './view-runsheet.component.html',
-  styleUrl: './view-runsheet.component.css'
+    selector: 'app-view-runsheet',
+    imports: [TooltipDirective, AutofocusDirective, HeaderComponent, GroupsComponent, StepsComponent, ReactiveFormsModule, FontAwesomeModule, RouterLink, NotificationDirective],
+    templateUrl: './view-runsheet.component.html',
+    styleUrl: './view-runsheet.component.css'
 })
 export class ViewRunsheetComponent implements OnInit, OnDestroy {
 

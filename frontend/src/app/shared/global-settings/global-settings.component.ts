@@ -30,13 +30,12 @@ export function urlValidator(): ValidatorFn {
 }
 
 @Component({
-  selector: 'app-global-settings',
-  standalone: true,
-  imports: [
-    ReactiveFormsModule, TooltipDirective, NgClass, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective
-  ],
-  templateUrl: './global-settings.component.html',
-  styleUrl: './global-settings.component.css'
+    selector: 'app-global-settings',
+    imports: [
+        ReactiveFormsModule, TooltipDirective, NgClass, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective
+    ],
+    templateUrl: './global-settings.component.html',
+    styleUrl: './global-settings.component.css'
 })
 export class GlobalSettingsComponent implements OnInit, OnDestroy {
   locales = environment.locales;

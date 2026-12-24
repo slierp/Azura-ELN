@@ -10,11 +10,10 @@ import { navfields } from '../scheduling.enums'
 import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
-  selector: 'app-edit-schedule-timeline',
-  standalone: true,
-  imports: [TooltipDirective,NgClass,DragDropModule,ReactiveFormsModule,FormsModule,FontAwesomeModule,NotificationDirective], // FormsModule needed for NgModel
-  templateUrl: './edit-schedule-timeline.component.html',
-  styleUrls: ['../gantt-chart/gantt-chart.component.css','../edit-schedule/edit-schedule.component.css']
+    selector: 'app-edit-schedule-timeline',
+    imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule, NotificationDirective], // FormsModule needed for NgModel
+    templateUrl: './edit-schedule-timeline.component.html',
+    styleUrls: ['../gantt-chart/gantt-chart.component.css', '../edit-schedule/edit-schedule.component.css']
 })
 export class EditScheduleTimelineComponent extends EditScheduleComponent {
 
