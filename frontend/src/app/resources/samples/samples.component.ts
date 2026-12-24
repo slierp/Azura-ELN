@@ -87,7 +87,7 @@ export class SamplesComponent implements OnInit {
     this.resourcesService.getSampleTypes(false).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.api_response = true;
           this.sampleTypes = res
 
@@ -156,7 +156,7 @@ export class SamplesComponent implements OnInit {
     this.resourcesService.createSampleType(formData).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.save_success = true;
           setTimeout(() => { this.save_success = false; }, 5000);
 
@@ -189,7 +189,7 @@ export class SamplesComponent implements OnInit {
     this.resourcesService.editSampleTypes(formData).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.save_success = true;
           setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
 
@@ -216,7 +216,7 @@ export class SamplesComponent implements OnInit {
     this.resourcesService.deleteSampleType(form).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.save_success = true;
           setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
           this.edit_mode = false;

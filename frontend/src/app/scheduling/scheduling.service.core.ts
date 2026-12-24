@@ -1,7 +1,10 @@
 import { Injectable, Output, EventEmitter, Inject, DOCUMENT } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
 
 import { AppService } from '../app.service';
+import { FormPayload } from '../core/api-types';
+import { RecurringAutomaticUpdate } from './models/automatic-update.model';
 
 @Injectable({
   providedIn: 'root'
@@ -30,15 +33,15 @@ export class SchedulingServiceCore {
     return this.http.get(`${this.djangoURL}/get-schedule-creation-settings`, this.requestOptions);
   }
 
-  editSchedulePriorityList(formData: any) {
+  editSchedulePriorityList(formData: FormPayload) {
     return this.http.put(`${this.djangoURL}/edit-priority-list`, formData, this.requestOptions);
   }
 
-  createSchedule(formData: any) {
+  createSchedule(formData: FormPayload) {
     return this.http.put(`${this.djangoURL}/create-schedule`, formData, this.requestOptions);
   }
 
-  clearSchedule(formData: any) {
+  clearSchedule(formData: FormPayload) {
     return this.http.put(`${this.djangoURL}/clear-schedule`, formData, this.requestOptions);
   }
 
@@ -46,27 +49,27 @@ export class SchedulingServiceCore {
     return this.http.get(`${this.djangoURL}/stop-signal-scheduling`, this.requestOptions);
   }
 
-  editItem(formData: any) {
+  editItem(formData: FormPayload) {
     return this.http.post(`${this.djangoURL}/edit-schedule-item`, formData, this.requestOptions);
   }
 
-  deleteItem(formData: any) {
+  deleteItem(formData: FormPayload) {
     return this.http.post(`${this.djangoURL}/delete-schedule-item`, formData, this.requestOptions);
   }
 
-  addItem(formData: any) {
+  addItem(formData: FormPayload) {
     return this.http.post(`${this.djangoURL}/add-schedule-item`, formData, this.requestOptions);
   }
 
-  getRecurringUpdate() {
-    return this.http.get(`${this.djangoURL}/get-recurring-update`, this.requestOptions);
+  getRecurringUpdate(): Observable<RecurringAutomaticUpdate> {
+    return this.http.get<RecurringAutomaticUpdate>(`${this.djangoURL}/get-recurring-update`, this.requestOptions);
   }
 
-  editRecurringUpdate(formData: any) {
+  editRecurringUpdate(formData: FormPayload) {
     return this.http.put(`${this.djangoURL}/edit-recurring-update`, formData, this.requestOptions);
   }
 
-  updateSchedule(formData: any) {
+  updateSchedule(formData: FormPayload) {
     return this.http.put(`${this.djangoURL}/update-schedule`, formData, this.requestOptions);
   }
 
@@ -90,7 +93,7 @@ export class SchedulingServiceCore {
     this.onRowLeftStyleChange.emit(RowLeftStyle);
   }
 
-  getEventLogData(formData: any) {
+  getEventLogData(formData: FormPayload) {
     return this.http.put(`${this.djangoURL}/get-event-log-data`, formData, this.requestOptions);
   }
 

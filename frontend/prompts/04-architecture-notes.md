@@ -1,4 +1,4 @@
-# Prompt 04 — Architecture Notes (clusters A + B + H + E + D executed)
+# Prompt 04 — Architecture Notes (clusters A + B + H + E + D executed; F decided (B); G executed)
 
 Branch: `upgrade/frontend-angular`. Inner-loop gate: `npx ng build --prerender=false`
 (exit 0). Final gate: `npm run build` — SSR + prerender (329 routes, 7 locales) + i18n,
@@ -216,16 +216,165 @@ Helper-only fixes (files that never called `getGlobals()` but did call service h
   `/tmp/strip_globals.py`, `/tmp/migrate_session.py`, `/tmp/migrate_session2.py`,
   `/tmp/fix_helper_calls.py`).
 
-## Still open (clusters C, F, G, I)
+## F. Static demo — DECISION: Option B (keep inheritance + `fileReplacements`)
+
+**Decision: B**, for this prompt. Rationale recorded per the DoD:
+
+- **Option A's real cost is the `StaticApi` fidelity work, not the plumbing.** The four
+  `*.service.static.ts` subclasses (~580 lines) do not just return fixtures: they carry
+  per-endpoint logic — recipe fixtures keyed by category UUID
+  (`generateProcessRrcipes` switch), a `staticResponse200` for `delete-processrecipe`,
+  `Object.values`-shaped group responses. A `StaticApi` must reproduce every one of those
+  behaviours endpoint-by-endpoint, or the demo silently changes.
+- **Prerender safety is the hard constraint.** `production-static` prerenders 329 routes;
+  every page's `ngOnInit` fires service calls during prerender. The current fixtures answer
+  synchronously (300 ms `setTimeout` observable) — no HTTP. A `StaticApi` that fetches
+  `src/assets/static/*.json` over HTTP would hit the `ng-localhost`/empty-content class of
+  prerender failures prompt 03 had to guard against; dynamic-`import()` fixtures work in
+  Node but are chunks, not cacheable assets, deviating from the prompt's stated mechanism.
+  Either variant needs a dedicated prerender-verification pass — too risky to bundle into
+  this prompt alongside C/G/I.
+- **B unblocks G's typing at zero runtime risk** (see G below) — but only after a
+  correction G surfaced: parameter bivariance alone is not enough. Return types are
+  covariant, so the fixture subclasses' inferred `Observable<Object>` overrides are
+  *not* assignable to the typed bases' `Observable<Model[]>` signatures — the first
+  post-G `production-static` run failed with 91 errors (`tsc` app/spec never see the
+  static files; `fileReplacements` only swaps them in during the static build). Fixed
+  inside G (generic `staticResponse<T = Object>` + typed overrides, see G section);
+  the fixtures still emit identical payloads at runtime.
+
+**Option A design sketch (for the follow-up prompt that should own it):**
+`src/app/core/api-client.ts` (`ApiClient` interface + `HttpApiClient`: `withCredentials`,
+base URL from `AppService`, typed `get/post/put/delete`); services compose `ApiClient`
+instead of `HttpClient` (82 call sites); `app.config.static.ts` provides a `StaticApi`
+backed by **dynamically imported** fixture modules (prerender-safe, hashed chunks) moved
+out of the service classes into `src/assets/static/*.json`; seven `fileReplacements`
+collapse to `app.config.ts → app.config.static.ts` (+ the `app.environment` replacement
+for the `STATIC` flag, and `app.component.static.ts`'s empty `readExpirationDate()`
+override replaced by a `SessionService` flag). Acceptance: `production-static` prerender
+clean **and** a manual click-through of the demo (fixture fidelity is not type-checkable).
+
+`production-static` gate re-verified after E + D (329 routes, 269 s). The post-G run
+initially **failed** (91 errors — untyped fixture overrides vs the typed bases, see G);
+after the static-subclass typing fix it is green again (329 routes, 269 s).
+
+## G. Typing the API surface — DONE (this commit)
+
+**Counts (same metric before/after: `grep -rc ': any' src/app --include=*.ts`, summed):**
+**277 → 183 (−94, −33.9 %)**. The diff removes 96 `: any` lines and re-adds 4 (the
+emitter params noted below). `@ts-ignore`/`@ts-expect-error`/`@ts-nocheck` in `src/app`:
+**0** (DoD). `tsc tsconfig.app --noEmit` EXIT 0, `tsc tsconfig.spec --noEmit` EXIT 0.
+
+### Typed (the API surface, per the prompt's scope)
+
+- **New `src/app/core/api-types.ts`** — `FormPayload = Record<string, unknown>`: the
+  honest type for reactive-form `getRawValue()` dicts, replacing ~40 `formData: any`
+  parameters across the four service cores.
+- **`resources.service.core.ts` — fully typed (16 → 0):** every method has a real return
+  type verified against the Django views (`backend/resources/views.py`): all CRUD endpoints
+  return the refreshed full list (`CreateToolView` re-serialises `Tool.objects…many=True`
+  after save; same pattern for sampletypes/categories/recipes/operators/qualifications);
+  `delete-processrecipe` returns an empty 200 → `Observable<void>`;
+  `get-active-resources` → new **`ActiveResources`** model
+  (`resources/models/active-resources.model.ts`). `edit*` methods take `FormPayload[]`
+  (callers push per-form `getRawValue()` dicts).
+- **`shared.service.core.ts` (11 → 0):** `getUserProfile`/`editUserProfile`/
+  `editProfilePicture`/`deleteProfilePicture` → `UserProfile`; `getAllProfiles`/
+  `getAllActiveProfiles`/`editProfile`/`deleteProfile` → `Profile[]`; `getMessages`/
+  `deleteMessage` → `Message[]`; `editGlobals` → `Globals`; `getUtilizationReport` →
+  `string` (the backend answers CSV — data-reporting wraps it in a Blob); backup methods →
+  new **`BackupState`/`BackupStatus`** models (`shared/models/backup.model.ts`);
+  `uploadExternalBackup` takes `FormData`; unverified-response methods → `Observable<unknown>`
+  (never `any`).
+- **`scheduling.service.core.ts` (11 → 2):** nine form-dict params → `FormPayload`;
+  `getRecurringUpdate` → `Observable<RecurringAutomaticUpdate>` (the automatic-update
+  component reads exactly the model's five fields). The two remaining `any` are the
+  `itemsChange`/`viewportChange` emitter parameters — their `EventEmitter<string>` types
+  are pre-existing lies; retyping them is a view-model change, out of G's scope.
+- **`runsheets.service.core.ts` (15 → 3):** thirteen form-dict params → `FormPayload`;
+  `deleteGroup` takes the group **id** (`number`) — callers pass `groups[index].id`;
+  `moveStep` takes `[stepId, moveBy]` (a positional tuple, not a dict);
+  `getUserProfile` → `Observable<UserProfile>`. Remaining: the two emitter params
+  (`groupsChange`/`stepsChange`), same situation as scheduling.
+- **Component sweep:** **37 `(res: any)` annotations removed** wherever the typed service
+  response flows into a matching field (all resources components; messages,
+  profile-settings, profile-administration, list-profiles, data-reporting, backups,
+  automatic-update, new-runsheet); **51 form-dict parameters typed** across cores +
+  component method signatures (`addToolFormSubmitExec(FormPayload)`,
+  `editToolFormsSubmitExec(FormPayload[])`); qualifications' five
+  `get-active-resources` fields `_categories/_recipes/_tools/_operators/_qualifications`
+  typed `Category[]/Recipe[]/Tool[]/Operator[]/Qualification[]`; `profile-settings`'
+  `handleSave` widened `Observable<Object>` → `Observable<unknown>`.
+
+### Latent bugs the typing surfaced (behaviour preserved, documented in code)
+
+- `sharedService.deleteProfile(...)` callers pass the **whole profile object**, not the
+  `index: number` its signature claimed — the old parameter only compiled because
+  `profiles` was `any[]`. Parameter renamed `profile: Profile` with a comment; runtime
+  body unchanged.
+- `restoreBackup(backup_type, internal)` callers pass a **boolean**, not a form dict —
+  parameter renamed `restore_internal: boolean`.
+- `Message` model lacked `new_message` (accessed by the shell's unread-flag poll) and the
+  received-row fields `id/from_user/date` (messages.component kept a private duplicate
+  interface) — model extended; the local interface is now redundant but untouched.
+- **Known contract drift (not fixed here):** backend ids are UUID strings while the
+  frontend models declare `id: number` (fixtures confirm: `"id":"45c884f8-…"`). Models are
+  the prompt-mandated DTO contract, so endpoints are typed against them; the id-type
+  mismatch is pre-existing and runtime-neutral (components never arithmetic on ids).
+  A follow-up prompt should align the models (or the backend) deliberately.
+
+### Static demo subclasses — typed for the `production-static` graph
+
+The static build swaps the four façades for `*.service.static.ts` via `fileReplacements`,
+so the fixture subclasses must satisfy the typed base signatures — and neither `tsc`
+project sees those files (no import path outside the static build), so only the static
+gate catches them. The first post-G static run failed with **91 errors**: TS2416
+(override incompatibility) plus TS2339/TS2696/TS2322 where components read fields off
+the inferred `Observable<Object>` (qualifications' `res.categories`, automatic-update's
+`res.update_time`, backups' `res.internal.last_update`, data-reporting's
+`new Blob([res])`, profile-settings' `this.profile = res`, …). Fix — runtime unchanged:
+
+- `staticResponse<T = Object>(response: object): Observable<T>` and
+  `staticResponse200<T = Object>()` — generic, with a single internal `response as T`
+  cast so fixtures need not match the DTO models (they carry UUID-string ids the models
+  declare as `number`). Unannotated overrides keep inferring `T = Object` exactly as
+  before; annotated ones infer `T` from the declared return type.
+- Explicit return types matching the base on every incompatible override: **shared 17**
+  (profile/message/backup/utilization/globals), **resources 23** (all CRUD lists;
+  `deleteProcessRecipe → Observable<void>`), **scheduling 1**
+  (`getRecurringUpdate → Observable<RecurringAutomaticUpdate>`), **runsheets 1**
+  (`getUserProfile → Observable<UserProfile>`). `deleteProfile(index: number)` aligned
+  to the base's `deleteProfile(profile: Profile)` — the demo ignores the argument, as
+  it always did.
+- Gate after fix: `production-static` EXIT 0, **329 routes prerendered**, 269 s. The
+  default build/test graphs do not include the static files (façades extend the cores
+  only), so their earlier green runs remain valid for this state.
+
+### Remaining 183 `: any` — inventory & why they stay
+
+- **49 in the four `*.service.static.ts` demo subclasses** — demo-only code that Option A
+  deletes outright; typing their fixture-reading bodies (`formData.category_id` etc.)
+  would need casts the DoD forbids. Falls out with the F follow-up.
+- **~115 in components** — overwhelmingly **view models**, not the API surface: tree/grid
+  structures (`grid_rows`, `branches_selection`, `makeHieratchyTree(Map<number, any[]>)`),
+  form registries, `custom_settings_list`, scheduling `res.headers/res.priority_list/
+  res.items` payloads whose shapes have no models yet (`ScheduleCreationSettings`,
+  schedule-data DTOs), and the **10 leftover `(res: any)`** subscribe handlers in
+  scheduling/runsheets components whose endpoints are still untyped (see G follow-ups).
+  Typing these properly means designing view-model interfaces — prompt 06 territory
+  (SideNav/layout) or a dedicated typing pass after F.
+- **19 in spec files** (tooltip/notification directive specs mock with `any`).
+
+## Still open (clusters C, I + G follow-ups)
 
 C. `NotificationService` + refresh guard for the ~25 flag/timer sites. Scoped but not
    started: 31 components carry `read_success`/`save_success`/`save_fail`/`saving`/
-   `enable_refresh`, ~30 templates use `appNotification`, 221 `setTimeout` sites, 21 files
+   `enable_refresh`, ~30 templates use `appNotification`, 238 `setTimeout` sites, 21 files
    with `read_success`, 9 with `enable_refresh`. `ui/notification.directive.ts` has the
    AUTO_DISMISS_MS=5000 pattern to port. Largest remaining cluster.
-F. Static-demo decision (A: `core/api-client.ts` + single replacement, vs B: keep
-   inheritance + `fileReplacements`) — not started; `production-static` gate re-verified
-   after clusters E + D.
-G. Typing the API surface (`: any` inventory before/after). Head start taken by cluster D
-   (nav data + `page-header` are now typed); the service/API layer is untouched.
 I. `core/` + `layout/` structure, `page-header` move, dead-code cleanup.
+G follow-ups (post-F): type the scheduling `get-schedule-creation-settings` /
+   `get-schedule-data` / runsheets `get-headers` / `get-runsheet-data` response models;
+   retype the four emitter params; retire the redundant local `Message` interface;
+   resolve the UUID-vs-`number` id drift.
+F follow-up: Option A as sketched above, in its own prompt with a demo click-through.

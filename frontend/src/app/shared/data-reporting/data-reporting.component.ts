@@ -124,7 +124,7 @@ export class DataReportingComponent implements OnInit {
     const formValues = { ...this.form?.getRawValue(), month: this.form?.getRawValue().month + 1, year: this.year_select[this.form?.getRawValue().year] };
 
     this.sharedService.getUtilizationReport(formValues).subscribe({
-      next: (res: any) => {
+      next: (res) => {
         if (!res) {
           this.error = extrafields.noresults;
           this.save_fail = true;

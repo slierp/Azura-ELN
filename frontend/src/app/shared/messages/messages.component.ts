@@ -100,7 +100,7 @@ export class MessagesComponent implements OnInit {
     this.checked = true;
 
     this.subscription = this.sharedService.getMessages().subscribe({
-      next: (res: any) => this.messages = res,
+      next: (res) => this.messages = res,
       error: (err) => {
         this.error = describeApiError(err, apiresponses.noresponse);
         this.read_success = false;

@@ -81,7 +81,7 @@ export class SharedBackupsComponent implements OnInit {
 
     this.service.createInternalBackup(this.backup_type).subscribe(
       {
-        next: (res: any) => {
+        next: (res) => {
           this.int_last_update = this.convertDateTime(res.last_update);
           this.save_success = true;
           setTimeout(() => { this.saving = false; this.save_success = false; }, 5000);
@@ -103,7 +103,7 @@ export class SharedBackupsComponent implements OnInit {
 
     this.service.createExternalBackup(this.backup_type).subscribe(
       {
-        next: (res: any) => {
+        next: (res) => {
           this.ext_last_update = this.convertDateTime(res.last_update);
           this.save_success = true;
           setTimeout(() => { this.saving = false; this.save_success = false; }, 5000);
@@ -146,7 +146,7 @@ export class SharedBackupsComponent implements OnInit {
 
     this.service.getBackupStatus(this.backup_type).subscribe(
       {
-        next: (res: any) => {
+        next: (res) => {
           this.int_last_update = this.convertDateTime(res.internal.last_update);
           this.ext_last_update = this.convertDateTime(res.external.last_update);
         }
@@ -173,7 +173,7 @@ export class SharedBackupsComponent implements OnInit {
 
       this.service.uploadExternalBackup(this.backup_type, formData).subscribe(
         {
-          next: (res: any) => {
+          next: (res) => {
             this.ext_last_update = this.convertDateTime(res.last_update);
             this.save_success = true;
             setTimeout(() => { this.saving = false; this.save_success = false; }, 5000);

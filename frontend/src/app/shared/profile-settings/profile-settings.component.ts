@@ -86,7 +86,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
       this.OnInitSubscription = this.sharedService.getUserProfile().subscribe(
 
         {
-          next: (res: any) => {
+          next: (res) => {
             this.profile = res;
             this.api_response = true;
           },
@@ -116,7 +116,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
 
   }
 
-  private handleSave(obs: Observable<Object>, completeCallback?: () => void) {
+  private handleSave(obs: Observable<unknown>, completeCallback?: () => void) {
     this.saving = true;
     obs.subscribe(
       {

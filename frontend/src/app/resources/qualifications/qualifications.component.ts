@@ -3,6 +3,7 @@ import { SessionService } from '../../core/session.service';
 import { ResourcesService } from '../resources.service';
 import { FormBuilder } from '@angular/forms';
 import { Category } from '../models/category.model';
+import { Recipe } from '../models/recipe.model';
 import { Tool } from '../models/tool.model';
 import { Operator } from '../models/operator.model';
 import { Qualification } from '../models/qualification.model'
@@ -29,11 +30,13 @@ export class QualificationsComponent implements OnInit {
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
 
-  public _categories: any; // for receiving django objects
-  public _recipes: any;
-  public _tools: any;
-  public _operators: any;
-  public _qualifications: any;
+  // Prompt 04, cluster G: these receive the `get-active-resources` lists
+  // (ActiveResources) — typed instead of `any`.
+  public _categories: Category[] = [];
+  public _recipes: Recipe[] = [];
+  public _tools: Tool[] = [];
+  public _operators: Operator[] = [];
+  public _qualifications: Qualification[] = [];
   categories: Category[] = [];
   tools: Tool[] = [];
   operators: Operator[] = [];
@@ -98,7 +101,7 @@ export class QualificationsComponent implements OnInit {
     this.resourcesService.getActiveResources().subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
 
 
           if (res == null) { this.api_response = true; return; }          
@@ -256,7 +259,7 @@ export class QualificationsComponent implements OnInit {
     this.resourcesService.addQualification(formData).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.add_disable = false;
 
           this.save_success = true;
@@ -293,7 +296,7 @@ export class QualificationsComponent implements OnInit {
     this.resourcesService.deleteQualification(qualId).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.save_success = true;
           setTimeout(() => { this.save_success = false; }, 5000);
 

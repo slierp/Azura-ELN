@@ -151,7 +151,7 @@ export class NewRunsheetComponent implements OnInit, OnDestroy {
     if (!isPlatformBrowser(this.platformId)) { return; }
 
     this.userSubscription = this.runsheetsService.getUserProfile().subscribe(
-      (res: any) => {
+      (res) => {
 
         if (res.restrict_access) {
           let boolArray = intToBoolArray(res.runsheet_access).reverse();

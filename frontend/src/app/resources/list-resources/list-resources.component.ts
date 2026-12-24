@@ -67,7 +67,7 @@ export class ListResourcesComponent implements OnInit {
 
   getActiveResources() {
     this.resourcesService.getActiveResources().subscribe({
-      next: (res: any) => {
+      next: (res) => {
         if (!res) {
           this.api_response = true;
           return;

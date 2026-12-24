@@ -1,5 +1,6 @@
 import { inject, Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { SessionService } from '../../core/session.service';
+import { FormPayload } from '../../core/api-types';
 import { boolArrayToInt, intToBoolArray } from '../../core/date-utils';
 import { FormBuilder, ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { ResourcesService } from '../resources.service';
@@ -96,7 +97,7 @@ export class ToolsComponent implements OnInit {
 
   getAllTools() {
     this.resourcesService.getTools(false).subscribe(
-      (res: any) => {
+      (res) => {
         this.tools = res || [];
         this.buildForms();
         this.limitTimeInput();
@@ -167,9 +168,9 @@ export class ToolsComponent implements OnInit {
     this.addToolFormSubmitExec(this.addToolForm?.getRawValue());
   }
 
-  addToolFormSubmitExec(formData: any) {
+  addToolFormSubmitExec(formData: FormPayload) {
     this.resourcesService.createTool(formData).subscribe(
-      (res: any) => {
+      (res) => {
         this.save_success = true;
         setTimeout(() => { this.save_success = false; }, 5000);
         this.tools = res;
@@ -251,9 +252,9 @@ export class ToolsComponent implements OnInit {
     this.editToolFormsSubmitExec(formData);
   }  
 
-  editToolFormsSubmitExec(formData: any) {
+  editToolFormsSubmitExec(formData: FormPayload[]) {
     this.resourcesService.editTools(formData).subscribe(
-      (res: any) => {
+      (res) => {
         this.save_success = true;
         setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
         this.tools = res;
@@ -277,7 +278,7 @@ export class ToolsComponent implements OnInit {
     const form = { 'tool_id': id };
 
     this.resourcesService.deleteTool(form).subscribe(
-      (res: any) => {
+      (res) => {
         this.save_success = true;
         setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
         this.customization = false;

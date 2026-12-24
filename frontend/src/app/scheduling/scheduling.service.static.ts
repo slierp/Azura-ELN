@@ -5,6 +5,7 @@ import { DOCUMENT } from '@angular/common';
 import { AppService } from '../app.service';
 import { SchedulingServiceCore } from './scheduling.service.core';
 import { Observable } from 'rxjs';
+import { RecurringAutomaticUpdate } from './models/automatic-update.model';
 
 @Injectable({
   providedIn: 'root'
@@ -17,13 +18,13 @@ export class SchedulingService extends SchedulingServiceCore {
     @Inject(DOCUMENT) private __doc: Document,
   ) { super(_appService,_http,__doc); }
 
-  staticResponse(response: object): Observable<Object> {
-    return new Observable((subscriber) => {setTimeout(()=>{subscriber.next(response);subscriber.complete();}, 300);});    
+  staticResponse<T = Object>(response: object): Observable<T> {
+    return new Observable((subscriber) => {setTimeout(()=>{subscriber.next(response as T);subscriber.complete();}, 300);});    
   }
 
-  staticResponse200(): Observable<Object> {
+  staticResponse200<T = Object>(): Observable<T> {
     const response = {"code": 200, "status":"success"};
-    return this.staticResponse(response);  
+    return this.staticResponse<T>(response);  
   }
 
   override getScheduleCreationSettings() {
@@ -60,7 +61,7 @@ export class SchedulingService extends SchedulingServiceCore {
     return this.staticResponse(response);
   }
 
-  override getRecurringUpdate() {
+  override getRecurringUpdate(): Observable<RecurringAutomaticUpdate> {
     const response = {"update_time":"03:00","week_days":127,"include_ongoing":false,"clear_all":false,"clear_old":14,"enable":true}
     return this.staticResponse(response);
   }

@@ -4,6 +4,13 @@ import { DOCUMENT } from '@angular/common';
 import { AppService } from '../app.service';
 import { ResourcesServiceCore } from './resources.service.core';
 import { Observable } from 'rxjs';
+import { SampleType } from './models/sampletype.model';
+import { Category } from './models/category.model';
+import { Recipe } from './models/recipe.model';
+import { Tool } from './models/tool.model';
+import { Operator } from './models/operator.model';
+import { Qualification } from './models/qualification.model';
+import { ActiveResources } from './models/active-resources.model';
 
 @Injectable({
   providedIn: 'root'
@@ -30,44 +37,44 @@ export class ResourcesService extends ResourcesServiceCore {
     @Inject(DOCUMENT) private __doc: Document,
   ) { super(_appService,_http,__doc); }
 
-  staticResponse(response: object): Observable<Object> {
-    return new Observable((subscriber) => {setTimeout(()=>{subscriber.next(response);subscriber.complete();}, 300);});    
+  staticResponse<T = Object>(response: object): Observable<T> {
+    return new Observable((subscriber) => {setTimeout(()=>{subscriber.next(response as T);subscriber.complete();}, 300);});    
   }
 
-  staticResponse200(): Observable<Object> {
+  staticResponse200<T = Object>(): Observable<T> {
     const response = {"code": 200, "status":"success"};
-    return this.staticResponse(response);  
+    return this.staticResponse<T>(response);  
   }
 
-  override createSampleType(formData: any) {
+  override createSampleType(formData: any): Observable<SampleType[]> {
     return this.staticResponse(this.sampletypes);
   }
 
-  override getSampleTypes(active: boolean) {
+  override getSampleTypes(active: boolean): Observable<SampleType[]> {
     return this.staticResponse(this.sampletypes);
   }
 
-  override editSampleTypes(sampletypesData: any) {
+  override editSampleTypes(sampletypesData: any): Observable<SampleType[]> {
     return this.staticResponse(this.sampletypes);
   }
 
-  override deleteSampleType(formData: any) {
+  override deleteSampleType(formData: any): Observable<SampleType[]> {
     return this.staticResponse(this.sampletypes);
   }
 
-  override createProcessCategory(formData: any) {
+  override createProcessCategory(formData: any): Observable<Category[]> {
     return this.staticResponse(this.categories);
   }
 
-  override getProcessCategories(active: boolean) {
+  override getProcessCategories(active: boolean): Observable<Category[]> {
     return this.staticResponse(this.categories);
   }
 
-  override editProcessCategories(formData: any) {
+  override editProcessCategories(formData: any): Observable<Category[]> {
     return this.staticResponse(this.categories);
   }
 
-  override deleteProcessCategory(formData: any) {
+  override deleteProcessCategory(formData: any): Observable<Category[]> {
     return this.staticResponse(this.categories);
   }
   
@@ -101,63 +108,63 @@ export class ResourcesService extends ResourcesServiceCore {
     return response;
   }
 
-  override createProcessRecipe(formData: any) {
+  override createProcessRecipe(formData: any): Observable<Recipe[]> {
     return this.staticResponse(this.generateProcessRrcipes(formData.selected_category));
   }
 
-  override getProcessRecipes(formData: any) {
+  override getProcessRecipes(formData: any): Observable<Recipe[]> {
     return this.staticResponse(this.generateProcessRrcipes(formData.category_id));
   }
 
-  override editProcessRecipes(formData: any) {
+  override editProcessRecipes(formData: any): Observable<Recipe[]> {
     return this.staticResponse(this.generateProcessRrcipes(formData[-1]));
   }
 
-  override deleteProcessRecipe(index: number) {
+  override deleteProcessRecipe(index: number): Observable<void> {
     return this.staticResponse200();
   }  
 
-  override getTools(active: boolean) {
+  override getTools(active: boolean): Observable<Tool[]> {
     return this.staticResponse(this.tools);
   }
 
-  override createTool(formData: any) {
+  override createTool(formData: any): Observable<Tool[]> {
     return this.staticResponse(this.tools);
   }
 
-  override editTools(formData: any) {
+  override editTools(formData: any): Observable<Tool[]> {
     return this.staticResponse(this.tools);
   }
 
-  override deleteTool(formData: any) {
+  override deleteTool(formData: any): Observable<Tool[]> {
     return this.staticResponse(this.tools);
   }
 
-  override getOperators(active: boolean) {
+  override getOperators(active: boolean): Observable<Operator[]> {
     return this.staticResponse(this.operators);
   }
 
-  override createOperator(formData: any) {
+  override createOperator(formData: any): Observable<Operator[]> {
     return this.staticResponse(this.operators);
   }
 
-  override editOperators(formData: any) {
+  override editOperators(formData: any): Observable<Operator[]> {
     return this.staticResponse(this.operators);
   }
 
-  override deleteOperator(formData: any) {
+  override deleteOperator(formData: any): Observable<Operator[]> {
     return this.staticResponse(this.operators);
   }
   
-  override addQualification(formData: any) {
+  override addQualification(formData: any): Observable<Qualification[]> {
     return this.staticResponse(this.qualifications);
   }
 
-  override deleteQualification(index: number) {
+  override deleteQualification(index: number): Observable<Qualification[]> {
     return this.staticResponse(this.qualifications);
   }  
 
-  override getActiveResources() {
+  override getActiveResources(): Observable<ActiveResources> {
     return this.staticResponse(this.resources);
   }
 

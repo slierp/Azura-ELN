@@ -124,7 +124,7 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
     this.OnInitSubscription = this.schedulingService.getRecurringUpdate().subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.api_response = true;
           if (res == null) {
             this.limitDateInput1hour();

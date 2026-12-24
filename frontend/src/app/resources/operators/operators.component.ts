@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { FormPayload } from '../../core/api-types';
 import { ToolsComponent } from '../tools/tools.component'
 import { tooltips, extrafields, placeholders } from './operators.enums'
 import { TooltipDirective } from '../../ui/tooltip.directive';
@@ -29,7 +30,7 @@ export class OperatorsComponent extends ToolsComponent {
   // Fetch operators data and build forms
   override getAllTools() {
     this.resourcesService.getOperators(false).subscribe(
-      (res: any) => {
+      (res) => {
         this.tools = res || [];
         this.buildForms();
         this.limitTimeInput();
@@ -43,9 +44,9 @@ export class OperatorsComponent extends ToolsComponent {
   }
 
   // Handle form submission for adding a new tool
-  override addToolFormSubmitExec(formData: any) {
+  override addToolFormSubmitExec(formData: FormPayload) {
     this.resourcesService.createOperator(formData).subscribe(
-      (res: any) => {
+      (res) => {
         this.save_success = true;
         setTimeout(() => { this.save_success = false; }, 5000);
         this.tools = res;
@@ -61,9 +62,9 @@ export class OperatorsComponent extends ToolsComponent {
   }
 
   // Handle form submission for editing a tool
-  override editToolFormsSubmitExec(formData: any) {
+  override editToolFormsSubmitExec(formData: FormPayload[]) {
     this.resourcesService.editOperators(formData).subscribe(
-      (res: any) => {
+      (res) => {
         this.save_success = true;
         setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
         this.tools = res;
@@ -86,7 +87,7 @@ export class OperatorsComponent extends ToolsComponent {
     const form = { 'operator_id': id };
 
     this.resourcesService.deleteOperator(form).subscribe(
-      (res: any) => {
+      (res) => {
         this.save_success = true;
         setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
         this.customization = false;

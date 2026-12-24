@@ -258,7 +258,7 @@ export class CategoriesComponent implements OnInit {
     this.resourcesService.createProcessCategory(formData).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
 
           this.save_success = true;
           setTimeout(() => { this.save_success = false; this.enable_refresh = true; }, 3000);
@@ -285,7 +285,7 @@ export class CategoriesComponent implements OnInit {
     this.resourcesService.getProcessCategories(false).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.api_response = true;
           this.categories = res
 
@@ -341,7 +341,7 @@ export class CategoriesComponent implements OnInit {
     this.resourcesService.editProcessCategories(formData).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.save_success = true;
           this.enable_refresh = false;
           setTimeout(() => { this.saving = false; this.save_success = false; this.enable_refresh = true; }, 3000);
@@ -403,7 +403,7 @@ export class CategoriesComponent implements OnInit {
     this.resourcesService.deleteProcessCategory(form).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.save_success = true;
           this.enable_refresh = false;
           setTimeout(() => { this.saving = false; this.save_success = false; this.enable_refresh = true; }, 3000);

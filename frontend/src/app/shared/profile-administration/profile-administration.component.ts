@@ -148,7 +148,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
     this.OnInitSubscription = this.sharedService.getAllProfiles().subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.profiles = res
 
           this.api_response = true;
@@ -196,7 +196,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
     this.sharedService.editProfile(formData).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.save_success = true;
           setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
 

@@ -67,7 +67,7 @@ export class ListProfilesComponent implements OnInit {
     // Subscribe to the API call for fetching profiles
     this.OnInitSubscription = this.sharedService.getAllActiveProfiles().subscribe(
       {
-        next: (res: any) => {
+        next: (res) => {
           // Assign received profiles to the component's profiles array
           this.profiles = res;
           // Set flag indicating successful API response

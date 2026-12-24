@@ -6,6 +6,7 @@ import { DOCUMENT } from '@angular/common';
 import { AppService } from '../app.service';
 import { RunsheetsServiceCore } from './runsheets.service.core';
 import { Observable } from 'rxjs';
+import { UserProfile } from '../shared/models/user_profile.model';
 
 @Injectable({
   providedIn: 'root'
@@ -22,13 +23,13 @@ export class RunsheetsService extends RunsheetsServiceCore {
     @Inject(DOCUMENT) private __doc: Document,
   ) { super(_appService,_http,__doc); }
 
-  staticResponse(response: object): Observable<Object> {
-    return new Observable((subscriber) => {setTimeout(()=>{subscriber.next(response);subscriber.complete();}, 300);});    
+  staticResponse<T = Object>(response: object): Observable<T> {
+    return new Observable((subscriber) => {setTimeout(()=>{subscriber.next(response as T);subscriber.complete();}, 300);});    
   }
 
-  staticResponse200(): Observable<Object> {
+  staticResponse200<T = Object>(): Observable<T> {
     const response = {"code": 200, "status":"success"};
-    return this.staticResponse(response);  
+    return this.staticResponse<T>(response);  
   }
 
   staticResponseString(input: string): Observable<string>  {
@@ -112,7 +113,7 @@ export class RunsheetsService extends RunsheetsServiceCore {
     return this.staticResponse(this.runsheet);
   }
 
-  override getUserProfile() {
+  override getUserProfile(): Observable<UserProfile> {
     const response = {"name":"root","first_name":"","last_name":"","last_login":"1990-01-01T00:00","profile_picture":null,"is_staff":true,"is_superuser":true,"restrict_access":false,"runsheet_access":0}
     return this.staticResponse(response);
   }

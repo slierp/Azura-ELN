@@ -120,7 +120,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
     this.resourcesService.getProcessRecipes(form).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.api_response = true;
           this.recipes = res
 
@@ -232,7 +232,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
     this.resourcesService.editProcessRecipes(formData).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.saving = true;
           this.save_success = true;
           setTimeout(() => { this.saving = false; }, 3000);
@@ -261,7 +261,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
     this.resourcesService.deleteProcessRecipe(id).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.save_success = true;
           setTimeout(() => { this.saving = false; }, 3000);
           setTimeout(() => { this.save_success = false; }, 3000);
@@ -296,7 +296,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
     this.resourcesService.createProcessRecipe(formData).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.save_success = true;
           setTimeout(() => { this.save_success = false; }, 5000);
 
@@ -398,7 +398,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
     this.resourcesService.getProcessCategories(false).subscribe(
 
       {
-        next: (res: any) => {
+        next: (res) => {
           this.categories = res
         },
         error: (err) => {
