@@ -4,7 +4,7 @@ import { SharedBackupsComponent } from '../../shared/backups/backups.component'
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 
 @Component({
     selector: 'app-backups',

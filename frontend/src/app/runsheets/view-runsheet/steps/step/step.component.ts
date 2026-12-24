@@ -1,6 +1,6 @@
-import { Component, OnInit, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { intToBoolArray } from '../../../../core/date-utils';
-import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
+import { FormBuilder,ReactiveFormsModule } from '@angular/forms';
 import { RunsheetsService } from '../../../runsheets.service';
 import { TooltipDirective } from '../../../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';

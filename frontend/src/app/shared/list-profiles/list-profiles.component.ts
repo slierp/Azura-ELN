@@ -6,7 +6,7 @@ import { SharedService } from '../shared.service';
 import { navfields, apiresponses } from '../../app.enums';
 import { extrafields } from './list-profiles.enums';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { PageHeaderComponent } from '../page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 

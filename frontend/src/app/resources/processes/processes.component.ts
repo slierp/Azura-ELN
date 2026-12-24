@@ -7,7 +7,7 @@ import { extrafields } from './processes.enums'
 import { CategoriesComponent } from './categories/categories.component';
 import { RecipesComponent } from './recipes/recipes.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 
 @Component({
     selector: 'app-processes',

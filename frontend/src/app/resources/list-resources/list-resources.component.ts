@@ -10,7 +10,7 @@ import { tooltips, extrafields } from './list-resources.enums';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 import { NotificationService } from '../../core/notification.service';
 
 @Component({

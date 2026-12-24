@@ -9,7 +9,7 @@ import { tooltips, extrafields } from './eventlog.enums'
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 

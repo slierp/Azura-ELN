@@ -7,7 +7,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { ReactiveFormsModule} from '@angular/forms';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { apiresponses } from '../../app.enums';
 import { describeApiError } from '../../shared/api-error';

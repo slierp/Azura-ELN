@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import { GanttChartComponent } from '../gantt-chart/gantt-chart.component'
 import { Item, RowItem } from '../models/gantt-chart.model';

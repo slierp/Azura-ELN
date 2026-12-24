@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { navfields } from '../../app.enums'
 import { extrafields } from './error.enums'
-import { PageHeaderComponent } from '../page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 
 @Component({
     selector: 'app-error',

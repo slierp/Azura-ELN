@@ -1,4 +1,4 @@
-# Prompt 04 — Architecture Notes (clusters A–H executed; I open)
+# Prompt 04 — Architecture Notes (clusters A–I executed; NgClass conversion + G/F follow-ups open)
 
 Branch: `upgrade/frontend-angular`. Inner-loop gate: `npx ng build --prerender=false`
 (exit 0). Final gate: `npm run build` — SSR + prerender (329 routes, 7 locales) + i18n,
@@ -472,10 +472,46 @@ where they drive a button spinner.
   −4 directive specs = +11 net); `ng build` EXIT 0 (329 routes, 372 s);
   `ng build --configuration production-static` EXIT 0 (329 routes, 271 s).
 
-## Still open (cluster I + G/F follow-ups)
+## I. Small structural hygiene — DONE (NgClass conversion deferred)
 
-I. `core/` + `layout/` structure, `page-header` move out of `shared/`, dead-code cleanup,
-   trivial `NgClass` → `[class.x]` swaps (24 files still import `NgClass`).
+**Naming convention (new code):** adopt **snake_case** for component/data fields and
+template-bound state, matching the dominant existing style (enum field objects;
+`view_mode`, `hide_inactive`, `week_days_checkboxes`, `schedule_shortcuts`). Angular
+decorators/metadata (`templateUrl`, `changeDetection`) and purely-local helpers stay
+camelCase per Angular idiom. **No mass-rename** — existing mixed usage is left as-is; the
+convention guides new code only.
+
+- **`page-header` → `layout/`:** `git mv src/app/shared/page-header
+  src/app/layout/page-header` (history preserved). 23 importers rewritten: 13 feature
+  files (`../../shared/page-header/…`) and 10 shared-sibling files (`../page-header/…`)
+  now resolve to `../../layout/page-header/…`. `nav.service.ts` mentions page-header only
+  in comments — untouched. `core/` already houses the services; `layout/` now owns the
+  shell header, so `shared/` is no longer the catch-all. tsc app+spec EXIT 0.
+- **Unused imports removed** (surfaced by a temporary `--noUnusedLocals` sweep; the flag
+  is intentionally NOT enabled project-wide): `step.component` (OnInit/Input/OnDestroy/
+  FormGroup — orphaned by the cluster-C step refactor), `make-booking` (ElementRef/
+  ViewChild), `view-schedule` (ElementRef/ViewChild). tsc app+spec EXIT 0 after removal.
+- **Dead code:** the commented "Original" provider block from earlier hygiene notes is
+  already gone — `app.config.ts` is clean and no commented provider block exists anywhere
+  in `src/app`. The remaining `--noUnusedLocals` hits are 6 **DI properties**
+  (`app.component`'s `_appService/__doc/_sharedService`, forwarded to `super()`;
+  `qualifications.formBuilder`; `messages._doc`) and one unused local (`edit-schedule`'s
+  `resource`). These are not imports and several are intentional DI pass-through, so they
+  are left in place; a dedicated `noUnusedLocals` pass is a better follow-up than
+  speculative removal.
+- **NgClass → [class.x]: DEFERRED.** 144 `[ngClass]` bindings across 24 components. The
+  dominant trivial pattern (`cond ? 'is-x' : ''` → `[class.is-x]="cond"`) is semantically
+  identical, but a wrong class name in a `[class.x]` binding is a styling regression that
+  neither `tsc` nor the test suite catches. Converting 144 bindings is high-churn,
+  marginal-value, regression-untestable work; the prompt's "where trivial" gives latitude
+  to defer it to a focused, reviewed pass rather than rush it here. The 24 `NgClass`
+  imports are NOT unused (templates rely on them).
+
+## Still open (NgClass conversion + G/F follow-ups)
+
+I follow-up: the deferred `NgClass` → `[class.x]` conversion (144 bindings / 24
+components). The trivial `cond ? 'x' : ''` cases are semantically identical, but styling
+regressions are not test-caught — do it as a focused, reviewed pass.
 G follow-ups (post-F): type the scheduling `get-schedule-creation-settings` /
    `get-schedule-data` / runsheets `get-headers` / `get-runsheet-data` response models;
    retype the four emitter params; retire the redundant local `Message` interface;

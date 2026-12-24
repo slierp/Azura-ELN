@@ -10,7 +10,7 @@ import { headerfields, notifications, apiresponses } from '../runsheets.enums'
 import { tooltips, placeholders, extrafields } from './new-runsheet.enums'
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 

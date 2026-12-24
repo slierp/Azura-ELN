@@ -9,7 +9,7 @@ import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { SharedService } from '../shared.service';
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { PageHeaderComponent } from '../page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 
 @Component({
     selector: 'app-user-guide',

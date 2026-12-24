@@ -8,7 +8,7 @@ import { convertAndFormatFromUTCDateTime } from '../../core/date-utils';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 

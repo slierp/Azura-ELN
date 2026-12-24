@@ -7,7 +7,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { schedule_shortcuts, runsheet_shortcuts, facilities_shortcuts, profiles_shortcuts, global_shortcuts, other_shortcuts } from '../../app.shortcuts';
 import { sections } from '../../app.sections';
 import { AppService } from '../../app.service';
-import { PageHeaderComponent } from '../page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 
 @Component({
     selector: 'app-main',

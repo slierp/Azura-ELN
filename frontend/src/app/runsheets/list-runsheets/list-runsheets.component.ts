@@ -13,7 +13,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import { NgClass } from '@angular/common';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
 import { NotificationService } from '../../core/notification.service';
 import { Header } from '../models/header.model';
 import { describeApiError } from '../../shared/api-error';
