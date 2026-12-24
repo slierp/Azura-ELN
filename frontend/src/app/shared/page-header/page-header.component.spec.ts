@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { registerSolidIconPacks } from './../../testing/spec-setup';
 
 import { PageHeaderComponent } from './page-header.component';
 
@@ -11,6 +12,7 @@ describe('PageHeaderComponent', () => {
       imports: [PageHeaderComponent]
     })
     .compileComponents();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(PageHeaderComponent);
     component = fixture.componentInstance;

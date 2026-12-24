@@ -60,7 +60,7 @@ export class MakeBookingComponent extends GanttChartComponent implements OnInit,
     schedulingService: SchedulingService,
     public formBuilder: FormBuilder,
   ) {
-    super(changeDetector, schedulingService);
+    super(changeDetector,schedulingService);
   }
 
   ngOnInit(): void {

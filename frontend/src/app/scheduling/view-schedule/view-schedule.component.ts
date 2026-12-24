@@ -43,7 +43,7 @@ export class ViewScheduleComponent extends GanttChartComponent implements OnInit
     public override changeDetector: ChangeDetectorRef,
     schedulingService: SchedulingService,
   ) {
-    super(changeDetector, schedulingService);
+    super(changeDetector,schedulingService);
   }
 
   ngOnInit(): void {

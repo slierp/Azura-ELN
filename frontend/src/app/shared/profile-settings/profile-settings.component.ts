@@ -1,4 +1,6 @@
 import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy, PLATFORM_ID, inject } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { convertAndFormatFromUTCDateTime, intToBoolArray } from '../../core/date-utils';
 import { isPlatformBrowser } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { SharedService } from '../shared.service';
@@ -8,8 +10,7 @@ import { navfields, apiresponses, buttonfields, privileges } from '../../app.enu
 import { tooltips, extrafields } from './profile-settings.enums';
 
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
@@ -23,8 +24,11 @@ import { describeApiError } from '../api-error';
     styleUrl: './profile-settings.component.css'
 })
 export class ProfileSettingsComponent implements OnInit, OnDestroy {
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   profile: UserProfile;
 
@@ -59,11 +63,10 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
     private formBuilder: FormBuilder,
     private sharedService: SharedService,
     @Inject(DOCUMENT) private _doc: Document,
-    public library: FaIconLibrary,   
-  ) { this.profile = new UserProfile(); this.OnInitSubscription = new Subscription(); library.addIconPacks(fas); }
+  ) { this.profile = new UserProfile(); this.OnInitSubscription = new Subscription(); }
 
   ngOnInit(): void {
-    this.getGlobals();
+    this.session.refresh();
 
     this.profile = new UserProfile(); //blank profile if django does not respond
     this.getUserProfile();
@@ -73,10 +76,6 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
     if (this.OnInitSubscription) {
       this.OnInitSubscription.unsubscribe();
     }
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone] = this.sharedService.getGlobals();   
   }
 
   getUserProfile() {
@@ -163,7 +162,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   }
 
   convertDateTime(date: string) {
-    return this.sharedService.convertAndFormatFromUTCDateTime(date,this.locale,this.timezone)
+    return convertAndFormatFromUTCDateTime(date,this.locale,this.timezone)
   }
 
   countBooleanLength(index: number, array: boolean[]): number {
@@ -186,7 +185,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
 
     let prefixes = Array.from({ length: 26 }, (_, i) => String.fromCharCode(i + 65));
 
-    let boolArray = this.sharedService.intToBoolArray(this.profile.runsheet_access).reverse();
+    let boolArray = intToBoolArray(this.profile.runsheet_access).reverse();
 
     let prefix_list = '';
     let index = 0;

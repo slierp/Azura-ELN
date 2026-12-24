@@ -66,7 +66,7 @@ export class EditScheduleComponent extends GanttChartComponent implements OnInit
     private formBuilder: FormBuilder,
     @Inject(DOCUMENT) private _doc: Document
   ) {
-    super(changeDetector, schedulingService);
+    super(changeDetector,schedulingService);
   }
 
   ngOnInit(): void {

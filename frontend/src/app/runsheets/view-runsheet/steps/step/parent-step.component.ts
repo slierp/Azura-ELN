@@ -1,4 +1,5 @@
 import { Component, OnInit, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { intToBoolArray } from '../../../../core/date-utils';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../../runsheets.service';
 import { Step } from '../../../models/step.model'
@@ -6,8 +7,7 @@ import { Group } from '../../../models/group.model'
 import { apiresponses, buttonfields } from '../../../runsheets.enums'
 import { groupOptions, tooltips, extrafields, placeholders } from '../steps.enums'
 import { LinkyModule } from 'ngx-linky';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { CustomSetting } from '../../../models/custom_setting.model'
 import { Subscription } from 'rxjs';
 
@@ -58,9 +58,7 @@ export class ParentStepComponent implements OnInit, OnDestroy {
   constructor(
     public formBuilder: FormBuilder,
     public runsheetsService: RunsheetsService,
-    public library: FaIconLibrary,    
   ) {
-    library.addIconPacks(fas); 
 
     this.customSettingModels = new Array<CustomSetting>();
     for (let i = 0; i < 7; i++) this.customSettingModels.push(new CustomSetting());
@@ -168,7 +166,7 @@ export class ParentStepComponent implements OnInit, OnDestroy {
 
   buildCheckboxes() {
     // add checkboxes to steps and set correct state
-    const boolArray = this.runsheetsService.intToBoolArray(this.step.selected_groups).reverse();
+    const boolArray = intToBoolArray(this.step.selected_groups).reverse();
     this.groupCheckboxes = this.groups.map((_, index) => (
       boolArray[index] || false
     ));

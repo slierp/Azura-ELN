@@ -6,8 +6,7 @@ import { Subscription } from 'rxjs';
 import { apiresponses, buttonfields } from '../../runsheets.enums'
 import { tooltips, extrafields, placeholders } from './steps.enums'
 import { TooltipDirective } from '../../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NotificationDirective } from '../../../ui/notification.directive';
 import { StepComponent } from './step/step.component';
 import { NotesComponent } from './notes/notes.component';
@@ -77,10 +76,8 @@ export class StepsComponent implements OnInit, OnDestroy {
   constructor(
     private formBuilder: FormBuilder,
     private runsheetsService: RunsheetsService,
-    public library: FaIconLibrary,    
   ) {
-    library.addIconPacks(fas);
-    this.dummyStepComponent = new StepComponent(this.formBuilder, this.runsheetsService, this.library);
+    this.dummyStepComponent = new StepComponent(this.formBuilder,this.runsheetsService);
   }
 
   ngOnInit(): void {

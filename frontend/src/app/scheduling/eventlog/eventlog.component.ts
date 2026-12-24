@@ -1,12 +1,12 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { convertAndFormatFromUTCDateTime, intToBoolArray } from '../../core/date-utils';
 import { Subscription } from 'rxjs';
 import { SchedulingService } from '../scheduling.service';
 import { FormBuilder, ReactiveFormsModule, FormGroup } from '@angular/forms';
-import { environment } from '../../app.environment';
 import { navfields, apiresponses } from '../scheduling.enums'
 import { tooltips, extrafields } from './eventlog.enums'
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
@@ -32,8 +32,11 @@ export class EventlogComponent implements OnInit, OnDestroy {
   page_delay: boolean = false;
   search_delay: boolean = false;
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   api_response: boolean = false;
   OnInitSubscription: Subscription = new Subscription();
@@ -43,7 +46,6 @@ export class EventlogComponent implements OnInit, OnDestroy {
   page_nav_numbers: number[] = [];
   day_names: string[] = [];
 
-  type: string = '';
   disabled: boolean = false;
 
   extrafields = extrafields;
@@ -58,25 +60,12 @@ export class EventlogComponent implements OnInit, OnDestroy {
   constructor(
     private schedulingService: SchedulingService,
     private formBuilder: FormBuilder,
-    public library: FaIconLibrary,
-  ) { library.addIconPacks(fas); }
+  ) {
+  }
 
   ngOnInit(): void {
-    this.getGlobals();
-    this.buildForm();
-    this.getEvents();
-  }
-
-  ngOnDestroy(): void {    
-    this.OnInitSubscription?.unsubscribe();    
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone, this.type] = this.schedulingService.getGlobals();
-
-    if (this.type != environment.COOKIE_VALUE_STAFF && this.type != environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
+    this.session.refresh();
+    if (!this.session.canEdit()) { this.disabled = true; }
 
     var baseDate = new Date(Date.UTC(2017, 0, 2));
 
@@ -84,6 +73,12 @@ export class EventlogComponent implements OnInit, OnDestroy {
       this.day_names.push(baseDate.toLocaleDateString(this.locale, { weekday: 'short' }));
       baseDate.setDate(baseDate.getDate() + 1);
     }
+    this.buildForm();
+    this.getEvents();
+  }
+
+  ngOnDestroy(): void {    
+    this.OnInitSubscription?.unsubscribe();    
   }
 
   buildForm() {
@@ -168,7 +163,7 @@ export class EventlogComponent implements OnInit, OnDestroy {
     if (input === 127) { return extrafields.all }
     if (input === 0) { return extrafields.none }
 
-    const boolarray = this.schedulingService.intToBoolArray(input).reverse();
+    const boolarray = intToBoolArray(input).reverse();
     const selectedDays = boolarray.map((day, index) => day ? this.day_names[index] : '').filter(day => day !== '');
     return selectedDays.length ? selectedDays.join(', ') : '';
   }
@@ -237,7 +232,7 @@ export class EventlogComponent implements OnInit, OnDestroy {
   }
 
   convertAndFormatFromUTCDateTime(date: string) {
-    return this.schedulingService.convertAndFormatFromUTCDateTime(date,this.locale,this.timezone)
+    return convertAndFormatFromUTCDateTime(date,this.locale,this.timezone)
   }
 
   formatTime(input: string) { // input includes seconds

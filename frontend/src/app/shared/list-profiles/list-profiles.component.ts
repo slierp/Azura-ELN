@@ -1,10 +1,11 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { convertAndFormatFromUTCDateOnly } from '../../core/date-utils';
 import { Subscription } from 'rxjs';
 import { SharedService } from '../shared.service';
 import { navfields, apiresponses } from '../../app.enums';
 import { extrafields } from './list-profiles.enums';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
 import { describeApiError } from '../api-error';
@@ -23,8 +24,11 @@ export class ListProfilesComponent implements OnInit {
   picture_link: string = "";
 
   // Locale and timezone settings
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   // Flags for read success, error handling, and API response status
   read_success: boolean = true;
@@ -46,10 +50,7 @@ export class ListProfilesComponent implements OnInit {
 
   constructor(
     private sharedService: SharedService,
-    public library: FaIconLibrary,
   ) {
-    // Add FontAwesome icons to the library
-    library.addIconPacks(fas);
     // Initialize subscription object
     this.OnInitSubscription = new Subscription();
   }
@@ -60,8 +61,8 @@ export class ListProfilesComponent implements OnInit {
   }
 
   getAllActiveProfiles() {
-    // Get global settings (locale and timezone) from shared service
-    [this.locale, this.timezone] = this.sharedService.getGlobals();
+    // Get global settings (locale and timezone) from the session service
+    this.session.refresh();
 
     // Subscribe to the API call for fetching profiles
     this.OnInitSubscription = this.sharedService.getAllActiveProfiles().subscribe(
@@ -89,7 +90,7 @@ export class ListProfilesComponent implements OnInit {
 
   convertDateOnly(date: string) {
     // Convert and format date from UTC using shared service method
-    return this.sharedService.convertAndFormatFromUTCDateOnly(date, this.locale, this.timezone);
+    return convertAndFormatFromUTCDateOnly(date, this.locale, this.timezone);
   }
 
   addServerPath(input: string) {

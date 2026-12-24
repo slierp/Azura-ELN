@@ -1,13 +1,13 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { boolArrayToInt, intToBoolArray } from '../../core/date-utils';
 import { SchedulingService } from '../scheduling.service';
 import { FormBuilder, FormControl, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { environment } from '../../app.environment';
 import { RecurringAutomaticUpdate, AutomaticUpdate } from '../models/automatic-update.model'
 import { navfields, apiresponses, buttonfields, privileges, days_s, days } from '../scheduling.enums'
 import { tooltips, extrafields } from './automatic-update.enums'
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -23,9 +23,11 @@ import { describeApiError } from '../../shared/api-error';
     styleUrl: './automatic-update.component.css'
 })
 export class AutomaticUpdateComponent implements OnInit, OnDestroy {
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   formRecurring: FormGroup | null = null;
   Model: RecurringAutomaticUpdate = new RecurringAutomaticUpdate();
@@ -66,13 +68,16 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
   constructor(
     private schedulingService: SchedulingService,
     private formBuilder: FormBuilder,
-    public library: FaIconLibrary,
   ) {
-    library.addIconPacks(fas); 
   }
 
   ngOnInit(): void {
-    this.getGlobals();
+    this.session.refresh();
+    if (!this.session.canEdit()) { this.disabled = true; }
+
+    // get offset for globally set timezone
+    const GMT_code = Intl.DateTimeFormat([], { timeZone: this.timezone, timeZoneName: 'shortOffset' }).formatToParts().find(o => o.type === 'timeZoneName')
+    this.GMT_code_string = GMT_code?.value || '';
     this.buildForms();
     this.getSettings();
   }
@@ -99,18 +104,6 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
       update_clear_all: [this.updateModel.clear_all],
     })
 
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone, this.type] = this.schedulingService.getGlobals();
-
-    if (this.type != environment.COOKIE_VALUE_STAFF && this.type != environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
-
-    // get offset for globally set timezone
-    const GMT_code = Intl.DateTimeFormat([], { timeZone: this.timezone, timeZoneName: 'shortOffset' }).formatToParts().find(o => o.type === 'timeZoneName')
-    this.GMT_code_string = GMT_code?.value || '';
   }
 
   get updateNow() { return this.formUpdate?.get('update_now'); }
@@ -164,7 +157,7 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
 
   buildCheckboxes() {
 
-    const boolArray = this.schedulingService.intToBoolArray(this.formRecurring?.controls['week_days'].value).reverse();
+    const boolArray = intToBoolArray(this.formRecurring?.controls['week_days'].value).reverse();
 
     for (let i = 0; i <= 6; i++) {
       if (boolArray[i]) { this.week_days_checkboxes[i] = true; }
@@ -178,7 +171,7 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
     this.saving = true;
     const formData = this.formRecurring?.getRawValue();
     const checkboxes = Object.assign([], this.week_days_checkboxes); // create clone so that reverse() does not change anything
-    formData['week_days'] = this.schedulingService.boolArrayToInt(checkboxes.reverse());
+    formData['week_days'] = boolArrayToInt(checkboxes.reverse());
     formData['update_time'] = this.schedulingService.convertToUTCTime(formData['update_time'], this.GMT_code_string)
 
     this.schedulingService.editRecurringUpdate(formData).subscribe(

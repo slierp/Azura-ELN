@@ -1,17 +1,17 @@
-import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy, inject } from '@angular/core';
 
 import { FormBuilder, Validators, ValidatorFn, AbstractControl, ValidationErrors, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { environment } from '../../app.environment';
 import { timezones } from '../../app.timezones';
 import { SharedService } from '../shared.service';
+import { SessionService } from '../../core/session.service';
 import { Globals } from '../models/globals.model';
 import { Subscription } from 'rxjs';
 import { navfields, apiresponses, buttonfields, privileges } from '../../app.enums';
 import { tooltips, extrafields } from './global-settings.enums';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
@@ -43,9 +43,9 @@ export class GlobalSettingsComponent implements OnInit, OnDestroy {
   locales = environment.locales;
   globe_areas = environment.globe_areas;
   timezones = timezones.sort();
+  // Session-derived snapshot; calc() refines both from the form below.
   locale: string = 'en-GB';
   timezone: string = 'Europe/Amsterdam';
-  type: string = '';
   formats: string[] = ['24h D/M/Y', '12h M/D/Y'];
 
   globals: Globals | null = null; // for receiving django objects
@@ -82,30 +82,35 @@ export class GlobalSettingsComponent implements OnInit, OnDestroy {
 
   constructor(private formBuilder: FormBuilder,
               private sharedService: SharedService,
-              public library: FaIconLibrary,
               @Inject(DOCUMENT) private _doc: Document,
             ) {
-    this.library.addIconPacks(fas);
     this.OnInitSubscription = new Subscription();
   }
 
+  // Session-derived privilege gating comes from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
   ngOnInit(): void {
-    this.getGlobals();
+    this.session.refresh();
+    // Initial snapshot of the session locale/timezone; calc() refines both
+    // from the backend globals once they arrive.
+    this.locale = this.session.locale();
+    this.timezone = this.session.timezone();
+
+    if (!this.session.isAdmin()) {
+      this.disabled = true;
+    }
+
     this.buildForms();
     this.calc();
+    this.loadBackendGlobals();
   }
 
   ngOnDestroy(): void {
     this.OnInitSubscription?.unsubscribe();    
   }
 
-  getGlobals() {
-    [this.locale, this.timezone, this.type] = this.sharedService.getGlobals();
-
-    if (this.type !== environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
-
+  loadBackendGlobals() {
     this.OnInitSubscription = this.sharedService.getGlobalsBackend().subscribe({
       next: (res: Globals) => {
         this.api_response = true;

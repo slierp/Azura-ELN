@@ -12,7 +12,7 @@ describe('UserGuideComponent', () => {
       imports: [UserGuideComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(UserGuideComponent);
     component = fixture.componentInstance;

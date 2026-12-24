@@ -1,13 +1,12 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { environment } from '../../app.environment';
+import { inject, Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
 import { ResourcesService } from '../resources.service';
 import { navfields, privileges, apiresponses, buttonfields } from '../resources.enums'
 import { FormBuilder, ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { SampleType } from '../models/sampletype.model'
 import { tooltips, extrafields, placeholders } from './samples.enums'
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
@@ -22,9 +21,11 @@ import { describeApiError } from '../../shared/api-error';
 })
 export class SamplesComponent implements OnInit {
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   disabled: boolean = false;
 
@@ -59,15 +60,14 @@ export class SamplesComponent implements OnInit {
   constructor(
     private formBuilder: FormBuilder,
     private resourcesService: ResourcesService,
-    public library: FaIconLibrary, 
   ) {
-    library.addIconPacks(fas);
     this.sampleTypes = [];    
     this.sampleTypeModel = new SampleType();
   }
 
   ngOnInit(): void {
-    this.getGlobals();
+    this.session.refresh();
+    if (!this.session.canEdit()) { this.disabled = true; }
 
     // build form for adding another type
     this.addSampleTypeForm = this.formBuilder.group({
@@ -81,14 +81,6 @@ export class SamplesComponent implements OnInit {
 
     // disable clicking refresh right away
     setTimeout(() => { this.enable_refresh = true; }, 5000);    
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone, this.type] = this.resourcesService.getGlobals();
-
-    if (this.type != environment.COOKIE_VALUE_STAFF && this.type != environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
   }
 
   getAllSampleTypes() {

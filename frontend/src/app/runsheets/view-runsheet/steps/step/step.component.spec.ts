@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { registerSolidIconPacks } from './../../../../testing/spec-setup';
 
 import { StepComponent } from './step.component';
 
@@ -11,6 +12,7 @@ describe('StepComponent', () => {
       imports: [StepComponent]
     })
     .compileComponents();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(StepComponent);
     component = fixture.componentInstance;

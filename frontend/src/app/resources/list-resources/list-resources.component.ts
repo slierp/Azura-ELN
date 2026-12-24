@@ -8,8 +8,7 @@ import { Qualification } from '../models/qualification.model';
 import { navfields, apiresponses, buttonfields } from '../resources.enums';
 import { tooltips, extrafields } from './list-resources.enums';
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
@@ -58,10 +57,8 @@ export class ListResourcesComponent implements OnInit {
   public grid_rows: any[] | undefined = [];
 
   constructor(
-    private resourcesService: ResourcesService,
-    private library: FaIconLibrary
+    private resourcesService: ResourcesService
   ) {
-    library.addIconPacks(fas);
   }
 
   ngOnInit(): void {

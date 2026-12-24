@@ -1,8 +1,9 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { boolArrayToInt } from '../../../../core/date-utils';
 import { FormBuilder,ReactiveFormsModule } from '@angular/forms';
 import { RunsheetsService } from '../../../runsheets.service';
 import { LinkyModule } from 'ngx-linky';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ParentStepComponent } from './parent-step.component';
 import { apiresponses } from '../../../../app.enums';
 import { describeApiError } from '../../../../shared/api-error';
@@ -19,8 +20,7 @@ export class ChildEditStepComponent extends ParentStepComponent { // child class
   constructor(
     public _formBuilder: FormBuilder,
     public _runsheetsService: RunsheetsService,
-    public _library: FaIconLibrary, 
-  ) { super(_formBuilder,_runsheetsService,_library); }
+  ) { super(_formBuilder,_runsheetsService); }
 
   groupOptionSelection(event: Event): void {
     const selected_index = (event.target as HTMLSelectElement).selectedIndex - 1;
@@ -136,7 +136,7 @@ export class ChildEditStepComponent extends ParentStepComponent { // child class
     this.saving = true;
 
     // add group selection to form
-    let selected_groups = this.runsheetsService.boolArrayToInt([...this.groupCheckboxes].reverse()); // create copy so that reverse() does not change groupCheckboxes
+    let selected_groups = boolArrayToInt([...this.groupCheckboxes].reverse()); // create copy so that reverse() does not change groupCheckboxes
     this.setProperty('selected_groups',selected_groups);
 
     // get data from form

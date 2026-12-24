@@ -1,16 +1,16 @@
-import { Component, OnInit, OnDestroy, Inject, LOCALE_ID, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, Inject, LOCALE_ID, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { boolArrayToInt, convertAndFormatFromUTCDateOnly, intToBoolArray } from '../../core/date-utils';
 import { FormBuilder, Validators,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { SharedService } from '../shared.service';
 import { Router } from '@angular/router';
 import { Profile } from '../models/profile.model'
 import { Subscription } from 'rxjs';
-import { environment } from '../../app.environment';
 import { navfields, apiresponses, buttonfields, privileges } from '../../app.enums'
 import { tooltips, extrafields, placeholders } from './profile-administration.enums'
 import { NgClass } from '@angular/common';
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
 import { describeApiError } from '../api-error';
@@ -53,9 +53,11 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
 
   OnInitSubscription: Subscription;
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   disabled: boolean = false;
 
@@ -86,14 +88,12 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
     private sharedService: SharedService,
     private router: Router,
     @Inject(LOCALE_ID) private i18n_locale: string,
-    public library: FaIconLibrary,
   ) {
     this.profiles = [];
     this.profileModel = new Profile();
     this.profileModels = new Array<Profile>();
     for (let i = 0; i < 1024; i++) this.profileModels.push(new Profile());
     this.OnInitSubscription = new Subscription();
-    library.addIconPacks(fas); 
   }
 
   ngOnInit(): void {
@@ -131,9 +131,9 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
 
   getAllProfiles() {
 
-    [this.locale, this.timezone, this.type] = this.sharedService.getGlobals();
+    this.session.refresh();
 
-    if (this.type != environment.COOKIE_VALUE_ADMIN) {
+    if (!this.session.isAdmin()) {
       this.disabled = true;
     }
 
@@ -187,7 +187,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
     this.saving = true;
 
     let checkboxes = Object.assign([], this.prefixIndexSelection); // create clone
-    let selection = this.sharedService.boolArrayToInt(checkboxes.reverse());
+    let selection = boolArrayToInt(checkboxes.reverse());
     this.editProfileForm?.controls['runsheet_access'].setValue(selection);
 
     // get data from form
@@ -354,7 +354,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
   }
   
   convertDateOnly(date: string) {
-    return this.sharedService.convertAndFormatFromUTCDateOnly(date, this.locale, this.timezone)
+    return convertAndFormatFromUTCDateOnly(date, this.locale, this.timezone)
   }
   
   get profile_name() { return this.editProfileForm?.get('name'); }
@@ -395,7 +395,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
       runsheet_access: this.profiles[index].runsheet_access,
     })
 
-    let boolArray = this.sharedService.intToBoolArray(this.profiles[index].runsheet_access).reverse();
+    let boolArray = intToBoolArray(this.profiles[index].runsheet_access).reverse();
 
     this.prefixIndexSelection = new Array(this.prefixes.length).fill(false)
 

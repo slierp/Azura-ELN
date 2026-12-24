@@ -12,7 +12,7 @@ describe('ResourcesBackupsComponent', () => {
       imports: [ResourcesBackupsComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(ResourcesBackupsComponent);
     component = fixture.componentInstance;

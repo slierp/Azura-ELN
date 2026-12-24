@@ -4,8 +4,7 @@ import { Location } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { navfields, headerfields, buttonfields } from '../../app.enums';
 import { extrafields } from './user-guide.enums';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { SharedService } from '../shared.service';
@@ -37,10 +36,8 @@ export class UserGuideComponent implements OnInit {
     private route: ActivatedRoute,
     private location: Location,
     private titleService: Title,
-    private sharedService: SharedService,
-    public library: FaIconLibrary
+    private sharedService: SharedService
   ) {
-    library.addIconPacks(fas);
   }
 
   ngOnInit(): void {

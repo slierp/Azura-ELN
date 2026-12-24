@@ -12,7 +12,7 @@ describe('DataReportingComponent', () => {
       imports: [DataReportingComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(DataReportingComponent);
     component = fixture.componentInstance;

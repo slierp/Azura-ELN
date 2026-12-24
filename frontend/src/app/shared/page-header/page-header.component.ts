@@ -1,6 +1,5 @@
 import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { environment } from '../../app.environment';
 
 // Importing shortcut definitions and privileges
@@ -44,10 +43,6 @@ export class PageHeaderComponent implements OnInit {
 
   // Selected shortcuts will be assigned based on the section
   private selected_shortcuts: any | null = null;
-
-  constructor(private library: FaIconLibrary) {
-    library.addIconPacks(fas);
-  }
 
   ngOnInit(): void {
     this.selected_shortcuts = this.getShortcutsForSection(this.section_input);

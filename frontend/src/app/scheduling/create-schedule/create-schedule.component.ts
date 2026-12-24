@@ -1,14 +1,14 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { boolArrayToInt, convertAndFormatFromUTCDateTime, intToBoolArray } from '../../core/date-utils';
 import { SchedulingService } from '../scheduling.service';
 import { FormBuilder, FormControl, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { ScheduleCreation } from '../models/schedule-creation.model'
 import { Subscription } from 'rxjs';
-import { environment } from '../../app.environment';
 import { CdkDragDrop, moveItemInArray, DragDropModule } from '@angular/cdk/drag-drop';
 import { navfields, apiresponses, buttonfields, privileges, priorities, days, days_s } from '../scheduling.enums'
 import { tooltips, extrafields } from './create-schedule.enums'
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -24,9 +24,11 @@ import { describeApiError } from '../../shared/api-error';
     styleUrl: './create-schedule.component.css'
 })
 export class CreateScheduleComponent implements OnInit, OnDestroy {
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   headers: any[] = [];
   selected_headers: any[] = [];
@@ -70,27 +72,17 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
   constructor(
     private schedulingService: SchedulingService,
     private formBuilder: FormBuilder,
-    public library: FaIconLibrary,
   ) {
-    library.addIconPacks(fas);     
   }
 
   ngOnInit(): void {
-    this.getGlobals();
+    this.session.refresh();
+    if (!this.session.canEdit()) { this.disabled = true; }
     this.getSettings();
   }
 
   ngOnDestroy(): void {
     this.OnInitSubscription?.unsubscribe();  
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone, this.type] = this.schedulingService.getGlobals();
-
-    if (this.type != environment.COOKIE_VALUE_STAFF && this.type != environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
-
   }
 
   getSettings() {
@@ -216,7 +208,7 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
 
   createSchedule() {
 
-    const week_days_int = this.schedulingService.boolArrayToInt([...this.week_days_checkboxes].reverse());  // create copy so that reverse() does not change anything
+    const week_days_int = boolArrayToInt([...this.week_days_checkboxes].reverse());  // create copy so that reverse() does not change anything
 
     if (!week_days_int) {
       this.error = extrafields.err_none;
@@ -305,7 +297,7 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
 
   buildCheckboxes() {
     this.week_days_checkboxes.fill(false);
-    const boolArray = this.schedulingService.intToBoolArray(this.createScheduleForm?.controls['week_days'].value).reverse();
+    const boolArray = intToBoolArray(this.createScheduleForm?.controls['week_days'].value).reverse();
     for (let i = 0; i <= 6; i++) { if (boolArray[i]) { this.week_days_checkboxes[i] = true; } }
   }
 
@@ -381,6 +373,6 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
   }
 
   convertAndFormatFromUTCDateTime(date: string) {
-    return this.schedulingService.convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
+    return convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
   }
 }

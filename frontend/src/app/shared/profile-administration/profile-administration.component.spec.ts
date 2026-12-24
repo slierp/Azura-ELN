@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { registerSolidIconPacks } from './../../testing/spec-setup';
 
 import { ProfileAdministrationComponent } from './profile-administration.component';
 
@@ -11,6 +12,7 @@ describe('ProfileAdministrationComponent', () => {
       imports: [ProfileAdministrationComponent]
     })
     .compileComponents();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(ProfileAdministrationComponent);
     component = fixture.componentInstance;

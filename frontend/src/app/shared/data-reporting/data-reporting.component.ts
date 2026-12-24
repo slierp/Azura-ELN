@@ -1,4 +1,5 @@
-import { Component, OnInit, ChangeDetectionStrategy, Inject, DOCUMENT } from '@angular/core';
+import { inject, Component, OnInit, ChangeDetectionStrategy, Inject, DOCUMENT } from '@angular/core';
+import { SessionService } from '../../core/session.service';
 import { FormBuilder, FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { environment } from '../../app.environment';
 import { timezones } from '../../app.timezones';
@@ -7,8 +8,7 @@ import { Utilization } from '../models/utilization.model';
 import { navfields, apiresponses, buttonfields, privileges, months } from '../../app.enums';
 import { tooltips, extrafields } from './data-reporting.enums';
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
@@ -29,9 +29,11 @@ export class DataReportingComponent implements OnInit {
   locales = environment.locales;
   globe_areas = environment.globe_areas;
   timezones = timezones.sort();
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   utilModel: Utilization;
 
@@ -63,15 +65,14 @@ export class DataReportingComponent implements OnInit {
   constructor(private formBuilder: FormBuilder,
     private sharedService: SharedService,
     @Inject(DOCUMENT) private _doc: Document,
-    public library: FaIconLibrary) {
-    library.addIconPacks(fas);
+  ) {
     this.utilModel = new Utilization();
   }
 
   ngOnInit(): void {
-    [this.locale, this.timezone, this.type] = this.sharedService.getGlobals();
+    this.session.refresh();
 
-    if (this.type !== environment.COOKIE_VALUE_ADMIN) {
+    if (!this.session.isAdmin()) {
       this.disabled = true;
     }
 

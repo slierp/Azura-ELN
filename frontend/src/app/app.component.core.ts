@@ -6,10 +6,10 @@ import { AppService } from './app.service';
 import { tooltips, navfields, extrafields, languages, buttonfields, routefields } from './app.enums';
 import { NgClass, isPlatformBrowser } from '@angular/common';
 import { TooltipDirective } from './ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { Subscription } from 'rxjs';
 import { SharedService } from './shared/shared.service';
+import { SessionService } from './core/session.service';
 import { schedule_shortcuts, runsheet_shortcuts, facilities_shortcuts, profiles_shortcuts, global_shortcuts } from './app.shortcuts';
 import { sections } from './app.sections';
 
@@ -38,9 +38,9 @@ export class AppComponentCore implements OnInit, OnDestroy {
 
   version = environment.VERSION;
   cookie_string = environment.COOKIE + '=';
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  fileserver_path: string = '';
+  // Session globals (locale/timezone/type/fileserver) live in SessionService
+  // (prompt 04, cluster B); the shell only seeds them at startup.
+  private readonly session = inject(SessionService);
   session_expired: boolean = false;
   tooltips = tooltips;
   navfields = navfields;
@@ -88,11 +88,8 @@ export class AppComponentCore implements OnInit, OnDestroy {
   constructor(
     private appService: AppService,
     @Inject(DOCUMENT) private _doc: Document,
-    public library: FaIconLibrary,
     private sharedService: SharedService,
   ) {
-    // Initialize FontAwesome icon library
-    library.addIconPacks(fas);
     if (isPlatformBrowser(this.platformId)) {
       this.checkMessagesCookie();
     }
@@ -107,7 +104,10 @@ export class AppComponentCore implements OnInit, OnDestroy {
     // Initialize expiration and account privileges on component initialization
     this.readExpirationDate();
     this.readAccountPrivileges();
-    this.appService.getGlobals();
+    // Seed the session signals from localStorage, then top them up from the
+    // backend when the cache is incomplete (old AppService.getGlobals()).
+    this.session.refresh();
+    this.session.syncGlobalsFromBackend();
     this.checkMessagesLoop();
   }
 

@@ -1,7 +1,6 @@
 import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RunsheetsService } from '../../../runsheets.service';
 import { LinkyModule } from 'ngx-linky';
 import { NotificationDirective } from '../../../../ui/notification.directive';
@@ -48,9 +47,7 @@ export class NotesComponent implements OnInit {
   constructor(
     private formBuilder: FormBuilder,
     private runsheetsService: RunsheetsService,
-    public library: FaIconLibrary,      
   ) {
-    library.addIconPacks(fas);
   }
 
   ngOnInit(): void {

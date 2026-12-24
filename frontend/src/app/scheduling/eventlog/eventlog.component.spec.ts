@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { registerSolidIconPacks } from './../../testing/spec-setup';
 
 import { EventlogComponent } from './eventlog.component';
 
@@ -11,6 +12,7 @@ describe('EventlogComponent', () => {
       imports: [EventlogComponent]
     })
     .compileComponents();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(EventlogComponent);
     component = fixture.componentInstance;

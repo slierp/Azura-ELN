@@ -12,7 +12,7 @@ describe('MessagesComponent', () => {
       imports: [MessagesComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(MessagesComponent);
     component = fixture.componentInstance;

@@ -12,7 +12,7 @@ describe('RunsheetsBackupsComponent', () => {
       imports: [RunsheetsBackupsComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(RunsheetsBackupsComponent);
     component = fixture.componentInstance;

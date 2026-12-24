@@ -5,8 +5,7 @@ import { Group, ConfirmDelete } from '../../models/group.model'
 import { apiresponses, buttonfields, notifications } from '../../runsheets.enums'
 import { tooltips, extrafields } from './groups.enums'
 import { TooltipDirective } from '../../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NotificationDirective } from '../../../ui/notification.directive';
 import { describeApiError } from '../../../shared/api-error';
 
@@ -49,9 +48,7 @@ export class GroupsComponent implements OnInit {
   constructor(
     private formBuilder: FormBuilder,
     private runsheetsService: RunsheetsService,
-    public library: FaIconLibrary,        
   ) {
-    library.addIconPacks(fas);
   }
 
   ngOnInit(): void {

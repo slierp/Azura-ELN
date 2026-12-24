@@ -1,13 +1,13 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { boolArrayToInt, intToBoolArray } from '../../core/date-utils';
 import { FormBuilder, ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { ResourcesService } from '../resources.service';
 import { Tool, ConfirmDelete } from '../models/tool.model';
-import { environment } from '../../app.environment';
 import { navfields, apiresponses, buttonfields, privileges, days, days_s } from '../resources.enums';
 import { tooltips, extrafields, placeholders } from './tools.enums';
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
@@ -25,9 +25,11 @@ import { describeApiError } from '../../shared/api-error';
     styleUrl: './tools.component.css'
 })
 export class ToolsComponent implements OnInit {
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   tools: Tool[] = [];
   toolModel: Tool = new Tool();
@@ -67,10 +69,8 @@ export class ToolsComponent implements OnInit {
 
   constructor(
     private formBuilder: FormBuilder,
-    public resourcesService: ResourcesService,
-    private library: FaIconLibrary
+    public resourcesService: ResourcesService
   ) {
-    this.library.addIconPacks(fas);
   }
 
   ngOnInit(): void {
@@ -86,19 +86,12 @@ export class ToolsComponent implements OnInit {
       area: this.toolModel.area,
     });    
 
-    this.getGlobals();
+    this.session.refresh();
+    if (!this.session.canEdit()) { this.disabled = true; }
     this.getAllTools();
 
     // disable clicking refresh right away
     setTimeout(() => { this.enable_refresh = true; }, 5000);
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone, this.type] = this.resourcesService.getGlobals();
-
-    if (this.type !== environment.COOKIE_VALUE_STAFF && this.type !== environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
   }
 
   getAllTools() {
@@ -225,7 +218,7 @@ export class ToolsComponent implements OnInit {
 
   buildCheckboxes() {
     this.week_days_checkboxes = this.tools.map((tool, i) => {
-      let boolArray = this.resourcesService.intToBoolArray(tool.week_days).reverse();
+      let boolArray = intToBoolArray(tool.week_days).reverse();
       return Array(7).fill(false).map((_, j) => j < boolArray.length ? boolArray[j] : false);
     });
   }
@@ -249,7 +242,7 @@ export class ToolsComponent implements OnInit {
         boolArray.push(this.week_days_checkboxes[i][j]);
       }
 
-      week_days_int = this.resourcesService.boolArrayToInt(boolArray.reverse());
+      week_days_int = boolArrayToInt(boolArray.reverse());
       form['week_days'] = week_days_int;
 
       formData.push(form); 

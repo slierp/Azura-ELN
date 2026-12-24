@@ -12,7 +12,7 @@ describe('ViewTimelineComponent', () => {
       imports: [ViewTimelineComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(ViewTimelineComponent);
     component = fixture.componentInstance;

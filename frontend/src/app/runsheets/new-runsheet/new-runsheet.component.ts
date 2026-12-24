@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, PLATFORM_ID, inject } from '@angular/core';
+import { intToBoolArray } from '../../core/date-utils';
 import { isPlatformBrowser } from '@angular/common';
 import { FormBuilder, Validators, ReactiveFormsModule, FormControl, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -7,8 +8,7 @@ import { Header, CreateHeader } from '../models/header.model'
 import { Subscription } from 'rxjs';
 import { headerfields, notifications, apiresponses } from '../runsheets.enums'
 import { tooltips, placeholders, extrafields } from './new-runsheet.enums'
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
@@ -58,10 +58,8 @@ export class NewRunsheetComponent implements OnInit, OnDestroy {
     private formBuilder: FormBuilder,
     private router: Router,
     private runsheetsService: RunsheetsService,
-    public library: FaIconLibrary,
   ) {
     this.production = this.runsheetsService.getDevMode();
-    library.addIconPacks(fas);  
   }
 
   ngOnInit(): void {    
@@ -156,14 +154,12 @@ export class NewRunsheetComponent implements OnInit, OnDestroy {
       (res: any) => {
 
         if (res.restrict_access) {
-          let boolArray = this.intToBoolArray(res.runsheet_access).reverse();
+          let boolArray = intToBoolArray(res.runsheet_access).reverse();
           this.prefixes = this.prefixes.filter((_, index) => boolArray[index]);
         }
       },
     );
   }
-
-  intToBoolArray(int: number): boolean[] { return int.toString(2).split('').map(x => x === '1'); }
 
   toggleNotes() {
     const copy_notes = this.copy_notes;

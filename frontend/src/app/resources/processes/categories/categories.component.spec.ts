@@ -12,7 +12,7 @@ describe('CategoriesComponent', () => {
       imports: [CategoriesComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(CategoriesComponent);
     component = fixture.componentInstance;

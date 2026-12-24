@@ -53,10 +53,6 @@ export class SharedService extends SharedServiceCore{
     return this.staticResponse200();
   }
 
-  override getGlobals() {
-    return ['en-GB', 'Europe/Amsterdam', 'zGGBLDiKyy0bKce'];
-  }
-
   override getGlobalsBackend(): Observable<Globals> {
     const response = new Globals();
     return new Observable((subscriber) => {setTimeout(()=>{subscriber.next(response);subscriber.complete();}, 300);}); 

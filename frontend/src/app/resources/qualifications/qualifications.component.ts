@@ -1,16 +1,15 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
 import { ResourcesService } from '../resources.service';
 import { FormBuilder } from '@angular/forms';
 import { Category } from '../models/category.model';
 import { Tool } from '../models/tool.model';
 import { Operator } from '../models/operator.model';
 import { Qualification } from '../models/qualification.model'
-import { environment } from '../../app.environment';
 import { navfields, apiresponses, buttonfields, privileges } from '../resources.enums'
 import { tooltips, extrafields } from './qualifications.enums'
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
@@ -24,9 +23,11 @@ import { describeApiError } from '../../shared/api-error';
     styleUrl: './qualifications.component.css'
 })
 export class QualificationsComponent implements OnInit {
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   public _categories: any; // for receiving django objects
   public _recipes: any;
@@ -80,26 +81,17 @@ export class QualificationsComponent implements OnInit {
   constructor(
     private resourcesService: ResourcesService,
     private formBuilder: FormBuilder,
-    public library: FaIconLibrary,   
   ) {
-    library.addIconPacks(fas);
     this.qualModel = new Qualification();
   }
 
   ngOnInit(): void {
-    this.getGlobals();
+    this.session.refresh();
+    if (!this.session.canEdit()) { this.disabled = true; }
     this.getAllQualifications();
 
     // disable clicking refresh right away
     setTimeout(() => { this.enable_refresh = true; }, 5000);
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone, this.type] = this.resourcesService.getGlobals();
-
-    if (this.type != environment.COOKIE_VALUE_STAFF && this.type != environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
   }
 
   getAllQualifications() {

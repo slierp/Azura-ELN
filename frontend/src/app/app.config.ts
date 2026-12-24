@@ -6,9 +6,11 @@ import { Location } from '@angular/common';
 import { routes } from './app.routes';
 import { provideClientHydration, withNoIncrementalHydration } from '@angular/platform-browser';
 import { provideServiceWorker } from '@angular/service-worker';
+import { provideIcons } from './core/icons';
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    provideIcons(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideClientHydration(withNoIncrementalHydration()),
     provideRouter(routes, withInMemoryScrolling({scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled', }),),

@@ -12,7 +12,7 @@ describe('TimelineMasterComponent', () => {
       imports: [TimelineMasterComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(TimelineMasterComponent);
     component = fixture.componentInstance;

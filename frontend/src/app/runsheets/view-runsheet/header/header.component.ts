@@ -1,4 +1,5 @@
 import { Component, OnInit, Input, Output, EventEmitter, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { convertAndFormatFromUTCDateTime } from '../../../core/date-utils';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../runsheets.service';
 import { Header } from '../../models/header.model'
@@ -9,8 +10,7 @@ import { Subscription } from 'rxjs';
 import { TooltipDirective } from '../../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { LinkyModule } from 'ngx-linky';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NotificationDirective } from '../../../ui/notification.directive';
 import { describeApiError } from '../../../shared/api-error';
 
@@ -64,9 +64,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     private formBuilder: FormBuilder,
     private runsheetsService: RunsheetsService,
     @Inject(DOCUMENT) private _doc: Document,
-    public library: FaIconLibrary,    
   ) {
-    library.addIconPacks(fas); 
   }
 
   ngOnInit(): void {
@@ -225,7 +223,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   }
 
   convertAndFormatFromUTCDateTime(date: string): string { // convert date from UTC and adjust format
-    return this.runsheetsService.convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
+    return convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
   }
 
   goToLink(filename?: string){

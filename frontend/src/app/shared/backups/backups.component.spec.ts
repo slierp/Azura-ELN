@@ -12,7 +12,7 @@ describe('SharedBackupsComponent', () => {
       imports: [SharedBackupsComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(SharedBackupsComponent);
     component = fixture.componentInstance;

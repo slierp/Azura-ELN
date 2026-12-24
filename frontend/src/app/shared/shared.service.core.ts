@@ -1,6 +1,5 @@
 import { Injectable, Inject, DOCUMENT } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../app.environment';
 
 import { AppService } from '../app.service';
 import { Globals } from './models/globals.model';
@@ -12,9 +11,6 @@ export class SharedServiceCore {
   requestOptions = { withCredentials: true };
   django_url: string;
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = environment.COOKIE_VALUE;
 
   constructor(
     private appService: AppService,
@@ -52,27 +48,6 @@ export class SharedServiceCore {
   // Delete a profile by index
   deleteProfile(index: number) {
     return this.http.put(`${this.django_url}/delete-profile`, index, this.requestOptions);
-  }
-
-  // Retrieve global settings from local storage or default values
-  getGlobals() {
-    let _locale = null;
-    let _timezone = null;
-    let _type = null;
-
-    // `defaultView` exists in the SSR (domino) window too, but without
-    // `localStorage` — guard the storage itself so prerendering skips it (B1).
-    if (this._doc.defaultView?.localStorage) {
-      _locale = this._doc.defaultView.localStorage.getItem('locale');
-      _timezone = this._doc.defaultView.localStorage.getItem('timezone');
-      _type = this._doc.defaultView.localStorage.getItem('type');
-    }
-
-    if (_locale) { this.locale = _locale; }
-    if (_timezone) { this.timezone = _timezone; }
-    if (_type) { this.type = _type; }
-
-    return [this.locale, this.timezone, this.type];
   }
 
   // Retrieve globals from backend; not local storage
@@ -175,35 +150,7 @@ export class SharedServiceCore {
     return this.http.put(`${this.django_url}/admin-register`, formData, this.requestOptions);
   }
 
-  // Convert UTC datetime string to local datetime string based on locale and timezone
-  convertAndFormatFromUTCDateTime(date: string, locale: string, timezone: string): string {
-    if (!date) { return ''; }
-    const localDate = new Date(date + ':00.000Z');
-    return localDate.toLocaleString(locale, { timeZone: timezone, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-  }
-
-  // Convert UTC date string to local date string based on locale and timezone
-  convertAndFormatFromUTCDateOnly(date: string, locale: string, timezone: string): string {
-    if (!date) { return ''; }
-    const localDate = new Date(date + ':00.000Z'); // format should be "%Y-%m-%dT%H:%M"
-    return localDate.toLocaleString(locale, { timeZone: timezone, day: '2-digit', month: '2-digit', year: '2-digit' });
-  }
-
-  // Convert boolean array to integer
-  boolArrayToInt(boolArray: boolean[]): number {
-    // 53-bit limit applies
-    // do not use any bitwise operators here due to 32-bit limit
-    if (!boolArray.length) { return 0 }    
-    let bitArray: number[] = boolArray.map(element => +element);
-    let result : number = parseInt(bitArray.toString().replace(/,/g, ''),2);
-    return +result;
-  } 
-
   // Convert integer to boolean array
-  intToBoolArray(int: number): boolean[] {
-    return int.toString(2).split('').map(x => x === '1');
-  }
-
   // Get the backend URL
   getBackendURL() {
     return this.appService.getBackendURL();

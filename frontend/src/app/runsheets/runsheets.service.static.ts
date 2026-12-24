@@ -108,10 +108,6 @@ export class RunsheetsService extends RunsheetsServiceCore {
     return this.staticResponseString("[]");
   }
 
-  override getGlobals() {
-    return ['en-GB', 'Europe/Amsterdam', 'zGGBLDiKyy0bKce', 'http://192.168.0.1/'];
-  }
-
   override getRunsheetData(headerId: number) {
     return this.staticResponse(this.runsheet);
   }

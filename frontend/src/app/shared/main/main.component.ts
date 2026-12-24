@@ -3,8 +3,7 @@ import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { navfields } from '../../app.enums';
 import { extrafields, notifications } from './main.enums';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { schedule_shortcuts, runsheet_shortcuts, facilities_shortcuts, profiles_shortcuts, global_shortcuts, other_shortcuts } from '../../app.shortcuts';
 import { sections } from '../../app.sections';
 import { AppService } from '../../app.service';
@@ -44,10 +43,8 @@ export class MainComponent implements OnInit {
   constructor(
     private formBuilder: FormBuilder,
     private router: Router,
-    public library: FaIconLibrary,
     private appService: AppService
   ) {
-    this.library.addIconPacks(fas);
   }
 
   ngOnInit(): void {

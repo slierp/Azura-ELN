@@ -1,6 +1,5 @@
 import { Injectable, Output, EventEmitter, Inject, DOCUMENT } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../app.environment';
 
 import { AppService } from '../app.service';
 
@@ -11,9 +10,6 @@ export class SchedulingServiceCore {
 
   requestOptions = { withCredentials: true };
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = environment.COOKIE_VALUE;
 
   djangoURL: string = '';
 
@@ -48,26 +44,6 @@ export class SchedulingServiceCore {
 
   stopSignalScheduling() {
     return this.http.get(`${this.djangoURL}/stop-signal-scheduling`, this.requestOptions);
-  }
-
-  getGlobals() {
-    let _locale = null;
-    let _timezone = null;
-    let _type = null;
-
-    // `defaultView` exists in the SSR (domino) window too, but without
-    // `localStorage` — guard the storage itself so prerendering skips it (B1).
-    if (this._doc.defaultView?.localStorage) {
-      _locale = this._doc.defaultView.localStorage.getItem('locale');
-      _timezone = this._doc.defaultView.localStorage.getItem('timezone');
-      _type = this._doc.defaultView.localStorage.getItem('type');
-    }
-
-    if (typeof _locale === 'string') { this.locale = _locale; }
-    if (typeof _timezone === 'string') { this.timezone = _timezone; }
-    if (typeof _type === 'string') { this.type = _type; }
-
-    return [this.locale, this.timezone, this.type];
   }
 
   editItem(formData: any) {
@@ -121,18 +97,6 @@ export class SchedulingServiceCore {
   clearEventLogData() {
     return this.http.get(`${this.djangoURL}/clear-event-log-data`, this.requestOptions);
   }
-
-  // Convert boolean array to integer
-  boolArrayToInt(boolArray: boolean[]): number {
-    // 53-bit limit applies
-    // do not use any bitwise operators here due to 32-bit limit
-    if (!boolArray.length) { return 0 }    
-    let bitArray: number[] = boolArray.map(element => +element);
-    let result : number = parseInt(bitArray.toString().replace(/,/g, ''),2);
-    return +result;
-  }
-
-  intToBoolArray(int: number) { return int.toString(2).split('').map(x => x === '1'); }
 
   limitTimeInputStartEnd(startTime: string, endTime: string) {
     // Limit time changes to 15 min and end_time >= start_time
@@ -215,13 +179,6 @@ export class SchedulingServiceCore {
   convertFromUTCDateTime(input: string, timezone: string): string { // convert timezone only
     if (!input) { return ''; }  
     return new Date(`${input}${this.createUTCstring(input)}`).toLocaleString('sv', { timeZone: timezone }).replace(' ', 'T');    
-  }
-
-  convertAndFormatFromUTCDateTime(input: string, locale: string, timezone: string) { // for read-only dates
-    if (!input) { return ''; }
-    
-    const localDate = new Date(`${input}:00.000Z`);
-    return localDate.toLocaleString(locale, { timeZone: timezone, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 
   convertToUTCDateTime(input: string, timezone: string): string { // convert timezone only

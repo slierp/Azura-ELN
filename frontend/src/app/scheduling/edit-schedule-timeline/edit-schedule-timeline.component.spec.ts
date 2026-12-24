@@ -12,7 +12,7 @@ describe('EditScheduleTimelineComponent', () => {
       imports: [EditScheduleTimelineComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(EditScheduleTimelineComponent);
     component = fixture.componentInstance;

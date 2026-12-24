@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { registerSolidIconPacks } from './../../testing/spec-setup';
 
 import { CreateScheduleComponent } from './create-schedule.component';
 
@@ -11,6 +12,7 @@ describe('CreateScheduleComponent', () => {
       imports: [CreateScheduleComponent]
     })
     .compileComponents();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(CreateScheduleComponent);
     component = fixture.componentInstance;

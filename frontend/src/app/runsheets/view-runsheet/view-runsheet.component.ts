@@ -1,4 +1,6 @@
-import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { convertAndFormatFromUTCDateTime } from '../../core/date-utils';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RunsheetsService } from '../runsheets.service';
 import { Subscription } from 'rxjs';
@@ -14,8 +16,7 @@ import { AutofocusDirective } from '../../ui/autofocus.directive';
 import { HeaderComponent } from './header/header.component';
 import { GroupsComponent } from './groups/groups.component';
 import { StepsComponent } from './steps/steps.component';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NotificationDirective } from '../../ui/notification.directive';
 import { describeApiError } from '../../shared/api-error';
@@ -35,10 +36,12 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
   askReassign: boolean = false;
   state: number = 0;
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
-  fileserverPath: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
+  get fileserverPath(): string { return this.session.fileserverPath(); }
 
   subscription: Subscription;
 
@@ -77,16 +80,14 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
     private formBuilder: FormBuilder,
     private titleService: Title,
     @Inject(DOCUMENT) private _doc: Document,
-    public library: FaIconLibrary,    
   ) {
-    library.addIconPacks(fas); 
     this.subscription = new Subscription();
     this.headerCode = +this.route.snapshot.paramMap.get('id')!;
   }
 
   ngOnInit(): void {
 
-    this.getGlobals();
+    this.session.refresh();
     this.getRunsheetData();
 
     this.reassignForm = this.formBuilder.group({
@@ -100,10 +101,6 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {    
     this.subscription?.unsubscribe();    
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone, this.type, this.fileserverPath] = this.runsheetsService.getGlobals();
   }
 
   reassign() {
@@ -276,7 +273,7 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
   }
 
   convertDateTime(date: string) {
-    return this.runsheetsService.convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
+    return convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
   }
 
   printSheet() {

@@ -1,6 +1,5 @@
 import { Injectable, Inject, Output, EventEmitter, DOCUMENT } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../app.environment';
 
 import { AppService } from '../app.service';
 
@@ -11,9 +10,6 @@ export class ResourcesServiceCore {
 
   requestOptions = { withCredentials: true };
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = environment.COOKIE_VALUE;
 
   djangoURL: string = '';
 
@@ -118,27 +114,6 @@ export class ResourcesServiceCore {
     return this.http.post(`${this.djangoURL}/delete-qualification`, index, this.requestOptions);
   }
 
-  getGlobals() {
-
-    let _locale = null;
-    let _timezone = null;
-    let _type = null;
-
-    // `defaultView` exists in the SSR (domino) window too, but without
-    // `localStorage` — guard the storage itself so prerendering skips it (B1).
-    if (this._doc.defaultView?.localStorage) {
-      _locale = this._doc.defaultView.localStorage.getItem('locale');
-      _timezone = this._doc.defaultView.localStorage.getItem('timezone');
-      _type = this._doc.defaultView.localStorage.getItem('type');
-    }
-
-    if (typeof _locale === 'string') { this.locale = _locale; }
-    if (typeof _timezone === 'string') { this.timezone = _timezone; }
-    if (typeof _type === 'string') { this.type = _type; }
-
-    return [this.locale, this.timezone, this.type];
-  }
-
   getActiveResources() {
     return this.http.get(`${this.djangoURL}/get-active-resources`, this.requestOptions);
   }
@@ -163,18 +138,6 @@ export class ResourcesServiceCore {
     }    
   }
 
-  // Convert boolean array to integer  
-  boolArrayToInt(boolArray: boolean[]): number {
-    // 53-bit limit applies
-    // do not use any bitwise operators here due to 32-bit limit
-    if (!boolArray.length) { return 0 }    
-    let bitArray: number[] = boolArray.map(element => +element);
-    let result : number = parseInt(bitArray.toString().replace(/,/g, ''),2);
-    return +result;
-  } 
-
-  intToBoolArray(int: number): boolean[] { return int.toString(2).split('').map(x => x === '1'); }
-
   convertFromUTCTime(input: string, timezone: string) {
     if (!input) { return ''; }
 
@@ -193,10 +156,4 @@ export class ResourcesServiceCore {
     return localDate.toLocaleString(locale, { timeZone: timezone, hour: '2-digit', minute: '2-digit' });
   }
 
-  convertAndFormatFromUTCDateTime(input: string, locale: string, timezone: string) { // for read-only dates
-    if (!input) { return ''; }
-    
-    const localDate = new Date(`${input}:00.000Z`);
-    return localDate.toLocaleString(locale, { timeZone: timezone, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-  }
 }

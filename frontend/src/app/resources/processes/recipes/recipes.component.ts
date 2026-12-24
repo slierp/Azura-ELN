@@ -8,8 +8,7 @@ import { CustomSetting } from '../../models/custom_setting.model'
 import { navfields, apiresponses, buttonfields, notifications } from '../../resources.enums'
 import { tooltips, extrafields, placeholders } from '../processes.enums'
 import { TooltipDirective } from '../../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { NotificationDirective } from '../../../ui/notification.directive';
@@ -66,9 +65,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
   constructor(
     private formBuilder: FormBuilder,
     private resourcesService: ResourcesService,
-    public library: FaIconLibrary,
   ) {
-    library.addIconPacks(fas);
     this.recipeModel = new Recipe();
     this.recipes = [];
 

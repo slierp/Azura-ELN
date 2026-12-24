@@ -1,10 +1,11 @@
 import { Component, OnInit, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { intToBoolArray } from '../../../../core/date-utils';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../../runsheets.service';
 import { TooltipDirective } from '../../../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { LinkyModule } from 'ngx-linky';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NotificationDirective } from '../../../../ui/notification.directive';
 import { ChildEditStepComponent } from './child-edit-step.component';
 import { Step } from '../../../models/step.model'
@@ -21,8 +22,7 @@ export class StepComponent extends ChildEditStepComponent { // child class with 
   constructor(
     public __formBuilder: FormBuilder,
     public __runsheetsService: RunsheetsService,
-    public __library: FaIconLibrary, 
-  ) { super(__formBuilder,__runsheetsService,__library); }
+  ) { super(__formBuilder,__runsheetsService); }
 
   printEmpty(input: string): string {
     return input || 'None';
@@ -72,7 +72,7 @@ export class StepComponent extends ChildEditStepComponent { // child class with 
         break;
       }
       case 4: { // Select range
-        let boolArray = this.runsheetsService.intToBoolArray(step.selected_groups).reverse();
+        let boolArray = intToBoolArray(step.selected_groups).reverse();
         const firstIndex = boolArray.findIndex(x => x);
         const lastIndex = boolArray.length - boolArray.reverse().findIndex(x => x) - 1;
 
@@ -91,7 +91,7 @@ export class StepComponent extends ChildEditStepComponent { // child class with 
 
   printAnySelection(selected_groups: number, _groups: any[]): string { // bug if you delete a group, need to loop over groups not selected_groups
 
-    let boolArray = this.runsheetsService.intToBoolArray(selected_groups).reverse();
+    let boolArray = intToBoolArray(selected_groups).reverse();
 
     if (boolArray.length > _groups.length) { return ''; }
 
@@ -158,7 +158,7 @@ export class StepComponent extends ChildEditStepComponent { // child class with 
         break;
       }
       case 4: { // Select range
-        const boolArray = this.runsheetsService.intToBoolArray(step.selected_groups).reverse();
+        const boolArray = intToBoolArray(step.selected_groups).reverse();
         let first_set = false;
         let first = 0;
         let last = 0;
@@ -183,7 +183,7 @@ export class StepComponent extends ChildEditStepComponent { // child class with 
         break;
       }
       case 5: { // Select any
-        const boolArray = this.runsheetsService.intToBoolArray(step.selected_groups).reverse();
+        const boolArray = intToBoolArray(step.selected_groups).reverse();
         size += boolArray.reduce((acc, value, j) => acc + (value && j < _groups.length ? _groups[j].size : 0), 0);
         break;
       }

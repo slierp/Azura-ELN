@@ -12,7 +12,7 @@ describe('ViewRunsheetComponent', () => {
       imports: [ViewRunsheetComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(ViewRunsheetComponent);
     component = fixture.componentInstance;

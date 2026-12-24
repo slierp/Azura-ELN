@@ -12,7 +12,7 @@ describe('MakeBookingTimelineComponent', () => {
       imports: [MakeBookingTimelineComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(MakeBookingTimelineComponent);
     component = fixture.componentInstance;

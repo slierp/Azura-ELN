@@ -1,4 +1,6 @@
-import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { convertAndFormatFromUTCDateTime } from '../../core/date-utils';
 
 import { RunsheetsService } from '../runsheets.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -7,8 +9,7 @@ import { FormBuilder, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { states, headerfields, apiresponses } from '../runsheets.enums'
 import { placeholders, extrafields } from './list-runsheets.enums'
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import { NgClass } from '@angular/common';
@@ -39,8 +40,11 @@ export class ListRunsheetsComponent implements OnInit, OnDestroy {
   page_delay: boolean = false;
   search_delay: boolean = false;
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   api_response: boolean = false;
   apiresponses = apiresponses;
@@ -67,16 +71,14 @@ export class ListRunsheetsComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private formBuilder: FormBuilder,
     @Inject(DOCUMENT) private _doc: Document,
-    public library: FaIconLibrary,   
   ) {
-    library.addIconPacks(fas);  
     this.searchModel = new RunsheetSearch();
     this.OnInitSubscription = new Subscription();
     this.search_through_router = this.route.snapshot.paramMap.get('id')!;
   }
 
   ngOnInit(): void {
-    this.getGlobals();
+    this.session.refresh();
 
     this.buildForm();
 
@@ -89,10 +91,6 @@ export class ListRunsheetsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {    
     this.OnInitSubscription?.unsubscribe();    
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone] = this.runsheetsService.getGlobals();
   }
 
   buildForm() {
@@ -193,7 +191,7 @@ export class ListRunsheetsComponent implements OnInit, OnDestroy {
   }
 
   convertAndFormatFromUTCDateTime(date: string) {
-    return this.runsheetsService.convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
+    return convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
   }
 
   gotoHeader(index: number) {

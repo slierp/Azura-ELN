@@ -1,6 +1,5 @@
 import { Injectable, Output, EventEmitter, Inject, DOCUMENT } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../app.environment';
 //import { filemimetypes } from '../app.filemimetypes';
 
 import { AppService } from '../app.service';
@@ -13,10 +12,6 @@ export class RunsheetsServiceCore {
   requestOptions = { withCredentials: true };
   //filemimetypes = filemimetypes;
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  fileserverPath: string = '';
-  type: string = environment.COOKIE_VALUE;
 
   @Output() onGroupsChange = new EventEmitter<string>();
   @Output() onStepsChange = new EventEmitter<string>();  
@@ -116,29 +111,6 @@ export class RunsheetsServiceCore {
     this.onCSVExport.emit(true);
   }
 
-  getGlobals() {
-    let _locale = null;
-    let _timezone = null;
-    let _type = null;
-    let _fileserverPath = null;
-
-    // `defaultView` exists in the SSR (domino) window too, but without
-    // `localStorage` — guard the storage itself so prerendering skips it (B1).
-    if (this._doc.defaultView?.localStorage) {
-      _locale = this._doc.defaultView.localStorage.getItem('locale');
-      _timezone = this._doc.defaultView.localStorage.getItem('timezone');
-      _type = this._doc.defaultView.localStorage.getItem('type');
-      _fileserverPath = this._doc.defaultView.localStorage.getItem('fileserver_path');
-    }
-
-    if (typeof _locale === 'string') { this.locale = _locale; }
-    if (typeof _timezone === 'string') { this.timezone = _timezone; }
-    if (typeof _type === 'string') { this.type = _type; }
-    if (typeof _fileserverPath === 'string') { this.fileserverPath = _fileserverPath; }
-
-    return [this.locale, this.timezone, this.type, this.fileserverPath];
-  }
-
   getRunsheetData(headerId: number) {
     return this.http.put(`${this.djangoUrl}/get-runsheet-data`, headerId, this.requestOptions);
   }
@@ -147,28 +119,10 @@ export class RunsheetsServiceCore {
     return this.http.get(`${this.djangoUrl}/user_profile`, this.requestOptions);
   }
 
-  // Convert boolean array to integer  
-  boolArrayToInt(boolArray: boolean[]): number {
-    // 53-bit limit applies
-    // do not use any bitwise operators here due to 32-bit limit
-    if (!boolArray.length) { return 0 }    
-    let bitArray: number[] = boolArray.map(element => +element);
-    let result : number = parseInt(bitArray.toString().replace(/,/g, ''),2);
-    return +result;
-  } 
-
-  intToBoolArray(int: number): boolean[] { return int.toString(2).split('').map(x => x === '1'); }
-
   formatDateTime(date: string, locale: string): string { // format date only
     if (!date) return '';
     const localDate = new Date(date);
     return localDate.toLocaleString(locale, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-  }
-
-  convertAndFormatFromUTCDateTime(date: string, locale: string, timezone: string): string { // for read-only dates
-    if (!date) return '';
-    const localDate = new Date(date + ':00.000Z');
-    return localDate.toLocaleString(locale, { timeZone: timezone, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });    
   }
 
   convertAndShortFormatFromUTCDateTime(date: string, locale: string, timezone: string) { // for read-only dates

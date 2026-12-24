@@ -1,7 +1,8 @@
 import { Component, OnInit, OnDestroy, NgZone, inject, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { intToBoolArray } from '../../core/date-utils';
 import { Location } from '@angular/common';
 import { SchedulingService } from '../scheduling.service';
-import { environment } from '../../app.environment';
 import { Subscription } from 'rxjs';
 import { ScheduleCreation } from '../models/schedule-creation.model';
 import { Item, RowElement } from '../models/gantt-chart.model';
@@ -14,8 +15,7 @@ import { NgClass } from '@angular/common';
 import { ViewScheduleComponent } from '../view-schedule/view-schedule.component';
 import { MakeBookingComponent } from '../make-booking/make-booking.component';
 import { EditScheduleComponent } from '../edit-schedule/edit-schedule.component';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import dayjs from 'dayjs';
 import { NotificationDirective } from '../../ui/notification.directive';
 import { describeApiError } from '../../shared/api-error';
@@ -29,10 +29,12 @@ import { describeApiError } from '../../shared/api-error';
 })
 export class SchedulingMasterComponent implements OnInit, OnDestroy {
 
-  locale = 'en-GB';
-  timezone = 'Europe/Amsterdam';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
   datetime = '1990-01-01T00:00:00';
-  type: string = '';
 
   read_success: boolean = true;
   enable_refresh: boolean = false;
@@ -76,9 +78,7 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
     public schedulingService: SchedulingService,
     public private_location: Location,
     public titleService: Title,
-    public library: FaIconLibrary,
   ) {
-    library.addIconPacks(fas);
 
     // run loop outside angular to enable timely build process
     const ngZone = inject(NgZone);
@@ -90,7 +90,8 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.handleNavigation();
     setTimeout(() => { this.enable_refresh = true; }, 5000); // disable clicking refresh right away
-    this.getGlobals();
+    this.session.refresh();
+    if (!this.session.canEdit()) { this.disabled = true; }
     this.getScheduleData();    
   }
 
@@ -109,15 +110,6 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
     if (this.refreshInterval !== undefined) {
       clearInterval(this.refreshInterval); // prompt 03 B3: stop the loop on destroy
     }
-  }
-
-  getGlobals() {
-    [this.locale, this.timezone, this.type] = this.schedulingService.getGlobals();
-
-    if (this.type !== environment.COOKIE_VALUE_STAFF && this.type !== environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
-
   }
 
   getScheduleData() {
@@ -247,7 +239,7 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
 
   createBlockingItems() {
     // convert week_days to booleans
-    let boolarray = this.schedulingService.intToBoolArray(this.creation_settings.week_days).reverse()
+    let boolarray = intToBoolArray(this.creation_settings.week_days).reverse()
     while (boolarray.length < 7) boolarray.push(false);
 
     // TODO: no of intervals should increase/decrease in case of daylight saving time change
@@ -281,7 +273,7 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
       element.load = [...creationSettingsBlock]; // clone array
 
       if (element.availability_set) {
-        let boolarray = this.schedulingService.intToBoolArray(element.week_days).reverse()
+        let boolarray = intToBoolArray(element.week_days).reverse()
         while (boolarray.length < 7) boolarray.push(false);
 
         const start_time = dayjs(`2010-01-01 ` + element.start_time);

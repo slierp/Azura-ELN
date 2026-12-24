@@ -1,12 +1,12 @@
 import { Component, OnInit, Input, ChangeDetectionStrategy } from '@angular/core';
+import { boolArrayToInt, intToBoolArray } from '../../../core/date-utils';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { ResourcesService } from '../../resources.service';
 import { Category, ConfirmDelete } from '../../models/category.model'
 import { navfields, apiresponses, buttonfields } from '../../resources.enums'
 import { tooltips, extrafields, placeholders } from '../processes.enums'
 import { TooltipDirective } from '../../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { NotificationDirective } from '../../../ui/notification.directive';
@@ -61,9 +61,7 @@ export class CategoriesComponent implements OnInit {
   constructor(
     private formBuilder: FormBuilder,
     private resourcesService: ResourcesService,
-    public library: FaIconLibrary, 
   ) {
-    library.addIconPacks(fas);
     this.confirm_delete = new ConfirmDelete();
     this.categoryModel = new Category();
     this.categories = [];
@@ -427,7 +425,7 @@ export class CategoriesComponent implements OnInit {
   editCategory(index: number) {   
     this.selected = index;
 
-    let boolArray = this.resourcesService.intToBoolArray(this.runsheet_access(index)).reverse();
+    let boolArray = intToBoolArray(this.runsheet_access(index)).reverse();
 
     this.prefixIndexSelection = new Array(this.prefixes.length).fill(false)
 
@@ -438,7 +436,7 @@ export class CategoriesComponent implements OnInit {
 
   confirmRestrictions() {
     let checkboxes = Object.assign([], this.prefixIndexSelection); // create clone
-    let selection = this.resourcesService.boolArrayToInt(checkboxes.reverse());
+    let selection = boolArrayToInt(checkboxes.reverse());
     this.branches_selection[this.selected].controls['runsheet_access'].setValue(selection)
   }
 

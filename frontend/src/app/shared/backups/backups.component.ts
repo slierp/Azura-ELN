@@ -1,12 +1,12 @@
-import { Component, OnInit, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
 import { navfields, apiresponses, buttonfields, privileges } from '../../app.enums';
 import { tooltips, extrafields } from './backups.enums';
 import { SharedService } from '../shared.service';
-import { environment } from '../../app.environment';
+import { convertAndFormatFromUTCDateTime } from '../../core/date-utils';
 
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
@@ -20,9 +20,11 @@ import { describeApiError } from '../api-error';
     styleUrls: ['./backups.component.css']
 })
 export class SharedBackupsComponent implements OnInit {
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   navfields = navfields;
   apiresponses = apiresponses;
@@ -61,25 +63,14 @@ export class SharedBackupsComponent implements OnInit {
   constructor(
     public service: SharedService,
     @Inject(DOCUMENT) public _doc: Document,
-    public library: FaIconLibrary,
   ) {
-    this.library.addIconPacks(fas);
   }
 
   ngOnInit(): void {
     // Initialize component by fetching globals and backup status
-    this.getGlobals();
+    this.session.refresh();
+    if (!this.session.isAdmin()) { this.disabled = true; }
     this.getBackupStatus();
-  }
-
-  getGlobals(): void {
-    // Fetch global settings from the service and set them to component properties
-    [this.locale, this.timezone, this.type] = this.service.getGlobals();
-
-    // Disable certain functionalities if not an admin
-    if (this.type !== environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
   }
 
   createInternalBackup(): void {
@@ -233,7 +224,7 @@ export class SharedBackupsComponent implements OnInit {
   convertDateTime(date: string | undefined): string {
     // Convert and format the given date from UTC to local timezone
     if (!date) { return '-'; }
-    return this.service.convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
+    return convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
   }
 
   getEvents(): void {
@@ -273,6 +264,6 @@ export class SharedBackupsComponent implements OnInit {
 
   convertAndFormatFromUTCDateTime(date: string): string {
     // Convert and format the given date from UTC to local timezone
-    return this.service.convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
+    return convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
   }
 }

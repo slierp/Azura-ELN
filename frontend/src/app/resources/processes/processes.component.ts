@@ -1,13 +1,12 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
 import { Subscription } from 'rxjs';
-import { environment } from '../../app.environment';
 import { ResourcesService } from '../resources.service';
 import { privileges } from '../resources.enums'
 import { extrafields } from './processes.enums'
 import { CategoriesComponent } from './categories/categories.component';
 import { RecipesComponent } from './recipes/recipes.component';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 
 @Component({
@@ -20,9 +19,11 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 export class ProcessesComponent implements OnInit, OnDestroy {
   toggle: boolean = true;
 
-  locale: string = 'en-GB';
-  timezone: string = 'Europe/Amsterdam';
-  type: string = '';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   disabled: boolean = false;
 
@@ -37,11 +38,12 @@ export class ProcessesComponent implements OnInit, OnDestroy {
 
   constructor(
     private resourcesService: ResourcesService,
-    public library: FaIconLibrary,  
-  ) { library.addIconPacks(fas); }
+  ) {
+  }
 
   ngOnInit(): void {
-    this.getGlobals();
+    this.session.refresh();
+    if (!this.session.canEdit()) { this.disabled = true; }
 
     // Subscribe to category selection changes
     this.categorySubscription = this.resourcesService.onCategorySelect.subscribe(() => {
@@ -52,14 +54,6 @@ export class ProcessesComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     // Unsubscribe from the subscription on component destroy
     this.categorySubscription?.unsubscribe();
-  }
-
-  getGlobals(): void {
-    [this.locale, this.timezone, this.type] = this.resourcesService.getGlobals();
-
-    if (this.type !== environment.COOKIE_VALUE_STAFF && this.type !== environment.COOKIE_VALUE_ADMIN) {
-      this.disabled = true;
-    }
   }
 
   onFinish(): void {

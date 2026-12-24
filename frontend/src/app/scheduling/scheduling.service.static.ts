@@ -47,10 +47,6 @@ export class SchedulingService extends SchedulingServiceCore {
     return this.staticResponse200();
   }
 
-  override getGlobals() {
-    return ['en-GB', 'Europe/Amsterdam', 'zGGBLDiKyy0bKce'];
-  }
-
   override editItem(formData: any) {
     return this.staticResponse200();
   }

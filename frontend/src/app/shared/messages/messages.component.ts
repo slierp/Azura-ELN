@@ -1,4 +1,6 @@
-import { Component, OnInit, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { SessionService } from '../../core/session.service';
+import { convertAndFormatFromUTCDateTime } from '../../core/date-utils';
 import { SharedService } from '../shared.service';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -9,8 +11,7 @@ import { tooltips, extrafields, placeholders, notifications } from './messages.e
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { LinkyModule } from 'ngx-linky';
-import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
-import { fas } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
 import { describeApiError } from '../api-error';
@@ -34,8 +35,11 @@ interface Message {
 })
 export class MessagesComponent implements OnInit {
 
-  locale = 'en-GB';
-  timezone = 'Europe/Amsterdam';
+  // Session-derived display values come from SessionService (prompt 04, cluster B).
+  private readonly session = inject(SessionService);
+
+  get locale(): string { return this.session.locale(); }
+  get timezone(): string { return this.session.timezone(); }
 
   public messages: Message[] = [];
 
@@ -72,13 +76,11 @@ export class MessagesComponent implements OnInit {
     private sharedService: SharedService,    
     private formBuilder: FormBuilder,
     @Inject(DOCUMENT) private _doc: Document,
-    public library: FaIconLibrary,
   ) {
-    this.library.addIconPacks(fas);    
   }
 
   ngOnInit(): void {
-    this.getGlobals();
+    this.session.refresh();
     this.initMessageForm();
     this.get_messages();
   }
@@ -92,10 +94,6 @@ export class MessagesComponent implements OnInit {
 
   get to_user() { return this.messageForm?.get('to_user'); }
   get message() { return this.messageForm?.get('message'); }
-
-  getGlobals() {
-    [this.locale, this.timezone] = this.sharedService.getGlobals();
-  }
 
   get_messages() {   
     this.enable_refresh = false;
@@ -158,6 +156,6 @@ export class MessagesComponent implements OnInit {
   }
 
   convertDateTime(date: string) {
-    return this.sharedService.convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
+    return convertAndFormatFromUTCDateTime(date, this.locale, this.timezone);
   }
 }

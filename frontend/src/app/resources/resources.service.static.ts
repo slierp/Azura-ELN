@@ -157,10 +157,6 @@ export class ResourcesService extends ResourcesServiceCore {
     return this.staticResponse(this.qualifications);
   }  
 
-  override getGlobals() {
-    return ['en-GB', 'Europe/Amsterdam', 'zGGBLDiKyy0bKce'];
-  }
-  
   override getActiveResources() {
     return this.staticResponse(this.resources);
   }

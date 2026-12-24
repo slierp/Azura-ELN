@@ -12,7 +12,7 @@ describe('SchedulingMasterComponent', () => {
       imports: [SchedulingMasterComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
-    registerSolidIconPacks();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(SchedulingMasterComponent);
     component = fixture.componentInstance;

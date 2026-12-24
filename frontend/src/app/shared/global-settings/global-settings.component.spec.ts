@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { registerSolidIconPacks } from './../../testing/spec-setup';
 
 import { GlobalSettingsComponent } from './global-settings.component';
 
@@ -11,6 +12,7 @@ describe('GlobalSettingsComponent', () => {
       imports: [GlobalSettingsComponent]
     })
     .compileComponents();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(GlobalSettingsComponent);
     component = fixture.componentInstance;

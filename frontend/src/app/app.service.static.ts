@@ -19,5 +19,4 @@ export class AppService extends AppServiceCore {
     return new Observable((subscriber) => {setTimeout(()=>{subscriber.next(response);subscriber.complete();}, 300);});    
   }
 
-  override getGlobals() {}
 }

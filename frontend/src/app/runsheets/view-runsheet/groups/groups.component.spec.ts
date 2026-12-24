@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { registerSolidIconPacks } from './../../../testing/spec-setup';
 
 import { GroupsComponent } from './groups.component';
 
@@ -11,6 +12,7 @@ describe('GroupsComponent', () => {
       imports: [GroupsComponent]
     })
     .compileComponents();
+    await registerSolidIconPacks();
 
     fixture = TestBed.createComponent(GroupsComponent);
     component = fixture.componentInstance;
