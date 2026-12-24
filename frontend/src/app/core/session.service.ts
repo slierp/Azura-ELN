@@ -1,8 +1,7 @@
-import { Injectable, Inject, DOCUMENT, signal, computed } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, Inject, DOCUMENT, signal, computed, inject } from '@angular/core';
 import { environment } from '../app.environment';
 import { timezones } from '../app.timezones';
-import { AppService } from '../app.service';
+import { API_CLIENT } from './api-client';
 import { Globals } from '../shared/models/globals.model';
 
 /**
@@ -42,10 +41,10 @@ export class SessionService {
   readonly isAdmin = computed(() => this.type() === environment.COOKIE_VALUE_ADMIN);
   readonly canEdit = computed(() => this.isStaff() || this.isAdmin());
 
+  private api = inject(API_CLIENT);
+
   constructor(
-    private http: HttpClient,
     @Inject(DOCUMENT) private _doc: Document,
-    private appService: AppService,
   ) { }
 
   /**
@@ -113,7 +112,7 @@ export class SessionService {
     // Fetch global settings from backend if localStorage fails
     if (locale && timezone && fileserverPath) { return; }
 
-    this.http.get<Globals>(`${this.appService.getBackendURL()}/get-globals`, { withCredentials: true }).subscribe(
+    this.api.get<Globals>('/get-globals').subscribe(
       {
         next: (res: Globals | null) => {
           if (res != null) {

@@ -216,7 +216,50 @@ Helper-only fixes (files that never called `getGlobals()` but did call service h
   `/tmp/strip_globals.py`, `/tmp/migrate_session.py`, `/tmp/migrate_session2.py`,
   `/tmp/fix_helper_calls.py`).
 
-## F. Static demo — DECISION: Option B (keep inheritance + `fileReplacements`)
+## F. Static demo — IMPLEMENTED: Option A (`ApiClient` + `StaticApi`, 2026-12-24)
+
+**Supersedes the Option B decision below** (user decision 2026-12-24): the static demo now
+composes an `ApiClient` abstraction instead of swapping fixture subclasses via
+`fileReplacements`. What was built:
+
+- **`src/app/core/api-client.ts`** — `ApiClient` interface (`baseUrl` + typed
+  `get/post/put/delete`, `T = Object` defaults so un-annotated calls keep inferring
+  `Observable<Object>`), `HttpApiClient` (the one and only `HttpClient` user;
+  `withCredentials`, base URL via the shared `computeBackendUrl(doc)` rule), and the
+  `API_CLIENT` injection token whose root factory defaults to `HttpApiClient` (bare
+  TestBeds keep working without app config). `AppServiceCore.logout()` composes the
+  client too — no cycle, because `HttpApiClient` injects neither `AppService` nor any
+  service.
+- **All five service cores + `SessionService` compose `ApiClient`** (83 call
+  sites): `this.http.X(url, body, requestOptions)` → `this.api.X(path, body)`. The
+  per-service `djangoURL`/`django_url`/`requestOptions` fields are gone; no component
+  injected `HttpClient`, and nothing outside the cores used the URL fields, so the
+  conversion is confined to the service layer.
+- **`src/app/core/static/static-api.ts` + `static-fixtures.ts`** — `StaticApi` serves the
+  canned fixtures (same 300 ms `setTimeout` delay as the old `staticResponse`), routed by
+  `(method, path)`; unmatched routes **throw** instead of silently answering. The fixture
+  data was moved **verbatim** out of the deleted subclasses, quirks and all: the
+  `generateProcessRrcipes` category switch, `formData[-1]` being `undefined` in JS (so
+  `edit-processrecipes` always answered `{}`), `addItem`/`addNote` echoing form fields,
+  `editHeader`/`editStep` mutating shared fixture state, `/get-schedule-data` rebuilding
+  today's dates per call, templated backup URLs (`/get-${type}-backup-status`), and
+  `get-utilization-data` emitting a 1-element array containing the CSV string.
+- **`app.config.static.ts`** replaces `app.config.ts` via one `fileReplacements` entry and
+  provides `{ provide: API_CLIENT, useClass: StaticApi }`. The `app.environment`
+  replacement stays (the `STATIC` flag). Seven replacements → two.
+- **Deleted:** `app.service.static.ts`, `app.component.static.ts` (its no-op
+  `readExpirationDate()` became an `environment.STATIC` guard in the core), and the four
+  `*.service.static.ts` fixture subclasses (~580 lines). `downloadExternalBackup` got the
+  matching `STATIC` guard (the old subclass never opened a tab).
+- **Drive-by fix (surfaced by verification):** `NavService.lookup()` handed out shared
+  `NAV_SECTIONS` items, so `nav.service.spec`'s mutation test corrupted the module
+  singleton whenever karma's randomized order ran it first. `lookup()` now returns a
+  shallow copy — the spec's stated invariant ("items are copies") is now actually true.
+
+Verification: `tsc` app + spec EXIT 0; 106/106 tests green (two consecutive runs);
+`development-static` and `development` builds clean (see commit).
+
+### Original Option B decision (kept for history)
 
 **Decision: B**, for this prompt. Rationale recorded per the DoD:
 

@@ -1,8 +1,8 @@
-import { Injectable, Output, EventEmitter, Inject, DOCUMENT } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, Output, EventEmitter, inject } from '@angular/core';
 //import { filemimetypes } from '../app.filemimetypes';
 
 import { AppService } from '../app.service';
+import { API_CLIENT } from '../core/api-client';
 import { FormPayload } from '../core/api-types';
 import { UserProfile } from '../shared/models/user_profile.model';
 import { Observable } from 'rxjs';
@@ -12,96 +12,89 @@ import { Observable } from 'rxjs';
 })
 export class RunsheetsServiceCore {
 
-  requestOptions = { withCredentials: true };
+  private api = inject(API_CLIENT);
   //filemimetypes = filemimetypes;
-
 
   @Output() onGroupsChange = new EventEmitter<string>();
   @Output() onStepsChange = new EventEmitter<string>();  
   @Output() onCSVExport = new EventEmitter<boolean>(); 
 
-  djangoUrl: string = '';
-
   constructor(
-    private appService: AppService,      
-    private http: HttpClient,
-    @Inject(DOCUMENT) private _doc: Document
-  ) {
-    this.djangoUrl = this.appService.getBackendURL();
-  }
+    private appService: AppService,
+  ) { }
 
   getDevMode() {
     return(this.appService.getDevMode())
   }
 
   createHeader(formData: FormPayload) {
-    return this.http.put(`${this.djangoUrl}/create-header`, formData, this.requestOptions);
+    return this.api.put('/create-header', formData);
   }
 
   createRandomHeaders(input: number) {
-    return this.http.put(`${this.djangoUrl}/create-random-headers`, input, this.requestOptions);
+    return this.api.put('/create-random-headers', input);
   }
 
   getHeaders(formData: FormPayload) {
-    return this.http.put(`${this.djangoUrl}/get-headers`, formData, this.requestOptions);
+    return this.api.put('/get-headers', formData);
   }
 
   editHeader(formData: FormPayload) {
-    return this.http.post(`${this.djangoUrl}/edit-header`, formData, this.requestOptions);
+    return this.api.post('/edit-header', formData);
   }
 
   reassignHeader(formData: FormPayload) {
-    return this.http.post(`${this.djangoUrl}/reassign-header`, formData, this.requestOptions);
+    return this.api.post('/reassign-header', formData);
   }
 
   deleteHeader(formData: FormPayload) {
-    return this.http.post(`${this.djangoUrl}/delete-header`, formData, this.requestOptions);
+    return this.api.post('/delete-header', formData);
   }
 
   addGroup(formData: FormPayload) {
-    return this.http.post(`${this.djangoUrl}/add-group`, formData, this.requestOptions);
+    return this.api.post('/add-group', formData);
   }
 
   editGroups(groupsData: FormPayload[]) {
-    return this.http.put(`${this.djangoUrl}/edit-groups`, groupsData, this.requestOptions);
+    return this.api.put('/edit-groups', groupsData);
   }
 
   // The callers pass the group **id** (a number), not a form dict.
   deleteGroup(groupId: number) {
-    return this.http.post(`${this.djangoUrl}/delete-group`, groupId, this.requestOptions);
+    return this.api.post('/delete-group', groupId);
   }
 
   addStep(formData: FormPayload) {
-    return this.http.post(`${this.djangoUrl}/add-step`, formData, this.requestOptions);
+    return this.api.post('/add-step', formData);
   }
 
   editStep(formData: FormPayload) {
-    return this.http.post(`${this.djangoUrl}/edit-step`, formData, this.requestOptions);
+    return this.api.post('/edit-step', formData);
   }
 
   deleteStep(stepId: number) {
-    return this.http.post(`${this.djangoUrl}/delete-step`, stepId, this.requestOptions);
+    return this.api.post('/delete-step', stepId);
   }
 
   // Callers pass `[stepId, moveBy]` — a positional pair, not a dict.
   moveStep(movement: [number, number]) {
-    return this.http.post(`${this.djangoUrl}/move-step`, movement, this.requestOptions);
+    return this.api.post('/move-step', movement);
   }
 
   startstopStep(stepId: number) {
-    return this.http.post(`${this.djangoUrl}/startstop-step`, stepId, this.requestOptions);
+    return this.api.post('/startstop-step', stepId);
   }
 
   cancelStartStep(stepId: number) {
-    return this.http.post(`${this.djangoUrl}/cancelstart-step`, stepId, this.requestOptions);
+    return this.api.post('/cancelstart-step', stepId);
   }
 
   addNote(formData: FormPayload) {
-    return this.http.post(`${this.djangoUrl}/add-note`, formData, this.requestOptions);
+    return this.api.post('/add-note', formData);
   }
 
   deleteNote(formData: FormPayload) {
-    return this.http.post(`${this.djangoUrl}/delete-note`, formData, this.requestOptions);
+    return this.api.post('/delete-note', formData);
   }
 
   groupsChange(groups: any) {
@@ -117,11 +110,11 @@ export class RunsheetsServiceCore {
   }
 
   getRunsheetData(headerId: number) {
-    return this.http.put(`${this.djangoUrl}/get-runsheet-data`, headerId, this.requestOptions);
+    return this.api.put('/get-runsheet-data', headerId);
   }
 
   getUserProfile(): Observable<UserProfile> {
-    return this.http.get<UserProfile>(`${this.djangoUrl}/user_profile`, this.requestOptions);
+    return this.api.get<UserProfile>('/user_profile');
   }
 
   formatDateTime(date: string, locale: string): string { // format date only

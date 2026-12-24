@@ -112,11 +112,18 @@ export class NavService {
    * `page-header`'s private copy of the section→shortcut mapping.
    * Returns `null` for unknown sections/keys (the old behaviour: no icon or
    * title override, `icon_string` keeps its `'spinner'` default).
+   *
+   * Returns a shallow *copy*: `NAV_SECTIONS` is module-level shared state, so
+   * handing out the live item would let a caller's mutation corrupt the nav
+   * model for everyone (the spec's "items are copies" test exposed exactly
+   * that under karma's randomized spec order).
    */
   lookup(section: string, key: string): NavItem | null {
     if (section === 'other') {
-      return this.otherItems.find((item) => item.key === key) ?? null;
+      const item = this.otherItems.find((item) => item.key === key);
+      return item ? { ...item } : null;
     }
-    return this.navSection(section)?.items.find((item) => item.key === key) ?? null;
+    const item = this.navSection(section)?.items.find((item) => item.key === key);
+    return item ? { ...item } : null;
   }
 }

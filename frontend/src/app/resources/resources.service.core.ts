@@ -1,8 +1,7 @@
-import { Injectable, Inject, Output, EventEmitter, DOCUMENT } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, Output, EventEmitter, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { AppService } from '../app.service';
+import { API_CLIENT } from '../core/api-client';
 import { FormPayload } from '../core/api-types';
 import { Category } from './models/category.model';
 import { Operator } from './models/operator.model';
@@ -17,116 +16,106 @@ import { ActiveResources } from './models/active-resources.model';
 })
 export class ResourcesServiceCore {
 
-  requestOptions = { withCredentials: true };
-
-
-  djangoURL: string = '';
+  private api = inject(API_CLIENT);
 
   @Output() onCategorySelect = new EventEmitter<number>();
-
-  constructor(
-    private appService: AppService,    
-    private http: HttpClient,
-    @Inject(DOCUMENT) private _doc: Document) {
-    this.djangoURL = this.appService.getBackendURL();
-  }
 
   categoryChange(selected_category: number) {
     this.onCategorySelect.emit(selected_category);
   }
 
   createSampleType(formData: FormPayload): Observable<SampleType[]> {
-    return this.http.post<SampleType[]>(`${this.djangoURL}/create-sampletype`, formData, this.requestOptions);
+    return this.api.post<SampleType[]>('/create-sampletype', formData);
   }
 
   getSampleTypes(active: boolean): Observable<SampleType[]> {
-    return this.http.put<SampleType[]>(`${this.djangoURL}/get-sampletypes`, active, this.requestOptions);
+    return this.api.put<SampleType[]>('/get-sampletypes', active);
   }
 
   editSampleTypes(sampletypesData: FormPayload[]): Observable<SampleType[]> {
-    return this.http.put<SampleType[]>(`${this.djangoURL}/edit-sampletypes`, sampletypesData, this.requestOptions);
+    return this.api.put<SampleType[]>('/edit-sampletypes', sampletypesData);
   }
 
   deleteSampleType(formData: FormPayload): Observable<SampleType[]> {
-    return this.http.put<SampleType[]>(`${this.djangoURL}/delete-sampletype`, formData, this.requestOptions);
+    return this.api.put<SampleType[]>('/delete-sampletype', formData);
   }
 
   createProcessCategory(formData: FormPayload): Observable<Category[]> {
-    return this.http.post<Category[]>(`${this.djangoURL}/create-processcategory`, formData, this.requestOptions);
+    return this.api.post<Category[]>('/create-processcategory', formData);
   }
 
   getProcessCategories(active: boolean): Observable<Category[]> {
-    return this.http.put<Category[]>(`${this.djangoURL}/get-processcategories`, active, this.requestOptions);
+    return this.api.put<Category[]>('/get-processcategories', active);
   }
 
   editProcessCategories(formData: FormPayload[]): Observable<Category[]> {
-    return this.http.put<Category[]>(`${this.djangoURL}/edit-processcategories`, formData, this.requestOptions);
+    return this.api.put<Category[]>('/edit-processcategories', formData);
   }
 
   deleteProcessCategory(formData: FormPayload): Observable<Category[]> {
-    return this.http.put<Category[]>(`${this.djangoURL}/delete-processcategory`, formData, this.requestOptions);
+    return this.api.put<Category[]>('/delete-processcategory', formData);
   }
 
   createProcessRecipe(formData: FormPayload): Observable<Recipe[]> {
-    return this.http.post<Recipe[]>(`${this.djangoURL}/create-processrecipe`, formData, this.requestOptions);
+    return this.api.post<Recipe[]>('/create-processrecipe', formData);
   }
 
   getProcessRecipes(formData: FormPayload): Observable<Recipe[]> {
-    return this.http.post<Recipe[]>(`${this.djangoURL}/get-processrecipes`, formData, this.requestOptions);
+    return this.api.post<Recipe[]>('/get-processrecipes', formData);
   }
 
   editProcessRecipes(formData: FormPayload[]): Observable<Recipe[]> {
-    return this.http.put<Recipe[]>(`${this.djangoURL}/edit-processrecipes`, formData, this.requestOptions);
+    return this.api.put<Recipe[]>('/edit-processrecipes', formData);
   }
 
   deleteProcessRecipe(index: number): Observable<void> {
     // Backend `DeleteProcessRecipeView` answers an empty 200 — the component
     // splices its local list instead of re-assigning from the response.
-    return this.http.put<void>(`${this.djangoURL}/delete-processrecipe`, index, this.requestOptions);
+    return this.api.put<void>('/delete-processrecipe', index);
   }
 
   getTools(active: boolean): Observable<Tool[]> {
-    return this.http.put<Tool[]>(`${this.djangoURL}/get-tools`, active, this.requestOptions);
+    return this.api.put<Tool[]>('/get-tools', active);
   }
 
   createTool(formData: FormPayload): Observable<Tool[]> {
-    return this.http.post<Tool[]>(`${this.djangoURL}/create-tool`, formData, this.requestOptions);
+    return this.api.post<Tool[]>('/create-tool', formData);
   }
 
   editTools(formData: FormPayload[]): Observable<Tool[]> {
-    return this.http.put<Tool[]>(`${this.djangoURL}/edit-tools`, formData, this.requestOptions);
+    return this.api.put<Tool[]>('/edit-tools', formData);
   }
 
   deleteTool(formData: FormPayload): Observable<Tool[]> {
-    return this.http.put<Tool[]>(`${this.djangoURL}/delete-tool`, formData, this.requestOptions);
+    return this.api.put<Tool[]>('/delete-tool', formData);
   }
 
   getOperators(active: boolean): Observable<Operator[]> {
-    return this.http.put<Operator[]>(`${this.djangoURL}/get-operators`, active, this.requestOptions);
+    return this.api.put<Operator[]>('/get-operators', active);
   }
 
   createOperator(formData: FormPayload): Observable<Operator[]> {
-    return this.http.post<Operator[]>(`${this.djangoURL}/create-operator`, formData, this.requestOptions);
+    return this.api.post<Operator[]>('/create-operator', formData);
   }
 
   editOperators(formData: FormPayload[]): Observable<Operator[]> {
-    return this.http.put<Operator[]>(`${this.djangoURL}/edit-operators`, formData, this.requestOptions);
+    return this.api.put<Operator[]>('/edit-operators', formData);
   }
 
   deleteOperator(formData: FormPayload): Observable<Operator[]> {
-    return this.http.put<Operator[]>(`${this.djangoURL}/delete-operator`, formData, this.requestOptions);
+    return this.api.put<Operator[]>('/delete-operator', formData);
   }
 
   addQualification(formData: FormPayload): Observable<Qualification[]> {
-    return this.http.post<Qualification[]>(`${this.djangoURL}/add-qualification`, formData, this.requestOptions);
+    return this.api.post<Qualification[]>('/add-qualification', formData);
   }
 
   deleteQualification(index: number): Observable<Qualification[]> {
-    return this.http.post<Qualification[]>(`${this.djangoURL}/delete-qualification`, index, this.requestOptions);
+    return this.api.post<Qualification[]>('/delete-qualification', index);
   }
 
   getActiveResources(): Observable<ActiveResources> {
-    return this.http.get<ActiveResources>(`${this.djangoURL}/get-active-resources`, this.requestOptions);
+    return this.api.get<ActiveResources>('/get-active-resources');
   }
 
   limitTimeInputStartEnd(startTime: string, endTime: string) {

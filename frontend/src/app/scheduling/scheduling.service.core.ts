@@ -1,8 +1,7 @@
-import { Injectable, Output, EventEmitter, Inject, DOCUMENT } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, Output, EventEmitter, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { AppService } from '../app.service';
+import { API_CLIENT } from '../core/api-client';
 import { FormPayload } from '../core/api-types';
 import { RecurringAutomaticUpdate } from './models/automatic-update.model';
 
@@ -11,70 +10,59 @@ import { RecurringAutomaticUpdate } from './models/automatic-update.model';
 })
 export class SchedulingServiceCore {
 
-  requestOptions = { withCredentials: true };
-
-
-  djangoURL: string = '';
+  private api = inject(API_CLIENT);
 
   @Output() onMasterRefresh = new EventEmitter();
   @Output() onItemsChange = new EventEmitter<string>();
   @Output() onViewPortChange = new EventEmitter<string>();
   @Output() onRowLeftStyleChange = new EventEmitter<string>();
 
-  constructor(
-    private appService: AppService,     
-    private http: HttpClient,
-    @Inject(DOCUMENT) private _doc: Document
-  ) {
-    this.djangoURL = this.appService.getBackendURL();
-  }
-
   getScheduleCreationSettings() {
-    return this.http.get(`${this.djangoURL}/get-schedule-creation-settings`, this.requestOptions);
+    return this.api.get('/get-schedule-creation-settings');
   }
 
   editSchedulePriorityList(formData: FormPayload) {
-    return this.http.put(`${this.djangoURL}/edit-priority-list`, formData, this.requestOptions);
+    return this.api.put('/edit-priority-list', formData);
   }
 
   createSchedule(formData: FormPayload) {
-    return this.http.put(`${this.djangoURL}/create-schedule`, formData, this.requestOptions);
+    return this.api.put('/create-schedule', formData);
   }
 
   clearSchedule(formData: FormPayload) {
-    return this.http.put(`${this.djangoURL}/clear-schedule`, formData, this.requestOptions);
+    return this.api.put('/clear-schedule', formData);
   }
 
   stopSignalScheduling() {
-    return this.http.get(`${this.djangoURL}/stop-signal-scheduling`, this.requestOptions);
+    return this.api.get('/stop-signal-scheduling');
   }
 
   editItem(formData: FormPayload) {
-    return this.http.post(`${this.djangoURL}/edit-schedule-item`, formData, this.requestOptions);
+    return this.api.post('/edit-schedule-item', formData);
   }
 
   deleteItem(formData: FormPayload) {
-    return this.http.post(`${this.djangoURL}/delete-schedule-item`, formData, this.requestOptions);
+    return this.api.post('/delete-schedule-item', formData);
   }
 
   addItem(formData: FormPayload) {
-    return this.http.post(`${this.djangoURL}/add-schedule-item`, formData, this.requestOptions);
+    return this.api.post('/add-schedule-item', formData);
   }
 
   getRecurringUpdate(): Observable<RecurringAutomaticUpdate> {
-    return this.http.get<RecurringAutomaticUpdate>(`${this.djangoURL}/get-recurring-update`, this.requestOptions);
+    return this.api.get<RecurringAutomaticUpdate>('/get-recurring-update');
   }
 
   editRecurringUpdate(formData: FormPayload) {
-    return this.http.put(`${this.djangoURL}/edit-recurring-update`, formData, this.requestOptions);
+    return this.api.put('/edit-recurring-update', formData);
   }
 
   updateSchedule(formData: FormPayload) {
-    return this.http.put(`${this.djangoURL}/update-schedule`, formData, this.requestOptions);
+    return this.api.put('/update-schedule', formData);
   }
 
   getScheduleData() {
-    return this.http.get(`${this.djangoURL}/get-schedule-data`, this.requestOptions);
+    return this.api.get('/get-schedule-data');
   }
 
   masterRefresh() {
@@ -94,11 +82,11 @@ export class SchedulingServiceCore {
   }
 
   getEventLogData(formData: FormPayload) {
-    return this.http.put(`${this.djangoURL}/get-event-log-data`, formData, this.requestOptions);
+    return this.api.put('/get-event-log-data', formData);
   }
 
   clearEventLogData() {
-    return this.http.get(`${this.djangoURL}/clear-event-log-data`, this.requestOptions);
+    return this.api.get('/clear-event-log-data');
   }
 
   limitTimeInputStartEnd(startTime: string, endTime: string) {

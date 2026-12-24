@@ -169,6 +169,11 @@ export class AppComponentCore implements OnInit, OnDestroy {
   }
 
   readExpirationDate() {
+    // Demo build (prompt 04 F, Option A): the expiration countdown must
+    // not run — this replaces the former app.component.static.ts no-op
+    // override, so the demo never logs itself out.
+    if (environment.STATIC) { return; }
+
     let expirationFromLocalStorage: string | null = null;
 
     try {

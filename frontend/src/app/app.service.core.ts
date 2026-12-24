@@ -1,18 +1,18 @@
-import { Injectable, Inject, isDevMode, DOCUMENT } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, Inject, isDevMode, DOCUMENT, inject } from '@angular/core';
+import { Observable } from 'rxjs';
 import { environment } from './app.environment';
+import { API_CLIENT } from './core/api-client';
 
 
 @Injectable({
   providedIn: 'root'
 })
 export class AppServiceCore {
-  requestOptions = { withCredentials: true };
+  private api = inject(API_CLIENT);
   backend_URL: string = 'http://localhost:8000/api';
   cookie_string: string;
 
   constructor(
-    private http: HttpClient,
     @Inject(DOCUMENT) private _doc: Document,
   ) {
     // Set the backend URL based on environment mode
@@ -20,13 +20,11 @@ export class AppServiceCore {
     this.cookie_string = `${environment.COOKIE}=`;
   }
 
-  logout() {
-    // Logout endpoint to clear session and cookies
-    return this.http.post(
-      `${this.backend_URL}/logout`,
-      {}, // the {} is really important here to be able to delete cookies for some godawful reason
-      { withCredentials: true }
-    );
+  logout(): Observable<Object> {
+    // Logout endpoint to clear session and cookies.
+    // The {} body is really important here to be able to delete cookies for
+    // some godawful reason.
+    return this.api.post('/logout', {});
   }
 
   logoutWrapper() {

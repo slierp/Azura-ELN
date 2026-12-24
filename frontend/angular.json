@@ -106,33 +106,13 @@
               "serviceWorker": "ngsw-config.json",
               "fileReplacements": [
                 {
-                  "replace": "src/app/app.service.ts",
-                  "with": "src/app/app.service.static.ts"
-                },
-                {
-                  "replace": "src/app/app.component.ts",
-                  "with": "src/app/app.component.static.ts"
-                },
-                {
-                  "replace": "src/app/shared/shared.service.ts",
-                  "with": "src/app/shared/shared.service.static.ts"
-                },
-                {
-                  "replace": "src/app/resources/resources.service.ts",
-                  "with": "src/app/resources/resources.service.static.ts"
-                },
-                {
-                  "replace": "src/app/runsheets/runsheets.service.ts",
-                  "with": "src/app/runsheets/runsheets.service.static.ts"
-                },
-                {
-                  "replace": "src/app/scheduling/scheduling.service.ts",
-                  "with": "src/app/scheduling/scheduling.service.static.ts"
+                  "replace": "src/app/app.config.ts",
+                  "with": "src/app/app.config.static.ts"
                 },
                 {
                   "replace": "src/app/app.environment.ts",
                   "with": "src/app/app.environment.static.ts"
-                }                                                                                              
+                }
               ]              
             },            
             "development": {
@@ -146,33 +126,13 @@
               "sourceMap": true,
               "fileReplacements": [
                 {
-                  "replace": "src/app/app.service.ts",
-                  "with": "src/app/app.service.static.ts"
-                },
-                {
-                  "replace": "src/app/app.component.ts",
-                  "with": "src/app/app.component.static.ts"
-                },
-                {
-                  "replace": "src/app/shared/shared.service.ts",
-                  "with": "src/app/shared/shared.service.static.ts"
-                },
-                {
-                  "replace": "src/app/resources/resources.service.ts",
-                  "with": "src/app/resources/resources.service.static.ts"
-                },
-                {
-                  "replace": "src/app/runsheets/runsheets.service.ts",
-                  "with": "src/app/runsheets/runsheets.service.static.ts"
-                },
-                {
-                  "replace": "src/app/scheduling/scheduling.service.ts",
-                  "with": "src/app/scheduling/scheduling.service.static.ts"
+                  "replace": "src/app/app.config.ts",
+                  "with": "src/app/app.config.static.ts"
                 },
                 {
                   "replace": "src/app/app.environment.ts",
                   "with": "src/app/app.environment.static.ts"
-                }                                                                                         
+                }
               ]              
             }            
           },
