@@ -1,16 +1,8 @@
 import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { environment } from '../../app.environment';
-
-// Importing shortcut definitions and privileges
-import {
-  schedule_shortcuts,
-  runsheet_shortcuts,
-  facilities_shortcuts,
-  profiles_shortcuts,
-  global_shortcuts,
-  other_shortcuts
-} from '../../app.shortcuts';
+import { NavService } from '../../core/nav.service';
+// Privilege labels (numeric privilege level → message)
 import { privileges } from '../../app.enums';
 
 @Component({
@@ -21,6 +13,10 @@ import { privileges } from '../../app.enums';
     styleUrl: './page-header.component.css'
 })
 export class PageHeaderComponent implements OnInit {
+  constructor(
+    private nav: NavService,
+  ) { }
+
   @Input() title_input: string = '';
   @Input() icon_input: string = 'spinner';
   @Input() privileges_input: number = 0;
@@ -33,40 +29,17 @@ export class PageHeaderComponent implements OnInit {
   static_environment = environment.STATIC;
   static_title_string = $localize`Demo version with static content`;
 
-  // Shortcut maps for different sections
-  private readonly schedule_shortcuts = schedule_shortcuts;
-  private readonly runsheet_shortcuts = runsheet_shortcuts;
-  private readonly facilities_shortcuts = facilities_shortcuts;
-  private readonly profiles_shortcuts = profiles_shortcuts;
-  private readonly global_shortcuts = global_shortcuts;
-  private readonly other_shortcuts = other_shortcuts;
-
-  // Selected shortcuts will be assigned based on the section
-  private selected_shortcuts: any | null = null;
-
   ngOnInit(): void {
-    this.selected_shortcuts = this.getShortcutsForSection(this.section_input);
-
-    if (this.selected_shortcuts && this.component_input.length) {
-      this.icon_string = this.selected_shortcuts[this.component_input][1];
-      this.title_string = this.selected_shortcuts[this.component_input][2];
+    // The nav model (core/nav.service.ts) is the single source for section
+    // icons/titles; this component used to carry a third copy of the
+    // section→shortcut mapping (page-header shortcutMap).
+    const item = this.nav.lookup(this.section_input, this.component_input);
+    if (item) {
+      this.icon_string = item.icon;
+      this.title_string = item.label;
     }
 
     this.privileges_string = this.getPrivilegeString(this.privileges_input);
-  }
-
-  // Method to get shortcuts based on section
-  private getShortcutsForSection(section: string): any | null {
-    const shortcutMap: { [key: string]: any } = {
-      'schedules': this.schedule_shortcuts,
-      'experiments': this.runsheet_shortcuts,
-      'resources': this.facilities_shortcuts,
-      'profiles': this.profiles_shortcuts,
-      'global': this.global_shortcuts,
-      'other': this.other_shortcuts
-    };
-
-    return shortcutMap[section] || null;
   }
 
   // Method to get privilege string based on input
