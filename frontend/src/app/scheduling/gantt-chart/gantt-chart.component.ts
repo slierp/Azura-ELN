@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, Input, ElementRef, ViewChild, NgZone, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, Input, ElementRef, ViewChild, NgZone, inject, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import {
   HeaderDetails,
@@ -26,6 +26,7 @@ dayjs.extend(customParseFormat);
     selector: 'app-gantt-chart',
     imports: [],
     template: '',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './gantt-chart.component.css'
 })
 export class GanttChartComponent { // destroy for cancelling subscription to shared methods/variables

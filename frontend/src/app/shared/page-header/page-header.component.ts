@@ -1,4 +1,4 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { environment } from '../../app.environment';
@@ -18,6 +18,7 @@ import { privileges } from '../../app.enums';
     selector: 'app-page-header',
     imports: [FontAwesomeModule],
     templateUrl: './page-header.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './page-header.component.css'
 })
 export class PageHeaderComponent implements OnInit {

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { environment } from '../../app.environment';
 import { ResourcesService } from '../resources.service';
@@ -14,6 +14,7 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
     selector: 'app-processes',
     imports: [CategoriesComponent, RecipesComponent, FontAwesomeModule, PageHeaderComponent],
     templateUrl: './processes.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './processes.component.css'
 })
 export class ProcessesComponent implements OnInit, OnDestroy {

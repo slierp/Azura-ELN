@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { SharedService } from '../shared.service';
 import { UserProfile } from '../models/user_profile.model';
@@ -17,6 +17,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-profile-settings',
     imports: [TooltipDirective, FontAwesomeModule, ReactiveFormsModule, RouterLink, PageHeaderComponent, NotificationDirective],
     templateUrl: './profile-settings.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './profile-settings.component.css'
 })
 export class ProfileSettingsComponent implements OnInit, OnDestroy {

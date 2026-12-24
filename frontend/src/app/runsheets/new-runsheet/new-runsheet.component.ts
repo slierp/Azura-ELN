@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormControl, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
 import { RunsheetsService } from '../runsheets.service';
@@ -16,6 +16,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-new-runsheet',
     imports: [ReactiveFormsModule, FontAwesomeModule, TooltipDirective, PageHeaderComponent, NotificationDirective],
     templateUrl: './new-runsheet.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './new-runsheet.component.css'
 })
 export class NewRunsheetComponent implements OnInit, OnDestroy {

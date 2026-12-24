@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, Output, EventEmitter, OnDestroy, Inject, DOCUMENT } from '@angular/core';
+import { Component, OnInit, Input, Output, EventEmitter, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../runsheets.service';
 import { Header } from '../../models/header.model'
@@ -17,6 +17,7 @@ import { NotificationDirective } from '../../../ui/notification.directive';
     selector: 'app-header',
     imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule, NotificationDirective],
     templateUrl: './header.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './header.component.css'
 })
 export class HeaderComponent implements OnInit, OnDestroy {

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, NgZone, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, NgZone, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Location } from '@angular/common';
 import { SchedulingService } from '../scheduling.service';
 import { environment } from '../../app.environment';
@@ -23,6 +23,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-scheduling-master',
     imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewScheduleComponent, MakeBookingComponent, EditScheduleComponent, NotificationDirective],
     templateUrl: './scheduling-master.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './scheduling-master.component.css'
 })
 export class SchedulingMasterComponent implements OnInit, OnDestroy {

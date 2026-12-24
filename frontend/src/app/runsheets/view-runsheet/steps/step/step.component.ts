@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, OnDestroy } from '@angular/core';
+import { Component, OnInit, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../../runsheets.service';
 import { TooltipDirective } from '../../../../ui/tooltip.directive';
@@ -13,6 +13,7 @@ import { Step } from '../../../models/step.model'
     selector: 'app-step',
     imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule, NotificationDirective],
     templateUrl: './step.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../steps.component.css'
 })
 export class StepComponent extends ChildEditStepComponent { // child class with printing/viewing functions only

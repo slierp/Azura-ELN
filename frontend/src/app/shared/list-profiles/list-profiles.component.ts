@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { SharedService } from '../shared.service';
 import { navfields, apiresponses } from '../../app.enums';
@@ -12,6 +12,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-list-profiles',
     imports: [FontAwesomeModule, PageHeaderComponent, NotificationDirective],
     templateUrl: './list-profiles.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './list-profiles.component.css'
 })
 export class ListProfilesComponent implements OnInit {

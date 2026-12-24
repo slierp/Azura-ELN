@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { EditScheduleComponent } from '../edit-schedule/edit-schedule.component'
 import { Item, RowElement } from '../models/gantt-chart.model';
 import { TooltipDirective } from '../../ui/tooltip.directive';
@@ -13,6 +13,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-edit-schedule-timeline',
     imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule, NotificationDirective], // FormsModule needed for NgModel
     templateUrl: './edit-schedule-timeline.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', '../edit-schedule/edit-schedule.component.css']
 })
 export class EditScheduleTimelineComponent extends EditScheduleComponent {

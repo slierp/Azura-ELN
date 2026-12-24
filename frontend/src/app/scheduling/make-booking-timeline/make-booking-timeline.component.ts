@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MakeBookingComponent } from '../make-booking/make-booking.component'
 import { Item } from '../models/gantt-chart.model';
 import { TooltipDirective } from '../../ui/tooltip.directive';
@@ -17,6 +17,7 @@ dayjs.extend(minMax);
     selector: 'app-make-booking-timeline',
     imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule, NotificationDirective],
     templateUrl: './make-booking-timeline.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', '../make-booking/make-booking.component.css']
 })
 export class MakeBookingTimelineComponent extends MakeBookingComponent {

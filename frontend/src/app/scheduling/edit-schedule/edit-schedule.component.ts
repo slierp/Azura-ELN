@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import { ViewPort } from '../models/viewport.model';
 import { GanttChartComponent } from '../gantt-chart/gantt-chart.component'
@@ -19,6 +19,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-edit-schedule',
     imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule, NotificationDirective], // FormsModule needed for NgModel
     templateUrl: './edit-schedule.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './edit-schedule.component.css']
 })
 export class EditScheduleComponent extends GanttChartComponent implements OnInit, OnDestroy {

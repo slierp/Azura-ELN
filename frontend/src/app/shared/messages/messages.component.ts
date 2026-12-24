@@ -1,4 +1,4 @@
-import { Component, OnInit, Inject, DOCUMENT } from '@angular/core';
+import { Component, OnInit, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { SharedService } from '../shared.service';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -28,6 +28,7 @@ interface Message {
         FontAwesomeModule, PageHeaderComponent, NotificationDirective
     ],
     templateUrl: './messages.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './messages.component.css'
 })
 export class MessagesComponent implements OnInit {

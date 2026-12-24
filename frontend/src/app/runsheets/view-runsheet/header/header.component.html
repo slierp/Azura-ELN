@@ -170,7 +170,7 @@
           <div tooltip="{{tooltips.earliest}}" placement="right">{{headerfields.earliest}}:</div>
 
           @if(!edit_mode) {
-          <div class="my-2">{{formatDateTime(earliest_date?.value)}}</div>
+          <div class="my-2">{{formatDateTime($safeNavigationMigration(earliest_date?.value))}}</div>
           }
           @else {
           <div class="control is-small m-0 p-0">
@@ -187,7 +187,7 @@
           <div tooltip="{{tooltips.completion}}" placement="right">{{headerfields.completion}}:</div>
 
           @if(!edit_mode) {
-          <div class="my-2">{{formatDateTime(completion_date?.value)}}</div>
+          <div class="my-2">{{formatDateTime($safeNavigationMigration(completion_date?.value))}}</div>
           }
           @else {
           <div class="control is-small m-0 p-0">

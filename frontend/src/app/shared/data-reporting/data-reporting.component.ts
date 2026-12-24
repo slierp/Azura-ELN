@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { environment } from '../../app.environment';
 import { timezones } from '../../app.timezones';
@@ -17,6 +17,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-data-reporting',
     imports: [FontAwesomeModule, RouterLink, TooltipDirective, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
     templateUrl: './data-reporting.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./data-reporting.component.css']
 })
 export class DataReportingComponent implements OnInit {

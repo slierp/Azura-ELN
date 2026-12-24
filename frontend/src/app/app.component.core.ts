@@ -1,4 +1,4 @@
-import { Component, Inject, OnDestroy, OnInit, DOCUMENT } from '@angular/core';
+import { Component, Inject, OnDestroy, OnInit, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet, RouterLink } from '@angular/router';
 import { environment } from './app.environment';
 
@@ -26,6 +26,7 @@ function isIterable(obj: any): obj is Iterable<any> {
     selector: 'app-root',
     imports: [RouterOutlet, RouterLink, NgClass, TooltipDirective, FontAwesomeModule],
     templateUrl: './app.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './app.component.css'
 })
 export class AppComponentCore implements OnInit, OnDestroy {

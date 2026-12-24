@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder,ReactiveFormsModule } from '@angular/forms';
 import { RunsheetsService } from '../../../runsheets.service';
 import { LinkyModule } from 'ngx-linky';
@@ -9,6 +9,7 @@ import { ParentStepComponent } from './parent-step.component';
     selector: 'app-child-edit-step',
     imports: [ReactiveFormsModule, LinkyModule, FontAwesomeModule],
     templateUrl: './empty.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../steps.component.css'
 })
 export class ChildEditStepComponent extends ParentStepComponent { // child class with editing functions only

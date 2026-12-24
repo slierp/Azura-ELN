@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ResourcesService } from '../resources.service';
 import { Category } from '../models/category.model';
 import { Recipe } from '../models/recipe.model';
@@ -20,6 +20,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
         TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective
     ],
     templateUrl: './list-resources.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './list-resources.component.css'
 })
 export class ListResourcesComponent implements OnInit {

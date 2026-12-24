@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Location } from '@angular/common';
 import { Title } from '@angular/platform-browser';
@@ -16,6 +16,7 @@ import { PageHeaderComponent } from '../page-header/page-header.component';
     selector: 'app-user-guide',
     imports: [FontAwesomeModule, RouterLink, NgClass, TooltipDirective, PageHeaderComponent],
     templateUrl: './user-guide.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './user-guide.component.css'
 })
 export class UserGuideComponent implements OnInit {

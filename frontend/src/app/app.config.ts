@@ -4,18 +4,13 @@ import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { Location } from '@angular/common';
 
 import { routes } from './app.routes';
-import { provideClientHydration } from '@angular/platform-browser';
+import { provideClientHydration, withNoIncrementalHydration } from '@angular/platform-browser';
 import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
-// Original
-//  providers: [provideZoneChangeDetection({ eventCoalescing: true }), provideRouter(routes), provideClientHydration(), provideServiceWorker('ngsw-worker.js', {
-//            enabled: !isDevMode(),
-//            registrationStrategy: 'registerWhenStable:30000'
-//          })]
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideClientHydration(),
+    provideClientHydration(withNoIncrementalHydration()),
     provideRouter(routes, withInMemoryScrolling({scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled', }),),
     provideHttpClient(withFetch()),
     provideServiceWorker('ngsw-worker.js', {enabled: !isDevMode(),registrationStrategy: 'registerWhenStable:30000'}),

@@ -1,4 +1,4 @@
-import { Component, OnInit, Inject, DOCUMENT } from '@angular/core';
+import { Component, OnInit, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { navfields, apiresponses, buttonfields, privileges } from '../../app.enums';
 import { tooltips, extrafields } from './backups.enums';
 import { SharedService } from '../shared.service';
@@ -15,6 +15,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-shared-backups',
     imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective],
     templateUrl: './backups.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./backups.component.css']
 })
 export class SharedBackupsComponent implements OnInit {

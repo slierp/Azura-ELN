@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { environment } from '../../app.environment';
 import { ResourcesService } from '../resources.service';
 import { navfields, privileges, apiresponses, buttonfields } from '../resources.enums'
@@ -16,6 +16,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-samples',
     imports: [TooltipDirective, FontAwesomeModule, RouterLink, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
     templateUrl: './samples.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './samples.component.css'
 })
 export class SamplesComponent implements OnInit {

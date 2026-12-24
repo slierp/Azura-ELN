@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ToolsComponent } from '../tools/tools.component'
 import { tooltips, extrafields, placeholders } from './operators.enums'
 import { TooltipDirective } from '../../ui/tooltip.directive';
@@ -13,6 +13,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-operators',
     imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
     templateUrl: '../tools/tools.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../tools/tools.component.css'
 })
 export class OperatorsComponent extends ToolsComponent {

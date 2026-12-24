@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import { ViewPort } from '../models/viewport.model';
 import { GanttChartComponent } from '../gantt-chart/gantt-chart.component'
@@ -21,6 +21,7 @@ import { extrafields } from './make-bookings.enums'
     selector: 'app-make-booking',
     imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule, NotificationDirective],
     templateUrl: './make-booking.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './make-booking.component.css']
 })
 // inherit both component and CSS from GanttChartComponent

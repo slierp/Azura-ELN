@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 
 import { RunsheetsService } from '../runsheets.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -20,6 +20,7 @@ import { Header } from '../models/header.model';
     selector: 'app-list-runsheets',
     imports: [FontAwesomeModule, TooltipDirective, AutofocusDirective, ReactiveFormsModule, NgClass, PageHeaderComponent, NotificationDirective],
     templateUrl: './list-runsheets.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './list-runsheets.component.css'
 })
 export class ListRunsheetsComponent implements OnInit, OnDestroy {

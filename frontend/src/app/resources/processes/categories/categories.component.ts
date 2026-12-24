@@ -1,4 +1,4 @@
-import { Component, OnInit, Input } from '@angular/core';
+import { Component, OnInit, Input, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { ResourcesService } from '../../resources.service';
 import { Category, ConfirmDelete } from '../../models/category.model'
@@ -15,6 +15,7 @@ import { NotificationDirective } from '../../../ui/notification.directive';
     selector: 'app-categories',
     imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, NotificationDirective],
     templateUrl: './categories.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './categories.component.css'
 })
 export class CategoriesComponent implements OnInit {

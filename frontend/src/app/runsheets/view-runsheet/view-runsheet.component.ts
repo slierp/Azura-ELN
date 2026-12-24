@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RunsheetsService } from '../runsheets.service';
 import { Subscription } from 'rxjs';
@@ -23,6 +23,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-view-runsheet',
     imports: [TooltipDirective, AutofocusDirective, HeaderComponent, GroupsComponent, StepsComponent, ReactiveFormsModule, FontAwesomeModule, RouterLink, NotificationDirective],
     templateUrl: './view-runsheet.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './view-runsheet.component.css'
 })
 export class ViewRunsheetComponent implements OnInit, OnDestroy {

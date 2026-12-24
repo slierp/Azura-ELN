@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { SchedulingService } from '../scheduling.service';
 import { FormBuilder, ReactiveFormsModule, FormGroup } from '@angular/forms';
@@ -16,6 +16,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-eventlog',
     imports: [FontAwesomeModule, TooltipDirective, NgClass, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
     templateUrl: './eventlog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './eventlog.component.css'
 })
 export class EventlogComponent implements OnInit, OnDestroy {

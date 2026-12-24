@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { ResourcesService } from '../../resources.service';
@@ -18,6 +18,7 @@ import { NotificationDirective } from '../../../ui/notification.directive';
     selector: 'app-recipes',
     imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, NotificationDirective],
     templateUrl: './recipes.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './recipes.component.css'
 })
 export class RecipesComponent implements OnInit, OnDestroy {

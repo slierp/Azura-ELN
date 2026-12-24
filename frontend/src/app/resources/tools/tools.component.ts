@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { ResourcesService } from '../resources.service';
 import { Tool, ConfirmDelete } from '../models/tool.model';
@@ -20,6 +20,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
         PageHeaderComponent, NotificationDirective
     ],
     templateUrl: './tools.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './tools.component.css'
 })
 export class ToolsComponent implements OnInit {

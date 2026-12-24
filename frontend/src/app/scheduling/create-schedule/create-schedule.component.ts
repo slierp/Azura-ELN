@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import { FormBuilder, FormControl, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { ScheduleCreation } from '../models/schedule-creation.model'
@@ -19,6 +19,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-create-schedule',
     imports: [DragDropModule, FontAwesomeModule, TooltipDirective, RouterLink, NgClass, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
     templateUrl: './create-schedule.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './create-schedule.component.css'
 })
 export class CreateScheduleComponent implements OnInit, OnDestroy {

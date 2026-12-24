@@ -1,4 +1,4 @@
-import { Component, Inject, DOCUMENT } from '@angular/core';
+import { Component, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet, RouterLink } from '@angular/router';
 
 import { AppService } from './app.service';
@@ -12,6 +12,7 @@ import { AppComponentCore } from './app.component.core';
     selector: 'app-root',
     imports: [RouterOutlet, RouterLink, NgClass, TooltipDirective, FontAwesomeModule],
     templateUrl: './app.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './app.component.css'
 })
 export class AppComponent extends AppComponentCore {

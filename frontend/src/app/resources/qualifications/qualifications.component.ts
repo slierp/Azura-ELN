@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ResourcesService } from '../resources.service';
 import { FormBuilder } from '@angular/forms';
 import { Category } from '../models/category.model';
@@ -19,6 +19,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-qualifications',
     imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective],
     templateUrl: './qualifications.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './qualifications.component.css'
 })
 export class QualificationsComponent implements OnInit {

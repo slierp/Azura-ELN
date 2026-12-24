@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { tooltips, extrafields } from './backups.enums'
 import { SharedBackupsComponent } from '../../shared/backups/backups.component'
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -11,6 +11,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-backups',
     imports: [FontAwesomeModule, TooltipDirective, RouterLink, PageHeaderComponent, NotificationDirective],
     templateUrl: '../../shared/backups/backups.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../../shared/backups/backups.component.css'
 })
 export class ResourcesBackupsComponent extends SharedBackupsComponent {

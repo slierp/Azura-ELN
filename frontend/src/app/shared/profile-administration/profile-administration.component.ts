@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Inject, LOCALE_ID } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, LOCALE_ID, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { SharedService } from '../shared.service';
 import { Router } from '@angular/router';
@@ -18,6 +18,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-profile-administration',
     imports: [NgClass, TooltipDirective, FontAwesomeModule, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
     templateUrl: './profile-administration.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './profile-administration.component.css'
 })
 export class ProfileAdministrationComponent implements OnInit, OnDestroy {

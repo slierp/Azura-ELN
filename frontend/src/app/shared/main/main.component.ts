@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { navfields } from '../../app.enums';
@@ -14,6 +14,7 @@ import { PageHeaderComponent } from '../page-header/page-header.component';
     selector: 'app-main',
     imports: [ReactiveFormsModule, RouterLink, FontAwesomeModule, PageHeaderComponent],
     templateUrl: './main.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './main.component.css'
 })
 export class MainComponent implements OnInit {

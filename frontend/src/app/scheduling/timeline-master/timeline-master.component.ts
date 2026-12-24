@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingMasterComponent } from '../scheduling-master/scheduling-master.component'
 import { Item, RowElement } from '../models/gantt-chart.model';
 import { TooltipDirective } from '../../ui/tooltip.directive';
@@ -17,6 +17,7 @@ import { tooltips, extrafields } from '../scheduling-master/scheduling-master.en
     selector: 'app-timeline-master',
     imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewTimelineComponent, MakeBookingTimelineComponent, EditScheduleTimelineComponent, NotificationDirective],
     templateUrl: './timeline-master.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './timeline-master.component.css'
 })
 export class TimelineMasterComponent extends SchedulingMasterComponent {

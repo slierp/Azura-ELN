@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import { FormBuilder, FormControl, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -18,6 +18,7 @@ import { NotificationDirective } from '../../ui/notification.directive';
     selector: 'app-automatic-update',
     imports: [FontAwesomeModule, TooltipDirective, ReactiveFormsModule, NgClass, RouterLink, PageHeaderComponent, NotificationDirective],
     templateUrl: './automatic-update.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './automatic-update.component.css'
 })
 export class AutomaticUpdateComponent implements OnInit, OnDestroy {

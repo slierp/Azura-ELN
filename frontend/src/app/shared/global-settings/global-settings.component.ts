@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormBuilder, Validators, ValidatorFn, AbstractControl, ValidationErrors, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { environment } from '../../app.environment';
@@ -35,6 +35,7 @@ export function urlValidator(): ValidatorFn {
         ReactiveFormsModule, TooltipDirective, NgClass, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective
     ],
     templateUrl: './global-settings.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './global-settings.component.css'
 })
 export class GlobalSettingsComponent implements OnInit, OnDestroy {

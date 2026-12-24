@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { RunsheetsService } from '../../runsheets.service';
 import { Step, ConfirmStop, ConfirmDelete, ShowAddNoteInput, ShowCustomSettings, ShowEditProtocol } from '../../models/step.model'
@@ -22,6 +22,7 @@ import { NotesComponent } from './notes/notes.component';
         NotesComponent
     ],
     templateUrl: './steps.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './steps.component.css'
 })
 export class StepsComponent implements OnInit, OnDestroy {

@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import { GanttChartComponent } from '../gantt-chart/gantt-chart.component'
 import { Item, RowItem } from '../models/gantt-chart.model';
@@ -15,6 +15,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
     selector: 'app-view-schedule',
     imports: [TooltipDirective, NgClass, RouterLink, FontAwesomeModule],
     templateUrl: './view-schedule.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './view-schedule.component.css']
 })
 export class ViewScheduleComponent extends GanttChartComponent implements OnInit, OnDestroy {

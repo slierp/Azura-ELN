@@ -1,4 +1,4 @@
-import { Component, OnInit, Input } from '@angular/core';
+import { Component, OnInit, Input, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../runsheets.service';
 import { Group, ConfirmDelete } from '../../models/group.model'
@@ -13,6 +13,7 @@ import { NotificationDirective } from '../../../ui/notification.directive';
     selector: 'app-groups',
     imports: [TooltipDirective, ReactiveFormsModule, FontAwesomeModule, NotificationDirective],
     templateUrl: './groups.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './groups.component.css'
 })
 export class GroupsComponent implements OnInit {

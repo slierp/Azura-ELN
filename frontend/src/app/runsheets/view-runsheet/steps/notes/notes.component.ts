@@ -1,4 +1,4 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
@@ -22,6 +22,7 @@ import { Step } from '../../../models/step.model'
         NotificationDirective,
     ],
     templateUrl: './notes.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../steps.component.css'
 })
 export class NotesComponent implements OnInit {

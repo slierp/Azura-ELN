@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, OnDestroy } from '@angular/core';
+import { Component, OnInit, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../../runsheets.service';
 import { Step } from '../../../models/step.model'
@@ -24,6 +24,7 @@ const cellTemplate = (createElement: any, elem: any) => {
     selector: 'app-parent-step',
     imports: [ReactiveFormsModule, LinkyModule, FontAwesomeModule],
     templateUrl: './empty.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../steps.component.css'
 })
 export class ParentStepComponent implements OnInit, OnDestroy {
