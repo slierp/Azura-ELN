@@ -14,21 +14,22 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import { NgClass } from '@angular/common';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { Header } from '../models/header.model';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-list-runsheets',
-    imports: [FontAwesomeModule, TooltipDirective, AutofocusDirective, ReactiveFormsModule, NgClass, PageHeaderComponent, NotificationDirective],
+    imports: [FontAwesomeModule, TooltipDirective, AutofocusDirective, ReactiveFormsModule, NgClass, PageHeaderComponent],
     templateUrl: './list-runsheets.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './list-runsheets.component.css'
 })
 export class ListRunsheetsComponent implements OnInit, OnDestroy {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   headers: Header[] = [];
-  read_success: boolean = true;
-  error: string = '';
   searchModel: RunsheetSearch;
   searchForm: FormGroup | null = null;
 
@@ -182,9 +183,7 @@ export class ListRunsheetsComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );

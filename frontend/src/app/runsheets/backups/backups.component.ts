@@ -5,11 +5,10 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
     selector: 'app-backups',
-    imports: [FontAwesomeModule, TooltipDirective, RouterLink, PageHeaderComponent, NotificationDirective],
+    imports: [FontAwesomeModule, TooltipDirective, RouterLink, PageHeaderComponent],
     templateUrl: '../../shared/backups/backups.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../../shared/backups/backups.component.css'

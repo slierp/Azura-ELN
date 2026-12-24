@@ -10,20 +10,21 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-eventlog',
-    imports: [FontAwesomeModule, TooltipDirective, NgClass, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    imports: [FontAwesomeModule, TooltipDirective, NgClass, ReactiveFormsModule, PageHeaderComponent],
     templateUrl: './eventlog.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './eventlog.component.css'
 })
 export class EventlogComponent implements OnInit, OnDestroy {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   events: any[] = [];
-  read_success: boolean = true;
-  error: string = '';
   searchForm: FormGroup | null = null;
   processing_events: boolean = false;
 
@@ -129,10 +130,8 @@ export class EventlogComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
           this.processing_events = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
         complete: () => {
           setTimeout(() => { this.processing_events = false; }, 3000);
@@ -218,9 +217,8 @@ export class EventlogComponent implements OnInit, OnDestroy {
           setTimeout(() => { this.processing_events = false; }, 3000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; this.processing_events = false; }, 10000);
+          this.processing_events = false;
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
 

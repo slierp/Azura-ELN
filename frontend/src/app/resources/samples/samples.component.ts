@@ -9,12 +9,14 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
+import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-samples',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, ReactiveFormsModule, PageHeaderComponent],
+    providers: [RefreshGuardService],
     templateUrl: './samples.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './samples.component.css'
@@ -23,6 +25,9 @@ export class SamplesComponent implements OnInit {
 
   // Session-derived display values come from SessionService (prompt 04, cluster B).
   private readonly session = inject(SessionService);
+  // CRUD feedback + refresh cooldown come from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+  public readonly refreshGuard = inject(RefreshGuardService);
 
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
@@ -37,12 +42,10 @@ export class SamplesComponent implements OnInit {
   addSampleTypeForm: FormGroup | null = null; // for adding another sample type
   editSampleTypeForms: FormGroup[] = []; // for editing all sample types
 
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the save-button spinner and `api_response` gates the table
+  // render; the CRUD feedback flags (read_success/save_success/save_fail) and
+  // the refresh cooldown moved to the cluster C services (prompt 04).
   saving: boolean = false;
-  enable_refresh: boolean = false;
-  error: string = '';
   api_response: boolean = false;
   edit_mode: boolean = false;
   edit_index: number = -1;
@@ -79,8 +82,8 @@ export class SamplesComponent implements OnInit {
 
     this.getAllSampleTypes();
 
-    // disable clicking refresh right away
-    setTimeout(() => { this.enable_refresh = true; }, 5000);    
+    // disable clicking refresh right away (prompt 04, cluster C)
+    this.refreshGuard.lock();
   }
 
   getAllSampleTypes() {
@@ -96,9 +99,7 @@ export class SamplesComponent implements OnInit {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -146,8 +147,7 @@ export class SamplesComponent implements OnInit {
 
     // do not allow adding sample type beyond 1023 in total
     if (no_sampletypes >= 1023) {
-      this.save_fail = true;
-      setTimeout(() => { this.save_fail = false; }, 5000);
+      this.notify.fail(apiresponses.save_fail);
       return
     };
 
@@ -157,8 +157,7 @@ export class SamplesComponent implements OnInit {
 
       {
         next: (res) => {
-          this.save_success = true;
-          setTimeout(() => { this.save_success = false; }, 5000);
+          this.notify.success(apiresponses.save_success);
 
           this.sampleTypes = res;
           this.buildForms();
@@ -166,9 +165,7 @@ export class SamplesComponent implements OnInit {
           this.addSampleTypeForm?.reset();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -190,16 +187,15 @@ export class SamplesComponent implements OnInit {
 
       {
         next: (res) => {
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
 
           this.sampleTypes = res;
           this.buildForms();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
       }
     );
@@ -217,17 +213,16 @@ export class SamplesComponent implements OnInit {
 
       {
         next: (res) => {
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
           this.edit_mode = false;
 
           this.sampleTypes = res;
           this.buildForms();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
       }
     );
@@ -235,10 +230,10 @@ export class SamplesComponent implements OnInit {
   }
 
   refresh() {
+    this.refreshGuard.lock();
     this.api_response = false;
-    this.enable_refresh = false;
     this.saving = true;
-    setTimeout(() => { this.enable_refresh = true; this.saving = false; }, 5000);
+    setTimeout(() => { this.saving = false; }, 5000);
 
     this.sampleTypes = [];
 

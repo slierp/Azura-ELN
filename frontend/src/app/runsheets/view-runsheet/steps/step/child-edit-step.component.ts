@@ -1,10 +1,11 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, ChangeDetectionStrategy } from '@angular/core';
 import { boolArrayToInt } from '../../../../core/date-utils';
 import { FormBuilder,ReactiveFormsModule } from '@angular/forms';
 import { RunsheetsService } from '../../../runsheets.service';
 import { LinkyModule } from 'ngx-linky';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ParentStepComponent } from './parent-step.component';
+import { NotificationService } from '../../../../core/notification.service';
 import { apiresponses } from '../../../../app.enums';
 import { describeApiError } from '../../../../shared/api-error';
 
@@ -16,6 +17,9 @@ import { describeApiError } from '../../../../shared/api-error';
     styleUrl: '../steps.component.css'
 })
 export class ChildEditStepComponent extends ParentStepComponent { // child class with editing functions only
+
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
 
   constructor(
     public _formBuilder: FormBuilder,
@@ -165,8 +169,8 @@ export class ChildEditStepComponent extends ParentStepComponent { // child class
         next: (res: any) => {
           if (!res) return;
 
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
 
           const _time_delta = res.time_delta.split(':').slice(0, 2).join(':');
 
@@ -181,10 +185,8 @@ export class ChildEditStepComponent extends ParentStepComponent { // child class
           this.step.time_delta = _time_delta;
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
       }
     );
@@ -213,16 +215,12 @@ export class ChildEditStepComponent extends ParentStepComponent { // child class
 
       {
         next: (res) => {
-          this.save_success = true;
+          this.notify.success(apiresponses.save_success);
 
           this.runsheetsService.stepsChange(res);
-          
-          setTimeout(() => { this.save_success = false; }, 3000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
 

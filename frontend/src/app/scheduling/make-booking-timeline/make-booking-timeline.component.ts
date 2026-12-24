@@ -5,7 +5,6 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ReactiveFormsModule } from '@angular/forms';
-import { NotificationDirective } from '../../ui/notification.directive';
 
 import { navfields } from '../scheduling.enums'
 
@@ -15,7 +14,7 @@ dayjs.extend(minMax);
 
 @Component({
     selector: 'app-make-booking-timeline',
-    imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule, NotificationDirective],
+    imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule],
     templateUrl: './make-booking-timeline.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', '../make-booking/make-booking.component.css']

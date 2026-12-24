@@ -17,12 +17,14 @@ import { MakeBookingComponent } from '../make-booking/make-booking.component';
 import { EditScheduleComponent } from '../edit-schedule/edit-schedule.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import dayjs from 'dayjs';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
+import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-scheduling-master',
-    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewScheduleComponent, MakeBookingComponent, EditScheduleComponent, NotificationDirective],
+    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewScheduleComponent, MakeBookingComponent, EditScheduleComponent],
+    providers: [RefreshGuardService],
     templateUrl: './scheduling-master.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './scheduling-master.component.css'
@@ -31,14 +33,13 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
 
   // Session-derived display values come from SessionService (prompt 04, cluster B).
   private readonly session = inject(SessionService);
+  // CRUD feedback + refresh cooldown come from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+  public readonly refreshGuard = inject(RefreshGuardService);
 
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
   datetime = '1990-01-01T00:00:00';
-
-  read_success: boolean = true;
-  enable_refresh: boolean = false;
-  error: string = '';
 
   disabled: boolean = false;
   view_mode: number = 0;
@@ -89,7 +90,7 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.handleNavigation();
-    setTimeout(() => { this.enable_refresh = true; }, 5000); // disable clicking refresh right away
+    this.refreshGuard.lock(); // disable clicking refresh right away
     this.session.refresh();
     if (!this.session.canEdit()) { this.disabled = true; }
     this.getScheduleData();    
@@ -182,10 +183,8 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
           this.api_response = true;
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
           this.api_response = true;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -334,8 +333,7 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
   }
 
   refresh() {
-    this.enable_refresh = false;
-    setTimeout(() => { this.enable_refresh = true; }, 5000);
+    this.refreshGuard.lock();
 
     this.api_response = false;
     this.getScheduleData();
@@ -343,7 +341,7 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
 
   refresh_loop() { // refresh schedule every few minutes if in viewing mode
     if (this.stop_refresh_loop) return;
-    if (this.view_mode == 0 && this.enable_refresh) this.refresh();
+    if (this.view_mode == 0 && this.refreshGuard.cooledDown()) this.refresh();
   }
 
   toggleTab(mode: string | null) {

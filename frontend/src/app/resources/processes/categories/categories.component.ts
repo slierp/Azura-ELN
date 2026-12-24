@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, Input, ChangeDetectionStrategy } from '@angular/core';
 import { boolArrayToInt, intToBoolArray } from '../../../core/date-utils';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { ResourcesService } from '../../resources.service';
@@ -9,31 +9,34 @@ import { TooltipDirective } from '../../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
-import { NotificationDirective } from '../../../ui/notification.directive';
+import { NotificationService } from '../../../core/notification.service';
+import { RefreshGuardService } from '../../../core/refresh-guard.service';
 import { describeApiError } from '../../../shared/api-error';
 
 @Component({
     selector: 'app-categories',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, NotificationDirective],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule],
+    providers: [RefreshGuardService],
     templateUrl: './categories.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './categories.component.css'
 })
 export class CategoriesComponent implements OnInit {
 
+  // CRUD feedback + refresh cooldown come from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+  public readonly refreshGuard = inject(RefreshGuardService);
+
   public categories: Category[]; // for receiving django objects
   addCategoryForm: FormGroup | null = null; // for adding another category
   categoryModel: Category; // for adding another category
   editCategoryForms: FormGroup[] = []; // for editing all categories
 
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the save-button spinner only; the CRUD feedback flags
+  // (read_success/save_success/save_fail) and the refresh cooldown moved to the
+  // cluster C services (prompt 04).
   saving: boolean = false;
-  dorefresh: boolean = false;
-  enable_refresh: boolean = false;
   api_response: boolean = false;
-  error: string = '';
 
   branches_selection: any[] = []; // list of categories that user sees
   breadcrumbs = [{ "Name": navfields.root, "id": 0 }];
@@ -76,8 +79,8 @@ export class CategoriesComponent implements OnInit {
 
     this.getAllCategories();
 
-    // disable clicking refresh right away
-    setTimeout(() => { this.enable_refresh = true; }, 5000);
+    // disable clicking refresh right away (prompt 04, cluster C)
+    this.refreshGuard.lock();
   }
 
   initAddCategoryForm(): void {
@@ -226,12 +229,9 @@ export class CategoriesComponent implements OnInit {
   }
 
   refresh() {
-    if (this.dorefresh) { return }
+    this.refreshGuard.lock();
     this.api_response = false;
-    this.dorefresh = true;
-    this.enable_refresh = false;
     this.view_mode = 0;
-    setTimeout(() => { this.dorefresh = false; this.enable_refresh = true; }, 5000);
     this.getAllCategories();
     this.view_mode = 0;
   }
@@ -253,15 +253,12 @@ export class CategoriesComponent implements OnInit {
 
     formData['parent_id'] = parent_id;
 
-    this.enable_refresh = false;
-
     this.resourcesService.createProcessCategory(formData).subscribe(
 
       {
         next: (res) => {
 
-          this.save_success = true;
-          setTimeout(() => { this.save_success = false; this.enable_refresh = true; }, 3000);
+          this.notify.success(apiresponses.save_success);
 
           this.categories = res;
           this.buildForms();
@@ -271,9 +268,7 @@ export class CategoriesComponent implements OnInit {
         },
         error: (err) => {
 
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; this.enable_refresh = true; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
 
         },
       }
@@ -295,9 +290,7 @@ export class CategoriesComponent implements OnInit {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -336,23 +329,19 @@ export class CategoriesComponent implements OnInit {
       formData.push(branch.getRawValue());
     };
 
-    this.enable_refresh = false;
-
     this.resourcesService.editProcessCategories(formData).subscribe(
 
       {
         next: (res) => {
-          this.save_success = true;
-          this.enable_refresh = false;
-          setTimeout(() => { this.saving = false; this.save_success = false; this.enable_refresh = true; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
 
           this.categories = res;
           this.buildForms();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; this.enable_refresh = true; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
       }
 
@@ -391,8 +380,6 @@ export class CategoriesComponent implements OnInit {
 
     this.saving = true;
 
-    this.enable_refresh = false;
-
     const category_id: number = this.branches_selection[index].get('id').value;
 
     this.confirm_delete.id = -1;
@@ -404,17 +391,15 @@ export class CategoriesComponent implements OnInit {
 
       {
         next: (res) => {
-          this.save_success = true;
-          this.enable_refresh = false;
-          setTimeout(() => { this.saving = false; this.save_success = false; this.enable_refresh = true; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
 
           this.categories = res;
           this.buildForms();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; this.enable_refresh = true; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
       }
 

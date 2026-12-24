@@ -14,7 +14,7 @@ import { NgClass } from '@angular/common';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 
 export function urlValidator(): ValidatorFn {
@@ -33,13 +33,16 @@ export function urlValidator(): ValidatorFn {
 @Component({
     selector: 'app-global-settings',
     imports: [
-        ReactiveFormsModule, TooltipDirective, NgClass, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective
+        ReactiveFormsModule, TooltipDirective, NgClass, FontAwesomeModule, RouterLink, PageHeaderComponent
     ],
     templateUrl: './global-settings.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './global-settings.component.css'
 })
 export class GlobalSettingsComponent implements OnInit, OnDestroy {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   locales = environment.locales;
   globe_areas = environment.globe_areas;
   timezones = timezones.sort();
@@ -56,11 +59,9 @@ export class GlobalSettingsComponent implements OnInit, OnDestroy {
   time: string = '';
   date: string = '';
 
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `api_response` gates the form render; the CRUD feedback flags
+  // (read_success/save_success/save_fail) moved to the cluster C service (prompt 04).
   saving: boolean = false;
-  error: string = '';
 
   api_response: boolean = false;
 
@@ -164,15 +165,12 @@ export class GlobalSettingsComponent implements OnInit, OnDestroy {
           this._doc.defaultView.localStorage.setItem('fileserver_path', this.fileserver_path?.value);
         }
 
-        this.save_success = true;
+        this.notify.success(apiresponses.save_success);
         setTimeout(() => { this.saving = false; }, 3000);
-        setTimeout(() => { this.save_success = false; }, 5000);
       },
       error: (err) => {
-        this.error = describeApiError(err, apiresponses.noresponse);
-        this.save_fail = true;
+        this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         setTimeout(() => { this.saving = false; }, 3000);
-        setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
       }
     });
   }

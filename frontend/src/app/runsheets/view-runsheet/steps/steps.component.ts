@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { RunsheetsService } from '../../runsheets.service';
 import { Step, ConfirmStop, ConfirmDelete, ShowAddNoteInput, ShowCustomSettings, ShowEditProtocol } from '../../models/step.model'
@@ -7,7 +7,7 @@ import { apiresponses, buttonfields } from '../../runsheets.enums'
 import { tooltips, extrafields, placeholders } from './steps.enums'
 import { TooltipDirective } from '../../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { NotificationDirective } from '../../../ui/notification.directive';
+import { NotificationService } from '../../../core/notification.service';
 import { StepComponent } from './step/step.component';
 import { NotesComponent } from './notes/notes.component';
 import { describeApiError } from '../../../shared/api-error';
@@ -17,7 +17,6 @@ import { describeApiError } from '../../../shared/api-error';
     imports: [
         TooltipDirective,
         FontAwesomeModule,
-        NotificationDirective,
         StepComponent,
         NotesComponent
     ],
@@ -26,6 +25,9 @@ import { describeApiError } from '../../../shared/api-error';
     styleUrl: './steps.component.css'
 })
 export class StepsComponent implements OnInit, OnDestroy {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   @Input() headerId: number = 0;
   @Input() stepsView: Step[] = [];
   @Input() categoriesView: any[] = [];
@@ -52,10 +54,9 @@ export class StepsComponent implements OnInit, OnDestroy {
   selected_recipe: any = {};
   matrix_mode: boolean = false;  
 
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the add-button spinner only; CRUD feedback moved to
+  // NotificationService (prompt 04, cluster C).
   saving: boolean = false;
-  error: string = '';
 
   csvExportSubscription: Subscription = new Subscription();
   stepsSubscription: Subscription = new Subscription();
@@ -298,9 +299,7 @@ export class StepsComponent implements OnInit, OnDestroy {
 
     // do not allow adding steps beyond 128 in total
     if (this.steps.length >= 128) {
-      this.save_fail = true;
-      this.error = extrafields.maxsteps;
-      setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+      this.notify.fail(extrafields.maxsteps);
       return
     };
 
@@ -309,14 +308,14 @@ export class StepsComponent implements OnInit, OnDestroy {
     this.runsheetsService.addStep({'header_id':this.headerId,'selected_recipe_id':this.selected_recipe.id}).subscribe(
       {
         next: (res) => {          
-          this.save_success = true;
-          setTimeout(() => { this.save_success = false;  this.saving = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
 
           this.steps = Object.values(res);
         },
         error: (err) => {          
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.saving = false; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
       }
     );
@@ -438,15 +437,12 @@ export class StepsComponent implements OnInit, OnDestroy {
 
       {
         next: (res) => {
-          this.save_success = true;
-          setTimeout(() => { this.save_success = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
 
           this.steps = Object.values(res);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
 

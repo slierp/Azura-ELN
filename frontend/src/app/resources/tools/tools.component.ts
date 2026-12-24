@@ -12,15 +12,17 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
+import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-tools',
     imports: [
         TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule,
-        PageHeaderComponent, NotificationDirective
+        PageHeaderComponent
     ],
+    providers: [RefreshGuardService],
     templateUrl: './tools.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './tools.component.css'
@@ -28,6 +30,9 @@ import { describeApiError } from '../../shared/api-error';
 export class ToolsComponent implements OnInit {
   // Session-derived display values come from SessionService (prompt 04, cluster B).
   private readonly session = inject(SessionService);
+  // CRUD feedback + refresh cooldown come from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+  public readonly refreshGuard = inject(RefreshGuardService);
 
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
@@ -37,12 +42,10 @@ export class ToolsComponent implements OnInit {
   addToolForm: FormGroup | null = null;
   editToolForms: FormGroup[] = [];
 
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the save-button spinner only; the CRUD feedback flags
+  // (read_success/save_success/save_fail) and the refresh cooldown moved to the
+  // cluster C services (prompt 04).
   saving: boolean = false;
-  dorefresh: boolean = false;
-  enable_refresh: boolean = false;
 
   customization: boolean = false; // enter customization interface
   customization_object: number = -1; // object to add customization to
@@ -51,7 +54,6 @@ export class ToolsComponent implements OnInit {
   day_names_full: string[] = Object.values(days);
   week_days_checkboxes: boolean[][] = [];
 
-  error: string = '';
   disabled: boolean = false;
   hide_inactive: boolean = false;
   confirm_delete: ConfirmDelete = new ConfirmDelete();
@@ -91,8 +93,8 @@ export class ToolsComponent implements OnInit {
     if (!this.session.canEdit()) { this.disabled = true; }
     this.getAllTools();
 
-    // disable clicking refresh right away
-    setTimeout(() => { this.enable_refresh = true; }, 5000);
+    // disable clicking refresh right away (prompt 04, cluster C)
+    this.refreshGuard.lock();
   }
 
   getAllTools() {
@@ -103,9 +105,7 @@ export class ToolsComponent implements OnInit {
         this.limitTimeInput();
       },
       err => {
-        this.error = describeApiError(err, apiresponses.noresponse);
-        this.read_success = false;
-        setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+        this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
       }
     );
   }
@@ -158,8 +158,7 @@ export class ToolsComponent implements OnInit {
 
     // do not allow adding tools beyond 53 in total
     if (this.tools.length >= 53) {
-      this.save_fail = true;
-      setTimeout(() => { this.save_fail = false; }, 5000);
+      this.notify.fail(apiresponses.save_fail);
       return
     };    
 
@@ -171,24 +170,21 @@ export class ToolsComponent implements OnInit {
   addToolFormSubmitExec(formData: FormPayload) {
     this.resourcesService.createTool(formData).subscribe(
       (res) => {
-        this.save_success = true;
-        setTimeout(() => { this.save_success = false; }, 5000);
+        this.notify.success(apiresponses.save_success);
         this.tools = res;
         this.buildForms();
         this.addToolForm?.reset();
       },
       err => {
-        this.error = describeApiError(err, apiresponses.noresponse);
-        this.save_fail = true;
-        setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+        this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
       }
     );
   }
 
   refresh() {
-    this.enable_refresh = false;
+    this.refreshGuard.lock();
     this.saving = true;
-    setTimeout(() => { this.enable_refresh = true; this.saving = false; }, 5000);
+    setTimeout(() => { this.saving = false; }, 5000);
     this.getAllTools();
   }
 
@@ -255,15 +251,14 @@ export class ToolsComponent implements OnInit {
   editToolFormsSubmitExec(formData: FormPayload[]) {
     this.resourcesService.editTools(formData).subscribe(
       (res) => {
-        this.save_success = true;
-        setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
+        this.notify.success(apiresponses.save_success);
+        setTimeout(() => { this.saving = false; }, 3000);
         this.tools = res;
         this.buildForms();
       },
       err => {
-        this.error = describeApiError(err, apiresponses.noresponse);
-        this.save_fail = true;
-        setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+        this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+        setTimeout(() => { this.saving = false; }, 5000);
       }
     );
   }
@@ -279,16 +274,15 @@ export class ToolsComponent implements OnInit {
 
     this.resourcesService.deleteTool(form).subscribe(
       (res) => {
-        this.save_success = true;
-        setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
+        this.notify.success(apiresponses.save_success);
+        setTimeout(() => { this.saving = false; }, 3000);
         this.customization = false;
         this.tools = res;
         this.buildForms();
       },
       err => {
-        this.error = describeApiError(err, apiresponses.noresponse);
-        this.save_fail = true;
-        setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+        this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+        setTimeout(() => { this.saving = false; }, 5000);
       }
     );
   }

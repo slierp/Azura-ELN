@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { inject, ChangeDetectorRef, Component, OnInit, OnDestroy, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import { ViewPort } from '../models/viewport.model';
 import { GanttChartComponent } from '../gantt-chart/gantt-chart.component'
@@ -8,7 +8,7 @@ import { Subscription } from 'rxjs';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 
 import dayjs from 'dayjs';
 import minMax from 'dayjs/plugin/minMax';
@@ -20,7 +20,7 @@ import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-make-booking',
-    imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule, NotificationDirective],
+    imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule],
     templateUrl: './make-booking.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './make-booking.component.css']
@@ -28,15 +28,15 @@ import { describeApiError } from '../../shared/api-error';
 // inherit both component and CSS from GanttChartComponent
 export class MakeBookingComponent extends GanttChartComponent implements OnInit, OnDestroy {
 
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   name: string = 'MakeBooking';
 
   editForm: FormGroup | null = null;
   itemModel: Item = new Item;
   selected_id: number = -1;
   selected_code: string = '';
-  clear_fail: boolean = false;
-  clear_success: boolean = false;
-  executing: boolean = false;
   ignore_click: boolean = false;
   resource_selected: boolean = false;
   selected_resource_name: string = extrafields.none;
@@ -179,8 +179,8 @@ export class MakeBookingComponent extends GanttChartComponent implements OnInit,
 
       {
         next: (res: any) => {
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; this.position_selected = false; }, 1000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; this.position_selected = false; }, 1000);
 
           if (!res) return;
 
@@ -228,9 +228,8 @@ export class MakeBookingComponent extends GanttChartComponent implements OnInit,
   }
 
   setError(error: string): void {
-    this.error = error;
-    this.save_fail = true;
-    setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);    
+    // Errors historically rendered under the save_fail label; keep that message.
+    this.notify.fail(`${apiresponses.save_fail}: ${error}`);
   }
 
   checkForm(input: {}): {} { // for override in child class

@@ -11,12 +11,12 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-data-reporting',
-    imports: [FontAwesomeModule, RouterLink, TooltipDirective, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    imports: [FontAwesomeModule, RouterLink, TooltipDirective, ReactiveFormsModule, PageHeaderComponent],
     templateUrl: './data-reporting.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./data-reporting.component.css']
@@ -31,16 +31,17 @@ export class DataReportingComponent implements OnInit {
   timezones = timezones.sort();
   // Session-derived display values come from SessionService (prompt 04, cluster B).
   private readonly session = inject(SessionService);
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
 
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
 
   utilModel: Utilization;
 
-  save_success = false;
-  save_fail = false;
+  // `saving` drives the button spinner; the CRUD feedback flags
+  // (save_success/save_fail) moved to the cluster C service (prompt 04).
   saving = false;
-  error = '';
 
   disabled: boolean = false;
 
@@ -126,16 +127,13 @@ export class DataReportingComponent implements OnInit {
     this.sharedService.getUtilizationReport(formValues).subscribe({
       next: (res) => {
         if (!res) {
-          this.error = extrafields.noresults;
-          this.save_fail = true;
+          this.notify.fail(extrafields.noresults);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
           return;
         }
 
-        this.save_success = true;
+        this.notify.success(apiresponses.save_success);
         setTimeout(() => { this.saving = false; }, 3000);
-        setTimeout(() => { this.save_success = false; }, 5000);
 
         const blob = new Blob([res], { type: 'text/csv;charset=utf-8;' });
         const link = this._doc.createElement('a');
@@ -151,10 +149,8 @@ export class DataReportingComponent implements OnInit {
         }
       },
       error: (err) => {
-        this.error = describeApiError(err, apiresponses.noresponse);
-        this.save_fail = true;
+        this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         setTimeout(() => { this.saving = false; }, 3000);
-        setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
       }
     });
   }

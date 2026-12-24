@@ -317,12 +317,6 @@
         <div class="level p-1 pt-2">
             <div class="level-left"></div>
             <div class="level-right">
-                @if(save_success) {
-                    <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>
-                }
-                @if(save_fail) {
-                    <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
-                }  
                 <div class="select is-link level-item">
                     <select value="" [tooltip]="tooltips.categoryselect" placement="top" (change)="processCategorySelection($event)">
                     <option value="" hidden>{{extrafields.category}}</option>

@@ -13,17 +13,8 @@
         </div>
         <div class="level-right">
 
-            @if(update_fail || stop_fail) {            
-                <div class="level-item"><div appNotification="{{apiresponses.update_fail}}: {{error}}" notificationType="error"></div></div>
-            }
 
-            @if(update_success) {
-                <div class="level-item"><div appNotification="{{apiresponses.update_success}}" notificationType="success"></div></div>                         
-            }      
             
-            @if(stop_success) {
-                <div class="level-item"><div appNotification="{{apiresponses.stop_success}}" notificationType="success"></div></div>                         
-            }            
 
             <div class="buttons level-item">
                 <button routerLink="/user-guide/schedules/." fragment="automatic_update" class="button is-link" [tooltip]="navfields.guide" placement="bottom">
@@ -121,13 +112,7 @@
         </div>
         <div class="level-right">
 
-            @if(save_success) {
-                <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
-            }
 
-            @if(save_fail) {
-                <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
-            }            
             <div class="buttons">
 
                 @if(!saving) {
@@ -144,11 +129,6 @@
         </div>
     </div>
 
-    @if(!read_success) {
-    <div class="notification is-danger is-light">
-        {{apiresponses.read_fail}}: {{error}}
-    </div>
-    }
 
     @if(formRecurring) {
     <div [formGroup]="formRecurring" class="pl-4 pr-4">

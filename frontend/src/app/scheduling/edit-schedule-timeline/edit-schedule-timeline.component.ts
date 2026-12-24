@@ -7,11 +7,10 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { DragDropModule } from '@angular/cdk/drag-drop';
 import { ReactiveFormsModule,FormsModule } from '@angular/forms';
 import { navfields } from '../scheduling.enums'
-import { NotificationDirective } from '../../ui/notification.directive';
 
 @Component({
     selector: 'app-edit-schedule-timeline',
-    imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule, NotificationDirective], // FormsModule needed for NgModel
+    imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule], // FormsModule needed for NgModel
     templateUrl: './edit-schedule-timeline.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', '../edit-schedule/edit-schedule.component.css']

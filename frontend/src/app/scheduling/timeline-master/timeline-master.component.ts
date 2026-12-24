@@ -9,7 +9,7 @@ import { ViewTimelineComponent } from '../view-timeline/view-timeline.component'
 import { MakeBookingTimelineComponent } from '../make-booking-timeline/make-booking-timeline.component';
 import { EditScheduleTimelineComponent } from '../edit-schedule-timeline/edit-schedule-timeline.component';
 import dayjs from 'dayjs';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { navfields } from '../scheduling.enums'
 import { tooltips, extrafields } from '../scheduling-master/scheduling-master.enums'
 import { apiresponses } from '../../app.enums';
@@ -17,7 +17,8 @@ import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-timeline-master',
-    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewTimelineComponent, MakeBookingTimelineComponent, EditScheduleTimelineComponent, NotificationDirective],
+    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewTimelineComponent, MakeBookingTimelineComponent, EditScheduleTimelineComponent],
+    providers: [RefreshGuardService],
     templateUrl: './timeline-master.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './timeline-master.component.css'
@@ -98,10 +99,8 @@ export class TimelineMasterComponent extends SchedulingMasterComponent {
 
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
           this.api_response = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );

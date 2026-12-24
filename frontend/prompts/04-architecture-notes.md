@@ -1,13 +1,15 @@
-# Prompt 04 — Architecture Notes (clusters A + B + H + E + D executed; F decided (B); G executed)
+# Prompt 04 — Architecture Notes (clusters A–H executed; I open)
 
 Branch: `upgrade/frontend-angular`. Inner-loop gate: `npx ng build --prerender=false`
 (exit 0). Final gate: `npm run build` — SSR + prerender (329 routes, 7 locales) + i18n,
 exit 0, zero `content returned was empty` / `ng-localhost` / `document is not defined`
-hits (re-verified after E: 722 s, 329 routes). Static-demo gate: `npx ng build
---configuration production-static` — exit 0 (329 routes prerendered). Spec type-check:
+hits (re-verified after E: 722 s, 329 routes; re-verified after C: 372 s, 329 routes).
+Static-demo gate: `npx ng build --configuration production-static` — exit 0 (329 routes
+prerendered; re-verified after C: 271 s). Spec type-check:
 `npx tsc -p tsconfig.spec.json --noEmit` — exit 0. Spec run:
-`CHROME_BIN=… npx ng test --browsers=ChromeHeadless` — **TOTAL: 106 SUCCESS, 0 FAILED**
-(65 before this prompt; +10 date-utils, +7 session.service, +16 trailing-slash, +8 nav.service).
+`CHROME_BIN=… npx ng test --browsers=ChromeHeadless` — **TOTAL: 117 SUCCESS, 0 FAILED**
+(65 before this prompt; +10 date-utils, +7 session.service, +16 trailing-slash, +8 nav.service,
++11 net from cluster C's spec changes incl. the removed directive spec).
 
 > **Commit note.** Clusters A and B landed as **one** commit, not two: ~40 files were
 > touched by both clusters (every service lost its icon-pack injection *and* its
@@ -408,16 +410,75 @@ the inferred `Observable<Object>` (qualifications' `res.categories`, automatic-u
   (SideNav/layout) or a dedicated typing pass after F.
 - **19 in spec files** (tooltip/notification directive specs mock with `any`).
 
-## Still open (clusters C, I + G follow-ups)
+## C. One CRUD feedback/refresh spine — DONE
 
-C. `NotificationService` + refresh guard for the ~25 flag/timer sites. Scoped but not
-   started: 31 components carry `read_success`/`save_success`/`save_fail`/`saving`/
-   `enable_refresh`, ~30 templates use `appNotification`, 238 `setTimeout` sites, 21 files
-   with `read_success`, 9 with `enable_refresh`. `ui/notification.directive.ts` has the
-   AUTO_DISMISS_MS=5000 pattern to port. Largest remaining cluster.
-I. `core/` + `layout/` structure, `page-header` move, dead-code cleanup.
+**Decision:** port the directive's `AUTO_DISMISS_MS = 5000` verbatim into the service so
+the visible UX timing is unchanged; keep `saving`/`executing` as spinner-only booleans.
+
+### New / changed core pieces
+
+- `src/app/core/notification.service.ts` (`providedIn: 'root'`): `success(msg)` /
+  `fail(msg)` / `info(msg)` (+ optional `durationMs`), a reactive `notifications` signal
+  (capped at `MAX_VISIBLE = 3`), `dismiss(id)` / `clear()`. Destroy-safe: every
+  auto-dismiss timer is tracked in a `Map` and cleared on dismiss, on overflow-push, and
+  in `ngOnDestroy` — no timer survives the service. `notification.service.spec.ts` covers
+  push/cap/dismiss/clear/timer-cleanup.
+- `src/app/core/refresh-guard.service.ts`: `cooledDown` signal + `run<T>(obs$)`
+  (re-entry suppression → returns `EMPTY` while in flight or cooling) + `lock(ms)` for the
+  initial page-load debounce. **Not** a root singleton — each page with a refresh button
+  lists it in `providers` so the cooldown is isolated per page (matches the old per-component
+  `enable_refresh` field). `refresh-guard.service.spec.ts` covers cooldown/run/lock.
+- `src/app/ui/notification-feed.component.{ts,html,css}`: the single shell-level renderer,
+  placed in `app.component.html`; applies Bulma `notification is-{success,danger,info}
+  is-light` so the look matches pre-migration. (Prompt 06 owns final styling.)
+
+### Deleted
+
+- `src/app/ui/notification.directive.ts` + `notification.directive.spec.ts` — the
+  `[appNotification]` directive is fully orphaned (no template references it). Its
+  `AUTO_DISMISS_MS` pattern lives on in the service.
+
+### Migrated components
+
+`read_success | save_success | save_fail | clear_* | update_* | create_* | stop_* |
+enable_refresh | error` flags + their hand-rolled `setTimeout` resets removed everywhere;
+components now call `notify.success/fail(...)` (message text preserved, including the
+historical label quirks: stop failures render under `update_fail`/`create_fail`, and
+`make-booking.setError()` keeps the `save_fail:` prefix). `saving`/`executing` kept only
+where they drive a button spinner.
+
+- **27 components** inject `NotificationService` (resources ×6, runsheets ×8,
+  scheduling ×6, shared ×6, + the feed).
+- **11 components** provide `RefreshGuardService` (operators, categories, recipes,
+  qualifications, samples, tools, view-runsheet, scheduling-master, timeline-master,
+  messages, profile-administration).
+- Inheritance chains handled at the base: `GanttChartComponent` lost its
+  `save_success/save_fail/error` fields (kept `saving`); `EditScheduleComponent` /
+  `MakeBookingComponent` (and their `*-timeline` subclasses) inject the service and drop
+  the directive import.
+
+### Result / gates
+
+- DoD greps: `appNotification` in HTML → **0**; flag-field declarations
+  (`read_success:` etc.) → **0**; `this.<flag>` accesses → **0**;
+  `enable_refresh`/`dorefresh` → **0**; `err.error.detail` → **0**.
+- `setTimeout` sites in `src/app`: 238 → **140** (the remainder are unrelated UI delays —
+  form self-interference patches, debounce guards, mouse-overflow timers — not CRUD
+  feedback timers).
+- Inline `notification is-danger` divs that remain are all **form-control validation**
+  messages (`control?.invalid && (dirty||touched)`) or static enum text — field-level UX,
+  correctly out of C's scope.
+- `tsc tsconfig.app --noEmit` EXIT 0; `ng test` **117/117** (was 106; +15 service specs,
+  −4 directive specs = +11 net); `ng build` EXIT 0 (329 routes, 372 s);
+  `ng build --configuration production-static` EXIT 0 (329 routes, 271 s).
+
+## Still open (cluster I + G/F follow-ups)
+
+I. `core/` + `layout/` structure, `page-header` move out of `shared/`, dead-code cleanup,
+   trivial `NgClass` → `[class.x]` swaps (24 files still import `NgClass`).
 G follow-ups (post-F): type the scheduling `get-schedule-creation-settings` /
    `get-schedule-data` / runsheets `get-headers` / `get-runsheet-data` response models;
    retype the four emitter params; retire the redundant local `Message` interface;
    resolve the UUID-vs-`number` id drift.
-F follow-up: Option A as sketched above, in its own prompt with a demo click-through.
+F follow-up: Option A is implemented (see above); the remaining item is a manual demo
+   click-through to confirm fixture fidelity, which is not type-checkable.

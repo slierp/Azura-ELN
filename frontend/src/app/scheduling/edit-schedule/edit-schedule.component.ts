@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { inject, ChangeDetectorRef, Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import { ViewPort } from '../models/viewport.model';
 import { GanttChartComponent } from '../gantt-chart/gantt-chart.component'
@@ -13,17 +13,20 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import dayjs from 'dayjs';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-edit-schedule',
-    imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule, NotificationDirective], // FormsModule needed for NgModel
+    imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule], // FormsModule needed for NgModel
     templateUrl: './edit-schedule.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './edit-schedule.component.css']
 })
 export class EditScheduleComponent extends GanttChartComponent implements OnInit, OnDestroy {
+
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
 
   name: string = 'EditSchedule';
 
@@ -31,8 +34,8 @@ export class EditScheduleComponent extends GanttChartComponent implements OnInit
   itemModel: Item = new Item();
   selectedItem: Item = new Item();
   edit_enabled: boolean = false;
-  clear_fail: boolean = false;
-  clear_success: boolean = false;
+  // `executing` drives the clear-button spinner only; CRUD feedback moved to
+  // NotificationService (prompt 04, cluster C).
   executing: boolean = false;
   clear_show_toggle: boolean = false;
 
@@ -172,9 +175,7 @@ export class EditScheduleComponent extends GanttChartComponent implements OnInit
     let formData = this.editForm?.getRawValue();
     
     if (Date.parse(formData['stop']) <= Date.parse(formData['start'])) {
-      this.error = extrafields.err_inv;
-      this.save_fail = true;
-      setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+      this.notify.fail(extrafields.err_inv);
       return
     }
 
@@ -193,8 +194,8 @@ export class EditScheduleComponent extends GanttChartComponent implements OnInit
     this.schedulingService.editItem(formData).subscribe(
       {
         next: (res:any) => {
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; this.edit_enabled = false; }, 1000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; this.edit_enabled = false; }, 1000);
 
           // also update this.items
           this.items = this.items.filter(obj => obj.id !== formData['id']); // delete previous
@@ -232,9 +233,8 @@ export class EditScheduleComponent extends GanttChartComponent implements OnInit
           this.processLastUpdate();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
       }
     );
@@ -259,8 +259,8 @@ export class EditScheduleComponent extends GanttChartComponent implements OnInit
       {
         next: (res: any) => {
           if (!quick_delete) {
-            this.save_success = true;
-            setTimeout(() => { this.saving = false; this.save_success = false; this.edit_enabled = false; }, 1000);
+            this.notify.success(apiresponses.save_success);
+            setTimeout(() => { this.saving = false; this.edit_enabled = false; }, 1000);
           }
 
           // also update this.items
@@ -284,10 +284,8 @@ export class EditScheduleComponent extends GanttChartComponent implements OnInit
           if (quick_delete) { this.saving = false; this.edit_enabled = false; }
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
       }
     );
@@ -320,9 +318,8 @@ export class EditScheduleComponent extends GanttChartComponent implements OnInit
 
       {
         next: (res: any) => {
-          this.clear_success = true;
-          this.clear_fail = false;
-          setTimeout(() => { this.executing = false; this.clear_success = false; this.clear_show_toggle = false; }, 3000);
+          this.notify.success(apiresponses.clear_success);
+          setTimeout(() => { this.executing = false; this.clear_show_toggle = false; }, 3000);
 
           switch (clear_switch) {
             case 0: // clear all
@@ -359,10 +356,8 @@ export class EditScheduleComponent extends GanttChartComponent implements OnInit
           this.processLastUpdate();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.clear_success = false;
-          this.clear_fail = true;
-          setTimeout(() => { this.executing = false; this.clear_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.clear_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.executing = false; }, 5000);
         },
       }
     );

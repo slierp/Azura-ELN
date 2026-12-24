@@ -13,12 +13,12 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-create-schedule',
-    imports: [DragDropModule, FontAwesomeModule, TooltipDirective, RouterLink, NgClass, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    imports: [DragDropModule, FontAwesomeModule, TooltipDirective, RouterLink, NgClass, ReactiveFormsModule, PageHeaderComponent],
     templateUrl: './create-schedule.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './create-schedule.component.css'
@@ -26,6 +26,8 @@ import { describeApiError } from '../../shared/api-error';
 export class CreateScheduleComponent implements OnInit, OnDestroy {
   // Session-derived display values come from SessionService (prompt 04, cluster B).
   private readonly session = inject(SessionService);
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
 
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
@@ -34,15 +36,9 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
   selected_headers: any[] = [];
   createScheduleForm: FormGroup | null = null;
   creationModel: ScheduleCreation = new ScheduleCreation();
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving`/`executing` drive button spinners only; CRUD feedback moved to
+  // NotificationService (prompt 04, cluster C).
   saving: boolean = false;
-  error: string = '';
-  create_fail: boolean = false;
-  create_success: boolean = false;
-  stop_fail: boolean = false;
-  stop_success: boolean = false;
   executing: boolean = false;
 
   durations: number[] = [...Array(14)].map((_, i) => 1 + i)
@@ -100,9 +96,7 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
     })
 
     if (this.disabled) {
-      this.error = privileges.staff;
-      this.read_success = false;
-      setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+      this.notify.fail(`${apiresponses.read_fail}: ${privileges.staff}`);
       return
     }
 
@@ -165,9 +159,7 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           const localDate = new Date().toLocaleString('sv', { timeZone: this.timezone }).replace(' ', 'T');
           this.createScheduleForm?.patchValue({ schedule_start: localDate });
           this.limitDateInput1hour();
@@ -191,15 +183,12 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
 
       {
         complete: () => {
-          this.save_success = true;
-          this.save_fail = false;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 5000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_success = false;
-          this.save_fail = true;
-          setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
       }
     );
@@ -211,9 +200,7 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
     const week_days_int = boolArrayToInt([...this.week_days_checkboxes].reverse());  // create copy so that reverse() does not change anything
 
     if (!week_days_int) {
-      this.error = extrafields.err_none;
-      this.create_fail = true;
-      setTimeout(() => { this.create_fail = false; this.error = ''; }, 3000);
+      this.notify.fail(extrafields.err_none);
       return
     }
 
@@ -234,15 +221,12 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
 
       {
         complete: () => {
-          this.create_success = true;
-          this.create_fail = false;
-          setTimeout(() => { this.executing = false; this.create_success = false; }, 5000);
+          this.notify.success(apiresponses.create_success);
+          setTimeout(() => { this.executing = false; }, 5000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.create_success = false;
-          this.create_fail = true;
-          setTimeout(() => { this.executing = false; this.create_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.create_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.executing = false; }, 5000);
         },
       }
     );
@@ -255,15 +239,14 @@ export class CreateScheduleComponent implements OnInit, OnDestroy {
     this.schedulingService.stopSignalScheduling().subscribe(
       {
         complete: () => {
-          this.stop_success = true;
-          this.stop_fail = false;
-          setTimeout(() => { this.executing = false; this.stop_success = false; }, 5000);
+          this.notify.success(apiresponses.stop_success);
+          setTimeout(() => { this.executing = false; }, 5000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.stop_success = false;
-          this.stop_fail = true;
-          setTimeout(() => { this.executing = false; this.stop_fail = false; this.error = ''; }, 5000);
+          // Stop failures historically surfaced under the create_fail label
+          // (template gated on `create_fail || stop_fail`); keep that message.
+          this.notify.fail(`${apiresponses.create_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.executing = false; }, 5000);
         },
       }
     );

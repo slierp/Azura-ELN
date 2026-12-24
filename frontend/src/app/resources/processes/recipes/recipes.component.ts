@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { ResourcesService } from '../../resources.service';
@@ -11,30 +11,33 @@ import { TooltipDirective } from '../../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
-import { NotificationDirective } from '../../../ui/notification.directive';
+import { NotificationService } from '../../../core/notification.service';
+import { RefreshGuardService } from '../../../core/refresh-guard.service';
 import { describeApiError } from '../../../shared/api-error';
 
 @Component({
     selector: 'app-recipes',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, NotificationDirective],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule],
+    providers: [RefreshGuardService],
     templateUrl: './recipes.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './recipes.component.css'
 })
 export class RecipesComponent implements OnInit, OnDestroy {
+  // CRUD feedback + refresh cooldown come from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+  public readonly refreshGuard = inject(RefreshGuardService);
+
   public recipes: Recipe[]; // for receiving django objects
   public categories: Category[]; // for receiving django objects
   addRecipeForm: FormGroup | null = null; // for adding another recipe
   recipeModel: Recipe; // for adding another recipe
   editRecipeForms: FormGroup[] = []; // for editing all recipes
 
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the save-button spinner only; the CRUD feedback flags
+  // (read_success/save_success/save_fail) and the refresh cooldown moved to the
+  // cluster C services (prompt 04).
   saving: boolean = false;
-  dorefresh: boolean = false;
-  enable_refresh: boolean = false;
-  error: string = '';
   confirming: boolean = false;
   api_response: boolean = false;
 
@@ -106,8 +109,8 @@ export class RecipesComponent implements OnInit, OnDestroy {
       this.getRecipes();
     });
 
-    // disable clicking refresh right away
-    setTimeout(() => { this.enable_refresh = true; }, 5000);
+    // disable clicking refresh right away (prompt 04, cluster C)
+    this.refreshGuard.lock();
   }
 
   ngOnDestroy(): void {
@@ -129,9 +132,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -197,12 +198,9 @@ export class RecipesComponent implements OnInit, OnDestroy {
   click(event: any) {}
 
   refresh() {
-    if (this.dorefresh) { return }
+    this.refreshGuard.lock();
     this.api_response = false;
-    this.dorefresh = true;
-    this.enable_refresh = false;
     this.customization = false;
-    setTimeout(() => { this.dorefresh = false; this.enable_refresh = true; }, 5000);
     this.getRecipes();
   }
 
@@ -233,19 +231,15 @@ export class RecipesComponent implements OnInit, OnDestroy {
 
       {
         next: (res) => {
-          this.saving = true;
-          this.save_success = true;
+          this.notify.success(apiresponses.save_success);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_success = false; }, 3000);
 
           this.recipes = res;
           this.buildForms();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           setTimeout(() => { this.saving = false; }, 5000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
       }
     );
@@ -262,19 +256,16 @@ export class RecipesComponent implements OnInit, OnDestroy {
 
       {
         next: (res) => {
-          this.save_success = true;
+          this.notify.success(apiresponses.save_success);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_success = false; }, 3000);
 
           this.customization = false;
           this.recipes.splice(index, 1);
           this.buildForms();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           setTimeout(() => { this.saving = false; }, 5000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
       }
     );
@@ -297,8 +288,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
 
       {
         next: (res) => {
-          this.save_success = true;
-          setTimeout(() => { this.save_success = false; }, 5000);
+          this.notify.success(apiresponses.save_success);
 
           this.recipes = res;
           this.buildForms();
@@ -306,9 +296,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
           this.addRecipeForm?.reset();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -339,9 +327,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
     const formData = this.addParameterForm.getRawValue();
 
     if (this.custom_settings_list[this.customization_recipe].length > 7) {
-      this.error = extrafields.maxcustom;
-      this.save_fail = true;
-      setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+      this.notify.fail(extrafields.maxcustom);
       return
     }
 
@@ -402,9 +388,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
           this.categories = res
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );

@@ -13,7 +13,8 @@ import { NgClass } from '@angular/common';
 import { LinkyModule } from 'ngx-linky';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { PageHeaderComponent } from '../page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
+import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../api-error';
 
 interface Message {
@@ -27,8 +28,9 @@ interface Message {
     selector: 'app-messages',
     imports: [
         TooltipDirective, NgClass, ReactiveFormsModule, RouterLink, LinkyModule,
-        FontAwesomeModule, PageHeaderComponent, NotificationDirective
+        FontAwesomeModule, PageHeaderComponent
     ],
+    providers: [RefreshGuardService],
     templateUrl: './messages.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './messages.component.css'
@@ -37,21 +39,19 @@ export class MessagesComponent implements OnInit {
 
   // Session-derived display values come from SessionService (prompt 04, cluster B).
   private readonly session = inject(SessionService);
+  // CRUD feedback + refresh cooldown come from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+  public readonly refreshGuard = inject(RefreshGuardService);
 
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
 
   public messages: Message[] = [];
 
-  send_success: boolean = false;
-  send_fail: boolean = false;
-  save_fail: boolean = false;  
-  saving: boolean = false;
-  read_success: boolean = true;
+  // `sending` drives the send-button spinner; the CRUD feedback flags
+  // (send_success/send_fail/save_fail/read_success) and the refresh cooldown
+  // moved to the cluster C services (prompt 04).
   sending: boolean = false;
-  dorefresh: boolean = false;
-  enable_refresh: boolean = false;
-  error: string = '';
   checked: boolean = false;
 
   messageForm: FormGroup | null = null;
@@ -96,19 +96,15 @@ export class MessagesComponent implements OnInit {
   get message() { return this.messageForm?.get('message'); }
 
   get_messages() {   
-    this.enable_refresh = false;
+    this.refreshGuard.lock(3000);
     this.checked = true;
 
     this.subscription = this.sharedService.getMessages().subscribe({
       next: (res) => this.messages = res,
       error: (err) => {
-        this.error = describeApiError(err, apiresponses.noresponse);
-        this.read_success = false;
-        setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+        this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
       },
     });
-
-    setTimeout(() => { this.enable_refresh = true; }, 3000);
   }
 
   deleteMessageSubmit(index: number) {
@@ -120,9 +116,7 @@ export class MessagesComponent implements OnInit {
         }
       },
       error: (err) => {
-        this.error = describeApiError(err, apiresponses.noresponse);
-        this.save_fail = true;
-        setTimeout(() => { this.save_fail = false; this.error = ''; }, 10000);
+        this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
       },
     });
   }
@@ -136,21 +130,18 @@ export class MessagesComponent implements OnInit {
 
     this.sharedService.sendMessage(formData).subscribe({
       complete: () => {
-        this.send_success = true;
+        this.notify.success(apiresponses.send_success);
         setTimeout(() => { 
           this.sending = false; 
           this.messageForm?.reset(); 
         }, 3000);
         setTimeout(() => { 
-          this.send_success = false; 
           this.get_messages(); 
         }, 5000);
       },
       error: (err) => {
         this.sending = false;
-        this.error = describeApiError(err, apiresponses.noresponse);
-        this.send_fail = true;
-        setTimeout(() => { this.send_fail = false; this.error = ''; }, 5000);
+        this.notify.fail(`${apiresponses.send_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
       },
     });
   }

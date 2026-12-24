@@ -12,6 +12,7 @@ import { SharedService } from './shared/shared.service';
 import { SessionService } from './core/session.service';
 import { schedule_shortcuts, runsheet_shortcuts, facilities_shortcuts, profiles_shortcuts, global_shortcuts } from './app.shortcuts';
 import { sections } from './app.sections';
+import { NotificationFeedComponent } from './ui/notification-feed.component';
 
 const TIMEOUT_DURATION = 5000;
 const TOPBAR_CLOSE_DELAY = 100;
@@ -24,7 +25,7 @@ function isIterable(obj: any): obj is Iterable<any> {
 
 @Component({
     selector: 'app-root',
-    imports: [RouterOutlet, RouterLink, NgClass, TooltipDirective, FontAwesomeModule],
+    imports: [RouterOutlet, RouterLink, NgClass, TooltipDirective, FontAwesomeModule, NotificationFeedComponent],
     templateUrl: './app.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './app.component.css'

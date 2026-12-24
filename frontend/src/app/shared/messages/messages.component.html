@@ -15,14 +15,6 @@
                 </div>             
             </div>
             <div class="level-right">
-                @if(send_success) {
-                    <div class="level-item"><div appNotification="{{apiresponses.send_success}}" notificationType="success"></div></div>                         
-                }
-        
-                @if(send_fail) {
-                    <div class="level-item"><div appNotification="{{apiresponses.send_fail}}: {{error}}" notificationType="error"></div></div>
-                }   
-                
                 <button routerLink="/user-guide/general/." fragment="messaging" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
                     <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
                 </button>                
@@ -91,19 +83,12 @@
               {{extrafields.messages}}
             </p>
           </div>
-          @if(!read_success) {
-            <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
-          }                  
         </div>
     
         <div class="level-right">
-            @if(save_fail) {
-                <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>                
-            }             
-
           <div class="buttons level-item">
   
-            @if(enable_refresh) {
+            @if(refreshGuard.cooledDown()) {
               <button class="button is-link" (click)="get_messages()" [tooltip]="buttonfields.check" placement="top">
                   <span class="icon is-small"><fa-icon icon="download"></fa-icon></span>
               </button>            

@@ -9,9 +9,6 @@
                 <div class="level-item">
                   <p class="menu-label is-size-5 m-0">{{extrafields.information}}</p>
                 </div>
-                @if(!read_success) {
-                  <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
-                }                
               </div>
         
               <div class="level-right">             
@@ -73,13 +70,7 @@
               </div>
         
               <div class="level-right">
-                @if(save_success) {
-                  <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
-                }
       
-                @if(save_fail) {
-                  <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
-                }   
                 
                 @if(profile.is_superuser) {
                   <div class="buttons level-item">

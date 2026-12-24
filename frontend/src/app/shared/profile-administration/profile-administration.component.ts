@@ -12,12 +12,14 @@ import { NgClass } from '@angular/common';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { PageHeaderComponent } from '../page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
+import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-profile-administration',
-    imports: [NgClass, TooltipDirective, FontAwesomeModule, ReactiveFormsModule, PageHeaderComponent, NotificationDirective],
+    imports: [NgClass, TooltipDirective, FontAwesomeModule, ReactiveFormsModule, PageHeaderComponent],
+    providers: [RefreshGuardService],
     templateUrl: './profile-administration.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './profile-administration.component.css'
@@ -31,23 +33,18 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
   deleteStarted: boolean = false;
 
   registration_form: any;
-  register_fail: boolean = false;
-  register_success: boolean = false;
   registering: boolean = false;
 
   testEmailForm: FormGroup | null = null;
   messageForm: FormGroup | null = null;
 
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // CRUD feedback + refresh cooldown come from the cluster C spine (prompt 04);
+  // `saving`/`sending` drive button spinners and `api_response` gates the render.
+  protected readonly notify = inject(NotificationService);
+  public readonly refreshGuard = inject(RefreshGuardService);
+
   saving: boolean = false;
-  send_success: boolean = false;
-  send_fail: boolean = false;
   sending: boolean = false;
-  dorefresh: boolean = false;
-  enable_refresh: boolean = false;
-  error: string = '';
 
   api_response: boolean = false;
 
@@ -119,8 +116,8 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
 
     this.getAllProfiles();
 
-    // disable clicking refresh right away
-    setTimeout(() => { this.enable_refresh = true; }, 5000);
+    // disable clicking refresh right away (prompt 04, cluster C)
+    this.refreshGuard.lock();
   }
 
   ngOnDestroy(): void {
@@ -138,10 +135,8 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
     }
 
     if (this.disabled) {
-      this.error = privileges.admin;
-      this.read_success = false;
       this.api_response = true;
-      setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+      this.notify.fail(`${apiresponses.read_fail}: ${privileges.admin}`);
       return
     }
 
@@ -156,10 +151,8 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
           this.buildForms()
         },
         error: (err) => {
-          this.error = `${err.status} ${err.detail}`;
-          this.read_success = false;
           this.api_response = true;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
 
@@ -197,18 +190,16 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
 
       {
         next: (res) => {
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
 
           this.profiles[this.profile_index] = res;
           this.profile_index = -1;
           this.edit_mode = false;
         },
         error: (err) => {
-          this.error = `${err.status} ${err.detail}`;
-          this.save_fail = true;
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
       }
 
@@ -233,9 +224,8 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
       {
         complete: () => {
           this.deleteSignal = false;
-          this.save_success = true;
+          this.notify.success(apiresponses.save_success);
           this.profile_index = -1;
-          setTimeout(() => { this.save_success = false; }, 5000);
           this.router.navigateByUrl('/', { skipLocationChange: true }).then(() => {
             this.router.navigate(['profile-administration/.']);
           });
@@ -243,9 +233,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
         error: (err) => {
           this.deleteSignal = false;
           this.profile_index = -1;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
 
@@ -264,16 +252,11 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
       {
         complete: () => {
           this.sending = false;
-          this.send_success = true;
-          setTimeout(() => { this.sending = false; }, 3000);
-          setTimeout(() => { this.send_success = false; }, 5000);
+          this.notify.success(apiresponses.send_success);
         },
         error: (err) => {
           this.sending = false;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.send_fail = true;
-          setTimeout(() => { this.sending = false; }, 3000);
-          setTimeout(() => { this.send_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.send_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -281,9 +264,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
   }
 
   refresh() {
-    if (this.dorefresh) { return }
-    this.dorefresh = true;
-    setTimeout(() => { this.dorefresh = false; }, 5000);
+    this.refreshGuard.lock();
     this.router.navigateByUrl('/', { skipLocationChange: true }).then(() => {
       this.router.navigate(['profile-administration/.']);
     });
@@ -307,15 +288,11 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
         complete: () => {
           this.testEmailForm?.reset();
           this.sending = false;
-          this.send_success = true;
-          setTimeout(() => { this.sending = false; }, 3000);
-          setTimeout(() => { this.send_success = false; }, 5000);
+          this.notify.success(apiresponses.send_success);
         },
         error: (err) => {
           this.sending = false;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.send_fail = true;
-          setTimeout(() => { this.send_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.send_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -337,15 +314,13 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
 
       {
         complete: () => {
-          this.send_success = true;
-          setTimeout(() => { this.sending = false; this.messageForm?.reset(); }, 3000);
-          setTimeout(() => { this.send_success = false; }, 5000);
+          this.notify.success(apiresponses.send_success);
+          this.sending = false;
+          this.messageForm?.reset();
         },
         error: (err) => {
           this.sending = false;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.send_fail = true;
-          setTimeout(() => { this.send_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.send_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
 
@@ -423,9 +398,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
     this.registration_form.markAllAsTouched();
 
     if (!this.registration_form.valid) {
-      this.error = extrafields.invalid;
-      this.register_fail = true;
-      setTimeout(() => { this.register_fail = false; this.error = ''; }, 5000);
+      this.notify.fail(`${extrafields.register_fail}: ${extrafields.invalid}`);
       return
     }
 
@@ -434,14 +407,12 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
     this.sharedService.adminRegister(this.registration_form.getRawValue()).subscribe(
       {
         complete: () => {
-          this.register_success = true;
-          setTimeout(() => { this.register_success = false; this.refresh(); this.registering = false; }, 5000);
+          this.notify.success(extrafields.register_success);
+          setTimeout(() => { this.refresh(); this.registering = false; }, 5000);
         },
         error: (err) => {
           this.registering = false;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.register_fail = true;
-          setTimeout(() => { this.register_fail = false; this.error = ''; }, 10000);
+          this.notify.fail(`${extrafields.register_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );

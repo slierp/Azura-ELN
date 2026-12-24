@@ -6,13 +6,12 @@ import { TooltipDirective } from '../../../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { LinkyModule } from 'ngx-linky';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { NotificationDirective } from '../../../../ui/notification.directive';
 import { ChildEditStepComponent } from './child-edit-step.component';
 import { Step } from '../../../models/step.model'
 
 @Component({
     selector: 'app-step',
-    imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule, NotificationDirective],
+    imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule],
     templateUrl: './step.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../steps.component.css'

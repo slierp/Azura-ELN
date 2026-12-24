@@ -18,19 +18,24 @@ import { GroupsComponent } from './groups/groups.component';
 import { StepsComponent } from './steps/steps.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
+import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-view-runsheet',
-    imports: [TooltipDirective, AutofocusDirective, HeaderComponent, GroupsComponent, StepsComponent, ReactiveFormsModule, FontAwesomeModule, RouterLink, NotificationDirective],
+    imports: [TooltipDirective, AutofocusDirective, HeaderComponent, GroupsComponent, StepsComponent, ReactiveFormsModule, FontAwesomeModule, RouterLink],
+    providers: [RefreshGuardService],
     templateUrl: './view-runsheet.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './view-runsheet.component.css'
 })
 export class ViewRunsheetComponent implements OnInit, OnDestroy {
 
-  enable_refresh: boolean = false;
+  // CRUD feedback + refresh cooldown come from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+  public readonly refreshGuard = inject(RefreshGuardService);
+
   enable_delete: boolean = true;
   askDelete: boolean = false;
   askReassign: boolean = false;
@@ -45,10 +50,9 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
 
   subscription: Subscription;
 
+  // `api_response` gates the table/form render only; the CRUD feedback flags
+  // and error strings moved to NotificationService (prompt 04, cluster C).
   api_response: boolean = false;
-  read_success: boolean = true;
-  save_success: boolean = true;
-  error: string = '';
 
   actionsDropdown: boolean = false;
 
@@ -96,7 +100,7 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
     });
 
     // disable clicking refresh right away
-    setTimeout(() => { this.enable_refresh = true; }, 5000);
+    this.refreshGuard.lock();
   }
 
   ngOnDestroy(): void {    
@@ -117,9 +121,7 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
           setTimeout(() => { this.refresh(); }, 1000);          
         },
         error: (err) => {
-          this.save_success = false;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          setTimeout(() => { this.error = ''; this.save_success = true; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -138,10 +140,9 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
           this.askDelete = false;
         },
         error: (err) => {
-          this.save_success = false;
-          this.error = describeApiError(err, apiresponses.noresponse);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           this.enable_delete = false;
-          setTimeout(() => { this.enable_delete = true; this.error = ''; this.askDelete = false; this.save_success = true; }, 5000);
+          setTimeout(() => { this.enable_delete = true; this.askDelete = false; }, 5000);
         },
       }
     );
@@ -176,9 +177,7 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -186,7 +185,8 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
   }
 
   refresh() {
-    if (!this.enable_refresh) { return; }
+    if (!this.refreshGuard.cooledDown()) { return; }
+    this.refreshGuard.lock();
 
     this.router.navigateByUrl('/', { skipLocationChange: true }).then(() => {
       this.router.navigate(['experiments/sheet/' + this.headerCode + '/.']);

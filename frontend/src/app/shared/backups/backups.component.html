@@ -12,28 +12,9 @@
           </p>
         </div>
 
-        @if(!read_success) {
-          <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
-        }        
       </div>
   
       <div class="level-right">
-
-        @if(save_success) {
-          <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
-        }
-
-        @if(save_fail) {
-          <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
-        }        
-
-        @if(restore_success) {
-          <div class="level-item"><div appNotification="{{apiresponses.backup_success}}" notificationType="success"></div></div>                         
-        }
-
-        @if(restore_fail) {
-          <div class="level-item"><div appNotification="{{apiresponses.backup_fail}}: {{error}}" notificationType="error"></div></div>
-        }        
 
         <div class="buttons level-item">
           <button routerLink="/user-guide/export/." fragment="backups" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">

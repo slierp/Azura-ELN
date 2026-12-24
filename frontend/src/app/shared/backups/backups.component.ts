@@ -9,12 +9,12 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-shared-backups',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent],
     templateUrl: './backups.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./backups.component.css']
@@ -22,6 +22,8 @@ import { describeApiError } from '../api-error';
 export class SharedBackupsComponent implements OnInit {
   // Session-derived display values come from SessionService (prompt 04, cluster B).
   private readonly session = inject(SessionService);
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
 
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
@@ -33,14 +35,10 @@ export class SharedBackupsComponent implements OnInit {
   tooltips = tooltips;
   extrafields = extrafields;
 
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the button spinners; the CRUD feedback flags
+  // (read/save/restore success + fail) moved to the cluster C service (prompt 04).
   saving: boolean = false;
-  error: string = '';
   disabled: boolean = false;
-  restore_success: boolean = false;
-  restore_fail: boolean = false;
   processing_events: boolean = false;
 
   int_last_update: string = '-';
@@ -83,13 +81,12 @@ export class SharedBackupsComponent implements OnInit {
       {
         next: (res) => {
           this.int_last_update = this.convertDateTime(res.last_update);
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 5000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         }
       }
     );
@@ -105,13 +102,12 @@ export class SharedBackupsComponent implements OnInit {
       {
         next: (res) => {
           this.ext_last_update = this.convertDateTime(res.last_update);
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 5000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         }
       }
     );
@@ -126,15 +122,14 @@ export class SharedBackupsComponent implements OnInit {
     this.service.restoreBackup(this.backup_type, internal).subscribe(
       {
         next: () => {
-          this.restore_success = true;
-          setTimeout(() => { this.saving = false; this.restore_success = false; }, 5000);
+          this.notify.success(apiresponses.backup_success);
+          setTimeout(() => { this.saving = false; }, 5000);
           this.cancelConfirm();
         },
         error: (err) => {
           this.cancelConfirm();
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.restore_fail = true;
-          setTimeout(() => { this.saving = false; this.restore_fail = false; this.error = ''; }, 20000);
+          this.notify.fail(`${apiresponses.backup_fail}: ${describeApiError(err, apiresponses.noresponse)}`, 20000);
+          setTimeout(() => { this.saving = false; }, 20000);
         }
       }
     );
@@ -175,13 +170,12 @@ export class SharedBackupsComponent implements OnInit {
         {
           next: (res) => {
             this.ext_last_update = this.convertDateTime(res.last_update);
-            this.save_success = true;
-            setTimeout(() => { this.saving = false; this.save_success = false; }, 5000);
+            this.notify.success(apiresponses.save_success);
+            setTimeout(() => { this.saving = false; }, 5000);
           },
           error: (err) => {
-            this.save_fail = true;
-            this.error = describeApiError(err, apiresponses.noresponse);
-            setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+            this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+            setTimeout(() => { this.saving = false; }, 5000);
           }
         }
       );

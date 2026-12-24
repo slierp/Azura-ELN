@@ -63,10 +63,9 @@ export class GanttChartComponent implements OnDestroy { // destroy for cancellin
   viewport_update_self: boolean = false;
   viewport_update_sibling: boolean = false;
 
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the save-button spinner only; the CRUD feedback flags moved
+  // to NotificationService (prompt 04, cluster C).
   saving: boolean = false;
-  error: string = '';
 
   showCurrentTime: boolean = true;
   minRowHeight: number = 50;

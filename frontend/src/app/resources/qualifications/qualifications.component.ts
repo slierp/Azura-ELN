@@ -13,12 +13,14 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
+import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-qualifications',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent],
+    providers: [RefreshGuardService],
     templateUrl: './qualifications.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './qualifications.component.css'
@@ -26,6 +28,9 @@ import { describeApiError } from '../../shared/api-error';
 export class QualificationsComponent implements OnInit {
   // Session-derived display values come from SessionService (prompt 04, cluster B).
   private readonly session = inject(SessionService);
+  // CRUD feedback + refresh cooldown come from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+  public readonly refreshGuard = inject(RefreshGuardService);
 
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
@@ -44,13 +49,10 @@ export class QualificationsComponent implements OnInit {
 
   qualModel: Qualification; // for adding another item
 
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
-  saving: boolean = false;
-  enable_refresh: boolean = false;
+  // `api_response` gates the table render; the CRUD feedback flags
+  // (read_success/save_success/save_fail) and the refresh cooldown moved to the
+  // cluster C services (prompt 04).
   api_response: boolean = false;
-  error: string = '';
   disabled: boolean = false;
 
   branches_selection: any[] = []; // list of categories that user sees
@@ -93,8 +95,8 @@ export class QualificationsComponent implements OnInit {
     if (!this.session.canEdit()) { this.disabled = true; }
     this.getAllQualifications();
 
-    // disable clicking refresh right away
-    setTimeout(() => { this.enable_refresh = true; }, 5000);
+    // disable clicking refresh right away (prompt 04, cluster C)
+    this.refreshGuard.lock();
   }
 
   getAllQualifications() {
@@ -122,9 +124,7 @@ export class QualificationsComponent implements OnInit {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
 
@@ -180,9 +180,7 @@ export class QualificationsComponent implements OnInit {
   }  
 
   refresh() {
-    if (!this.enable_refresh) { return }
-    this.enable_refresh = false;
-    setTimeout(() => { this.enable_refresh = true; }, 5000);
+    this.refreshGuard.lock();
     this.api_response = false;
     this.getAllQualifications();
   }
@@ -262,8 +260,7 @@ export class QualificationsComponent implements OnInit {
         next: (res) => {
           this.add_disable = false;
 
-          this.save_success = true;
-          setTimeout(() => { this.save_success = false; }, 5000);
+          this.notify.success(apiresponses.save_success);
 
           this._qualifications = res;
           this.qualifications_selection = [];
@@ -281,9 +278,7 @@ export class QualificationsComponent implements OnInit {
         error: (err) => {
           this.add_disable = false;
 
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -297,8 +292,7 @@ export class QualificationsComponent implements OnInit {
 
       {
         next: (res) => {
-          this.save_success = true;
-          setTimeout(() => { this.save_success = false; }, 5000);
+          this.notify.success(apiresponses.save_success);
 
           this._qualifications = res;
           this.qualifications_selection = [];
@@ -314,9 +308,7 @@ export class QualificationsComponent implements OnInit {
           this.makeGridSource();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );

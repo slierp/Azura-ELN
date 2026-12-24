@@ -10,25 +10,14 @@
             {{extrafields.header}}
           </p>
         </div>
-        @if(!read_success) {
-          <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
-        }        
       </div>
   
       <div class="level-right">
-        @if(save_success) {
-          <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
-        }
-
-        @if(save_fail) {
-          <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
-        }
-
         <div class="buttons level-item">
           <button routerLink="/user-guide/facilities/." fragment="samples" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
             <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
           </button>
-          @if(enable_refresh) {
+          @if(refreshGuard.cooledDown()) {
           <button class="button is-link" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom"
                   [disabled]="disabled">
             <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>

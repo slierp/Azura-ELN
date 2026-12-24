@@ -11,28 +11,29 @@ import { tooltips, placeholders, extrafields } from './new-runsheet.enums'
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-new-runsheet',
-    imports: [ReactiveFormsModule, FontAwesomeModule, TooltipDirective, PageHeaderComponent, NotificationDirective],
+    imports: [ReactiveFormsModule, FontAwesomeModule, TooltipDirective, PageHeaderComponent],
     templateUrl: './new-runsheet.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './new-runsheet.component.css'
 })
 export class NewRunsheetComponent implements OnInit, OnDestroy {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   headerModel: Header = new Header();;
   createHeaderForm: FormGroup | null = null;
   createRandomHeadersForm: FormGroup | null = null;
   createHeaderModel: CreateHeader = new CreateHeader();
   title_warning: boolean = false;
   prefix_warning: boolean = false;
-  save_fail: boolean = false;
   user_id: number = -1;
   name: string = '';
   prefixes: string[] = [];
-  error: string = '';
   createSubscription: Subscription = new Subscription();
   userSubscription: Subscription = new Subscription();
 
@@ -110,9 +111,8 @@ export class NewRunsheetComponent implements OnInit, OnDestroy {
           this.router.navigate([`/experiments/sheet/${res}/.`]);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.submit_started = false; this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.submit_started = false; }, 5000);
         },
       }
     );
@@ -134,9 +134,8 @@ export class NewRunsheetComponent implements OnInit, OnDestroy {
             this.router.navigate(['/experiments/sheets/.']);
           },
           error: (err) => {
-            this.error = describeApiError(err, apiresponses.noresponse);
-            this.save_fail = true;
-            setTimeout(() => { this.save_fail = false; this.error = ''; this.creating = false; }, 5000);
+            this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+            setTimeout(() => { this.creating = false; }, 5000);
           },
         }
       )

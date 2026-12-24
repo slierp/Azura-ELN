@@ -13,12 +13,12 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-profile-settings',
-    imports: [TooltipDirective, FontAwesomeModule, ReactiveFormsModule, RouterLink, PageHeaderComponent, NotificationDirective],
+    imports: [TooltipDirective, FontAwesomeModule, ReactiveFormsModule, RouterLink, PageHeaderComponent],
     templateUrl: './profile-settings.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './profile-settings.component.css'
@@ -32,11 +32,11 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
 
   profile: UserProfile;
 
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // CRUD feedback comes from the cluster C spine (prompt 04); `saving` drives
+  // the button spinners and `api_response` gates the render.
+  protected readonly notify = inject(NotificationService);
+
   saving: boolean = false;
-  error: string = '';
   api_response: boolean = false;
 
   firstNameForm: FormGroup | null = null;
@@ -91,10 +91,8 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
             this.api_response = true;
           },
           error: (err) => {
-            this.error = describeApiError(err, apiresponses.noresponse);
-            this.read_success = false;
             this.api_response = true;
-            setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+            this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           },
         }
 
@@ -121,16 +119,13 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
     obs.subscribe(
       {
         complete: () => {
-          this.save_success = true;
+          this.notify.success(apiresponses.save_success);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_success = false; }, 5000);
           if (completeCallback) { setTimeout(completeCallback, 5000); }
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
       }
     );

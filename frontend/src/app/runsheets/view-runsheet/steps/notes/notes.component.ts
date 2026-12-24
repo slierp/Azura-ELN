@@ -1,9 +1,9 @@
-import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder,ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RunsheetsService } from '../../../runsheets.service';
 import { LinkyModule } from 'ngx-linky';
-import { NotificationDirective } from '../../../../ui/notification.directive';
+import { NotificationService } from '../../../../core/notification.service';
 import { TooltipDirective } from '../../../../ui/tooltip.directive';
 import { AutofocusDirective } from '../../../../ui/autofocus.directive';
 import { extrafields, placeholders, tooltips } from '../steps.enums'
@@ -19,13 +19,15 @@ import { describeApiError } from '../../../../shared/api-error';
         AutofocusDirective,
         ReactiveFormsModule,
         FontAwesomeModule,
-        NotificationDirective,
     ],
     templateUrl: './notes.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../steps.component.css'
 })
 export class NotesComponent implements OnInit {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   @Input() headerId: number = 0;
   @Input() edit_mode: boolean = false; 
   @Input() show_add_note: boolean = false;  
@@ -40,9 +42,6 @@ export class NotesComponent implements OnInit {
 
   buttonfields = buttonfields;
   apiresponses = apiresponses;
-
-  save_fail: boolean = false;
-  error: string = '';
 
   constructor(
     private formBuilder: FormBuilder,
@@ -68,9 +67,7 @@ export class NotesComponent implements OnInit {
     if (!noteText) { return }
 
     if (this.notes.length >= 16) {
-      this.error = extrafields.maxnotes;
-      this.save_fail = true;
-      setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+      this.notify.fail(extrafields.maxnotes);
       return;
     }
 
@@ -85,9 +82,7 @@ export class NotesComponent implements OnInit {
           this.editStepForm?.reset();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -103,9 +98,7 @@ export class NotesComponent implements OnInit {
           }
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
 

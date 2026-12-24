@@ -28,19 +28,10 @@
             {{extrafields.header}}
             </p>
         </div>
-        @if(!read_success) {
-            <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
-        }
         </div>
         <div class="level-right">
 
-            @if(save_success) {
-                <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
-            }
 
-            @if(save_fail) {
-                <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
-            }    
         
             <div class="buttons level-item">
                 <button routerLink="/user-guide/schedules/." fragment="automatic_scheduling" class="button is-link" [tooltip]="navfields.guide" placement="bottom">
@@ -231,17 +222,8 @@
         </div>
         <div class="level-right">
 
-            @if(create_fail || stop_fail) {
-                <div class="level-item"><div appNotification="{{apiresponses.create_fail}}: {{error}}" notificationType="error"></div></div>                
-            }
 
-            @if(create_success) {
-                <div class="level-item"><div appNotification="{{apiresponses.create_success}}" notificationType="success"></div></div>                         
-            }            
 
-            @if(stop_success) {
-                <div class="level-item"><div appNotification="{{apiresponses.stop_success}}" notificationType="success"></div></div>                         
-            }            
 
             <div class="buttons level-item">                    
                     @if(!executing) {

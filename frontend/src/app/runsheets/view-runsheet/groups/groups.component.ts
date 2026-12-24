@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, Input, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../runsheets.service';
 import { Group, ConfirmDelete } from '../../models/group.model'
@@ -6,17 +6,20 @@ import { apiresponses, buttonfields, notifications } from '../../runsheets.enums
 import { tooltips, extrafields } from './groups.enums'
 import { TooltipDirective } from '../../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { NotificationDirective } from '../../../ui/notification.directive';
+import { NotificationService } from '../../../core/notification.service';
 import { describeApiError } from '../../../shared/api-error';
 
 @Component({
     selector: 'app-groups',
-    imports: [TooltipDirective, ReactiveFormsModule, FontAwesomeModule, NotificationDirective],
+    imports: [TooltipDirective, ReactiveFormsModule, FontAwesomeModule],
     templateUrl: './groups.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './groups.component.css'
 })
 export class GroupsComponent implements OnInit {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   @Input() headerId: number = 0;
   @Input() groupsView: Group[] = [];  
   @Input() sampletypesView: any[] = [];
@@ -31,11 +34,9 @@ export class GroupsComponent implements OnInit {
   editGroupForms: FormGroup[] = []; // for editing all groups
 
   labels: string[] = [];
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the save-button spinner only; CRUD feedback moved to
+  // NotificationService (prompt 04, cluster C).
   saving: boolean = false;
-  error: string = '';
   confirm_delete: ConfirmDelete = new ConfirmDelete();
   confirm_cancelled: boolean = false;
 
@@ -100,9 +101,7 @@ export class GroupsComponent implements OnInit {
     // do not allow adding groups beyond 64 in total
     // cannot be done in ngOnInit since this.groups may not yet be available    
     if (this.groups.length >= 53) {
-      this.error = 'Maximum number of groups reached!';
-      this.save_fail = true;
-      setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+      this.notify.fail('Maximum number of groups reached!');
       return
     };
     
@@ -110,17 +109,15 @@ export class GroupsComponent implements OnInit {
 
       {
         next: (res) => {
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
 
           this.groups = Object.values(res);
           this.runsheetsService.groupsChange(this.groups);
           this.buildForms();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -142,17 +139,15 @@ export class GroupsComponent implements OnInit {
     this.runsheetsService.editGroups(formData).subscribe(
       {
         next: (res) => {
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; this.edit_mode = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; this.edit_mode = false; }, 3000);
           this.groups = Object.values(res);
           this.runsheetsService.groupsChange(this.groups);
           this.buildForms();
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
       }
 
@@ -169,8 +164,8 @@ export class GroupsComponent implements OnInit {
           this.confirm_delete.id = -1;
           this.confirm_delete.confirm = false;
 
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
 
           // remove form object
           this.editGroupForms.splice(index, 1);          
@@ -181,10 +176,8 @@ export class GroupsComponent implements OnInit {
           this.confirm_delete.id = -1;
           this.confirm_delete.confirm = false;
 
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
       }
 

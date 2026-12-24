@@ -35,34 +35,25 @@
                         {{extrafields.profiles}}
                       </p>
                     </div>
-                    @if(!read_success) {
-                      <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
-                    }                    
                   </div>
             
                   <div class="level-right">
 
-                    @if(save_success) {
-                      <div class="level-item"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>                         
-                    }
           
-                    @if(save_fail) {
-                      <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
-                    }
 
                     <div class="buttons level-item">
                       <button routerLink="/user-guide/general" fragment="user_profiles" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
                         <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
                       </button>
 
-                      @if(enable_refresh && !registering) {
+                      @if(refreshGuard.cooledDown() && !registering) {
                         <button class="button is-link" (click)="refresh()"
                             [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
                             <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
                         </button>                        
                       }
 
-                      @if(!enable_refresh || registering) {
+                      @if(!refreshGuard.cooledDown() || registering) {
                         <button class="button is-link is-loading">
                             <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
                         </button>
@@ -364,13 +355,7 @@
                     </div>
                   </div>
                   <div class="level-right">
-                    @if(send_success) {
-                      <div class="level-item"><div appNotification="{{apiresponses.send_success}}" notificationType="success"></div></div>                         
-                    }
           
-                    @if(send_fail) {
-                      <div class="level-item"><div appNotification="{{apiresponses.send_fail}}: {{error}}" notificationType="error"></div></div>
-                    }
                   </div>
                 </div>
             
@@ -434,13 +419,7 @@
                     </div>
                   </div>
                   <div class="level-right">
-                    @if(send_success) {
-                      <div class="level-item"><div appNotification="{{apiresponses.send_success}}" notificationType="success"></div></div>                         
-                    }
           
-                    @if(send_fail) {
-                      <div class="level-item"><div appNotification="{{apiresponses.send_fail}}: {{error}}" notificationType="error"></div></div>
-                    }
                   </div>                  
                 </div>
             
@@ -495,13 +474,7 @@
                     </div>
                   </div>
                   <div class="level-right">
-                    @if(register_success) {
-                      <div class="level-item"><div appNotification="{{extrafields.register_success}}" notificationType="success"></div></div>                         
-                    }
           
-                    @if(register_fail) {
-                      <div class="level-item"><div appNotification="{{extrafields.register_fail}}: {{error}}" notificationType="error"></div></div>
-                    }
                   </div>                  
                 </div>                
 

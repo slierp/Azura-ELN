@@ -50,10 +50,9 @@ export class ParentStepComponent implements OnInit, OnDestroy {
   placeholders = placeholders
   groupOptions = groupOptions;  
 
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the save-button spinner only; CRUD feedback moved to
+  // NotificationService in the child edit component (prompt 04, cluster C).
   saving: boolean = false;
-  error: string = '';
 
   constructor(
     public formBuilder: FormBuilder,

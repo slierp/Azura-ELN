@@ -7,17 +7,20 @@ import { navfields, apiresponses } from '../../app.enums';
 import { extrafields } from './list-profiles.enums';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { PageHeaderComponent } from '../page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-list-profiles',
-    imports: [FontAwesomeModule, PageHeaderComponent, NotificationDirective],
+    imports: [FontAwesomeModule, PageHeaderComponent],
     templateUrl: './list-profiles.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './list-profiles.component.css'
 })
 export class ListProfilesComponent implements OnInit {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   // Array to store profiles
   public profiles: any[] = [];
   // URL for the profile picture link
@@ -30,9 +33,8 @@ export class ListProfilesComponent implements OnInit {
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
 
-  // Flags for read success, error handling, and API response status
-  read_success: boolean = true;
-  error: string = '';
+  // `api_response` gates the gallery render; the read-success/error flags moved
+  // to the cluster C service (prompt 04).
   api_response: boolean = false;
 
   // Subscription to handle ngOnInit lifecycle hook
@@ -74,15 +76,8 @@ export class ListProfilesComponent implements OnInit {
           this.api_response = true;
         },
         error: (err) => {
-          // Handle errors by setting the error message and flags
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
           this.api_response = true;
-          // Reset error handling flags after a delay
-          setTimeout(() => { 
-            this.read_success = true; 
-            this.error = ''; 
-          }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );

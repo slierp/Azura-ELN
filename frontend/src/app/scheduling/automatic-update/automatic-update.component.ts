@@ -12,12 +12,12 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-automatic-update',
-    imports: [FontAwesomeModule, TooltipDirective, ReactiveFormsModule, NgClass, RouterLink, PageHeaderComponent, NotificationDirective],
+    imports: [FontAwesomeModule, TooltipDirective, ReactiveFormsModule, NgClass, RouterLink, PageHeaderComponent],
     templateUrl: './automatic-update.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './automatic-update.component.css'
@@ -25,6 +25,8 @@ import { describeApiError } from '../../shared/api-error';
 export class AutomaticUpdateComponent implements OnInit, OnDestroy {
   // Session-derived display values come from SessionService (prompt 04, cluster B).
   private readonly session = inject(SessionService);
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
 
   get locale(): string { return this.session.locale(); }
   get timezone(): string { return this.session.timezone(); }
@@ -33,15 +35,9 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
   Model: RecurringAutomaticUpdate = new RecurringAutomaticUpdate();
   formUpdate: FormGroup | null = null;
   updateModel: AutomaticUpdate =  new AutomaticUpdate();
-  read_success: boolean = true;
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving`/`executing` drive button spinners only; CRUD feedback moved to
+  // NotificationService (prompt 04, cluster C).
   saving: boolean = false;
-  error: string = '';
-  update_fail: boolean = false;
-  update_success: boolean = false;
-  stop_fail: boolean = false;
-  stop_success: boolean = false;
   executing: boolean = false;
 
   durations: number[] = [...Array(14)].map((_, i) => 1 + i)
@@ -115,9 +111,7 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
 
     if (this.disabled) {
       this.api_response = true;
-      this.error = privileges.staff;
-      this.read_success = false;
-      setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+      this.notify.fail(`${apiresponses.read_fail}: ${privileges.staff}`);
       return
     }
 
@@ -147,9 +141,7 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.read_success = false;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
         },
       }
     );
@@ -178,13 +170,12 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
 
       {
         complete: () => {
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; }, 3000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
-          setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.saving = false; }, 5000);
         },
       }
 
@@ -209,15 +200,12 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
 
       {
         complete: () => {
-          this.update_success = true;
-          this.update_fail = false;
-          setTimeout(() => { this.executing = false; this.update_success = false; }, 3000);
+          this.notify.success(apiresponses.update_success);
+          setTimeout(() => { this.executing = false; }, 3000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.update_success = false;
-          this.update_fail = true;
-          setTimeout(() => { this.executing = false; this.update_fail = false; this.error = ''; }, 5000);
+          this.notify.fail(`${apiresponses.update_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.executing = false; }, 5000);
         },
       }
 
@@ -231,15 +219,14 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
 
       {
         complete: () => {
-          this.stop_success = true;
-          this.stop_fail = false;
-          setTimeout(() => { this.executing = false; this.stop_success = false; }, 3000);
+          this.notify.success(apiresponses.stop_success);
+          setTimeout(() => { this.executing = false; }, 3000);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.stop_success = false;
-          this.stop_fail = true;
-          setTimeout(() => { this.executing = false; this.stop_fail = false; this.error = ''; }, 5000);
+          // Stop failures historically surfaced under the update_fail label
+          // (template gated on `update_fail || stop_fail`); keep that message.
+          this.notify.fail(`${apiresponses.update_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
+          setTimeout(() => { this.executing = false; }, 5000);
         },
       }
     );

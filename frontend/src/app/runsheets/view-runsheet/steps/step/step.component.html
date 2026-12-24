@@ -283,13 +283,6 @@
 }
 
 @if(edit_mode) { <!-- Buttons for saving step data-->
-    @if(save_success) {
-        <div class="column is-narrow"><div appNotification="{{apiresponses.save_success}}" notificationType="success"></div></div>
-    }
-
-    @if(save_fail) {
-        <div class="column is-narrow"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
-    }  
 
     <div class="column is-narrow">
 

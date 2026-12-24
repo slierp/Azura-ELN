@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, Output, EventEmitter, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, Input, Output, EventEmitter, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { convertAndFormatFromUTCDateTime } from '../../../core/date-utils';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../runsheets.service';
@@ -11,17 +11,20 @@ import { TooltipDirective } from '../../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { LinkyModule } from 'ngx-linky';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { NotificationDirective } from '../../../ui/notification.directive';
+import { NotificationService } from '../../../core/notification.service';
 import { describeApiError } from '../../../shared/api-error';
 
 @Component({
     selector: 'app-header',
-    imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule, NotificationDirective],
+    imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule],
     templateUrl: './header.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './header.component.css'
 })
 export class HeaderComponent implements OnInit, OnDestroy {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   @Input() header_view: Header = new Header();
   @Input() api_response: boolean = false;
   @Input() locale: string = 'en-GB';
@@ -29,12 +32,10 @@ export class HeaderComponent implements OnInit, OnDestroy {
   @Input() fileserverPath: string = '';
   @Output() new_state = new EventEmitter<number>(); // inform other components about state change
 
-  local_refresh: boolean = false; // local refresh to limit refresh instances
   header: Header = new Header();
   editHeaderForm: FormGroup | null = null;
   fileLinkForm: FormGroup | null = null;
   edit_mode: boolean = false;
-  do_refresh: boolean = false;  
 
   states = states;
   priorities = priorities;
@@ -46,11 +47,10 @@ export class HeaderComponent implements OnInit, OnDestroy {
   buttonfields = buttonfields;
   headerfields = headerfields;
 
-  save_success: boolean = false;
-  save_fail: boolean = false;
+  // `saving` drives the save-button spinner only; CRUD feedback moved to
+  // NotificationService (prompt 04, cluster C).
   saving: boolean = false;
 
-  error: string = '';
   subscription: Subscription = new Subscription();
   earliestDateSubscription: Subscription = new Subscription();
   completionDateSubscription: Subscription = new Subscription();
@@ -170,18 +170,16 @@ export class HeaderComponent implements OnInit, OnDestroy {
       {
         next: (res: any) => {
           this.header = res;
-          this.save_success = true;
-          setTimeout(() => { this.saving = false; this.save_success = false; this.edit_mode = false;}, 3000);
+          this.notify.success(apiresponses.save_success);
+          setTimeout(() => { this.saving = false; this.edit_mode = false;}, 3000);
 
           this.filenames_list = [...this.filenames_list_unsaved]; // copy needed and not a reference
           
           this.new_state.emit(this.header.state);
         },
         error: (err) => {
-          this.error = describeApiError(err, apiresponses.noresponse);
-          this.save_fail = true;
+          this.notify.fail(`${apiresponses.save_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
           setTimeout(() => { this.saving = false; }, 3000);
-          setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
       }
     );

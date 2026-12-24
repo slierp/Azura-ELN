@@ -11,9 +11,6 @@
         {{extrafields.title}}
         </p>
     </div>
-    @if(!read_success) {
-        <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
-      }
     </div>
     <div class="level-right"><div class="level-item">
     <button routerLink="/user-guide/facilities/." class="button is-link" [tooltip]="tooltips.guide" placement="bottom">

@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { inject, Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ResourcesService } from '../resources.service';
 import { Category } from '../models/category.model';
 import { Recipe } from '../models/recipe.model';
@@ -11,18 +11,21 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { NotificationDirective } from '../../ui/notification.directive';
+import { NotificationService } from '../../core/notification.service';
 
 @Component({
     selector: 'app-list-resources',
     imports: [
-        TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent, NotificationDirective
+        TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent
     ],
     templateUrl: './list-resources.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './list-resources.component.css'
 })
 export class ListResourcesComponent implements OnInit {
+  // CRUD feedback comes from the cluster C spine (prompt 04).
+  protected readonly notify = inject(NotificationService);
+
   private _categories: Category[] = [];
   private _recipes: Recipe[] = [];
   private _tools: Tool[] = [];
@@ -36,8 +39,6 @@ export class ListResourcesComponent implements OnInit {
   public qualifications: Qualification[] = [];
 
   public api_response: boolean = false;
-  public read_success: boolean = true;
-  public error: string = '';
 
   public branches_selection: any[] = []; // list of categories that user sees
   public breadcrumbs = [{ "Name": navfields.root, "id": 0 }];
@@ -87,13 +88,8 @@ export class ListResourcesComponent implements OnInit {
         this.api_response = true;
       },
       error: (err) => {
-        this.error = `Error ${err.status}: ${err.message}`;
-        this.read_success = false;
         this.api_response = true;
-        setTimeout(() => {
-          this.read_success = true;
-          this.error = '';
-        }, 10000);
+        this.notify.fail(`Error ${err.status}: ${err.message}`);
       }
     });
   }
