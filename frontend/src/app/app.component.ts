@@ -7,10 +7,11 @@ import { TooltipDirective } from './ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { SharedService } from './shared/shared.service';
 import { AppComponentCore } from './app.component.core';
+import { NotificationFeedComponent } from './ui/notification-feed.component';
 
 @Component({
     selector: 'app-root',
-    imports: [RouterOutlet, RouterLink, NgClass, TooltipDirective, FontAwesomeModule],
+    imports: [RouterOutlet, RouterLink, NgClass, TooltipDirective, FontAwesomeModule, NotificationFeedComponent],
     templateUrl: './app.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './app.component.css'

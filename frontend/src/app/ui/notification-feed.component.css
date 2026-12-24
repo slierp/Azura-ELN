@@ -1,0 +1,12 @@
+/* Prompt 06 will style the feed properly. For now it is a minimal toast stack,
+   positioned so it is visible on every page without disturbing the layout. */
+.notification-feed {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
