@@ -1,5 +1,5 @@
-import { Directive, Input, ElementRef, HostListener, Renderer2, Inject } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { Directive, Input, ElementRef, HostListener, Renderer2, Inject, DOCUMENT } from '@angular/core';
+
 
 @Directive({
   selector: '[tooltip]',

@@ -1,5 +1,5 @@
-import { Component, OnInit, OnDestroy, Inject } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
+
 import { RunsheetsService } from '../runsheets.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RunsheetSearch } from '../models/runsheet_search.model'

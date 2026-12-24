@@ -1,5 +1,5 @@
-import { Directive, ElementRef, Inject } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { Directive, ElementRef, Inject, DOCUMENT } from '@angular/core';
+
 
 @Directive({
   selector: '[autofocus-ext]',

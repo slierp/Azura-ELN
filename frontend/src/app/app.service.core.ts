@@ -1,8 +1,8 @@
-import { Injectable, Inject, isDevMode } from '@angular/core';
+import { Injectable, Inject, isDevMode, DOCUMENT } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from './app.environment';
 import { timezones } from './app.timezones';
-import { DOCUMENT } from '@angular/common';
+
 
 @Injectable({
   providedIn: 'root'

@@ -1,8 +1,8 @@
-import { Injectable, Output, EventEmitter, Inject } from '@angular/core';
+import { Injectable, Output, EventEmitter, Inject, DOCUMENT } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../app.environment';
 //import { filemimetypes } from '../app.filemimetypes';
-import { DOCUMENT } from '@angular/common';
+
 import { AppService } from '../app.service';
 
 @Injectable({

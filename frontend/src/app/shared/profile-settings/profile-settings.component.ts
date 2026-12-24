@@ -1,11 +1,11 @@
-import { Component, OnInit, OnDestroy, Inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { SharedService } from '../shared.service';
 import { UserProfile } from '../models/user_profile.model';
 import { Observable, Subscription } from 'rxjs';
 import { navfields, apiresponses, buttonfields, privileges } from '../../app.enums';
 import { tooltips, extrafields } from './profile-settings.enums';
-import { DOCUMENT } from '@angular/common';
+
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';

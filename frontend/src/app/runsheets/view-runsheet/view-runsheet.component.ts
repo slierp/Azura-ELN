@@ -1,11 +1,11 @@
-import { Component, OnInit, OnDestroy, Inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RunsheetsService } from '../runsheets.service';
 import { Subscription } from 'rxjs';
 import { Header } from '../models/header.model'
 import { FormBuilder, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
-import { DOCUMENT } from '@angular/common';
+
 import { states, priorities, apiresponses, buttonfields } from '../runsheets.enums'
 import { placeholders, tooltips, extrafields } from './view-runsheet.enums'
 import { headerfields } from '../runsheets.enums'

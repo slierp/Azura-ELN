@@ -1,6 +1,6 @@
-import { Injectable, Inject, isDevMode } from '@angular/core';
+import { Injectable, Inject, isDevMode, DOCUMENT } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { DOCUMENT } from '@angular/common';
+
 import { AppServiceCore } from './app.service.core';
 
 @Injectable({

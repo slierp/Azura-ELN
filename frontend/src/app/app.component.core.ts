@@ -1,7 +1,7 @@
-import { Component, Inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, Inject, OnDestroy, OnInit, DOCUMENT } from '@angular/core';
 import { RouterOutlet, RouterLink } from '@angular/router';
 import { environment } from './app.environment';
-import { DOCUMENT } from '@angular/common';
+
 import { AppService } from './app.service';
 import { tooltips, navfields, extrafields, languages, buttonfields, routefields } from './app.enums';
 import { NgClass } from '@angular/common';

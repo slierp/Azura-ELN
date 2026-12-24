@@ -1,11 +1,11 @@
-import { Component, OnInit, Input, Output, EventEmitter, OnDestroy, Inject } from '@angular/core';
+import { Component, OnInit, Input, Output, EventEmitter, OnDestroy, Inject, DOCUMENT } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { RunsheetsService } from '../../runsheets.service';
 import { Header } from '../../models/header.model'
 import { states, priorities, headerfields, notifications, apiresponses, buttonfields } from '../../runsheets.enums'
 import { tooltips, placeholders, extrafields } from './header.enums'
 import { Subscription } from 'rxjs';
-import { DOCUMENT } from '@angular/common';
+
 import { TooltipDirective } from '../../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { LinkyModule } from 'ngx-linky';

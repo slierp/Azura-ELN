@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, Inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import { ViewPort } from '../models/viewport.model';
 import { GanttChartComponent } from '../gantt-chart/gantt-chart.component'
@@ -6,7 +6,7 @@ import { FormBuilder, ReactiveFormsModule, FormsModule, FormGroup } from '@angul
 import { Item, RowElement } from '../models/gantt-chart.model';
 import { CdkDragStart, CdkDragEnd, DragDropModule } from '@angular/cdk/drag-drop';
 import { Subscription } from 'rxjs';
-import { DOCUMENT } from '@angular/common';
+
 import { navfields, apiresponses, buttonfields } from '../scheduling.enums'
 import { tooltips, extrafields } from './edit-schedule.enums'
 import { TooltipDirective } from '../../ui/tooltip.directive';

@@ -1,8 +1,8 @@
-import { Component, OnInit, Inject } from '@angular/core';
+import { Component, OnInit, Inject, DOCUMENT } from '@angular/core';
 import { SharedService } from '../shared.service';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { DOCUMENT } from '@angular/common';
+
 import { RouterLink } from '@angular/router';
 import { navfields, apiresponses, buttonfields } from '../../app.enums';
 import { tooltips, extrafields, placeholders, notifications } from './messages.enums';

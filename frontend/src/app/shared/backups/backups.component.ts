@@ -1,9 +1,9 @@
-import { Component, OnInit, Inject } from '@angular/core';
+import { Component, OnInit, Inject, DOCUMENT } from '@angular/core';
 import { navfields, apiresponses, buttonfields, privileges } from '../../app.enums';
 import { tooltips, extrafields } from './backups.enums';
 import { SharedService } from '../shared.service';
 import { environment } from '../../app.environment';
-import { DOCUMENT } from '@angular/common';
+
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';

@@ -1,5 +1,5 @@
-import { Component, OnInit, OnDestroy, Inject } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT } from '@angular/core';
+
 import { FormBuilder, Validators, ValidatorFn, AbstractControl, ValidationErrors, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { environment } from '../../app.environment';
 import { timezones } from '../../app.timezones';

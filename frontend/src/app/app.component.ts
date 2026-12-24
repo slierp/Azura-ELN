@@ -1,6 +1,6 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, DOCUMENT } from '@angular/core';
 import { RouterOutlet, RouterLink } from '@angular/router';
-import { DOCUMENT } from '@angular/common';
+
 import { AppService } from './app.service';
 import { NgClass } from '@angular/common';
 import { TooltipDirective } from './ui/tooltip.directive';
