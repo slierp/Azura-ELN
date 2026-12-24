@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { MakeBookingComponent } from './make-booking.component';
+import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
 
 describe('MakeBookingComponent', () => {
   let component: MakeBookingComponent;
@@ -8,9 +9,10 @@ describe('MakeBookingComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [MakeBookingComponent]
+      imports: [MakeBookingComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
+    registerSolidIconPacks();
 
     fixture = TestBed.createComponent(MakeBookingComponent);
     component = fixture.componentInstance;

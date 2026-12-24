@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SchedulingMasterComponent } from './scheduling-master.component';
+import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
 
 describe('SchedulingMasterComponent', () => {
   let component: SchedulingMasterComponent;
@@ -8,9 +9,10 @@ describe('SchedulingMasterComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [SchedulingMasterComponent]
+      imports: [SchedulingMasterComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
+    registerSolidIconPacks();
 
     fixture = TestBed.createComponent(SchedulingMasterComponent);
     component = fixture.componentInstance;

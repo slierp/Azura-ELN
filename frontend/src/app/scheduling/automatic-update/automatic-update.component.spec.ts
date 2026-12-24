@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AutomaticUpdateComponent } from './automatic-update.component';
+import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
 
 describe('AutomaticUpdateComponent', () => {
   let component: AutomaticUpdateComponent;
@@ -8,9 +9,10 @@ describe('AutomaticUpdateComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AutomaticUpdateComponent]
+      imports: [AutomaticUpdateComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
+    registerSolidIconPacks();
 
     fixture = TestBed.createComponent(AutomaticUpdateComponent);
     component = fixture.componentInstance;

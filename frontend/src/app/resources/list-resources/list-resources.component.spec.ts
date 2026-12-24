@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ListResourcesComponent } from './list-resources.component';
+import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
 
 describe('ListResourcesComponent', () => {
   let component: ListResourcesComponent;
@@ -8,9 +9,10 @@ describe('ListResourcesComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ListResourcesComponent]
+      imports: [ListResourcesComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
+    registerSolidIconPacks();
 
     fixture = TestBed.createComponent(ListResourcesComponent);
     component = fixture.componentInstance;

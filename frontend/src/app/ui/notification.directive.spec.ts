@@ -9,7 +9,7 @@ describe('NotificationDirective', () => {
     const host: any = { nativeElement: container };
 
     const renderer: any = {
-      createElement: () => ({ parentNode: null as any, classes: [] as string[] }),
+      createElement: () => ({ parentNode: null as any, classes: [] as string[], children: [] as any[] }),
       createText: (text: string) => ({ text }),
       appendChild: (parent: any, child: any) => {
         child.parentNode = parent;

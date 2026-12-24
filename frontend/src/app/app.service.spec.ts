@@ -12,6 +12,9 @@ describe('AppService', () => {
   // (deleteCookieIfPresent). These tests cover well-formed, quoted (Django
   // SimpleCookie), absent, empty and malformed cookie jars.
   function createWithCookies(cookie: string): AppService {
+    // The helper is called more than once per spec file; TestBed must be reset
+    // between instantiations or configureTestingModule throws NG0201-style.
+    TestBed.resetTestingModule();
     const doc = {
       cookie,
       location: { origin: 'http://localhost' },

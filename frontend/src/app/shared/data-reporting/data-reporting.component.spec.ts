@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DataReportingComponent } from './data-reporting.component';
+import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
 
 describe('DataReportingComponent', () => {
   let component: DataReportingComponent;
@@ -8,9 +9,10 @@ describe('DataReportingComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DataReportingComponent]
+      imports: [DataReportingComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
+    registerSolidIconPacks();
 
     fixture = TestBed.createComponent(DataReportingComponent);
     component = fixture.componentInstance;

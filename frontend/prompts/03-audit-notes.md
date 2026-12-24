@@ -3,10 +3,10 @@
 Branch: `upgrade/frontend-angular`. Inner-loop gate: `npx ng build --prerender=false`
 (exit 0). Final gate: `npm run build` — SSR + prerender + i18n, 7 locales.
 Spec type-check: `npx tsc -p tsconfig.spec.json --noEmit` — exit 0.
-
-Environment note: karma (`npm test`) requires Chrome, which is not installed in
-this dev environment; all new/updated specs are type-checked via
-`tsconfig.spec.json` and must be run in CI.
+Spec run: `npx ng test --watch=false --browsers=ChromeHeadless` —
+**TOTAL: 65 SUCCESS, 0 FAILED** (Chrome for Testing 159, re-used from the
+portal-app puppeteer cache: `~/.cache/puppeteer/chrome/linux-159.0.8154.112/
+chrome-linux64/chrome`, exported as `CHROME_BIN`).
 
 ## B1. Prerender/SSR crash — FIXED
 
@@ -105,8 +105,8 @@ Rewritten `ui/tooltip.directive.ts`:
 
 Verification: `src/app/ui/tooltip.directive.spec.ts` — includes the DoD probe
 (20 hover cycles → body holds 0 tooltip nodes), aria-describedby set/clear,
-focus show/hide, destroy cancels timer + removes node. Type-checked
-(`tsconfig.spec.json` exit 0); run in CI (no Chrome here).
+focus show/hide, destroy cancels timer + removes node. Karma: all pass
+(Chrome Headless 159).
 
 ## B5. NotificationDirective — FIXED (minimal, behaviour-preserving)
 
@@ -120,7 +120,7 @@ until prompt 05 replaces them with the `.az-notice` family; routing through a
 shared `NotificationService` lands with that refactor (prompt 04/05).
 
 Verification: `src/app/ui/notification.directive.spec.ts` (no stacking,
-removal on destroy, destroy-before-timer safety). Type-checked; run in CI.
+removal on destroy, destroy-before-timer safety). Karma: all pass.
 
 ## B6. Language switcher — DEFERRED
 
@@ -151,7 +151,7 @@ of a different state. Noted for prompt 05 (UI states).
 
 Verification: `src/app/app.service.spec.ts` — 7 `getCookie` tests (well-formed,
 quoted Django values, absent, empty jar, whitespace/empty value, malformed
-single-quote, prefix-collision). Type-checked; run in CI.
+single-quote, prefix-collision). Karma: all pass.
 
 ## B8. ngsw-config.json — FIXED
 
@@ -293,6 +293,20 @@ gain in this prompt.
 - i18n: the only `$localize`-related change is the B14 key rename (message
   text untouched → ids unaffected). Full untranslated-string sweep is prompt
   05 work.
+- Test infrastructure (karma became runnable once Chrome was available): the
+  26 generated "should create" stubs had never executed and failed on root
+  injector registrations the running app gets from `app.config.ts`
+  (`provideRouter` / `provideHttpClient`) and `AppComponent`'s constructor
+  (`library.addIconPacks(fas)`). New `src/app/testing/spec-setup.ts`
+  (`SPEC_IMPORTS` = `RouterTestingModule` + `HttpClientTestingModule`,
+  `registerSolidIconPacks()`) restores both; every stub now spreads the
+  imports and registers the pack. The hand-written directive/service specs
+  needed harness fixes: fake renderer elements gained `children` /
+  `getBoundingClientRect`, and the cookie helper resets TestBed between
+  instantiations. Result: 65/65 specs green.
+- Deferred: the test target still uses the deprecated
+  `@angular-devkit/build-angular:karma` builder (warning at run time); the
+  migration to `@angular/build:karma` is architecture work for a later prompt.
 
 ## Final build verification
 
@@ -305,6 +319,9 @@ gain in this prompt.
 - `npx ng build --configuration production-static`: **EXIT 0**
   (`/tmp/fe03-build-static.log`, 269.8 s) — 329 prerendered routes, 0 errors,
   0 `ng-localhost`, 0 budget warnings.
+- `npx ng test --watch=false --browsers=ChromeHeadless` (`CHROME_BIN` =
+  puppeteer Chrome for Testing 159): **TOTAL: 65 SUCCESS, 0 FAILED**
+  (`/tmp/fe03-karma2.log`).
 - Greps: `err.error.detail` → 0; `checked=` → 0; `tooltip="{{` → 0;
   `.substr(` → 0; `revolist` → 0; `document is not defined` → 0.
   concatenation). Directive input typed `string | undefined` for

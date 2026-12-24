@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ViewRunsheetComponent } from './view-runsheet.component';
+import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
 
 describe('ViewRunsheetComponent', () => {
   let component: ViewRunsheetComponent;
@@ -8,9 +9,10 @@ describe('ViewRunsheetComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ViewRunsheetComponent]
+      imports: [ViewRunsheetComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
+    registerSolidIconPacks();
 
     fixture = TestBed.createComponent(ViewRunsheetComponent);
     component = fixture.componentInstance;

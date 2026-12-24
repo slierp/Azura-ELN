@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SharedBackupsComponent } from './backups.component';
+import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
 
 describe('SharedBackupsComponent', () => {
   let component: SharedBackupsComponent;
@@ -8,9 +9,10 @@ describe('SharedBackupsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [SharedBackupsComponent]
+      imports: [SharedBackupsComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
+    registerSolidIconPacks();
 
     fixture = TestBed.createComponent(SharedBackupsComponent);
     component = fixture.componentInstance;

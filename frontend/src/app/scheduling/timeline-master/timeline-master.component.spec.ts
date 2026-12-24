@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TimelineMasterComponent } from './timeline-master.component';
+import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
 
 describe('TimelineMasterComponent', () => {
   let component: TimelineMasterComponent;
@@ -8,9 +9,10 @@ describe('TimelineMasterComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TimelineMasterComponent]
+      imports: [TimelineMasterComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
+    registerSolidIconPacks();
 
     fixture = TestBed.createComponent(TimelineMasterComponent);
     component = fixture.componentInstance;

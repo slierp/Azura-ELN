@@ -31,7 +31,13 @@ describe('TooltipDirective', () => {
       },
     };
     renderer = {
-      createElement: () => ({ id: '', parentNode: null as any, classes: [] as string[] }),
+      createElement: () => ({
+        id: '',
+        parentNode: null as any,
+        classes: [] as string[],
+        children: [] as any[],
+        getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 100, width: 100, height: 10 }),
+      }),
       createText: (text: string) => ({ text }),
       appendChild: (parent: any, child: any) => {
         child.parentNode = parent;

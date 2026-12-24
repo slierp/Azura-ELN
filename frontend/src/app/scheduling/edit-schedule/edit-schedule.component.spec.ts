@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { EditScheduleComponent } from './edit-schedule.component';
+import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
 
 describe('EditScheduleComponent', () => {
   let component: EditScheduleComponent;
@@ -8,9 +9,10 @@ describe('EditScheduleComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [EditScheduleComponent]
+      imports: [EditScheduleComponent, ...SPEC_IMPORTS]
     })
     .compileComponents();
+    registerSolidIconPacks();
 
     fixture = TestBed.createComponent(EditScheduleComponent);
     component = fixture.componentInstance;
