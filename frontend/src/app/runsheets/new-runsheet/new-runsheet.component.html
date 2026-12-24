@@ -23,7 +23,7 @@
 
     <div class="field is-horizontal">
         <div class="field-label is-normal">
-          <label class="label" tooltip="{{tooltips.title}}" placement="right">{{headerfields.title}}</label>
+          <label class="label" [tooltip]="tooltips.title" placement="right">{{headerfields.title}}</label>
         </div>
        <div class="field-body">
         <div class="control">
@@ -40,7 +40,7 @@
 
     <div class="field is-horizontal">
         <div class="field-label is-normal">
-          <label class="label" tooltip="{{tooltips.prefix}}" placement="right">{{headerfields.prefix}}</label>
+          <label class="label" [tooltip]="tooltips.prefix" placement="right">{{headerfields.prefix}}</label>
         </div>
        <div class="field-body">
         <div class="control">
@@ -64,7 +64,7 @@
 
     <div class="field is-horizontal">
         <div class="field-label is-normal">
-          <label class="label" tooltip="{{tooltips.copy}}" placement="right">{{extrafields.copy}}</label>
+          <label class="label" [tooltip]="tooltips.copy" placement="right">{{extrafields.copy}}</label>
         </div>
        <div class="field-body">
         <div class="control">
@@ -80,11 +80,11 @@
     
     <div class="field is-horizontal">
         <div class="field-label is-normal">
-          <label class="label" tooltip="{{tooltips.notes}}" placement="right">{{extrafields.notes}}</label>
+          <label class="label" [tooltip]="tooltips.notes" placement="right">{{extrafields.notes}}</label>
         </div>
        <div class="field-body">
         <div class="control">
-            <input formControlName="copy_notes" type="checkbox" id="copy_notes" name="copy_notes" class="switch is-rounded is-link" checked="copy_notes" (click)="toggleNotes()">
+            <input formControlName="copy_notes" type="checkbox" id="copy_notes" name="copy_notes" class="switch is-rounded is-link" (click)="toggleNotes()">
             <label class="label" for="copy_notes"></label>   
           </div>            
        </div>
@@ -96,7 +96,7 @@
 <div class="buttons is-centered">
     
     @if(!submit_started) {
-        <button class="button is-link" (click)="submit()" [attr.disabled]="prefixes.length ? null : ''" tooltip="{{extrafields.create}}" placement="bottom">
+        <button class="button is-link" (click)="submit()" [attr.disabled]="prefixes.length ? null : ''" [tooltip]="extrafields.create" placement="bottom">
             <span>&nbsp;</span>
             <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
             <span>&nbsp;</span>

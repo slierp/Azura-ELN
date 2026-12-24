@@ -18,6 +18,7 @@ import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontaweso
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { RouterLink } from '@angular/router';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-view-runsheet',
@@ -120,7 +121,7 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.save_success = false;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           setTimeout(() => { this.error = ''; this.save_success = true; }, 5000);
         },
       }
@@ -141,7 +142,7 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.save_success = false;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.enable_delete = false;
           setTimeout(() => { this.enable_delete = true; this.error = ''; this.askDelete = false; this.save_success = true; }, 5000);
         },
@@ -178,7 +179,7 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
         },
@@ -255,7 +256,7 @@ export class ViewRunsheetComponent implements OnInit, OnDestroy {
     if (this.stepsView.length) { csvContent += `\n${csvContent3}`; }
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
+    const link = this._doc.createElement('a');
 
     if (link.download !== undefined) { // Only for browsers that support HTML5 download
       const url = URL.createObjectURL(blob);

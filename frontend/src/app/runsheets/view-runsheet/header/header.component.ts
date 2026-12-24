@@ -12,6 +12,7 @@ import { LinkyModule } from 'ngx-linky';
 import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { NotificationDirective } from '../../../ui/notification.directive';
+import { describeApiError } from '../../../shared/api-error';
 
 @Component({
     selector: 'app-header',
@@ -179,7 +180,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
           this.new_state.emit(this.header.state);
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; }, 3000);
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);

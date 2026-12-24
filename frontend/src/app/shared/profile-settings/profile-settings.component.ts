@@ -1,4 +1,5 @@
-import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, Inject, DOCUMENT, ChangeDetectionStrategy, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { SharedService } from '../shared.service';
 import { UserProfile } from '../models/user_profile.model';
@@ -12,6 +13,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-profile-settings',
@@ -37,6 +39,8 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   lastNameForm: FormGroup | null = null;
 
   OnInitSubscription: Subscription;
+
+  private readonly platformId: Object = inject(PLATFORM_ID);
 
   fileName: string = '';
 
@@ -76,22 +80,27 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   }
 
   getUserProfile() {
-    this.OnInitSubscription = this.sharedService.getUserProfile().subscribe(
+    // B1: skip the backend fetch during prerender/SSR — it can never succeed
+    // there and its failure spam polluted the build log. The forms are still
+    // built so the prerendered markup matches client hydration.
+    if (isPlatformBrowser(this.platformId)) {
+      this.OnInitSubscription = this.sharedService.getUserProfile().subscribe(
 
-      {
-        next: (res: any) => {
-          this.profile = res;
-          this.api_response = true;
-        },
-        error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
-          this.read_success = false;
-          this.api_response = true;
-          setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
-        },
-      }
+        {
+          next: (res: any) => {
+            this.profile = res;
+            this.api_response = true;
+          },
+          error: (err) => {
+            this.error = describeApiError(err, apiresponses.noresponse);
+            this.read_success = false;
+            this.api_response = true;
+            setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
+          },
+        }
 
-    );
+      );
+    }
 
     this.buildForms();
   }
@@ -119,7 +128,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
           if (completeCallback) { setTimeout(completeCallback, 5000); }
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; }, 3000);
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);

@@ -11,6 +11,7 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-eventlog',
@@ -133,7 +134,7 @@ export class EventlogComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           this.processing_events = false;
           setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
@@ -222,7 +223,7 @@ export class EventlogComponent implements OnInit, OnDestroy {
           setTimeout(() => { this.processing_events = false; }, 3000);
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           setTimeout(() => { this.read_success = true; this.error = ''; this.processing_events = false; }, 10000);
         },

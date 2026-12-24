@@ -24,12 +24,12 @@
             }
 
             <div class="buttons level-item">
-              <button routerLink="/user-guide/export/." fragment="reporting" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+              <button routerLink="/user-guide/export/." fragment="reporting" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
                 <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
               </button>
               @if(!saving) {
                 <button class="button is-link" (click)="submit()" [disabled]="disabled"
-                    tooltip="{{tooltips.generate}}" placement="bottom">
+                    [tooltip]="tooltips.generate" placement="bottom">
                     <span class="icon is-small"><fa-icon icon="save"></fa-icon></span>
                 </button>                
               }
@@ -54,7 +54,7 @@
         </div>  
 
         <div class="field is-horizontal">
-          <div class="field-label is-normal" tooltip="{{tooltips.reportperiod}}" placement="right">
+          <div class="field-label is-normal" [tooltip]="tooltips.reportperiod" placement="right">
             <label class="label">{{extrafields.selectperiod}}</label>
           </div>
          <div class="field-body">

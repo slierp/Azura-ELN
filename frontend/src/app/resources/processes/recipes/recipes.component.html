@@ -9,7 +9,7 @@
               </p>
             </div>
             @if(!read_success) {
-              <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+              <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
             }            
           </div>
           <div class="level-right">
@@ -22,12 +22,12 @@
             }
 
             <div class="buttons level-item">
-              <button routerLink="/user-guide/facilities/." fragment="recipes" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+              <button routerLink="/user-guide/facilities/." fragment="recipes" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
                 <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
               </button>
 
               @if(enable_refresh) {
-                <button class="button is-link" (click)="refresh()" tooltip="{{buttonfields.refresh}}" placement="bottom" [disabled]="disabled">
+                <button class="button is-link" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
                   <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
                 </button>                
               }
@@ -38,7 +38,7 @@
               }
 
               @if(!saving) {
-              <button class="button is-link" (click)="editProcessRecipeFormsSubmit()" tooltip="{{buttonfields.save}}" placement="bottom"
+              <button class="button is-link" (click)="editProcessRecipeFormsSubmit()" [tooltip]="buttonfields.save" placement="bottom"
                       [disabled]="disabled">
                 <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
               </button>
@@ -61,7 +61,7 @@
           </div>
           <div class="level-right">
             <div class="buttons level-item">
-              <button class="button is-link" (click)="finish()" tooltip="{{buttonfields.back}}" placement="bottom">
+              <button class="button is-link" (click)="finish()" [tooltip]="buttonfields.back" placement="bottom">
                 <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
               </button>
             </div>
@@ -76,34 +76,34 @@
             <table class="table">
               <thead>
                 <tr>
-                  <th class="min-width"><span tooltip="{{tooltips.name}}" placement="top">{{extrafields.name}}</span></th>
+                  <th class="min-width"><span [tooltip]="tooltips.name" placement="top">{{extrafields.name}}</span></th>
                   <th class="has-text-centered nowrap">
-                    <span class="icon" tooltip="{{tooltips.time_fixed}}" placement="top"><fa-icon icon="clock" size="lg"></fa-icon></span>
+                    <span class="icon" [tooltip]="tooltips.time_fixed" placement="top"><fa-icon icon="clock" size="lg"></fa-icon></span>
                   </th>
                   <th class="is-vcentered has-text-centered nowrap">
-                    <span tooltip="{{tooltips.time_per_batch}}" placement="top">
+                    <span [tooltip]="tooltips.time_per_batch" placement="top">
                     <span class="icon"><fa-icon icon="cubes-stacked" size="lg"></fa-icon></span>&nbsp;
                     <span class="icon"><fa-icon icon="arrow-right" size="lg"></fa-icon></span>&nbsp;
                     <span class="icon"><fa-icon icon="clock" size="lg"></fa-icon></span>
                     </span>
                   </th>
                   <th class="is-vcentered has-text-centered">
-                    <span class="icon" tooltip="{{tooltips.batch_size}}" placement="top"><fa-icon icon="cubes-stacked" size="lg"></fa-icon></span>
+                    <span class="icon" [tooltip]="tooltips.batch_size" placement="top"><fa-icon icon="cubes-stacked" size="lg"></fa-icon></span>
                   </th>
                   <th class="is-vcentered has-text-centered is-narrow">
-                    <span class="icon" tooltip="{{tooltips.same_day_needed}}y" placement="top" ><fa-icon icon="calendar-day" size="lg"></fa-icon></span>
+                    <span class="icon" [tooltip]="tooltips.same_day_needed + 'y'" placement="top" ><fa-icon icon="calendar-day" size="lg"></fa-icon></span>
                   </th>
                   <th class="is-vcentered has-text-centered is-narrow">
-                    <span class="icon" tooltip="{{tooltips.activerecipe}}" placement="top"><fa-icon icon="power-off" size="lg"></fa-icon></span>
+                    <span class="icon" [tooltip]="tooltips.activerecipe" placement="top"><fa-icon icon="power-off" size="lg"></fa-icon></span>
                   </th>
                   <th></th>
                   <th>
                     <div class="buttons is-right">
                       @if(hide_inactive) {
-                      <button (click)="toggleHideInactive()" tooltip="{{tooltips.show}}" placement="top"><fa-icon icon="eye-slash" size="lg"></fa-icon></button>
+                      <button (click)="toggleHideInactive()" [tooltip]="tooltips.show" placement="top"><fa-icon icon="eye-slash" size="lg"></fa-icon></button>
                       }
                       @else {
-                      <button (click)="toggleHideInactive()" tooltip="{{tooltips.hide}}" placement="top"><fa-icon icon="eye" size="lg"></fa-icon></button>
+                      <button (click)="toggleHideInactive()" [tooltip]="tooltips.hide" placement="top"><fa-icon icon="eye" size="lg"></fa-icon></button>
                       }
                     </div>
                   </th>
@@ -128,7 +128,7 @@
                   <td>
       
                       <div class="buttons is-right">                        
-                        <button class="button is-link" (click)="customRecipe(i)" tooltip="{{buttonfields.customize}}" placement="bottom">
+                        <button class="button is-link" (click)="customRecipe(i)" [tooltip]="buttonfields.customize" placement="bottom">
                           <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
                         </button>
                       </div>
@@ -153,7 +153,7 @@
                         </div>
                         <div class="control">
                           <button class="button is-link" (click)="addRecipeFormSubmit()"
-                                  [disabled]="disabled" tooltip="{{extrafields.addrecipe}}" placement="bottom">
+                                  [disabled]="disabled" [tooltip]="extrafields.addrecipe" placement="bottom">
                             <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
                           </button>
                         </div>
@@ -181,7 +181,7 @@
             </div>
             <div class="level-right">
               <div class="buttons level-item">
-                <button class="button is-link" (click)="customization = !customization" tooltip="{{buttonfields.back}}" placement="bottom">
+                <button class="button is-link" (click)="customization = !customization" [tooltip]="buttonfields.back" placement="bottom">
                   <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
                 </button>
               </div>
@@ -191,13 +191,13 @@
           <div [formGroup]="editRecipeForms[customization_recipe]">
             <div class="pl-4 pr-4">
               <div class="field is-horizontal">
-                <div class="field-label is-normal" tooltip="{{tooltips.activerecipe}}" placement="right">
+                <div class="field-label is-normal" [tooltip]="tooltips.activerecipe" placement="right">
                     <label class="label">{{extrafields.activerec}}</label>                        
                 </div>
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                        <input formControlName="active" type="checkbox" id="active" name="active" class="switch is-rounded is-link" checked="active" (click)="toggle_active(customization_recipe)">
+                        <input formControlName="active" type="checkbox" id="active" name="active" class="switch is-rounded is-link" (click)="toggle_active(customization_recipe)">
                         <label class="label" for="active"></label>                                  
                     </div>                  
                 </div>
@@ -212,7 +212,7 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <input formControlName="same_day_needed" type="checkbox" id="same_day_needed" name="same_day_needed" class="switch is-rounded is-link" checked="same_day_needed" (click)="toggle_same_day_needed(customization_recipe)">
+                      <input formControlName="same_day_needed" type="checkbox" id="same_day_needed" name="same_day_needed" class="switch is-rounded is-link" (click)="toggle_same_day_needed(customization_recipe)">
                       <label class="label" for="same_day_needed"></label>                                  
                     </div>                  
                 </div>
@@ -305,9 +305,9 @@
                         <table class="table is-fullwidth">
                           <thead>
                             <tr>
-                              <th class="min-width"><span tooltip="{{tooltips.name}}" placement="top">{{extrafields.name}}</span></th>
-                              <th><span tooltip="{{tooltips.value}}" placement="top">{{extrafields.value}}</span></th>
-                              <th><span tooltip="{{tooltips.unit}}" placement="top">{{extrafields.unit}}</span></th>
+                              <th class="min-width"><span [tooltip]="tooltips.name" placement="top">{{extrafields.name}}</span></th>
+                              <th><span [tooltip]="tooltips.value" placement="top">{{extrafields.value}}</span></th>
+                              <th><span [tooltip]="tooltips.unit" placement="top">{{extrafields.unit}}</span></th>
                               <th></th>
                             </tr>
                           </thead>
@@ -341,7 +341,7 @@
                                     <input formControlName="name" class="input is-link" type="text" size="8" maxlength="8" placeholder="{{placeholders.param}}" required>
                                   </div>
                                   <div class="control">
-                                    <button class="button is-link" (click)="addCustomParameter()" tooltip="{{extrafields.addparam}}" placement="bottom"
+                                    <button class="button is-link" (click)="addCustomParameter()" [tooltip]="extrafields.addparam" placement="bottom"
                                             [disabled]="disabled">
                                       <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
                                     </button>
@@ -367,7 +367,7 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <button class="button is-link" (click)="deleteSampleTypeFormSubmit(customization_recipe)" tooltip="{{buttonfields.delete}}" placement="bottom">
+                      <button class="button is-link" (click)="deleteSampleTypeFormSubmit(customization_recipe)" [tooltip]="buttonfields.delete" placement="bottom">
                         <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                       </button>                  
                     </div>                  

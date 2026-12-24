@@ -15,6 +15,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../api-error';
 
 export function urlValidator(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
@@ -163,7 +164,7 @@ export class GlobalSettingsComponent implements OnInit, OnDestroy {
         setTimeout(() => { this.save_success = false; }, 5000);
       },
       error: (err) => {
-        this.error = `${err.status} ${err.error.detail}`;
+        this.error = describeApiError(err, apiresponses.noresponse);
         this.save_fail = true;
         setTimeout(() => { this.saving = false; }, 3000);
         setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);

@@ -13,6 +13,7 @@ import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontaweso
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../api-error';
 
 interface Message {
   id: number;
@@ -103,7 +104,7 @@ export class MessagesComponent implements OnInit {
     this.subscription = this.sharedService.getMessages().subscribe({
       next: (res: any) => this.messages = res,
       error: (err) => {
-        this.error = `${err.status} ${err.error.detail}`;
+        this.error = describeApiError(err, apiresponses.noresponse);
         this.read_success = false;
         setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
       },
@@ -121,7 +122,7 @@ export class MessagesComponent implements OnInit {
         }
       },
       error: (err) => {
-        this.error = `${err.status} ${err.error.detail}`;
+        this.error = describeApiError(err, apiresponses.noresponse);
         this.save_fail = true;
         setTimeout(() => { this.save_fail = false; this.error = ''; }, 10000);
       },
@@ -149,7 +150,7 @@ export class MessagesComponent implements OnInit {
       },
       error: (err) => {
         this.sending = false;
-        this.error = `${err.status} ${err.error.detail}`;
+        this.error = describeApiError(err, apiresponses.noresponse);
         this.send_fail = true;
         setTimeout(() => { this.send_fail = false; this.error = ''; }, 5000);
       },

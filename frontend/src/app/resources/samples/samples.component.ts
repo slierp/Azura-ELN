@@ -11,6 +11,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-samples',
@@ -103,7 +104,7 @@ export class SamplesComponent implements OnInit {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
         },
@@ -173,7 +174,7 @@ export class SamplesComponent implements OnInit {
           this.addSampleTypeForm?.reset();
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
@@ -204,7 +205,7 @@ export class SamplesComponent implements OnInit {
           this.buildForms();
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
         },
@@ -232,7 +233,7 @@ export class SamplesComponent implements OnInit {
           this.buildForms();
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
         },

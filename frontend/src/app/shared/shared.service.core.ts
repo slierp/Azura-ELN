@@ -60,7 +60,9 @@ export class SharedServiceCore {
     let _timezone = null;
     let _type = null;
 
-    if (this._doc.defaultView) {
+    // `defaultView` exists in the SSR (domino) window too, but without
+    // `localStorage` — guard the storage itself so prerendering skips it (B1).
+    if (this._doc.defaultView?.localStorage) {
       _locale = this._doc.defaultView.localStorage.getItem('locale');
       _timezone = this._doc.defaultView.localStorage.getItem('timezone');
       _type = this._doc.defaultView.localStorage.getItem('type');

@@ -46,7 +46,8 @@ export class AppServiceCore {
 
   clearCookieAndStorage() {
     // Clear localStorage except for 'auto_login'
-    if (this._doc.defaultView) {
+    // (`defaultView` exists in the SSR window too, but without `localStorage` — B1.)
+    if (this._doc.defaultView?.localStorage) {
       const autoLogin = this._doc.defaultView.localStorage.getItem('auto_login');
       this._doc.defaultView.localStorage.clear();
       if (autoLogin) { this._doc.defaultView.localStorage.setItem('auto_login', autoLogin); }
@@ -59,9 +60,30 @@ export class AppServiceCore {
     this.deleteCookieIfPresent(environment.COOKIE);
   }
 
+  // B7: single robust cookie reader. Handles the quoted values Django's
+  // SimpleCookie produces (e.g. `expiration="2026-12-24 10:00:00+00:00"`)
+  // as well as bare ones, and returns null for absent cookies instead of
+  // slicing with magic offsets — a malformed cookie used to silently produce
+  // a mangled value (or an early logout).
+  getCookie(name: string): string | null {
+    if (!this._doc.cookie) { return null; }
+    const prefix = `${name}=`;
+    for (const part of this._doc.cookie.split(';')) {
+      const cookie = part.trim();
+      if (cookie.startsWith(prefix)) {
+        let value = cookie.slice(prefix.length);
+        // strip surrounding quotes if present (SimpleCookie quoting)
+        if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+          value = value.slice(1, -1);
+        }
+        return value;
+      }
+    }
+    return null;
+  }
+
   deleteCookieIfPresent(cookieName: string) {
-    const cookieExists = this._doc.cookie.split(';').some(item => item.trim().startsWith(`${cookieName}=`));
-    if (cookieExists) {
+    if (this.getCookie(cookieName) !== null) {
       this._doc.cookie = `${cookieName}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
     }
   }
@@ -77,7 +99,8 @@ export class AppServiceCore {
     let fileserver_path: string | null = null;
 
     // Try to read from localStorage
-    if (this._doc.defaultView) {
+    // (`defaultView` exists in the SSR window too, but without `localStorage` — B1.)
+    if (this._doc.defaultView?.localStorage) {
       try {
         locale = this._doc.defaultView.localStorage.getItem('locale');
         timezone = this._doc.defaultView.localStorage.getItem('timezone');
@@ -95,7 +118,7 @@ export class AppServiceCore {
               this.fileserver_path = res.fileserver_path;
 
               // Store fetched settings in localStorage
-              if (this._doc.defaultView) {
+              if (this._doc.defaultView?.localStorage) {
                 try {
                   this._doc.defaultView.localStorage.setItem('locale', this.locale);
                   this._doc.defaultView.localStorage.setItem('timezone', this.timezone);

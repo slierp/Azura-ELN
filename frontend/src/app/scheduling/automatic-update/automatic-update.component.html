@@ -26,16 +26,16 @@
             }            
 
             <div class="buttons level-item">
-                <button routerLink="/user-guide/schedules/." fragment="automatic_update" class="button is-link" tooltip="{{navfields.guide}}" placement="bottom">
+                <button routerLink="/user-guide/schedules/." fragment="automatic_update" class="button is-link" [tooltip]="navfields.guide" placement="bottom">
                 <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
                 </button>
 
                 @if(!executing) {
-                    <button class="button is-link" tooltip="{{buttonfields.stop}}" placement="bottom"
+                    <button class="button is-link" [tooltip]="buttonfields.stop" placement="bottom"
                             (click)="stopSignal()" [disabled]="disabled">
                             <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
                     </button>
-                    <button class="button is-link" tooltip="{{buttonfields.start}}" placement="bottom"
+                    <button class="button is-link" [tooltip]="buttonfields.start" placement="bottom"
                             (click)="automaticUpdate()" [disabled]="disabled">
                             <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
                     </button>            
@@ -64,11 +64,11 @@
 
         <div class="field is-horizontal">
             <div class="field-label is-normal">
-              <label class="label" tooltip="{{tooltips.now}}" placement="right">{{extrafields.now}}</label>
+              <label class="label" [tooltip]="tooltips.now" placement="right">{{extrafields.now}}</label>
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="update_now" type="checkbox" id="update_now" name="update_now" class="switch is-rounded is-link" checked="update_now" (click)="toggle_update_now()">
+                <input formControlName="update_now" type="checkbox" id="update_now" name="update_now" class="switch is-rounded is-link" (click)="toggle_update_now()">
                 <label class="label" for="update_now"></label>   
               </div>            
            </div>
@@ -76,7 +76,7 @@
 
         <div class="field is-horizontal">
             <div class="field-label is-normal">
-                <span tooltip="{{tooltips.select}}" placement="right">{{extrafields.select}}</span>
+                <span [tooltip]="tooltips.select" placement="right">{{extrafields.select}}</span>
             </div>
            <div class="field-body">
             <div class="control">
@@ -95,11 +95,11 @@
 
         <div class="field is-horizontal">
             <div class="field-label is-normal">
-              <label class="label" tooltip="{{tooltips.all}}" placement="right">{{extrafields.all}}</label>
+              <label class="label" [tooltip]="tooltips.all" placement="right">{{extrafields.all}}</label>
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="update_clear_all" type="checkbox" id="update_clear_all" name="update_clear_all" class="switch is-rounded is-link" checked="update_clear_all" (click)="toggle_update_clear_all()">
+                <input formControlName="update_clear_all" type="checkbox" id="update_clear_all" name="update_clear_all" class="switch is-rounded is-link" (click)="toggle_update_clear_all()">
                 <label class="label" for="update_clear_all"></label>   
               </div>            
            </div>
@@ -131,7 +131,7 @@
             <div class="buttons">
 
                 @if(!saving) {
-                <button class="button is-link" tooltip="{{buttonfields.save}}" placement="left" (click)="editSettings()" [disabled]="disabled">
+                <button class="button is-link" [tooltip]="buttonfields.save" placement="left" (click)="editSettings()" [disabled]="disabled">
                     <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
                 </button>
                 }
@@ -146,7 +146,7 @@
 
     @if(!read_success) {
     <div class="notification is-danger is-light">
-        {{apiresponses.read_success}}: {{error}}
+        {{apiresponses.read_fail}}: {{error}}
     </div>
     }
 
@@ -155,11 +155,11 @@
 
         <div class="field is-horizontal">
             <div class="field-label is-normal">
-              <label class="label" tooltip="{{tooltips.enable}}" placement="right">{{extrafields.enable}}</label>
+              <label class="label" [tooltip]="tooltips.enable" placement="right">{{extrafields.enable}}</label>
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="enable" type="checkbox" id="enable" name="enable" class="switch is-rounded is-link" checked="enable" (click)="toggle_enable()">
+                <input formControlName="enable" type="checkbox" id="enable" name="enable" class="switch is-rounded is-link" (click)="toggle_enable()">
                 <label class="label" for="enable"></label>   
               </div>            
            </div>
@@ -175,7 +175,7 @@
 
         <div class="field is-horizontal">
             <div class="field-label is-normal">
-                <span tooltip="{{tooltips.daily}}" placement="right">{{extrafields.daily}}</span>
+                <span [tooltip]="tooltips.daily" placement="right">{{extrafields.daily}}</span>
             </div>
            <div class="field-body">
             <div class="control">
@@ -186,12 +186,12 @@
 
         <div class="field is-horizontal">
             <div class="field-label is-normal">
-                <span tooltip="{{tooltips.days}}" placement="right">{{extrafields.days}}</span>
+                <span [tooltip]="tooltips.days" placement="right">{{extrafields.days}}</span>
             </div>
            <div class="field-body">
             <div class="control">
                 @for(day of day_names; track day; let i = $index) {
-                    <button tooltip="{{day_names_full[i]}}" placement="bottom" class="button is-small m-1" [ngClass]="week_days_checkboxes[i] ? 'is-link' : 'is-dark'" (click)="week_days_checkboxes[i] = !week_days_checkboxes[i]">{{day}}</button>
+                    <button [tooltip]="day_names_full[i]" placement="bottom" class="button is-small m-1" [ngClass]="week_days_checkboxes[i] ? 'is-link' : 'is-dark'" (click)="week_days_checkboxes[i] = !week_days_checkboxes[i]">{{day}}</button>
                 }
               </div>            
            </div>
@@ -207,7 +207,7 @@
 
         <div class="field is-horizontal">
             <div class="field-label is-normal">
-                <span tooltip="{{tooltips.old}}" placement="right">{{extrafields.old}}</span>
+                <span [tooltip]="tooltips.old" placement="right">{{extrafields.old}}</span>
             </div>
            <div class="field-body">
             <div class="control select is-link">
@@ -221,11 +221,11 @@
         
         <div class="field is-horizontal">
             <div class="field-label is-normal">
-              <label class="label" tooltip="{{tooltips.all}}" placement="right">{{extrafields.all}}</label>
+              <label class="label" [tooltip]="tooltips.all" placement="right">{{extrafields.all}}</label>
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="clear_all" type="checkbox" id="clear_all" name="clear_all" class="switch is-rounded is-link" checked="clear_all" (click)="toggle_recurring_clear_all()">
+                <input formControlName="clear_all" type="checkbox" id="clear_all" name="clear_all" class="switch is-rounded is-link" (click)="toggle_recurring_clear_all()">
                 <label class="label" for="clear_all"></label>   
               </div>            
            </div>

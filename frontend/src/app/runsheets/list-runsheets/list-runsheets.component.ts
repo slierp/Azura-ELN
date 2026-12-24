@@ -15,6 +15,7 @@ import { NgClass } from '@angular/common';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
 import { Header } from '../models/header.model';
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-list-runsheets',
@@ -183,7 +184,7 @@ export class ListRunsheetsComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
         },

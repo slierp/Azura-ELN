@@ -4,6 +4,8 @@ import { RunsheetsService } from '../../../runsheets.service';
 import { LinkyModule } from 'ngx-linky';
 import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { ParentStepComponent } from './parent-step.component';
+import { apiresponses } from '../../../../app.enums';
+import { describeApiError } from '../../../../shared/api-error';
 
 @Component({
     selector: 'app-child-edit-step',
@@ -179,7 +181,7 @@ export class ChildEditStepComponent extends ParentStepComponent { // child class
           this.step.time_delta = _time_delta;
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; }, 3000);
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
@@ -218,7 +220,7 @@ export class ChildEditStepComponent extends ParentStepComponent { // child class
           setTimeout(() => { this.save_success = false; }, 3000);
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },

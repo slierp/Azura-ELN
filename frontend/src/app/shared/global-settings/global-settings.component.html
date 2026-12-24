@@ -13,7 +13,7 @@
                 </p>
               </div>
               @if(!read_success) {
-                <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+                <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
               }
             </div>
         
@@ -27,12 +27,12 @@
               }
 
               <div class="buttons level-item">
-                <button routerLink="/user-guide/general/." fragment="internationalization" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+                <button routerLink="/user-guide/general/." fragment="internationalization" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
                   <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
                 </button>
 
                 @if(!saving) {
-                  <button class="button is-link" (click)="submit()" [disabled]="disabled" tooltip="{{buttonfields.save}}" placement="bottom">
+                  <button class="button is-link" (click)="submit()" [disabled]="disabled" [tooltip]="buttonfields.save" placement="bottom">
                       <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
                     </button>                    
                 }
@@ -56,7 +56,7 @@
           </div>
 
           <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal" tooltip="{{tooltips.area}}" placement="right">
+            <div class="field-label is-normal" [tooltip]="tooltips.area" placement="right">
               <label class="label">{{extrafields.area}}</label>
             </div>
            <div class="field-body">
@@ -74,7 +74,7 @@
           </div>  
           
           <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal" tooltip="{{tooltips.location}}" placement="right">
+            <div class="field-label is-normal" [tooltip]="tooltips.location" placement="right">
               <label class="label">{{extrafields.location}}</label>
             </div>
            <div class="field-body">
@@ -92,7 +92,7 @@
           </div>             
 
           <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal" tooltip="{{tooltips.format}}" placement="right">
+            <div class="field-label is-normal" [tooltip]="tooltips.format" placement="right">
               <label class="label">{{extrafields.format}}</label>
             </div>
            <div class="field-body">
@@ -148,13 +148,13 @@
           </div>
 
           <div class="field is-horizontal">
-            <div class="field-label is-normal" tooltip="{{tooltips.enforce_2fa}}" placement="right">
+            <div class="field-label is-normal" [tooltip]="tooltips.enforce_2fa" placement="right">
               <label class="label">{{extrafields.enforce_2fa}}</label>
             </div>
             <div class="field-body">
               <div class="field">           
                 <div class="control">
-                  <input formControlName="enforce_2fa" type="checkbox" id="enforce_2fa" name="enforce_2fa" class="switch is-rounded is-link" checked="enforce_2fa" (click)="toggle_enforce_2fa()">
+                  <input formControlName="enforce_2fa" type="checkbox" id="enforce_2fa" name="enforce_2fa" class="switch is-rounded is-link" (click)="toggle_enforce_2fa()">
                   <label class="label" for="enforce_2fa"></label>   
                 </div>
               </div>                                
@@ -162,7 +162,7 @@
           </div>
 
           <div class="field is-horizontal">
-            <div class="field-label is-normal" tooltip="{{tooltips.ical_password}}" placement="right"> {{extrafields.ical_password}}</div>
+            <div class="field-label is-normal" [tooltip]="tooltips.ical_password" placement="right"> {{extrafields.ical_password}}</div>
             <div class="field-body">
               <div class="field">              
                 <div class="control">
@@ -189,7 +189,7 @@
           </div>
 
           <div class="field is-horizontal">
-            <div class="field-label is-normal" tooltip="{{tooltips.path}}" placement="right">
+            <div class="field-label is-normal" [tooltip]="tooltips.path" placement="right">
               <label class="label">{{extrafields.path}}</label>
             </div>
             <div class="field-body">
@@ -198,7 +198,7 @@
                   <input class="input max-width-path is-link" formControlName="fileserver_path" type="url" placeholder="http://192.168.0.1/fileserver/" maxlength="255" size="32">
                 </div>
                 <div class="control">
-                  <button class="button is-link" tooltip="{{tooltips.pathexample}}" placement="top" (click)="goToPath()"
+                  <button class="button is-link" [tooltip]="tooltips.pathexample" placement="top" (click)="goToPath()"
                     [disabled]="!fileserver_path">
                     <span class="icon is-small"><fa-icon icon="server"></fa-icon></span>
                   </button>                

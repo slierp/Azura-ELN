@@ -23,7 +23,7 @@
                     <div class="level-item"><div appNotification="{{apiresponses.send_fail}}: {{error}}" notificationType="error"></div></div>
                 }   
                 
-                <button routerLink="/user-guide/general/." fragment="messaging" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+                <button routerLink="/user-guide/general/." fragment="messaging" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
                     <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
                 </button>                
             </div>
@@ -63,7 +63,7 @@
         
                 <div class="control mt-2">
                     @if(!sending) {
-                        <button class="button is-link" (click)="messageFormSubmit()" tooltip="{{buttonfields.send}}" placement="left">
+                        <button class="button is-link" (click)="messageFormSubmit()" [tooltip]="buttonfields.send" placement="left">
                         <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
                         </button>                    
                     }
@@ -92,7 +92,7 @@
             </p>
           </div>
           @if(!read_success) {
-            <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+            <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
           }                  
         </div>
     
@@ -104,7 +104,7 @@
           <div class="buttons level-item">
   
             @if(enable_refresh) {
-              <button class="button is-link" (click)="get_messages()" tooltip="{{buttonfields.check}}" placement="top">
+              <button class="button is-link" (click)="get_messages()" [tooltip]="buttonfields.check" placement="top">
                   <span class="icon is-small"><fa-icon icon="download"></fa-icon></span>
               </button>            
             }

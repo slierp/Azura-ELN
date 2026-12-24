@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, Inject, DOCUMENT } from '@angular/core';
 import { FormBuilder, FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { environment } from '../../app.environment';
 import { timezones } from '../../app.timezones';
@@ -12,6 +12,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-data-reporting',
@@ -61,6 +62,7 @@ export class DataReportingComponent implements OnInit {
 
   constructor(private formBuilder: FormBuilder,
     private sharedService: SharedService,
+    @Inject(DOCUMENT) private _doc: Document,
     public library: FaIconLibrary) {
     library.addIconPacks(fas);
     this.utilModel = new Utilization();
@@ -135,20 +137,20 @@ export class DataReportingComponent implements OnInit {
         setTimeout(() => { this.save_success = false; }, 5000);
 
         const blob = new Blob([res], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
+        const link = this._doc.createElement('a');
 
         if (link.download !== undefined) {
           const url = URL.createObjectURL(blob);
           link.setAttribute('href', url);
           link.setAttribute('download', `${formValues.month}-${formValues.year}`);
           link.style.visibility = 'hidden';
-          document.body.appendChild(link);
+          this._doc.body.appendChild(link);
           link.click();
-          document.body.removeChild(link);
+          this._doc.body.removeChild(link);
         }
       },
       error: (err) => {
-        this.error = `${err.status} ${err.error.detail}`;
+        this.error = describeApiError(err, apiresponses.noresponse);
         this.save_fail = true;
         setTimeout(() => { this.saving = false; }, 3000);
         setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);

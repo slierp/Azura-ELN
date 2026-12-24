@@ -13,7 +13,7 @@
         <div class="level-right">  
         @if(steps.length) {           
             <div class="level-item noprint">
-                <button class="button is-link" (click)="toggle_matrix_mode()" tooltip="{{tooltips.table}}" placement="left">
+                <button class="button is-link" (click)="toggle_matrix_mode()" [tooltip]="tooltips.table" placement="left">
                 <span class="icon"><fa-icon icon="border-all" size="lg"></fa-icon></span>
                 </button>
             </div>
@@ -26,7 +26,7 @@
 
             <div class="columns is-mobile is-vcentered with-border-bottom">
                 <div class="column is-narrow">
-                    <span tooltip="{{tooltips.step}}" placement="top"><fa-icon class="fa-icon" icon="hashtag"></fa-icon></span><br/>{{ step.previous_id+1 }}
+                    <span [tooltip]="tooltips.step" placement="top"><fa-icon class="fa-icon" icon="hashtag"></fa-icon></span><br/>{{ step.previous_id+1 }}
                 </div>            
                 <div class="column">
                     <app-step
@@ -53,12 +53,12 @@
                         @if(!step.operator_stop.length) {
                             <div class="p-1">                                
                             @if(!edit_mode_step[i]) {
-                                <button class="button is-link" (click)="set_edit_mode_step(i)" tooltip="{{buttonfields.edit}}" placement="left">
+                                <button class="button is-link" (click)="set_edit_mode_step(i)" [tooltip]="buttonfields.edit" placement="left">
                                     <span class="icon is-small"><fa-icon icon="pen-ruler"></fa-icon></span>
                                 </button>
                             }
                             @else {
-                                <button class="button is-link" (click)="set_edit_mode_step()" tooltip="{{buttonfields.close}}" placement="left">
+                                <button class="button is-link" (click)="set_edit_mode_step()" [tooltip]="buttonfields.close" placement="left">
                                     <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
                                 </button>   
                             }                               
@@ -69,13 +69,13 @@
                             <div class="p-1">                                
                             @if(checkDelete(i)) {
                                 <button class="button is-link" (click)="askConfirmDelete(i)"
-                                        tooltip="{{buttonfields.delete}}" placement="left">
+                                        [tooltip]="buttonfields.delete" placement="left">
                                     <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                                 </button>
                             } 
                             @if(confirm_delete.id == i && confirm_delete.confirm) {
                                 <button class="button is-danger" (click)="deleteStep(i)"
-                                        tooltip="{{buttonfields.confirm}}" placement="left">
+                                        [tooltip]="buttonfields.confirm" placement="left">
                                     <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                                 </button>
                             }                            
@@ -87,7 +87,7 @@
                         @if(checkStart(i)) {
                             <div class="p-1">                                
                             <button class="button is-link" (click)="startStep(i)"
-                                    tooltip="{{buttonfields.start}}" placement="left">
+                                    [tooltip]="buttonfields.start" placement="left">
                                 <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
                             </button>
                             </div>                                
@@ -95,7 +95,7 @@
                         @if(checkCancelStart(i)) {
                             <div class="p-1">                                
                             <button class="button is-link" (click)="cancelStartStep(i)"
-                                    tooltip="{{buttonfields.cancel}}" placement="left">
+                                    [tooltip]="buttonfields.cancel" placement="left">
                                 <span class="icon is-small"><fa-icon icon="ban"></fa-icon></span>
                             </button>
                             </div>                                
@@ -104,7 +104,7 @@
                         @if(checkStop(i)) {
                             <div class="p-1">                                
                             <button class="button is-link" (click)="askConfirmStop(i)"
-                                    tooltip="{{buttonfields.stop}}" placement="left">
+                                    [tooltip]="buttonfields.stop" placement="left">
                                 <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
                             </button>
                             </div>                                
@@ -113,7 +113,7 @@
                         @if(confirm_stop.id == i && confirm_stop.confirm) {
                             <div class="p-1">                                
                             <button class="button is-danger" (click)="stopStep(i)"
-                                    tooltip="{{buttonfields.confirm}}" placement="left">
+                                    [tooltip]="buttonfields.confirm" placement="left">
                                 <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
                             </button>
                             </div>                                 
@@ -123,12 +123,12 @@
                     @if(state === 0 || state === 1) {
                         <div class="p-1">
                             @if(show_add_note.id !== i) {
-                                <button class="button is-link noprint" (click)="openNoteInput(i)" tooltip="{{buttonfields.note}}" placement="left">
+                                <button class="button is-link noprint" (click)="openNoteInput(i)" [tooltip]="buttonfields.note" placement="left">
                                     <span class="icon is-small"><fa-icon icon="note-sticky"></fa-icon></span>
                                 </button>
                             }
                             @else{
-                                <button class="button is-link" (click)="closeNoteInput()" tooltip="{{buttonfields.close}}" placement="left">
+                                <button class="button is-link" (click)="closeNoteInput()" [tooltip]="buttonfields.close" placement="left">
                                     <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
                                 </button>                        
                             } 
@@ -150,72 +150,72 @@
         <table class="table is-fullwidth is-bordered">
             <thead>
             <tr>
-                <th tooltip="{{tooltips.step}}" placement="top">
+                <th [tooltip]="tooltips.step" placement="top">
                 <span class="icon">
                     <fa-icon icon="hashtag"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.category}}" placement="top">
+                <th [tooltip]="tooltips.category" placement="top">
                 <span class="icon">
                     <fa-icon icon="folder"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.recipe}}" placement="top">
+                <th [tooltip]="tooltips.recipe" placement="top">
                 <span class="icon">
                     <fa-icon icon="file-lines"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.same_day}}" placement="top">
+                <th [tooltip]="tooltips.same_day" placement="top">
                 <span class="icon">
                     <fa-icon icon="calendar-day"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.tool}}" placement="top">
+                <th [tooltip]="tooltips.tool" placement="top">
                 <span class="icon">
                     <fa-icon icon="gear"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.operator}}" placement="top">
+                <th [tooltip]="tooltips.operator" placement="top">
                 <span class="icon">
                     <fa-icon icon="helmet-safety"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.dependency}}" placement="top">
+                <th [tooltip]="tooltips.dependency" placement="top">
                 <span class="icon">
                     <fa-icon icon="list-ol"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.chain}}" placement="top">
+                <th [tooltip]="tooltips.chain" placement="top">
                 <span class="icon">
                     <fa-icon icon="link"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.time_delta}}" placement="top">
+                <th [tooltip]="tooltips.time_delta" placement="top">
                 <span class="icon">
                     <fa-icon icon="clock"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.groups}}" placement="top">
+                <th [tooltip]="tooltips.groups" placement="top">
                 <span class="icon">
                     <fa-icon icon="tags"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.size}}" placement="top">
+                <th [tooltip]="tooltips.size" placement="top">
                 <span class="icon">
                     <fa-icon icon="cubes-stacked"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.time}}" placement="top">
+                <th [tooltip]="tooltips.time" placement="top">
                 <span class="icon">
                     <fa-icon icon="clock"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.start}}" placement="top">
+                <th [tooltip]="tooltips.start" placement="top">
                 <span class="icon">
                     <fa-icon icon="play"></fa-icon>
                 </span>
                 </th>
-                <th tooltip="{{tooltips.stop}}" placement="top">
+                <th [tooltip]="tooltips.stop" placement="top">
                 <span class="icon">
                     <fa-icon icon="stop"></fa-icon>
                 </span>
@@ -324,25 +324,25 @@
                     <div class="level-item"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>
                 }  
                 <div class="select is-link level-item">
-                    <select value="" tooltip="{{tooltips.categoryselect}}" placement="top" (change)="processCategorySelection($event)">
+                    <select value="" [tooltip]="tooltips.categoryselect" placement="top" (change)="processCategorySelection($event)">
                     <option value="" hidden>{{extrafields.category}}</option>
                     @for(branch of branches_selection; track branch; let i = $index) {<option value="{{i}}">{{branch.name}}</option>}
                     </select>
                 </div>
                 <div class="select is-link level-item">
-                    <select [disabled]="!recipes_selection.length" tooltip="{{tooltips.recipeselect}}" placement="top" value="" (change)="processRecipeSelection($event)">
+                    <select [disabled]="!recipes_selection.length" [tooltip]="tooltips.recipeselect" placement="top" value="" (change)="processRecipeSelection($event)">
                     <option value="" hidden>{{extrafields.recipe}}</option>
                     @for(recipe of recipes_selection; track recipe; let i = $index) {<option value="{{i}}">{{recipe.name}}</option>}
                     </select>
                 </div>
                 @if(!saving) {
                     <div class="level-item">
-                        <button class="button is-link" tooltip="{{tooltips.reset}}" placement="top" (click)="resetTree()">
+                        <button class="button is-link" [tooltip]="tooltips.reset" placement="top" (click)="resetTree()">
                         <span class="icon is-small"><fa-icon icon="rotate-left"></fa-icon></span>
                         </button>
                     </div>                 
                     <div class="level-item">
-                        <button [disabled]="add_disable" tooltip="{{tooltips.add}}" placement="top" (click)="addStepFormSubmit()" class="button is-link">
+                        <button [disabled]="add_disable" [tooltip]="tooltips.add" placement="top" (click)="addStepFormSubmit()" class="button is-link">
                         <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
                         </button>
                     </div>    

@@ -55,7 +55,9 @@ export class SchedulingServiceCore {
     let _timezone = null;
     let _type = null;
 
-    if (this._doc.defaultView) {
+    // `defaultView` exists in the SSR (domino) window too, but without
+    // `localStorage` — guard the storage itself so prerendering skips it (B1).
+    if (this._doc.defaultView?.localStorage) {
       _locale = this._doc.defaultView.localStorage.getItem('locale');
       _timezone = this._doc.defaultView.localStorage.getItem('timezone');
       _type = this._doc.defaultView.localStorage.getItem('type');
@@ -218,7 +220,7 @@ export class SchedulingServiceCore {
   convertAndFormatFromUTCDateTime(input: string, locale: string, timezone: string) { // for read-only dates
     if (!input) { return ''; }
     
-    var localDate =  new Date(`${input}:00.000Z`);
+    const localDate = new Date(`${input}:00.000Z`);
     return localDate.toLocaleString(locale, { timeZone: timezone, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 

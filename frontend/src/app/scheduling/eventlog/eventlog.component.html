@@ -14,7 +14,7 @@
                 </div>
             </div>
             @if(!read_success) {
-                <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+                <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
             }        
         </div>
         <div class="level-right">
@@ -22,10 +22,10 @@
             <div class="buttons">
             
                 @if(!processing_events) {
-                    <button class="button is-link" tooltip="{{tooltips.delete}}" placement="left" [disabled]="disabled" (click)="clearEvents()">
+                    <button class="button is-link" [tooltip]="tooltips.delete" placement="left" [disabled]="disabled" (click)="clearEvents()">
                         <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                     </button>
-                    <button class="button is-link" tooltip="{{tooltips.logbook}}" placement="bottom" (click)="getEvents()"
+                    <button class="button is-link" [tooltip]="tooltips.logbook" placement="bottom" (click)="getEvents()"
                             [disabled]="disabled">
                         <span class="icon"><fa-icon icon="download"></fa-icon></span>
                     </button>                    
@@ -51,8 +51,8 @@
         <table class="table is-fullwidth">
         <thead>
             <tr>
-            <th class="is-narrow"><span tooltip="{{tooltips.date}}" placement="top">{{extrafields.date}}</span></th>
-            <th class="is-narrow"><span tooltip="{{tooltips.duration}}" placement="top">{{extrafields.duration}}</span></th>
+            <th class="is-narrow"><span [tooltip]="tooltips.date" placement="top">{{extrafields.date}}</span></th>
+            <th class="is-narrow"><span [tooltip]="tooltips.duration" placement="top">{{extrafields.duration}}</span></th>
             <th></th>
             </tr>
         </thead>

@@ -12,7 +12,7 @@
                 <span class="tag is-dark is-narrow"><u>{{note.name}}</u>:</span>
             }
             @else {
-                <span class="tag is-dark is-narrow is-clickable" tooltip="{{tooltips.delete}}" placement="bottom" (click)="deleteNote(j)">
+                <span class="tag is-dark is-narrow is-clickable" [tooltip]="tooltips.delete" placement="bottom" (click)="deleteNote(j)">
                     <u>{{note.name}}</u>:
                 </span>
             }
@@ -32,7 +32,7 @@
             <div class="column is-narrow"><div appNotification="{{apiresponses.save_fail}}: {{error}}" notificationType="error"></div></div>    
         }
         <div class="column is-narrow">
-            <button class="button is-link" (click)="addNote()" tooltip="{{buttonfields.save}}" placement="left">
+            <button class="button is-link" (click)="addNote()" [tooltip]="buttonfields.save" placement="left">
                 <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
             </button>
         </div>

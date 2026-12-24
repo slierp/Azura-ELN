@@ -1,66 +1,93 @@
-import { Directive, Input, ElementRef, HostListener, Renderer2, Inject, DOCUMENT } from '@angular/core';
+import { Directive, Input, ElementRef, HostListener, Renderer2, Inject, DOCUMENT, OnDestroy } from '@angular/core';
 
+let nextTooltipId = 1;
 
 @Directive({
   selector: '[tooltip]',
   standalone: true
 })
-export class TooltipDirective {
+export class TooltipDirective implements OnDestroy {
 
-  @Input('tooltip') tooltipTitle: string = '';
+  @Input('tooltip') tooltipTitle: string | undefined = '';
   @Input() placement: string = '';
   delay: number = 500;
   tooltip: HTMLElement | null = null;
 
   offset: number = 10;
 
-  timeout_interrupt: boolean = false;
+  // B4: the fade-out timer is tracked so a fast re-hover or a destroyed host can
+  // never act on a detached node, and no callback fires after destroy.
+  private hideTimer: number | null = null;
 
   constructor(private el: ElementRef, private renderer: Renderer2, @Inject(DOCUMENT) private _doc: Document) { }
 
-  @HostListener('mouseenter') onMouseEnter() {
+  @HostListener('mouseenter')
+  onMouseEnter() {
     if (!this.tooltip) { this.show(); }
   }
 
-  @HostListener('mouseleave') onMouseLeave() {
+  @HostListener('mouseleave')
+  onMouseLeave() {
+    if (this.tooltip) { this.hide(); }
+  }
+
+  // B4 accessibility: keyboard users get the same tooltip as mouse users.
+  @HostListener('focusin')
+  onFocusIn() {
+    if (!this.tooltip) { this.show(); }
+  }
+
+  @HostListener('focusout')
+  onFocusOut() {
     if (this.tooltip) { this.hide(); }
   }
 
   show() {
+    if (!this.tooltipTitle?.length) { return; }
 
-    if (!this.tooltipTitle.length) { return; }
-
+    this.cancelHideTimer();
     this.create();
+    const node = this.tooltip;
+    if (!node) { return; }
     this.setPosition();
-    this.renderer.addClass(this.tooltip, 'ng-tooltip-show');
-    this.renderer.addClass(this.tooltip, 'noprint');    
+    this.renderer.addClass(node, 'ng-tooltip-show');
+    this.renderer.addClass(node, 'noprint');
+    // B4 accessibility: the host references its tooltip.
+    this.renderer.setAttribute(this.el.nativeElement, 'aria-describedby', node.id);
   }
 
   hide() {
-    this.timeout_interrupt = true;
+    this.cancelHideTimer();
 
-    this.renderer.removeClass(this.tooltip, 'ng-tooltip-show');
+    const node = this.tooltip;
+    if (!node) { return; }
 
-    if (this._doc.defaultView) {
-      this._doc.defaultView.setTimeout(() => {
+    this.renderer.removeClass(node, 'ng-tooltip-show');
+    this.renderer.removeAttribute(this.el.nativeElement, 'aria-describedby');
 
-        if (this.tooltip) {
-          this.tooltip.hidden = true;
-          //this.renderer.removeChild(document.body, this.tooltip); // gave errors but ideally would be removed
-          this.tooltip = null;
-        }
-
-      }, 500);
+    const view = this._doc.defaultView;
+    if (!view) {
+      this.detach(node);
+      return;
     }
+    this.hideTimer = view.setTimeout(() => {
+      this.hideTimer = null;
+      if (this.tooltip === node) { this.tooltip = null; }
+      // B4: detach the node completely — it used to stay in the body (marked
+      // `hidden`), so one span accumulated per hover.
+      this.detach(node);
+    }, this.delay);
   }
 
   create() {
 
-    this.tooltip = this.renderer.createElement('span');
+    const span = this.renderer.createElement('span') as HTMLElement;
+    span.id = `ng-tooltip-${nextTooltipId++}`;
+    this.tooltip = span;
 
     this.renderer.appendChild(
       this.tooltip,
-      this.renderer.createText(this.tooltipTitle)
+      this.renderer.createText(this.tooltipTitle ?? '')
     );
 
     this.renderer.appendChild(this._doc.body, this.tooltip);
@@ -78,11 +105,11 @@ export class TooltipDirective {
 
     const hostPos = this.el.nativeElement.getBoundingClientRect();
 
-    var tooltipPos = {'width': 0,'height': 0};
+    let tooltipPos = { width: 0, height: 0 };
     if (this.tooltip) { tooltipPos = this.tooltip.getBoundingClientRect(); }
 
-    let pageYOffset = 0
-    if (this._doc.defaultView) { pageYOffset = this._doc.defaultView.pageYOffset }
+    let pageYOffset = 0;
+    if (this._doc.defaultView) { pageYOffset = this._doc.defaultView.pageYOffset; }
     const scrollPos = pageYOffset || this._doc.documentElement.scrollTop || this._doc.body.scrollTop || 0;
 
     let top, left;
@@ -111,8 +138,27 @@ export class TooltipDirective {
     this.renderer.setStyle(this.tooltip, 'left', `${left}px`);
   }
 
-  ngOnDestroy() {
-    if (this.tooltip) { this.tooltip.remove(); }
+  ngOnDestroy(): void {
+    this.cancelHideTimer();
+    if (this.tooltip) {
+      this.detach(this.tooltip);
+      this.tooltip = null;
+    }
+  }
+
+  // B4: remove via the same Renderer2 that created the node, guarding against a
+  // detached parent (the old removeChild "gave errors").
+  private detach(node: HTMLElement): void {
+    if (node.parentNode) {
+      this.renderer.removeChild(node.parentNode, node);
+    }
+  }
+
+  private cancelHideTimer(): void {
+    if (this.hideTimer !== null && this._doc.defaultView) {
+      this._doc.defaultView.clearTimeout(this.hideTimer);
+    }
+    this.hideTimer = null;
   }
 
 }

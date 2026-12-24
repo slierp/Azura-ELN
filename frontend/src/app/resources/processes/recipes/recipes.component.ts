@@ -13,6 +13,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { NotificationDirective } from '../../../ui/notification.directive';
+import { describeApiError } from '../../../shared/api-error';
 
 @Component({
     selector: 'app-recipes',
@@ -131,7 +132,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
         },
@@ -244,7 +245,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
           this.buildForms();
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; }, 5000);
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
@@ -273,7 +274,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
           this.buildForms();
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; }, 5000);
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
@@ -308,7 +309,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
           this.addRecipeForm?.reset();
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
@@ -404,7 +405,7 @@ export class RecipesComponent implements OnInit, OnDestroy {
           this.categories = res
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
         },

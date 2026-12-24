@@ -18,6 +18,7 @@ import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontaweso
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import dayjs from 'dayjs';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-scheduling-master',
@@ -60,6 +61,8 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
   stop_refresh_loop: boolean = false;
   id: string | null = '';
   title_prefix: string = '';
+  // Tracked so ngOnDestroy can stop the refresh loop (prompt 03 B3).
+  private refreshInterval?: ReturnType<typeof setInterval>;
 
   tooltips = tooltips;
   navfields = navfields;
@@ -80,7 +83,7 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
     // run loop outside angular to enable timely build process
     const ngZone = inject(NgZone);
     ngZone.runOutsideAngular(() => {
-      setInterval(() => this.refresh_loop(), 10 * 60 * 1000);
+      this.refreshInterval = setInterval(() => this.refresh_loop(), 10 * 60 * 1000);
     });    
   }
 
@@ -93,7 +96,7 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
 
   handleNavigation() {
     this.title_prefix = this.titleService.getTitle();
-    const id = this.route.snapshot.paramMap.get('id')!;
+    const id = this.route.snapshot.paramMap.get('id');
     if(id) {
       this.id = id;
       this.toggleTab(this.id);
@@ -103,6 +106,9 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.subscription?.unsubscribe();
     this.stop_refresh_loop = true; // disable automatic refresh
+    if (this.refreshInterval !== undefined) {
+      clearInterval(this.refreshInterval); // prompt 03 B3: stop the loop on destroy
+    }
   }
 
   getGlobals() {
@@ -184,7 +190,7 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
           this.api_response = true;
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           this.api_response = true;
           setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);

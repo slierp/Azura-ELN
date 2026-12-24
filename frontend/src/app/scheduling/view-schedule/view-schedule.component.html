@@ -6,14 +6,14 @@
 
       <ul>
         <li [ngClass]="viewport.businesshours ? 'is-active' : ''">
-          <a (click)="toggleHours(true);" tooltip="{{navfields.businesshours}}" placement="bottom">
+          <a (click)="toggleHours(true);" [tooltip]="navfields.businesshours" placement="bottom">
             <span>&nbsp;</span>
             <span class="icon is-small"><fa-icon icon="business-time"></fa-icon></span>
             <span>&nbsp;</span>
           </a>
         </li>
         <li [ngClass]="viewport.businesshours ? '' : 'is-active'">
-          <a (click)="toggleHours(false);" tooltip="{{navfields.off}}" placement="bottom">
+          <a (click)="toggleHours(false);" [tooltip]="navfields.off" placement="bottom">
             <span>&nbsp;</span>
             <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
             <span>&nbsp;</span>
@@ -27,25 +27,25 @@
 
     <ul>
       <li [ngClass]="viewport.period_type && viewport.period_length ? 'is-active' : ''">
-        <a (click)="togglePeriod(true,true);" tooltip="{{navfields.oneday}}" placement="bottom">
+        <a (click)="togglePeriod(true,true);" [tooltip]="navfields.oneday" placement="bottom">
           <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
           <span>1</span>
         </a>
       </li>
       <li [ngClass]="viewport.period_type && !viewport.period_length ? 'is-active' : ''">
-        <a (click)="togglePeriod(true,false);" tooltip="{{navfields.threedays}}" placement="bottom">
+        <a (click)="togglePeriod(true,false);" [tooltip]="navfields.threedays" placement="bottom">
           <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
           <span>3</span>
         </a>
       </li>
       <li [ngClass]="!viewport.period_type && viewport.period_length ? 'is-active' : ''">
-        <a (click)="togglePeriod(false,true);" tooltip="{{navfields.oneweek}}" placement="bottom">
+        <a (click)="togglePeriod(false,true);" [tooltip]="navfields.oneweek" placement="bottom">
           <span class="icon is-small"><fa-icon icon="calendar-week"></fa-icon></span>
           <span>1</span>
         </a>
       </li>
       <li [ngClass]="!viewport.period_type && !viewport.period_length ? 'is-active' : ''">
-        <a (click)="togglePeriod(false,false);" tooltip="{{navfields.twoweeks}}" placement="bottom">
+        <a (click)="togglePeriod(false,false);" [tooltip]="navfields.twoweeks" placement="bottom">
           <span class="icon is-small"><fa-icon icon="calendar-week"></fa-icon></span>
           <span>2</span>
         </a>
@@ -59,19 +59,19 @@
 
     <ul>
       <li [ngClass]="!viewport.day_all && viewport.day_segment ? 'is-active' : ''">
-        <a (click)="toggleDaySegment(false,true);" tooltip="{{navfields.am}}" placement="bottom">
+        <a (click)="toggleDaySegment(false,true);" [tooltip]="navfields.am" placement="bottom">
           <span class="icon is-small"><fa-icon icon="clock"></fa-icon></span>
           <span>AM</span>
         </a>
       </li>
       <li [ngClass]="!viewport.day_all && !viewport.day_segment ? 'is-active' : ''">
-        <a (click)="toggleDaySegment(false,false);" tooltip="{{navfields.pm}}" placement="bottom">
+        <a (click)="toggleDaySegment(false,false);" [tooltip]="navfields.pm" placement="bottom">
           <span class="icon is-small"><fa-icon icon="clock"></fa-icon></span>
           <span>PM</span>
         </a>
       </li>
       <li [ngClass]="viewport.day_all ? 'is-active' : ''">
-        <a (click)="toggleDaySegment(true,viewport.day_segment);" tooltip="{{navfields.off}}" placement="bottom">
+        <a (click)="toggleDaySegment(true,viewport.day_segment);" [tooltip]="navfields.off" placement="bottom">
           <span>&nbsp;</span>
           <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
           <span>&nbsp;</span>
@@ -88,25 +88,25 @@
   <div class="column">
     <div class="buttons is-centered has-text-centered pt-2 mb-1">
 
-      <button class="button is-link" (click)="modal_mode_on();" tooltip="{{navfields.fullscreen}}" placement="bottom">
+      <button class="button is-link" (click)="modal_mode_on();" [tooltip]="navfields.fullscreen" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="expand"></fa-icon></span>
         <span>&nbsp;</span>
       </button>
     
-      <button class="button is-link" (click)="gotoToday();" tooltip="{{navfields.today}}" placement="bottom">
+      <button class="button is-link" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
         <span>&nbsp;</span>
       </button>
     
-      <button class="button is-link" (click)="previousPeriod();" tooltip="{{navfields.prev}}" placement="bottom">
+      <button class="button is-link" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
         <span>&nbsp;</span>
       </button>
     
-      <button class="button is-link" (click)="nextPeriod();" tooltip="{{navfields.next}}" placement="bottom">
+      <button class="button is-link" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
         <span>&nbsp;</span>
@@ -136,12 +136,12 @@
 
   <div class="is-narrow has-text-centered pb-2">
     <strong [ngClass]="modal_active ? 'has-text-white' : ''">
-      <span class="icon-text" tooltip="{{navfields.range}}" placement="top">
+      <span class="icon-text" [tooltip]="navfields.range" placement="top">
         <span class="icon"><fa-icon icon="calendar"></fa-icon></span>
         <span>{{printStartEnd()}}</span>
       </span>
       &nbsp;|&nbsp;
-      <span class="icon-text" tooltip="{{navfields.last}}" placement="top">
+      <span class="icon-text" [tooltip]="navfields.last" placement="top">
         <span class="icon"><fa-icon icon="bell"></fa-icon></span>
         <span>{{last_update}}</span>
       </span>
@@ -187,7 +187,7 @@
                     id="row_td"
                     [style.cursor]="rowItem.itemMetas.length ? 'pointer' : ''"
                     (click)="showResource(rowItem);"
-                    tooltip="{{rowItem.row_element.title}}" placement="right">
+                    [tooltip]="rowItem.row_element.title" placement="right">
                     @switch(rowItem.row_element.object_type) {
                       @case (0) {
                         <fa-icon icon="gear"></fa-icon> {{rowItem.row_element.name}}<br /><small>{{rowItem.row_element.area}}</small>
@@ -229,7 +229,7 @@
 
                   @if(!itemMeta.item.blocked) {
                     <div class="time-sch-item-content"
-                          tooltip="{{itemMeta.item.prefix+itemMeta.item.code+' #'+(itemMeta.item.previous_id+1)+' '+itemMeta.item.name}}" placement="bottom">
+                          [tooltip]="itemMeta.item.prefix+itemMeta.item.code+' #'+(itemMeta.item.previous_id+1)+' '+itemMeta.item.name" placement="bottom">
                       <div class="ml-2 mr-2">
                         {{itemMeta.item.prefix+itemMeta.item.code+" #"+(itemMeta.item.previous_id+1)}}<br />
                         <small>{{itemMeta.item.name}}</small>
@@ -266,19 +266,19 @@
 
   @if(modal_active) {
     <div class="buttons is-centered pt-2">
-      <button class="button is-link" (click)="gotoToday();" tooltip="{{navfields.today}}" placement="bottom">
+      <button class="button is-link" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
         <span>&nbsp;</span>
       </button>
 
-      <button class="button is-link" (click)="previousPeriod();" tooltip="{{navfields.prev}}" placement="bottom">
+      <button class="button is-link" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
         <span>&nbsp;</span>
       </button>
 
-      <button class="button is-link" (click)="nextPeriod();" tooltip="{{navfields.next}}" placement="bottom">
+      <button class="button is-link" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
         <span>&nbsp;</span>
@@ -307,22 +307,22 @@
       <caption class="nowrap p-2" [style.cursor]="'default'">
         @switch(sorted_rowitem.row_element.object_type) {
           @case(0) {
-            <span tooltip="{{sorted_rowitem.row_element.title}}" placement="top"><fa-icon icon="gear"></fa-icon> {{sorted_rowitem.row_element.name}}</span>
+            <span [tooltip]="sorted_rowitem.row_element.title" placement="top"><fa-icon icon="gear"></fa-icon> {{sorted_rowitem.row_element.name}}</span>
           }
           @case(1) {
-            <span tooltip="{{sorted_rowitem.row_element.title}}" placement="top"><fa-icon icon="helmet-safety"></fa-icon> {{sorted_rowitem.row_element.name}}</span>            
+            <span [tooltip]="sorted_rowitem.row_element.title" placement="top"><fa-icon icon="helmet-safety"></fa-icon> {{sorted_rowitem.row_element.name}}</span>            
           }
           @case(2) {
-            <span tooltip="{{sorted_rowitem.row_element.title}}" placement="top"><fa-icon icon="hourglass-half"></fa-icon> {{sorted_rowitem.row_element.name}}</span>            
+            <span [tooltip]="sorted_rowitem.row_element.title" placement="top"><fa-icon icon="hourglass-half"></fa-icon> {{sorted_rowitem.row_element.name}}</span>            
           }                    
         }                        
       </caption>
       <thead>
         <tr>
-          <th><span tooltip="{{tooltips.code}}" placement="bottom"><fa-icon icon="hashtag" class="is-size-6"></fa-icon></span></th>
-          <th><span tooltip="{{tooltips.owner}}" placement="bottom"><fa-icon icon="user" class="is-size-6"></fa-icon></span></th>
-          <th><span tooltip="{{tooltips.start}}" placement="bottom"><fa-icon icon="clock" class="is-size-6"></fa-icon> Start</span></th>
-          <th><span tooltip="{{tooltips.stop}}" placement="bottom"><fa-icon icon="clock" class="is-size-6"></fa-icon> Stop</span></th>
+          <th><span [tooltip]="tooltips.code" placement="bottom"><fa-icon icon="hashtag" class="is-size-6"></fa-icon></span></th>
+          <th><span [tooltip]="tooltips.owner" placement="bottom"><fa-icon icon="user" class="is-size-6"></fa-icon></span></th>
+          <th><span [tooltip]="tooltips.start" placement="bottom"><fa-icon icon="clock" class="is-size-6"></fa-icon> Start</span></th>
+          <th><span [tooltip]="tooltips.stop" placement="bottom"><fa-icon icon="clock" class="is-size-6"></fa-icon> Stop</span></th>
         </tr>
       </thead>
       <tbody>

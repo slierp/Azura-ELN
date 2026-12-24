@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, Input, ElementRef, ViewChild, NgZone, inject, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectorRef, Component, Input, ElementRef, ViewChild, NgZone, inject, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
 import { SchedulingService } from '../scheduling.service';
 import {
   HeaderDetails,
@@ -29,7 +29,7 @@ dayjs.extend(customParseFormat);
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './gantt-chart.component.css'
 })
-export class GanttChartComponent { // destroy for cancelling subscription to shared methods/variables
+export class GanttChartComponent implements OnDestroy { // destroy for cancelling subscription to shared methods/variables
   // sets position of table element in HTML template
   @ViewChild('row_td') set elementRef(elementRef: ElementRef) {
     if (elementRef) { // if defined (not display none)
@@ -105,6 +105,14 @@ export class GanttChartComponent { // destroy for cancelling subscription to sha
     ngZone.runOutsideAngular(() => {
       this.intervalID = setInterval(() => this.process_input_master_loop(), 500);
     });     
+  }
+
+  ngOnDestroy(): void {
+    // The loop self-clears once the API answered, but a destroyed component must
+    // not leave the interval running (prompt 03 B3).
+    if (this.intervalID !== undefined) {
+      clearInterval(this.intervalID);
+    }
   }
 
   process_input_master_loop(): void {    

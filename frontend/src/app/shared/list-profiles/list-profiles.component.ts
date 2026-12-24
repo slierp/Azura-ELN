@@ -7,6 +7,7 @@ import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontaweso
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-list-profiles',
@@ -73,7 +74,7 @@ export class ListProfilesComponent implements OnInit {
         },
         error: (err) => {
           // Handle errors by setting the error message and flags
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           this.api_response = true;
           // Reset error handling flags after a delay

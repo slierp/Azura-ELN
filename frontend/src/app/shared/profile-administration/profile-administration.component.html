@@ -6,17 +6,17 @@
     <div class="tabs is-toggle is-centered m-0 p-0 pt-2">
         <ul>
             <li [ngClass]="view_mode == 0 ? 'is-active' : ''">
-            <a (click)="view_mode = 0;" tooltip="{{extrafields.profiles}}" placement="bottom">
+            <a (click)="view_mode = 0;" [tooltip]="extrafields.profiles" placement="bottom">
                 <span class="icon" size="xl"><fa-icon icon="users"></fa-icon></span>
             </a>
             </li>
             <li [ngClass]="view_mode == 2 ? 'is-active' : ''">
-              <a (click)="view_mode = 2;" tooltip="{{extrafields.add}}" placement="bottom">
+              <a (click)="view_mode = 2;" [tooltip]="extrafields.add" placement="bottom">
                   <span class="icon" size="xl"><fa-icon icon="user-plus"></fa-icon></span>
               </a>
             </li>            
             <li [ngClass]="view_mode == 1 ? 'is-active' : ''">
-            <a (click)="view_mode = 1;" tooltip="{{extrafields.messaging}}" placement="bottom">
+            <a (click)="view_mode = 1;" [tooltip]="extrafields.messaging" placement="bottom">
                 <span class="icon" size="xl"><fa-icon icon="envelope"></fa-icon></span>
             </a>
             </li>            
@@ -36,7 +36,7 @@
                       </p>
                     </div>
                     @if(!read_success) {
-                      <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+                      <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
                     }                    
                   </div>
             
@@ -51,13 +51,13 @@
                     }
 
                     <div class="buttons level-item">
-                      <button routerLink="/user-guide/general" fragment="user_profiles" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+                      <button routerLink="/user-guide/general" fragment="user_profiles" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
                         <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
                       </button>
 
                       @if(enable_refresh && !registering) {
                         <button class="button is-link" (click)="refresh()"
-                            tooltip="{{buttonfields.refresh}}" placement="bottom" [disabled]="disabled">
+                            [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
                             <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
                         </button>                        
                       }
@@ -70,7 +70,7 @@
 
                       @if(edit_mode) {
                         <button class="button is-link" (click)="edit_mode=false; profile_index=-1;"
-                            tooltip="{{buttonfields.back}}" placement="bottom">
+                            [tooltip]="buttonfields.back" placement="bottom">
                         <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
                         </button>                        
                       }
@@ -86,14 +86,14 @@
                             <table class="table is-fullwidth">
                               <thead>
                                 <tr>
-                                  <th class="is-narrow"><span tooltip="{{tooltips.tag}}" placement="top"><fa-icon icon="user-tag" size="lg"></fa-icon></span></th>
-                                  <th class="is-narrow"><span tooltip="{{tooltips.last}}" placement="top"><fa-icon icon="user-clock" size="lg"></fa-icon></span></th>
-                                  <th class="is-narrow"><span tooltip="{{tooltips.email}}" placement="top"><fa-icon icon="envelope" size="lg"></fa-icon></span></th>
-                                  <th class="is-narrow"><span tooltip="{{tooltips.verification}}" placement="top"><fa-icon icon="envelope-circle-check" size="lg"></fa-icon></span></th>
-                                  <th class="is-narrow"><span tooltip="{{tooltips.restrict}}" placement="top"><fa-icon icon="user-lock" size="lg"></fa-icon></span></th>
-                                  <th class="is-narrow"><span tooltip="{{tooltips.staff}}" placement="top"><fa-icon icon="user-gear" size="lg"></fa-icon></span></th>
-                                  <th class="is-narrow"><span tooltip="{{tooltips.admin}}" placement="top"><fa-icon icon="user-gear" flip="horizontal" size="lg"></fa-icon></span></th>
-                                  <th class="is-narrow"><span tooltip="{{tooltips.active}}" placement="top"><fa-icon icon="power-off" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span [tooltip]="tooltips.tag" placement="top"><fa-icon icon="user-tag" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span [tooltip]="tooltips.last" placement="top"><fa-icon icon="user-clock" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span [tooltip]="tooltips.email" placement="top"><fa-icon icon="envelope" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span [tooltip]="tooltips.verification" placement="top"><fa-icon icon="envelope-circle-check" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span [tooltip]="tooltips.restrict" placement="top"><fa-icon icon="user-lock" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span [tooltip]="tooltips.staff" placement="top"><fa-icon icon="user-gear" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span [tooltip]="tooltips.admin" placement="top"><fa-icon icon="user-gear" flip="horizontal" size="lg"></fa-icon></span></th>
+                                  <th class="is-narrow"><span [tooltip]="tooltips.active" placement="top"><fa-icon icon="power-off" size="lg"></fa-icon></span></th>
                                   <th>
                                     <div class="buttons is-right">
                                         @if(hide_inactive) {
@@ -164,7 +164,7 @@
                             <div class="buttons">
                                 
                               @if(!saving) {
-                                  <button class="button is-link" (click)="editProfileFormSubmit()" tooltip="{{buttonfields.save}}" placement="bottom">
+                                  <button class="button is-link" (click)="editProfileFormSubmit()" [tooltip]="buttonfields.save" placement="bottom">
                                   <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
                                   </button>                                    
                               }
@@ -186,7 +186,7 @@
                                 <div class="field-body">
                                 <div class="field">
                                     <div class="control">
-                                        <input formControlName="is_active" type="checkbox" id="is_active" name="is_active" class="switch is-rounded is-link" checked="is_active" (click)="toggle_profile_is_active()">
+                                        <input formControlName="is_active" type="checkbox" id="is_active" name="is_active" class="switch is-rounded is-link" (click)="toggle_profile_is_active()">
                                         <label class="label" for="is_active"></label>                                  
                                     </div>                  
                                 </div>
@@ -201,7 +201,7 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="email_verified" type="checkbox" id="email_verified" name="email_verified" class="switch is-rounded is-link" checked="email_verified" (click)="toggle_profile_email_verified()">
+                                <input formControlName="email_verified" type="checkbox" id="email_verified" name="email_verified" class="switch is-rounded is-link" (click)="toggle_profile_email_verified()">
                                 <label class="label" for="email_verified"></label>                                 
                               </div>                  
                           </div>
@@ -216,7 +216,7 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="is_staff" type="checkbox" id="is_staff" name="is_staff" class="switch is-rounded is-link" checked="is_staff" (click)="toggle_profile_is_staff()">
+                                <input formControlName="is_staff" type="checkbox" id="is_staff" name="is_staff" class="switch is-rounded is-link" (click)="toggle_profile_is_staff()">
                                 <label class="label" for="is_staff"></label>                                 
                               </div>                  
                           </div>
@@ -231,7 +231,7 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="is_superuser" type="checkbox" id="is_superuser" name="is_superuser" class="switch is-rounded is-link" checked="is_superuser" (click)="toggle_profile_is_superuser()">
+                                <input formControlName="is_superuser" type="checkbox" id="is_superuser" name="is_superuser" class="switch is-rounded is-link" (click)="toggle_profile_is_superuser()">
                                 <label class="label" for="is_superuser"></label>                                  
                               </div>                  
                           </div>
@@ -246,7 +246,7 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="restrict_access" type="checkbox" id="restrict_access" name="restrict_access" class="switch is-rounded is-link" checked="restrict_access" (click)="toggle_profile_restrict_access()">
+                                <input formControlName="restrict_access" type="checkbox" id="restrict_access" name="restrict_access" class="switch is-rounded is-link" (click)="toggle_profile_restrict_access()">
                                 <label class="label" for="restrict_access"></label>     
                                 
                                 <div class="buttons is-grouped pl-4 pr-4">
@@ -406,7 +406,7 @@
                     <div class="control mt-2">
                         @if(!sending) {
                             <button class="button is-link" (click)="messageFormSubmit()"
-                                [disabled]="disabled" tooltip="{{buttonfields.send}}" placement="left">
+                                [disabled]="disabled" [tooltip]="buttonfields.send" placement="left">
                                 <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
                             </button>                            
                         }
@@ -467,7 +467,7 @@
                     <div class="control mt-2">
                         @if(!sending) {
                             <button class="button is-link" (click)="testEmailFormSubmit()"
-                                [disabled]="disabled" tooltip="{{buttonfields.send}}" placement="left">
+                                [disabled]="disabled" [tooltip]="buttonfields.send" placement="left">
                                 <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
                             </button>                            
                         }

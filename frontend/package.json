@@ -26,7 +26,6 @@
     "@angular/ssr": "^22.3.2",
     "@fortawesome/angular-fontawesome": "^5.1.0",
     "@fortawesome/free-solid-svg-icons": "^6.5.2",
-    "@revolist/angular-datagrid": "^4.11.7",
     "bulma": "^1.0.2",
     "bulma-switch": "^2.0.4",
     "dayjs": "^1.11.13",

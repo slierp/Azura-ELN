@@ -43,7 +43,7 @@
   </div>
   <div class="level-right">
     @if(!read_success) {
-      <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>
+      <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>
     }
     
     @if(!save_success) {
@@ -52,7 +52,7 @@
 
     <div class="level-item pr-2">
       @if(enable_refresh) {
-        <button class="button is-link" (click)="refresh()" tooltip="{{tooltips.refresh}}" placement="bottom">
+        <button class="button is-link" (click)="refresh()" [tooltip]="tooltips.refresh" placement="bottom">
           <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
         </button>            
       }

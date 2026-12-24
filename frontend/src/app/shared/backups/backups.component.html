@@ -13,7 +13,7 @@
         </div>
 
         @if(!read_success) {
-          <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+          <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
         }        
       </div>
   
@@ -36,7 +36,7 @@
         }        
 
         <div class="buttons level-item">
-          <button routerLink="/user-guide/export/." fragment="backups" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+          <button routerLink="/user-guide/export/." fragment="backups" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
             <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
           </button>
         </div>
@@ -50,14 +50,14 @@
         <tbody>
           <tr><td colspan="3"></td></tr>          
           <tr>
-            <td class="border-right pr-4" rowspan="3"><span tooltip="{{tooltips.internal}}" placement="top">{{extrafields.internal}}</span></td>
+            <td class="border-right pr-4" rowspan="3"><span [tooltip]="tooltips.internal" placement="top">{{extrafields.internal}}</span></td>
             <td>{{extrafields.last}}</td>
             <td>
               {{int_last_update}}
             </td>
           </tr>
           <tr>
-            <td><span tooltip="{{tooltips.create}}" placement="top">{{extrafields.create}}</span></td>
+            <td><span [tooltip]="tooltips.create" placement="top">{{extrafields.create}}</span></td>
             <td>
               @if(!saving) {
                 <button class="button is-link" [disabled]="disabled" (click)="createInternalBackup()">
@@ -73,7 +73,7 @@
             </td>
           </tr>
           <tr>
-            <td><span tooltip="{{tooltips.restore}}" placement="top">{{extrafields.restore}}</span></td>
+            <td><span [tooltip]="tooltips.restore" placement="top">{{extrafields.restore}}</span></td>
             <td>
               @if(!saving) {
                 <button class="button is-link" [disabled]="disabled || disable_int_restore()" (click)="confirmRestore(true)">
@@ -89,14 +89,14 @@
             </td>
           </tr>
           <tr>
-            <td class="pr-4" rowspan="5"><span tooltip="{{tooltips.external}}" placement="top">{{extrafields.external}}</span></td>
+            <td class="pr-4" rowspan="5"><span [tooltip]="tooltips.external" placement="top">{{extrafields.external}}</span></td>
             <td>{{extrafields.last}}</td>
             <td>
               {{ext_last_update}}
             </td>
           </tr>
           <tr>
-            <td><span tooltip="{{tooltips.create}}" placement="top">{{extrafields.create}}</span></td>
+            <td><span [tooltip]="tooltips.create" placement="top">{{extrafields.create}}</span></td>
             <td>
               @if(!saving) {
                 <button class="button is-link" [disabled]="disabled || disable_ext_create()" (click)="createExternalBackup()">
@@ -112,7 +112,7 @@
             </td>
           </tr>
           <tr>
-            <td><span tooltip="{{tooltips.download}}" placement="top">{{extrafields.download}}</span></td>
+            <td><span [tooltip]="tooltips.download" placement="top">{{extrafields.download}}</span></td>
             <td>
               @if(!saving) {
                 <button class="button is-link" [disabled]="disabled || disable_download()" (click)="downloadExternalBackup()">
@@ -128,7 +128,7 @@
             </td>
           </tr>
           <tr>
-            <td><span tooltip="{{tooltips.upload}}" placement="top">{{extrafields.upload}}</span></td>
+            <td><span [tooltip]="tooltips.upload" placement="top">{{extrafields.upload}}</span></td>
             <td>
               @if(!saving) {
                 <button class="button is-link" [disabled]="disabled" (click)="fileUpload.click()">
@@ -144,7 +144,7 @@
             </td>
           </tr>
           <tr>
-            <td><span tooltip="{{tooltips.restore}}" placement="top">{{extrafields.restore}}</span></td>
+            <td><span [tooltip]="tooltips.restore" placement="top">{{extrafields.restore}}</span></td>
             <td>
               @if(!saving) {
                 <button class="button is-link" [disabled]="disabled || disable_ext_restore()" (click)="confirmRestore(false)">
@@ -183,7 +183,7 @@
         <div class="buttons level-item">
           @if(enable_events && !processing_events) {
             <button class="button is-link"
-              tooltip="{{tooltips.delete}}" placement="bottom"
+              [tooltip]="tooltips.delete" placement="bottom"
               (click)="clearEvents()" [disabled]="disabled">
               <span class="icon"><fa-icon icon="trash"></fa-icon></span>
             </button>            
@@ -196,7 +196,7 @@
           }
 
           @if(!processing_events) {
-            <button class="button is-link" tooltip="{{tooltips.logbook}}"
+            <button class="button is-link" [tooltip]="tooltips.logbook"
               placement="bottom" (click)="getEvents()"
               [disabled]="disabled">
               <span class="icon"><fa-icon icon="download"></fa-icon></span>
@@ -218,7 +218,7 @@
         <table class="table is-fullwidth">
           <thead>
             <tr>
-              <th><span tooltip="{{tooltips.date}}" placement="top">{{extrafields.date}}</span></th>
+              <th><span [tooltip]="tooltips.date" placement="top">{{extrafields.date}}</span></th>
               <th></th>
             </tr>
           </thead>

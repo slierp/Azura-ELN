@@ -13,6 +13,7 @@ import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontaweso
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-profile-administration',
@@ -242,7 +243,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
         error: (err) => {
           this.deleteSignal = false;
           this.profile_index = -1;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
@@ -269,7 +270,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.sending = false;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.send_fail = true;
           setTimeout(() => { this.sending = false; }, 3000);
           setTimeout(() => { this.send_fail = false; this.error = ''; }, 5000);
@@ -312,7 +313,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.sending = false;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.send_fail = true;
           setTimeout(() => { this.send_fail = false; this.error = ''; }, 5000);
         },
@@ -342,7 +343,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.sending = false;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.send_fail = true;
           setTimeout(() => { this.send_fail = false; this.error = ''; }, 5000);
         },
@@ -438,9 +439,7 @@ export class ProfileAdministrationComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.registering = false;
-          let details: string = apiresponses.noresponse;
-          if (err.error.detail) { details = err.error.detail }
-          this.error = err.status + ' ' + details;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.register_fail = true;
           setTimeout(() => { this.register_fail = false; this.error = ''; }, 10000);
         },

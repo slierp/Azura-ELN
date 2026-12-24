@@ -9,7 +9,7 @@
               </p>
             </div>
             @if(!read_success) {
-              <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+              <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
             }            
           </div>
           <div class="level-right">
@@ -23,7 +23,7 @@
             }
 
             <div class="buttons level-item">
-              <button routerLink="/user-guide/facilities/." fragment="categories" class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+              <button routerLink="/user-guide/facilities/." fragment="categories" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
                 <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
               </button>
               @if(enable_refresh) {
@@ -55,7 +55,7 @@
         <div class="columns is-vcentered m-0 p-0">
           <div class="column">
             <div class="level has-background-link has-text-white p-2">
-              <div class="level-left is-size-6" tooltip="{{tooltips.location}}" placement="top">
+              <div class="level-left is-size-6" [tooltip]="tooltips.location" placement="top">
                 <div class="level-item">
                   {{navfields.location}}:
                 </div>
@@ -75,11 +75,11 @@
           <div class="column is-narrow">
             <div class="buttons level-item">
               <button [disabled]="breadcrumbs.length <= 1" class="button is-link" (click)="goUpTree()"
-                      tooltip="{{tooltips.up}}" placement="top">
+                      [tooltip]="tooltips.up" placement="top">
                 <span class="icon is-small"><fa-icon icon="arrow-up"></fa-icon></span>
               </button>
               <button class="button is-link" (click)="resetTree()"
-                      tooltip="{{tooltips.root}}" placement="top">
+                      [tooltip]="tooltips.root" placement="top">
                 <span class="icon is-small"><fa-icon icon="arrow-rotate-left"></fa-icon></span>
               </button>
             </div>
@@ -94,11 +94,11 @@
             <table class="table is-fullwidth">
               <thead>
                 <tr>
-                  <th class="min-width"><span tooltip="{{tooltips.name}}" placement="top">{{extrafields.name}}</span></th>
+                  <th class="min-width"><span [tooltip]="tooltips.name" placement="top">{{extrafields.name}}</span></th>
                   <th>
                     <div class="buttons is-right">
-                      @if(hide_inactive) {<button (click)="toggleHideInactive()" tooltip="{{tooltips.show}}" placement="top"><fa-icon icon="eye-slash" size="lg"></fa-icon></button>}
-                      @else {<button (click)="toggleHideInactive()" tooltip="{{tooltips.hide}}" placement="top"><fa-icon icon="eye" size="lg"></fa-icon></button>}                                            
+                      @if(hide_inactive) {<button (click)="toggleHideInactive()" [tooltip]="tooltips.show" placement="top"><fa-icon icon="eye-slash" size="lg"></fa-icon></button>}
+                      @else {<button (click)="toggleHideInactive()" [tooltip]="tooltips.hide" placement="top"><fa-icon icon="eye" size="lg"></fa-icon></button>}                                            
                     </div>
                   </th>
                 </tr>
@@ -109,13 +109,13 @@
                   <td class="is-vcentered">{{name(i)}}</td>
                   <td>
                     <div class="buttons is-right">
-                      <button class="button is-link" (click)="subCategoriesView(i)" tooltip="{{navfields.subcategories}}" placement="bottom">
+                      <button class="button is-link" (click)="subCategoriesView(i)" [tooltip]="navfields.subcategories" placement="bottom">
                         <span class="icon is-small"><fa-icon icon="folder"></fa-icon></span>
                       </button>   
-                      <button class="button is-link" (click)="editRecipes(i)" tooltip="{{navfields.recipes}}" placement="bottom">
+                      <button class="button is-link" (click)="editRecipes(i)" [tooltip]="navfields.recipes" placement="bottom">
                         <span class="icon is-small"><fa-icon icon="file-lines"></fa-icon></span>
                       </button>    
-                      <button class="button is-link" (click)="editCategory(i)" tooltip="{{tooltips.editcategory}}" placement="bottom">
+                      <button class="button is-link" (click)="editCategory(i)" [tooltip]="tooltips.editcategory" placement="bottom">
                         <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
                       </button>                                                                             
                     </div>
@@ -137,7 +137,7 @@
                           <input formControlName="name" class="input is-link" type="text" size="16" maxlength="16" placeholder="{{placeholders.name}}" required>
                         </div>
                         <div class="control">
-                          <button class="button is-link" (click)="addCategoryFormSubmit()" tooltip="{{extrafields.addcategory}}" placement="bottom"
+                          <button class="button is-link" (click)="addCategoryFormSubmit()" [tooltip]="extrafields.addcategory" placement="bottom"
                                   [disabled]="disabled">
                             <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
                           </button>
@@ -163,7 +163,7 @@
               <div class="level-right">
                 <div class="level-item">
                   <div class="buttons">
-                    <button class="button is-link" (click)="exitEdit()" tooltip="{{buttonfields.back}}" placement="bottom">
+                    <button class="button is-link" (click)="exitEdit()" [tooltip]="buttonfields.back" placement="bottom">
                       <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
                     </button>
                 </div>
@@ -175,13 +175,13 @@
 
               <div class="p-4">
               <div class="field is-horizontal">
-                      <div class="field-label is-normal" tooltip="{{tooltips.activecategory}}" placement="right">
+                      <div class="field-label is-normal" [tooltip]="tooltips.activecategory" placement="right">
                           <label class="label">{{extrafields.activecat}}</label>                        
                       </div>
                       <div class="field-body">
                       <div class="field">
                           <div class="control">
-                              <input formControlName="active" type="checkbox" id="active" name="active" class="switch is-rounded is-link" checked="active" (click)="toggle_active(selected)">
+                              <input formControlName="active" type="checkbox" id="active" name="active" class="switch is-rounded is-link" (click)="toggle_active(selected)">
                               <label class="label" for="active"></label>                                  
                           </div>                  
                       </div>
@@ -196,7 +196,7 @@
                 <div class="field-body">
                 <div class="field">              
                     <div class="control">
-                      <input formControlName="tool" type="checkbox" id="tool" name="tool" class="switch is-rounded is-link" checked="tool" (click)="toggle_tool(selected)">
+                      <input formControlName="tool" type="checkbox" id="tool" name="tool" class="switch is-rounded is-link" (click)="toggle_tool(selected)">
                       <label class="label" for="tool"></label>                                
                     </div>                  
                 </div>
@@ -211,7 +211,7 @@
                 <div class="field-body">
                 <div class="field">              
                     <div class="control">
-                      <input formControlName="operator" type="checkbox" id="operator" name="operator" class="switch is-rounded is-link" checked="operator" (click)="toggle_operator(selected)">
+                      <input formControlName="operator" type="checkbox" id="operator" name="operator" class="switch is-rounded is-link" (click)="toggle_operator(selected)">
                       <label class="label" for="operator"></label>                                  
                     </div>                  
                 </div>
@@ -226,7 +226,7 @@
                 <div class="field-body">
                 <div class="field">              
                     <div class="control">
-                      <input formControlName="dependency" type="checkbox" id="dependency" name="dependency" class="switch is-rounded is-link" checked="dependency" (click)="toggle_dependency(selected)">
+                      <input formControlName="dependency" type="checkbox" id="dependency" name="dependency" class="switch is-rounded is-link" (click)="toggle_dependency(selected)">
                       <label class="label" for="dependency"></label>                                  
                     </div>                  
                 </div>
@@ -241,7 +241,7 @@
                 <div class="field-body">
                 <div class="field">              
                     <div class="control">
-                      <input formControlName="chain" type="checkbox" id="chain" name="chain" class="switch is-rounded is-link" checked="chain" (click)="toggle_chain(selected)">
+                      <input formControlName="chain" type="checkbox" id="chain" name="chain" class="switch is-rounded is-link" (click)="toggle_chain(selected)">
                       <label class="label" for="chain"></label>                               
                     </div>                  
                 </div>
@@ -256,7 +256,7 @@
                 <div class="field-body">
                 <div class="field">              
                     <div class="control">
-                      <input formControlName="time" type="checkbox" id="time" name="time" class="switch is-rounded is-link" checked="time" (click)="toggle_time(selected)">
+                      <input formControlName="time" type="checkbox" id="time" name="time" class="switch is-rounded is-link" (click)="toggle_time(selected)">
                       <label class="label" for="time"></label>                              
                     </div>                  
                 </div>
@@ -271,7 +271,7 @@
                 <div class="field-body">
                 <div class="field">              
                     <div class="control">
-                      <input formControlName="groups" type="checkbox" id="groups" name="groups" class="switch is-rounded is-link" checked="groups" (click)="toggle_groups(selected)">
+                      <input formControlName="groups" type="checkbox" id="groups" name="groups" class="switch is-rounded is-link" (click)="toggle_groups(selected)">
                       <label class="label" for="groups"></label>                           
                     </div>                  
                 </div>
@@ -285,7 +285,7 @@
                 <div class="field-body">
                 <div class="field">              
                     <div class="control">
-                      <input formControlName="restrict_access" type="checkbox" id="restrict_access" name="restrict_access" class="switch is-rounded is-link" checked="restrict_access" (click)="toggle_restrict_access(selected)">
+                      <input formControlName="restrict_access" type="checkbox" id="restrict_access" name="restrict_access" class="switch is-rounded is-link" (click)="toggle_restrict_access(selected)">
                       <label class="label" for="restrict_access"></label>       
                       
                       <div class="buttons is-grouped pl-4 pr-4">
@@ -297,7 +297,7 @@
                         }
                         <button class="button is-small is-link" (click)="setAllCheckboxes(true)" [disabled]="!restrict_access(selected).value">{{extrafields.selectall}}</button>
                         <button class="button is-small is-link" (click)="setAllCheckboxes(false)" [disabled]="!restrict_access(selected).value">{{extrafields.deselectall}}</button>
-                        <button class="button is-small is-link" (click)="confirmRestrictions()" [disabled]="!restrict_access(selected).value" tooltip="{{buttonfields.confirm}}" placement="bottom">
+                        <button class="button is-small is-link" (click)="confirmRestrictions()" [disabled]="!restrict_access(selected).value" [tooltip]="buttonfields.confirm" placement="bottom">
                           <span class="icon is-small"><fa-icon icon="thumbs-up"></fa-icon></span>
                         </button>                        
                       </div> 
@@ -314,7 +314,7 @@
                 <div class="field">              
                   @if(checkDelete(selected)) {
                     <p class="control">
-                      <button class="button is-link" (click)="askConfirmDelete(selected)" tooltip="{{buttonfields.delete}}" placement="bottom" [disabled]="disabled">
+                      <button class="button is-link" (click)="askConfirmDelete(selected)" [tooltip]="buttonfields.delete" placement="bottom" [disabled]="disabled">
                         <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                       </button>
                     </p>
@@ -322,7 +322,7 @@
                     @if(confirm_delete.id == selected && confirm_delete.confirm) {
                     <p class="control">
                       <button class="button is-danger" (click)="deleteProcessCategoryFormSubmit(selected)"
-                              tooltip="{{buttonfields.confirm}}" placement="bottom" [disabled]="disabled">
+                              [tooltip]="buttonfields.confirm" placement="bottom" [disabled]="disabled">
                         <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                       </button>
                     </p>

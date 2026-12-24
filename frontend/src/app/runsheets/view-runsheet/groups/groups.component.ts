@@ -8,6 +8,7 @@ import { TooltipDirective } from '../../../ui/tooltip.directive';
 import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import { NotificationDirective } from '../../../ui/notification.directive';
+import { describeApiError } from '../../../shared/api-error';
 
 @Component({
     selector: 'app-groups',
@@ -120,7 +121,7 @@ export class GroupsComponent implements OnInit {
           this.buildForms();
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
@@ -151,7 +152,7 @@ export class GroupsComponent implements OnInit {
           this.buildForms();
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; }, 3000);
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
@@ -183,7 +184,7 @@ export class GroupsComponent implements OnInit {
           this.confirm_delete.id = -1;
           this.confirm_delete.confirm = false;
 
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; }, 3000);
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);

@@ -71,7 +71,8 @@ export class ViewScheduleComponent extends GanttChartComponent implements OnInit
     });
   }
 
-  ngOnDestroy(): void {
+  override ngOnDestroy(): void {
+    super.ngOnDestroy();
     [this.master_subscription, this.items_subscription, this.row_left_style_subscription, this.viewport_subscription]
     .forEach(subscription => subscription?.unsubscribe());
   }

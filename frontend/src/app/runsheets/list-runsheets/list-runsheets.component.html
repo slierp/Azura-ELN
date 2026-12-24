@@ -7,14 +7,14 @@
     </div>
     <div class="level-right">
         @if(!read_success) {
-            <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+            <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
         }
         <div class="level-item">
             <div class="buttons">
 
                 <div class="dropdown is-right is-hoverable" [ngClass]="dropdown_show ? 'is-active' : ''">
                 <div class="dropdown-trigger">
-                    <button class="button is-link" (click)="dropdown_show=!dropdown_show" tooltip="{{extrafields.show}}" placement="top">
+                    <button class="button is-link" (click)="dropdown_show=!dropdown_show" [tooltip]="extrafields.show" placement="top">
                     <span class="icon">
                         <fa-icon icon="hashtag"></fa-icon>
                     </span>
@@ -34,7 +34,7 @@
             
                 <div class="dropdown is-right is-hoverable" [ngClass]="dropdown_filter ? 'is-active' : ''">
                 <div class="dropdown-trigger">
-                    <button class="button is-link" (click)="dropdown_filter=!dropdown_filter" tooltip="{{extrafields.filter}}" placement="top">
+                    <button class="button is-link" (click)="dropdown_filter=!dropdown_filter" [tooltip]="extrafields.filter" placement="top">
                     <span class="icon">
                         <fa-icon icon="filter"></fa-icon>
                     </span>

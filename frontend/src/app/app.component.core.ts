@@ -1,10 +1,10 @@
-import { Component, Inject, OnDestroy, OnInit, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Inject, OnDestroy, OnInit, DOCUMENT, ChangeDetectionStrategy, PLATFORM_ID, inject } from '@angular/core';
 import { RouterOutlet, RouterLink } from '@angular/router';
 import { environment } from './app.environment';
 
 import { AppService } from './app.service';
 import { tooltips, navfields, extrafields, languages, buttonfields, routefields } from './app.enums';
-import { NgClass } from '@angular/common';
+import { NgClass, isPlatformBrowser } from '@angular/common';
 import { TooltipDirective } from './ui/tooltip.directive';
 import { FontAwesomeModule, FaIconLibrary } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
@@ -30,6 +30,12 @@ function isIterable(obj: any): obj is Iterable<any> {
     styleUrl: './app.component.css'
 })
 export class AppComponentCore implements OnInit, OnDestroy {
+  // Browser-only work (session cookies, message polling, countdown) must not run
+  // during SSR/prerender: the prerender worker's document has no cookie support
+  // (domino throws NotYetImplemented, which fails the router navigation and makes
+  // the prerenderer report "The content returned was empty" — prompt 03 B1).
+  private readonly platformId: Object = inject(PLATFORM_ID);
+
   version = environment.VERSION;
   cookie_string = environment.COOKIE + '=';
   locale: string = 'en-GB';
@@ -66,6 +72,19 @@ export class AppComponentCore implements OnInit, OnDestroy {
   messages_subscription: Subscription | null = null;
   refresh_loop_started: boolean = false;
 
+  // Every shell timer (message polling chain, expiration countdown, logout/topbar
+  // delays) is tracked so ngOnDestroy can clear it — the recursive setTimeout chains
+  // used to outlive the shell (prompt 03 B3).
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+
+  private scheduleTimer(callback: () => void, delayMs: number): void {
+    const id = setTimeout(() => {
+      this.timers.delete(id);
+      callback();
+    }, delayMs);
+    this.timers.add(id);
+  }
+
   constructor(
     private appService: AppService,
     @Inject(DOCUMENT) private _doc: Document,
@@ -74,10 +93,17 @@ export class AppComponentCore implements OnInit, OnDestroy {
   ) {
     // Initialize FontAwesome icon library
     library.addIconPacks(fas);
-    this.checkMessagesCookie();
+    if (isPlatformBrowser(this.platformId)) {
+      this.checkMessagesCookie();
+    }
   }
 
   ngOnInit() {
+    // SSR/prerender: no session cookies, no message polling, no countdown —
+    // those are browser-only concerns (prompt 03 B1/B3).
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
     // Initialize expiration and account privileges on component initialization
     this.readExpirationDate();
     this.readAccountPrivileges();
@@ -90,6 +116,11 @@ export class AppComponentCore implements OnInit, OnDestroy {
     if (this.messages_subscription) {
       this.messages_subscription.unsubscribe();
     }
+    // Clear all pending shell timers (polling chain, countdown, logout delays) — B3.
+    for (const id of this.timers) {
+      clearTimeout(id);
+    }
+    this.timers.clear();
   }
 
   checkMessagesCookie() {
@@ -98,7 +129,7 @@ export class AppComponentCore implements OnInit, OnDestroy {
     this.messages_cookie_checked = true;
 
     // Set a timeout to handle the message cookie check asynchronously
-    setTimeout(() => {
+    this.scheduleTimer(() => {
       const newMessageCookie = this._doc.cookie.split(';').some(item => item.trim().startsWith('new_message=true'));
       if (newMessageCookie) {
         this.new_message = true;
@@ -134,7 +165,7 @@ export class AppComponentCore implements OnInit, OnDestroy {
 
   checkMessagesLoop() {
     // Set a timeout to call check_messages at regular intervals
-    setTimeout(() => { this.checkMessages(); }, CHECK_MESSAGES_INTERVAL);
+    this.scheduleTimer(() => { this.checkMessages(); }, CHECK_MESSAGES_INTERVAL);
   }
 
   readExpirationDate() {
@@ -152,12 +183,10 @@ export class AppComponentCore implements OnInit, OnDestroy {
     if (typeof expirationFromLocalStorage === 'string' && !this.expiration_running) {
       this.expiration = new Date(expirationFromLocalStorage);
       this.calcExpiration();
-    } else if (this._doc.cookie.split(';').some(item => item.trim().startsWith('expiration='))) {
-      const cookie_expiration = this._doc.cookie
-        .split(';')
-        .map(c => c.trim())
-        .filter(cookie => cookie.substring(0, 11) === `expiration=`)[0]
-        ?.slice(12, -1);
+    } else {
+      // B7: AppService.getCookie handles the Django-quoted cookie format and
+      // returns null when the cookie is absent — no magic offsets.
+      const cookie_expiration = this.appService.getCookie('expiration');
 
       if (cookie_expiration) {
         try {
@@ -186,11 +215,12 @@ export class AppComponentCore implements OnInit, OnDestroy {
         } catch (error) {
           console.error('Error processing expiration date from cookie:', error);
         }
+      } else if (cookie_expiration === null) {
+        // B7: no expiration cookie at all — the session is expired. An empty
+        // cookie value was ignored before and is still ignored.
+        this.expiration_str = extrafields.expired_s;
+        this.expireSession();
       }
-    } else {
-      // Set default expiration string and handle session expiration
-      this.expiration_str = extrafields.expired_s;
-      this.expireSession();
     }
   }
 
@@ -209,33 +239,28 @@ export class AppComponentCore implements OnInit, OnDestroy {
     if (typeof accountType === 'string') return;
 
     // Check cookies for account type and set it in local storage
-    if (this._doc.cookie.split(';').some(item => item.trim().startsWith(environment.COOKIE + '='))) {
-      const cookieType = this._doc.cookie
-        .split(';')
-        .map(c => c.trim())
-        .filter(cookie => cookie.substring(0, environment.COOKIE.length) === environment.COOKIE)[0]
-        ?.slice(environment.COOKIE.length + 1);
+    // B7: AppService.getCookie replaces the manual substring/slice chain.
+    const cookieType = this.appService.getCookie(environment.COOKIE);
 
-      if (cookieType && this._doc.defaultView) {
+    if (cookieType && this._doc.defaultView) {
         try {
           this._doc.defaultView.localStorage.setItem('type', cookieType);
         } catch (error) { 
           console.error('Error writing to localStorage:', error);
         }
       }
-    }
   }
 
   expireSession() {
     // Set session expired flag and start a timeout to log out the user
     this.session_expired = true;
-    setTimeout(() => { this.appService.logoutWrapper(); }, TIMEOUT_DURATION);
+    this.scheduleTimer(() => { this.appService.logoutWrapper(); }, TIMEOUT_DURATION);
   }
 
   logout(): void {
     // Start logout process with a delay
     this.logout_started = true;
-    setTimeout(() => { this.logout_started = false; }, TIMEOUT_DURATION);
+    this.scheduleTimer(() => { this.logout_started = false; }, TIMEOUT_DURATION);
     this.appService.logoutWrapper();
   }
 
@@ -246,7 +271,7 @@ export class AppComponentCore implements OnInit, OnDestroy {
 
   closeTopBar() {
     // Close the top bar after a delay
-    setTimeout(() => { this.topBarActive = false; }, TOPBAR_CLOSE_DELAY);
+    this.scheduleTimer(() => { this.topBarActive = false; }, TOPBAR_CLOSE_DELAY);
   }
 
   calcExpiration() {
@@ -272,6 +297,6 @@ export class AppComponentCore implements OnInit, OnDestroy {
     this.expiration_str = `${hours_prefix}${hours}:${minutes_prefix}${minutes}`;
 
     // Set a timeout to continue calculating expiration
-    setTimeout(() => { this.calcExpiration(); }, EXPIRATION_UPDATE_INTERVAL);
+    this.scheduleTimer(() => { this.calcExpiration(); }, EXPIRATION_UPDATE_INTERVAL);
   }
 }

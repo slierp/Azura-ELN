@@ -13,6 +13,7 @@ import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-automatic-update',
@@ -153,7 +154,7 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.api_response = true;
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
         },
@@ -188,7 +189,7 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
           setTimeout(() => { this.saving = false; this.save_success = false; }, 3000);
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
         },
@@ -220,7 +221,7 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
           setTimeout(() => { this.executing = false; this.update_success = false; }, 3000);
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.update_success = false;
           this.update_fail = true;
           setTimeout(() => { this.executing = false; this.update_fail = false; this.error = ''; }, 5000);
@@ -242,7 +243,7 @@ export class AutomaticUpdateComponent implements OnInit, OnDestroy {
           setTimeout(() => { this.executing = false; this.stop_success = false; }, 3000);
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.stop_success = false;
           this.stop_fail = true;
           setTimeout(() => { this.executing = false; this.stop_fail = false; this.error = ''; }, 5000);

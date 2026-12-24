@@ -1,4 +1,5 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { FormBuilder, Validators, ReactiveFormsModule, FormControl, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
 import { RunsheetsService } from '../runsheets.service';
@@ -11,6 +12,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-new-runsheet',
@@ -33,6 +35,8 @@ export class NewRunsheetComponent implements OnInit, OnDestroy {
   error: string = '';
   createSubscription: Subscription = new Subscription();
   userSubscription: Subscription = new Subscription();
+
+  private readonly platformId: Object = inject(PLATFORM_ID);
 
   apiresponses = apiresponses;
   headerfields = headerfields;
@@ -108,7 +112,7 @@ export class NewRunsheetComponent implements OnInit, OnDestroy {
           this.router.navigate([`/experiments/sheet/${res}/.`]);
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.submit_started = false; this.save_fail = false; this.error = ''; }, 5000);
         },
@@ -132,7 +136,7 @@ export class NewRunsheetComponent implements OnInit, OnDestroy {
             this.router.navigate(['/experiments/sheets/.']);
           },
           error: (err) => {
-            this.error = `${err.status} ${err.error.detail}`;
+            this.error = describeApiError(err, apiresponses.noresponse);
             this.save_fail = true;
             setTimeout(() => { this.save_fail = false; this.error = ''; this.creating = false; }, 5000);
           },
@@ -143,6 +147,11 @@ export class NewRunsheetComponent implements OnInit, OnDestroy {
   }
 
   getAccessRestrictions() {
+    // B1: skip the backend fetch during prerender/SSR — it can never succeed
+    // there and its failure spam polluted the build log. Prefixes keep their
+    // full default set in the prerendered markup, exactly as before.
+    if (!isPlatformBrowser(this.platformId)) { return; }
+
     this.userSubscription = this.runsheetsService.getUserProfile().subscribe(
       (res: any) => {
 

@@ -5,10 +5,10 @@
    the token mapping. See src/themes/README.md ("Per-app wiring"). */
 
 .table {
-    --bulma-table-background-color: color #2e333d;
-    --bulma-table-color: hsl(0,0%,100%);
-    --bulma-table-head-cell-color: hsl(0,0%,100%);
-    --bulma-table-cell-border-color: hsl(0,0%,100%);
+    --bulma-table-background-color: var(--az-surface);
+    --bulma-table-color: var(--az-text);
+    --bulma-table-head-cell-color: var(--az-text);
+    --bulma-table-cell-border-color: var(--az-border);
 }
 
 div.window-max-width {

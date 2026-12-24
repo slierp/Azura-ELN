@@ -10,6 +10,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-shared-backups',
@@ -95,7 +96,7 @@ export class SharedBackupsComponent implements OnInit {
           setTimeout(() => { this.saving = false; this.save_success = false; }, 5000);
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
         }
@@ -117,7 +118,7 @@ export class SharedBackupsComponent implements OnInit {
           setTimeout(() => { this.saving = false; this.save_success = false; }, 5000);
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
         }
@@ -140,7 +141,7 @@ export class SharedBackupsComponent implements OnInit {
         },
         error: (err) => {
           this.cancelConfirm();
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.restore_fail = true;
           setTimeout(() => { this.saving = false; this.restore_fail = false; this.error = ''; }, 20000);
         }
@@ -188,7 +189,7 @@ export class SharedBackupsComponent implements OnInit {
           },
           error: (err) => {
             this.save_fail = true;
-            this.error = `${err.status} ${err.error.detail}`;
+            this.error = describeApiError(err, apiresponses.noresponse);
             setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
           }
         }

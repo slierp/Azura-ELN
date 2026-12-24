@@ -12,11 +12,11 @@
         </p>
     </div>
     @if(!read_success) {
-        <div class="level-item"><div appNotification="{{apiresponses.read_success}}: {{error}}" notificationType="error"></div></div>                
+        <div class="level-item"><div appNotification="{{apiresponses.read_fail}}: {{error}}" notificationType="error"></div></div>                
       }
     </div>
     <div class="level-right"><div class="level-item">
-    <button routerLink="/user-guide/facilities/." class="button is-link" tooltip="{{tooltips.guide}}" placement="bottom">
+    <button routerLink="/user-guide/facilities/." class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
         <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
     </button>
     </div>
@@ -30,7 +30,7 @@
         <thead>
             <tr class="nowrap">
             <th>
-                <span class="button is-dark m-0 p-1" tooltip="{{tooltips.categories}}" placement="top">
+                <span class="button is-dark m-0 p-1" [tooltip]="tooltips.categories" placement="top">
                 <span class="icon">
                     <fa-icon icon="folder"></fa-icon>
                 </span>
@@ -38,7 +38,7 @@
                 </span>
             </th>
             <th>
-                <span class="button is-dark m-0 p-1" tooltip="{{tooltips.recipes}}" placement="top">
+                <span class="button is-dark m-0 p-1" [tooltip]="tooltips.recipes" placement="top">
                 <span class="icon">
                     <fa-icon icon="file-lines"></fa-icon>
                 </span>
@@ -46,7 +46,7 @@
                 </span>
             </th>
             <th>
-                <span class="button is-dark m-0 p-1" tooltip="{{tooltips.tools}}" placement="top">
+                <span class="button is-dark m-0 p-1" [tooltip]="tooltips.tools" placement="top">
                 <span class="icon">
                     <fa-icon icon="gear"></fa-icon>
                 </span>
@@ -54,7 +54,7 @@
                 </span>
             </th>
             <th>
-                <span class="button is-dark m-0 p-1" tooltip="{{tooltips.operators}}" placement="top">
+                <span class="button is-dark m-0 p-1" [tooltip]="tooltips.operators" placement="top">
                 <span class="icon">
                     <fa-icon icon="helmet-safety"></fa-icon>
                 </span>

@@ -8,6 +8,8 @@ import { NgClass } from '@angular/common';
 import { ReactiveFormsModule} from '@angular/forms';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { NotificationDirective } from '../../ui/notification.directive';
+import { apiresponses } from '../../app.enums';
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-operators',
@@ -33,7 +35,7 @@ export class OperatorsComponent extends ToolsComponent {
         this.limitTimeInput();
       },
       err => {
-        this.error = `${err.status} ${err.error.detail}`;
+        this.error = describeApiError(err, apiresponses.noresponse);
         this.read_success = false;
         setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);
       }
@@ -51,7 +53,7 @@ export class OperatorsComponent extends ToolsComponent {
         this.addToolForm?.reset();
       },
       err => {
-        this.error = `${err.status} ${err.error.detail}`;
+        this.error = describeApiError(err, apiresponses.noresponse);
         this.save_fail = true;
         setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
       }
@@ -68,7 +70,7 @@ export class OperatorsComponent extends ToolsComponent {
         this.buildForms();
       },
       err => {
-        this.error = `${err.status} ${err.error.detail}`;
+        this.error = describeApiError(err, apiresponses.noresponse);
         this.save_fail = true;
         setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
       }
@@ -92,7 +94,7 @@ export class OperatorsComponent extends ToolsComponent {
         this.buildForms();
       },
       err => {
-        this.error = `${err.status} ${err.error.detail}`;
+        this.error = describeApiError(err, apiresponses.noresponse);
         this.save_fail = true;
         setTimeout(() => { this.saving = false; this.save_fail = false; this.error = ''; }, 5000);
       }

@@ -11,14 +11,7 @@ import { fas } from '@fortawesome/free-solid-svg-icons';
 import { CustomSetting } from '../../../models/custom_setting.model'
 import { Subscription } from 'rxjs';
 
-//import { RevoGrid } from "@revolist/angular-datagrid";
 
-/*
-const cellTemplate = (createElement: any, elem: any) => {
-  const newDiv = createElement('div', { style: { marginLeft: `${elem.model.level * 20}px` }}, elem.value)
-  return newDiv;
-};
-*/
 
 @Component({
     selector: 'app-parent-step',
@@ -38,35 +31,6 @@ export class ParentStepComponent implements OnInit, OnDestroy {
   @Input() steps: Step[] = [];
   @Input() groups: Group[] = [];
   
-  /*
-  grid_columns = [
-    {
-      prop: "name",
-      name: navfields.categories,
-      readonly: true,      
-      size: 300,
-      cellTemplate: cellTemplate,
-    },
-    {
-      prop: "recipes",
-      name: navfields.recipes,
-      readonly: true,
-      size: 300,          
-    },
-    {
-      prop: "tools",      
-      name: navfields.tools,
-      readonly: true,
-      size: 300,   
-    },
-    {
-      prop: "operators",      
-      name: navfields.operators,
-      readonly: true,
-      size: 300,   
-    },        
-  ];
-  */
   
   groupsSubscription: Subscription = new Subscription();; // get changes to groups
 

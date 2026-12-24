@@ -33,7 +33,7 @@ let schedule: string = $localize`Schedule`;
 let timeline: string = $localize`Timeline`;
 let logbook: string = $localize`Logbook`;
 
-export const routes: Routes = [
+const appRoutes: Routes = [
 
     { path: '', title: azura + 'Home', component: MainComponent },
     { path: 'profile-settings/.', title: azura + routefields.profile, component: ProfileSettingsComponent },
@@ -109,3 +109,32 @@ export const routes: Routes = [
     { path: '**', title: azura + routefields.error, component: ErrorComponent },
 
 ];
+
+/**
+ * Angular 22's SSR/prerender pipeline matches request URLs through the WHATWG URL
+ * parser, which normalises away the trailing `.` segment that this app's dot-route
+ * convention relies on (e.g. `/messages/.` normalises to `/messages`). The normalised
+ * URL then lands on an intermediate route-tree node without metadata, so prerendering
+ * fails with "The content returned was empty" (or, when the `**` wildcard absorbs it,
+ * silently prerenders the error component instead of the real page).
+ *
+ * Dot-less mirror routes — identical components/titles, inserted before the wildcard —
+ * let the normalised URLs still resolve to the correct component during server-side
+ * rendering and prerendering. In the browser, dotted URLs keep matching their original
+ * dotted routes first (the mirrors never match a path containing a `.` segment), so the
+ * external URL convention served by the backend is unchanged.
+ */
+function dotlessMirror(route: Routes[number]): Routes[number] | undefined {
+    if (typeof route.path !== 'string' || !route.path.endsWith('/.')) {
+        return undefined;
+    }
+    return { ...route, path: route.path.slice(0, -'/.'.length) };
+}
+
+const wildcardRoute = appRoutes.find((route) => route.path === '**');
+const staticRoutes = appRoutes.filter((route) => route.path !== '**');
+const mirrorRoutes = staticRoutes
+    .map(dotlessMirror)
+    .filter((route): route is Routes[number] => route !== undefined);
+
+export const routes: Routes = [...staticRoutes, ...mirrorRoutes, ...(wildcardRoute ? [wildcardRoute] : [])];

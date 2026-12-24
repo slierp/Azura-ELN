@@ -32,7 +32,7 @@ export const privileges = {
 export const apiresponses = {
   'save_success': $localize`Data was saved`,
   'save_fail': $localize`Data save failed`,
-  'read_success': $localize`Could not access data`,
+  'read_fail': $localize`Could not access data`,
   'loading': $localize`Loading data`,
   'send_success': $localize`Message sent`,
   'send_fail': $localize`Message sending failed`,

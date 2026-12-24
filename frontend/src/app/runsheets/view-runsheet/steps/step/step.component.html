@@ -3,16 +3,16 @@
 <div [formGroup]="editStepForm" class="column">
     <div class="p-0"><span class="menu-label p-2 is-7">{{extrafields.settings}}</span></div>
     <div class="p-0">
-    <span tooltip="{{tooltips.category}}" placement="top" class="p-2"><fa-icon class="fa-icon" icon="folder"></fa-icon>&nbsp;{{ printEmpty(step.process_category) }}</span>
-    <span tooltip="{{tooltips.recipe}}" placement="top" class="p-2"><fa-icon class="fa-icon" icon="file-lines"></fa-icon>&nbsp;{{ printEmpty(step.process_recipe) }}</span>
-    @if(step.same_day_needed) {<span tooltip="{{tooltips.same_day}}" placement="top" class="p-2"><fa-icon class="fa-icon" icon="calendar-day"></fa-icon></span>}
+    <span [tooltip]="tooltips.category" placement="top" class="p-2"><fa-icon class="fa-icon" icon="folder"></fa-icon>&nbsp;{{ printEmpty(step.process_category) }}</span>
+    <span [tooltip]="tooltips.recipe" placement="top" class="p-2"><fa-icon class="fa-icon" icon="file-lines"></fa-icon>&nbsp;{{ printEmpty(step.process_recipe) }}</span>
+    @if(step.same_day_needed) {<span [tooltip]="tooltips.same_day" placement="top" class="p-2"><fa-icon class="fa-icon" icon="calendar-day"></fa-icon></span>}
     </div>
 
     <div class="columns is-multiline is-mobile m-0 p-0">
 
     @if(step.tool) {
     <div class="column is-narrow m-0 p-0">
-        <div class="border-bottom p-2" tooltip="{{tooltips.tool}}" placement="top"><fa-icon class="fa-icon" icon="gear"></fa-icon></div>
+        <div class="border-bottom p-2" [tooltip]="tooltips.tool" placement="top"><fa-icon class="fa-icon" icon="gear"></fa-icon></div>
         
         @if(!edit_mode || step.operator_stop.length) {
         <div class="p-1 has-text-centered">
@@ -23,7 +23,7 @@
 
         @if(edit_mode) {
         <div class="p-1 has-text-centered">
-            <input formControlName="tool_needed" type="checkbox" id="tool_needed" name="tool_needed" class="switch is-rounded is-link" checked="tool_needed" (click)="set_tool_needed(!tool_needed())">
+            <input formControlName="tool_needed" type="checkbox" id="tool_needed" name="tool_needed" class="switch is-rounded is-link" (click)="set_tool_needed(!tool_needed())">
             <label class="label" for="tool_needed"></label>
         </div>
         }
@@ -32,7 +32,7 @@
 
     @if(step.operator) {
     <div class="column is-narrow m-0 p-0">
-        <div class="border-bottom p-2" tooltip="{{tooltips.operator}}" placement="top"><fa-icon class="fa-icon" icon="helmet-safety"></fa-icon></div>
+        <div class="border-bottom p-2" [tooltip]="tooltips.operator" placement="top"><fa-icon class="fa-icon" icon="helmet-safety"></fa-icon></div>
         
         @if(!edit_mode || step.operator_stop.length) {
         <div class="p-1 has-text-centered">
@@ -43,7 +43,7 @@
 
         @if(edit_mode) {
             <div class="p-1 has-text-centered">
-                <input formControlName="operator_needed" type="checkbox" id="operator_needed" name="operator_needed" class="switch is-rounded is-link" checked="operator_needed" (click)="set_operator_needed(!operator_needed())">
+                <input formControlName="operator_needed" type="checkbox" id="operator_needed" name="operator_needed" class="switch is-rounded is-link" (click)="set_operator_needed(!operator_needed())">
                 <label class="label" for="operator_needed"></label>                            
             </div>
         }                    
@@ -52,7 +52,7 @@
 
     @if(step.dependency) {
     <div class="column is-narrow m-0 p-0">
-        <div class="border-bottom p-2" tooltip="{{tooltips.dependency}}" placement="top"><fa-icon class="fa-icon" icon="list-ol"></fa-icon></div>
+        <div class="border-bottom p-2" [tooltip]="tooltips.dependency" placement="top"><fa-icon class="fa-icon" icon="list-ol"></fa-icon></div>
 
         @if(!edit_mode || step.operator_stop.length) {
         <div class="p-1 has-text-centered">
@@ -63,7 +63,7 @@
 
         @if(edit_mode) {
         <div class="p-1 has-text-centered">
-            <input formControlName="dependency_needed" type="checkbox" id="dependency_needed" name="dependency_needed" class="switch is-rounded is-link" checked="dependency_needed" (click)="set_dependency_needed(!dependency_needed())">
+            <input formControlName="dependency_needed" type="checkbox" id="dependency_needed" name="dependency_needed" class="switch is-rounded is-link" (click)="set_dependency_needed(!dependency_needed())">
             <label class="label" for="dependency_needed"></label> 
         </div>
         }
@@ -72,7 +72,7 @@
 
     @if(step.chain) {
     <div class="column is-narrow m-0 p-0">
-        <div class="border-bottom p-2" tooltip="{{tooltips.chain}}" placement="top"><fa-icon class="fa-icon" icon="link"></fa-icon></div>
+        <div class="border-bottom p-2" [tooltip]="tooltips.chain" placement="top"><fa-icon class="fa-icon" icon="link"></fa-icon></div>
 
         @if(!edit_mode || step.operator_stop.length) {
             <div class="p-1 has-text-centered">
@@ -83,7 +83,7 @@
 
         @if(edit_mode) {
             <div class="p-1 has-text-centered">
-                <input formControlName="chain_needed" type="checkbox" id="chain_needed" name="chain_needed" class="switch is-rounded is-link" checked="chain_needed" (click)="set_chain_needed(!chain_needed())">
+                <input formControlName="chain_needed" type="checkbox" id="chain_needed" name="chain_needed" class="switch is-rounded is-link" (click)="set_chain_needed(!chain_needed())">
                 <label class="label" for="chain_needed"></label>                             
             </div>
         }
@@ -92,7 +92,7 @@
 
     @if(step.time) {
     <div class="column is-narrow m-0 p-0">
-        <div class="border-bottom p-2" tooltip="{{tooltips.time_delta}}" placement="top"><fa-icon class="fa-icon" icon="clock"></fa-icon></div>
+        <div class="border-bottom p-2" [tooltip]="tooltips.time_delta" placement="top"><fa-icon class="fa-icon" icon="clock"></fa-icon></div>
         
         @if(!edit_mode || step.operator_stop.length) {
             <div class="has-text-centered">
@@ -131,7 +131,7 @@
 
     @if(step.groups) {
         <div class="column is-narrow m-0 p-0">
-            <div class="border-bottom p-2" tooltip="{{tooltips.groups}}" placement="top"><fa-icon class="fa-icon" icon="tags"></fa-icon></div>
+            <div class="border-bottom p-2" [tooltip]="tooltips.groups" placement="top"><fa-icon class="fa-icon" icon="tags"></fa-icon></div>
             
             @if(!edit_mode || step.operator_stop.length) {
                 <div class="has-text-centered">
@@ -186,7 +186,7 @@
                 <td class="is-borderless"><input class="input is-link" formControlName="value" type="number" min="0" max="9999" required></td>
                 <td class="is-borderless">{{custom_settings[j].unit}}</td>
                 <td class="is-borderless has-text-centered">
-                    <input formControlName="active{{j}}" type="checkbox" id="active{{j}}" name="active{{j}}" class="switch is-rounded is-link" checked="active{{j}}" (click)="toggle_active(j)">
+                    <input formControlName="active{{j}}" type="checkbox" id="active{{j}}" name="active{{j}}" class="switch is-rounded is-link" (click)="toggle_active(j)">
                     <label class="label" for="active{{j}}"></label>                            
                 </td>
             }
@@ -199,13 +199,13 @@
     
     @if(!edit_mode && step.groups) {
         <div class="column is-narrow m-0 p-0">
-            <div class="border-bottom p-2" tooltip="{{tooltips.size}}" placement="top"><fa-icon class="fa-icon" icon="cubes-stacked"></fa-icon></div>
+            <div class="border-bottom p-2" [tooltip]="tooltips.size" placement="top"><fa-icon class="fa-icon" icon="cubes-stacked"></fa-icon></div>
             <div>
             <div class="p-1 has-text-centered">{{ calcSize() }}</div>
             </div>
         </div>
         <div class="column is-narrow m-0 p-0">
-            <div class="border-bottom p-2" tooltip="{{tooltips.time}}" placement="top"><fa-icon class="fa-icon" icon="clock"></fa-icon></div>
+            <div class="border-bottom p-2" [tooltip]="tooltips.time" placement="top"><fa-icon class="fa-icon" icon="clock"></fa-icon></div>
             <div>
             <div class="p-1 has-text-centered">
                 @if(printTimeNeeded(calcTime()) !== '-') { {{printTimeNeeded(calcTime())}} }
@@ -218,12 +218,12 @@
     @if(!edit_mode && step.operator_start.length) {
         <div class="column is-narrow m-0 p-0">
             <div class="border-bottom p-2">
-            <span tooltip="{{tooltips.start}}" placement="top"><fa-icon class="fa-icon" icon="play"></fa-icon></span>&nbsp;
+            <span [tooltip]="tooltips.start" placement="top"><fa-icon class="fa-icon" icon="play"></fa-icon></span>&nbsp;
             <span>{{ printStartStop(step.start) + ' ' + step.operator_start }}</span>
             </div>
             <div>
             <div class="p-1 pl-2">
-                <span tooltip="{{tooltips.stop}}" placement="bottom"><fa-icon class="fa-icon" icon="stop"></fa-icon></span>&nbsp;
+                <span [tooltip]="tooltips.stop" placement="bottom"><fa-icon class="fa-icon" icon="stop"></fa-icon></span>&nbsp;
                 <span>{{ printStartStop(step.stop) + ' ' + step.operator_stop }}</span>
             </div>
             </div>
@@ -243,10 +243,10 @@
             {{group.label}}
             </button>
             }
-            <button class="button is-link" (click)="setAllCheckboxes(true)" tooltip="{{buttonfields.selectall}}" placement="top">
+            <button class="button is-link" (click)="setAllCheckboxes(true)" [tooltip]="buttonfields.selectall" placement="top">
             <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
             </button>
-            <button class="button is-link" (click)="setAllCheckboxes(false)" tooltip="{{buttonfields.deselectall}}" placement="top">
+            <button class="button is-link" (click)="setAllCheckboxes(false)" [tooltip]="buttonfields.deselectall" placement="top">
             <span class="icon is-small"><fa-icon icon="minus"></fa-icon></span>
             </button>
         </div>
@@ -268,7 +268,7 @@
                         </div>                        
                     </div>
                     <div class="column is-narrow">
-                        <button class="button is-link" (click)="eraseProtocol()" tooltip="{{buttonfields.erase}}" placement="left">
+                        <button class="button is-link" (click)="eraseProtocol()" [tooltip]="buttonfields.erase" placement="left">
                             <span class="icon is-small"><fa-icon icon="eraser"></fa-icon></span>
                         </button>
                     </div>
@@ -296,13 +296,13 @@
         <div class="p-1">
             @if(!saving) {
                 <button class="button is-link" (click)="editStepFormSubmit()"
-                    tooltip="{{buttonfields.save}}" placement="left">
+                    [tooltip]="buttonfields.save" placement="left">
                     <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
                 </button>
             }
             @else {
                 <button class="button is-link is-loading"
-                    tooltip="{{buttonfields.save}}" placement="left">
+                    [tooltip]="buttonfields.save" placement="left">
                     <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
                 </button>
             }            

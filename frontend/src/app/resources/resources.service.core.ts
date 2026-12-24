@@ -124,7 +124,9 @@ export class ResourcesServiceCore {
     let _timezone = null;
     let _type = null;
 
-    if (this._doc.defaultView) {
+    // `defaultView` exists in the SSR (domino) window too, but without
+    // `localStorage` — guard the storage itself so prerendering skips it (B1).
+    if (this._doc.defaultView?.localStorage) {
       _locale = this._doc.defaultView.localStorage.getItem('locale');
       _timezone = this._doc.defaultView.localStorage.getItem('timezone');
       _type = this._doc.defaultView.localStorage.getItem('type');
@@ -171,7 +173,7 @@ export class ResourcesServiceCore {
     return +result;
   } 
 
-  intToBoolArray(int: number) { return int.toString(2).split('').map(x => x === '1'); }
+  intToBoolArray(int: number): boolean[] { return int.toString(2).split('').map(x => x === '1'); }
 
   convertFromUTCTime(input: string, timezone: string) {
     if (!input) { return ''; }
@@ -194,7 +196,7 @@ export class ResourcesServiceCore {
   convertAndFormatFromUTCDateTime(input: string, locale: string, timezone: string) { // for read-only dates
     if (!input) { return ''; }
     
-    var localDate =  new Date(`${input}:00.000Z`);
+    const localDate = new Date(`${input}:00.000Z`);
     return localDate.toLocaleString(locale, { timeZone: timezone, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 }

@@ -12,6 +12,8 @@ import dayjs from 'dayjs';
 import { NotificationDirective } from '../../ui/notification.directive';
 import { navfields } from '../scheduling.enums'
 import { tooltips, extrafields } from '../scheduling-master/scheduling-master.enums'
+import { apiresponses } from '../../app.enums';
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-timeline-master',
@@ -96,7 +98,7 @@ export class TimelineMasterComponent extends SchedulingMasterComponent {
 
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.read_success = false;
           this.api_response = false;
           setTimeout(() => { this.read_success = true; this.error = ''; }, 10000);

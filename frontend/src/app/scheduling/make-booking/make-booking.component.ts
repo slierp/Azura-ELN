@@ -16,6 +16,7 @@ dayjs.extend(minMax);
 
 import { navfields, apiresponses, buttonfields } from '../scheduling.enums'
 import { extrafields } from './make-bookings.enums'
+import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-make-booking',
@@ -107,7 +108,8 @@ export class MakeBookingComponent extends GanttChartComponent implements OnInit,
     });
   }
 
-  ngOnDestroy(): void {
+  override ngOnDestroy(): void {
+    super.ngOnDestroy();
     [this.master_subscription, this.items_subscription, this.row_left_style_subscription, this.viewport_subscription]
     .forEach(subscription => subscription?.unsubscribe());
   }
@@ -217,7 +219,7 @@ export class MakeBookingComponent extends GanttChartComponent implements OnInit,
           this.processLastUpdate();
         },
         error: (err) => {
-          this.setError(`${err.status} ${err.error.detail}`);
+          this.setError(describeApiError(err, apiresponses.noresponse));
           setTimeout(() => { this.saving = false; }, 3000);
         },
       }

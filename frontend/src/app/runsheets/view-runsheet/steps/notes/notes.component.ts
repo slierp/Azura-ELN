@@ -10,6 +10,7 @@ import { AutofocusDirective } from '../../../../ui/autofocus.directive';
 import { extrafields, placeholders, tooltips } from '../steps.enums'
 import { buttonfields, apiresponses } from '../../../runsheets.enums'
 import { Step } from '../../../models/step.model'
+import { describeApiError } from '../../../../shared/api-error';
 
 @Component({
     selector: 'app-notes',
@@ -87,7 +88,7 @@ export class NotesComponent implements OnInit {
           this.editStepForm?.reset();
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },
@@ -105,7 +106,7 @@ export class NotesComponent implements OnInit {
           }
         },
         error: (err) => {
-          this.error = `${err.status} ${err.error.detail}`;
+          this.error = describeApiError(err, apiresponses.noresponse);
           this.save_fail = true;
           setTimeout(() => { this.save_fail = false; this.error = ''; }, 5000);
         },

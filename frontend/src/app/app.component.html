@@ -18,7 +18,7 @@
     <!-- SIDE BAR -->
     <div class="column is-narrow is-hidden-touch noprint m-0 p-0">
 
-      <a class="level m-0 ml-4 mt-4 mr-4" routerLink="/" tooltip="{{tooltips.back}}" placement="right">
+      <a class="level m-0 ml-4 mt-4 mr-4" routerLink="/" [tooltip]="tooltips.back" placement="right">
         <figure class="image level-item"><img class="logo" src="/assets/azura_logo.svg" alt="{{extrafields.logo}}"></figure>
         <h2 class="is-size-3 has-text-white level-item">&nbsp;AZURA</h2>
       </a>
@@ -157,7 +157,7 @@
       </nav>
 
       <div class="p-2 has-text-centered has-text-white">       
-        <span class="icon-text" tooltip="{{tooltips.expiration}}" placement="right">
+        <span class="icon-text" [tooltip]="tooltips.expiration" placement="right">
           <span class="icon">
             <fa-icon icon="clock"></fa-icon>
           </span>
@@ -168,7 +168,7 @@
       <div class="buttons m-0 p-2 is-centered">
       
         @if(!logout_started) {
-            <button class="button is-link" (click)="logout()" tooltip="{{extrafields.logout}}" placement="right">
+            <button class="button is-link" (click)="logout()" [tooltip]="extrafields.logout" placement="right">
                 <span class="icon is-small">
                     <fa-icon icon="right-from-bracket"></fa-icon>
                 </span>

@@ -7,7 +7,7 @@
     <div class="level is-mobile p-1 pt-2">
       <div class="level-left">
         <div class="level-item">
-          <p class="menu-label is-size-5 m-0" tooltip="{{tooltips.code}}" placement="right">{{extrafields.sheet}} {{header.prefix+header.code}}</p>
+          <p class="menu-label is-size-5 m-0" [tooltip]="tooltips.code" placement="right">{{extrafields.sheet}} {{header.prefix+header.code}}</p>
         </div>
       </div>
       <div class="level-right">
@@ -22,13 +22,13 @@
 
         <div class="level-item buttons noprint">
           @if(!edit_mode && fileserverPath.length) {
-          <button class="button is-link" tooltip="{{headerfields.file_server}}" placement="left" (click)="goToLink()">
+          <button class="button is-link" [tooltip]="headerfields.file_server" placement="left" (click)="goToLink()">
             <span class="icon is-small"><fa-icon icon="server"></fa-icon></span>
           </button>        
           }
           @if(edit_mode) {
             @if(!saving) {
-              <button class="button is-link" tooltip="{{buttonfields.save}}" placement="left" (click)="editHeaderFormSubmit()">
+              <button class="button is-link" [tooltip]="buttonfields.save" placement="left" (click)="editHeaderFormSubmit()">
                 <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
               </button>             
             }
@@ -38,12 +38,12 @@
               </button>            
             }
 
-            <button class="button is-link" (click)="edit_mode = false" tooltip="{{buttonfields.close}}" placement="bottom">
+            <button class="button is-link" (click)="edit_mode = false" [tooltip]="buttonfields.close" placement="bottom">
               <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
             </button> 
           }
           @else {
-            <button class="button is-link" (click)="edit_mode = true" tooltip="{{tooltips.edit}}" placement="bottom">
+            <button class="button is-link" (click)="edit_mode = true" [tooltip]="tooltips.edit" placement="bottom">
               <span class="icon is-small"><fa-icon icon="pen-ruler"></fa-icon></span>
             </button>
           }
@@ -55,7 +55,7 @@
       <div class="column my-0 py-0">
   
         <div class="level my-0 py-0 border-bottom is-mobile">
-          <div tooltip="{{tooltips.title}}" placement="right">{{headerfields.title}}:</div>
+          <div [tooltip]="tooltips.title" placement="right">{{headerfields.title}}:</div>
 
           @if(!edit_mode) {
             <div class="my-2">{{title?.value}}</div>
@@ -77,7 +77,7 @@
       <div class="column my-0 py-0">
   
         <div class="level my-0 py-0 border-bottom is-mobile">
-          <div tooltip="{{tooltips.author}}" placement="right">{{headerfields.owner}}:</div>
+          <div [tooltip]="tooltips.author" placement="right">{{headerfields.owner}}:</div>
           <div class="my-2">{{header.name}}</div>
         </div>
   
@@ -88,7 +88,7 @@
       <div class="column my-0 py-0">
   
         <div class="level border-bottom is-mobile">
-          <div tooltip="{{tooltips.state}}" placement="right">{{headerfields.state}}:</div>
+          <div [tooltip]="tooltips.state" placement="right">{{headerfields.state}}:</div>
 
           @if(!edit_mode) {
           <div class="my-2">{{states[header.state]}}</div>
@@ -108,7 +108,7 @@
       <div class="column my-0 py-0">
   
         <div class="level border-bottom is-mobile">
-          <div tooltip="{{tooltips.priority}}" placement="right">{{headerfields.priority}}:</div>
+          <div [tooltip]="tooltips.priority" placement="right">{{headerfields.priority}}:</div>
           @if(!edit_mode) {
           <div class="my-2">{{priorities[header.priority]}}</div>
           }
@@ -130,7 +130,7 @@
       <div class="column my-0 py-0">
   
         <div class="level border-bottom is-mobile">
-          <div tooltip="{{tooltips.budget}}" placement="right">{{headerfields.budget}}:</div>
+          <div [tooltip]="tooltips.budget" placement="right">{{headerfields.budget}}:</div>
 
           @if(!edit_mode) {
           <div class="my-2">{{printEmpty(header.budget_code)}}</div>
@@ -147,7 +147,7 @@
       <div class="column my-0 py-0">
   
         <div class="level border-bottom is-mobile">
-          <div tooltip="{{tooltips.others}}" placement="right">{{headerfields.others}}:</div>
+          <div [tooltip]="tooltips.others" placement="right">{{headerfields.others}}:</div>
 
           @if(!edit_mode) {
           <div class="my-2">{{printEmpty(header.involved)}}</div>
@@ -167,7 +167,7 @@
       <div class="column my-0 py-0">
   
         <div class="level border-bottom is-mobile">
-          <div tooltip="{{tooltips.earliest}}" placement="right">{{headerfields.earliest}}:</div>
+          <div [tooltip]="tooltips.earliest" placement="right">{{headerfields.earliest}}:</div>
 
           @if(!edit_mode) {
           <div class="my-2">{{formatDateTime($safeNavigationMigration(earliest_date?.value))}}</div>
@@ -184,7 +184,7 @@
       <div class="column my-0 py-0">
   
         <div class="level border-bottom is-mobile">
-          <div tooltip="{{tooltips.completion}}" placement="right">{{headerfields.completion}}:</div>
+          <div [tooltip]="tooltips.completion" placement="right">{{headerfields.completion}}:</div>
 
           @if(!edit_mode) {
           <div class="my-2">{{formatDateTime($safeNavigationMigration(completion_date?.value))}}</div>
@@ -203,7 +203,7 @@
       <div class="column my-0 py-0">
   
         <div class="level is-mobile border-bottom">
-          <div tooltip="{{tooltips.created}}" placement="right">{{headerfields.created}}:</div>
+          <div [tooltip]="tooltips.created" placement="right">{{headerfields.created}}:</div>
           <div class="my-2" [style.display]="'inline-flex'">{{convertAndFormatFromUTCDateTime(header.created)}}</div>
         </div>
   
@@ -213,7 +213,7 @@
   
         <div class="level is-mobile"
               [ngClass]="header.description || edit_mode ? 'border-bottom' : ''">
-          <div tooltip="{{tooltips.last}}" placement="right">{{headerfields.last}}:</div>
+          <div [tooltip]="tooltips.last" placement="right">{{headerfields.last}}:</div>
           <div class="my-2" [style.display]="'inline-flex'">{{convertAndFormatFromUTCDateTime(header.last_update)}}</div>
         </div>
   
@@ -225,7 +225,7 @@
   
         <div class="level is-mobile"
               [ngClass]="header.description || edit_mode || filenames_list.length ? 'border-bottom' : ''">
-          <div tooltip="{{tooltips.created}}" placement="right">{{headerfields.created}}:</div>
+          <div [tooltip]="tooltips.created" placement="right">{{headerfields.created}}:</div>
           <div class="my-2" [style.display]="'inline-flex'">{{convertAndFormatFromUTCDateTime(header.created)}}</div>
         </div>
   
@@ -235,7 +235,7 @@
   
         <div class="level is-mobile"
               [ngClass]="header.description || edit_mode || filenames_list.length ? 'border-bottom' : ''">
-          <div tooltip="{{tooltips.last}}" placement="right">{{headerfields.last}}:</div>
+          <div [tooltip]="tooltips.last" placement="right">{{headerfields.last}}:</div>
           <div class="my-2" [style.display]="'inline-flex'">{{convertAndFormatFromUTCDateTime(header.last_update)}}</div>
         </div>
   
@@ -245,7 +245,7 @@
     @if(edit_mode || header.description) {
     <div class="columns m-0 p-0">
       <div class="column is-narrow my-0 py-0 pt-1">
-        <div tooltip="{{tooltips.description}}" placement="right">{{headerfields.description}}:</div>
+        <div [tooltip]="tooltips.description" placement="right">{{headerfields.description}}:</div>
       </div>
       <div class="column my-0 py-0 pt-1">
         @if(!edit_mode && header.description) {<div class="level my-1 pre-wrap" [style.display]="'block'"><span [innerHTML]="header.description | linky"></span></div>}
@@ -257,7 +257,7 @@
     @if((filenames_list.length && !edit_mode) || edit_mode) {
     <div class="columns m-0 p-0 ">
       <div class="column is-narrow my-0 py-0 pt-1">
-        <div tooltip="{{tooltips.files}}" placement="right">{{headerfields.files}}:</div>
+        <div [tooltip]="tooltips.files" placement="right">{{headerfields.files}}:</div>
       </div>
       <div class="column my-0 py-0 pt-1">
   
@@ -308,13 +308,13 @@
           <div class="field has-addons">
   
             <div class="control">
-              <button class="button is-link" tooltip="{{buttonfields.copy}}" placement="bottom" (click)="copyFile()">
+              <button class="button is-link" [tooltip]="buttonfields.copy" placement="bottom" (click)="copyFile()">
                 <span class="icon is-small"><fa-icon icon="copy"></fa-icon></span>
               </button>
             </div>
             
             <div class="control">
-              <button class="button is-link" tooltip="{{buttonfields.paste}}" placement="bottom" (click)="pasteFile()">
+              <button class="button is-link" [tooltip]="buttonfields.paste" placement="bottom" (click)="pasteFile()">
                 <span class="icon is-small"><fa-icon icon="paste"></fa-icon></span>
               </button>
             </div>
@@ -338,7 +338,7 @@
             </div>
     
             <div class="control">
-              <button class="button is-link" tooltip="{{buttonfields.add}}" placement="left" (click)="addFile()">
+              <button class="button is-link" [tooltip]="buttonfields.add" placement="left" (click)="addFile()">
                 <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
               </button>
             </div>
