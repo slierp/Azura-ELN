@@ -7,6 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "extract-i18n": "ng extract-i18n --output-path src/locale",
     "serve:ssr:frontend": "node dist/frontend/server/server.mjs"
   },
   "private": true,
