@@ -1,16 +1,5 @@
 import { Routes } from '@angular/router';
 
-import { SharedBackupsComponent } from './shared/backups/backups.component';
-import { ErrorComponent } from './shared/error/error.component';
-import { MainComponent } from './shared/main/main.component';
-import { ProfileSettingsComponent } from './shared/profile-settings/profile-settings.component';
-import { ListProfilesComponent } from './shared/list-profiles/list-profiles.component';
-import { ProfileAdministrationComponent } from './shared/profile-administration/profile-administration.component';
-import { GlobalSettingsComponent } from './shared/global-settings/global-settings.component';
-import { UserGuideComponent } from './shared/user-guide/user-guide.component';
-import { DataReportingComponent } from './shared/data-reporting/data-reporting.component';
-import { MessagesComponent } from './shared/messages/messages.component';
-
 import { routefields } from './app.enums'
 
 let azura: string = 'AZURA - '
@@ -35,16 +24,39 @@ let logbook: string = $localize`Logbook`;
 
 const appRoutes: Routes = [
 
-    { path: '', title: azura + 'Home', component: MainComponent },
-    { path: 'profile-settings/.', title: azura + routefields.profile, component: ProfileSettingsComponent },
-    { path: 'profile-gallery/.', title: azura + routefields.gallery, component: ListProfilesComponent },
-    { path: 'profile-administration/.', title: azura + routefields.administration, component: ProfileAdministrationComponent },
-    { path: 'global-settings/.', title: azura + routefields.global, component: GlobalSettingsComponent },
-    { path: 'user-guide/.', title: azura + routefields.guide, component: UserGuideComponent },
-    { path: 'user-guide/:id/.', title: azura + routefields.guide, component: UserGuideComponent },
-    { path: 'data-reporting/.', title: azura + routefields.reporting, component: DataReportingComponent },
-    { path: 'profile-backups/.', title: azura + routefields.backups, component: SharedBackupsComponent },
-    { path: 'messages/.', title: azura + routefields.messages, component: MessagesComponent },    
+    // Prompt 04 cluster E: every route is lazy (`loadComponent`), including the
+    // shell-level shared pages and the wildcard. Paths (with their `/.` suffix),
+    // titles and route order are unchanged.
+    { path: '', title: azura + 'Home',
+      loadComponent: () => import('./shared/main/main.component').then(mod => mod.MainComponent),
+    },
+    { path: 'profile-settings/.', title: azura + routefields.profile,
+      loadComponent: () => import('./shared/profile-settings/profile-settings.component').then(mod => mod.ProfileSettingsComponent),
+    },
+    { path: 'profile-gallery/.', title: azura + routefields.gallery,
+      loadComponent: () => import('./shared/list-profiles/list-profiles.component').then(mod => mod.ListProfilesComponent),
+    },
+    { path: 'profile-administration/.', title: azura + routefields.administration,
+      loadComponent: () => import('./shared/profile-administration/profile-administration.component').then(mod => mod.ProfileAdministrationComponent),
+    },
+    { path: 'global-settings/.', title: azura + routefields.global,
+      loadComponent: () => import('./shared/global-settings/global-settings.component').then(mod => mod.GlobalSettingsComponent),
+    },
+    { path: 'user-guide/.', title: azura + routefields.guide,
+      loadComponent: () => import('./shared/user-guide/user-guide.component').then(mod => mod.UserGuideComponent),
+    },
+    { path: 'user-guide/:id/.', title: azura + routefields.guide,
+      loadComponent: () => import('./shared/user-guide/user-guide.component').then(mod => mod.UserGuideComponent),
+    },
+    { path: 'data-reporting/.', title: azura + routefields.reporting,
+      loadComponent: () => import('./shared/data-reporting/data-reporting.component').then(mod => mod.DataReportingComponent),
+    },
+    { path: 'profile-backups/.', title: azura + routefields.backups,
+      loadComponent: () => import('./shared/backups/backups.component').then(mod => mod.SharedBackupsComponent),
+    },
+    { path: 'messages/.', title: azura + routefields.messages,
+      loadComponent: () => import('./shared/messages/messages.component').then(mod => mod.MessagesComponent),
+    },
 
     { path: 'facilities/facilities-overview/.', title: azura + facilities_overview,
       loadComponent: () => import('./resources/list-resources/list-resources.component').then(mod => mod.ListResourcesComponent),
@@ -106,7 +118,9 @@ const appRoutes: Routes = [
       loadComponent: () => import('./scheduling/eventlog/eventlog.component').then(mod => mod.EventlogComponent),
     },                         
 
-    { path: '**', title: azura + routefields.error, component: ErrorComponent },
+    { path: '**', title: azura + routefields.error,
+      loadComponent: () => import('./shared/error/error.component').then(mod => mod.ErrorComponent),
+    },
 
 ];
 
