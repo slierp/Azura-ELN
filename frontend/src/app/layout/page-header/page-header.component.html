@@ -1,20 +1,16 @@
-<section class="hero is-link is-small">
-    <div class="hero-body">
-        <p class="title">
-            <fa-icon icon="{{icon_string}}" class="pr-4"></fa-icon>{{title_string}}
+<section class="az-hero">
+    <p class="title">
+        <fa-icon icon="{{icon_string}}" class="pr-4"></fa-icon>{{title_string}}
+    </p>
+    @if(privileges_string.length) {
+        <p class="subtitle">
+            {{privileges_string}}
         </p>
-        @if(privileges_string.length) {
-            <p class="subtitle">
-                {{privileges_string}}
-            </p>
-        }
-    </div>
+    }
 </section>
 
-@if(static_environment) {    
-    <div class="has-background-success pl-2">
-        <p class="subtitle has-text-white">
-            {{static_title_string}}
-        </p>
+@if(static_environment) {
+    <div class="az-notice az-notice-sm az-notice-success">
+        {{static_title_string}}
     </div>
 }

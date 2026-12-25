@@ -3,5 +3,5 @@ th.nowrap, td.nowrap { /* make sure text does not wrap and cause misalignments *
 }
 
 .table {
-    --bulma-table-row-hover-background-color: #4258ff;
+    --bulma-table-row-hover-background-color: color-mix(in srgb, var(--az-primary) 16%, var(--az-surface));
 }

@@ -1,8 +1,8 @@
 {
   "name": "AZURA | Main",
   "short_name": "Main",
-  "theme_color": "#3273DC",
-  "background_color": "#363636",
+  "theme_color": "#2f6fed",
+  "background_color": "#0b1220",
   "display": "browser",
   "scope": "./",
   "start_url": "./",

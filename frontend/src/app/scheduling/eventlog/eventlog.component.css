@@ -11,5 +11,5 @@ span.msg-max-width {
 }
 
 td {
-    border-color: #555555;
+    border-color: var(--az-border);
 }

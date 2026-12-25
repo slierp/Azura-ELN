@@ -1,15 +1,11 @@
 <div [ngClass]="session_expired ? 'modal is-active' : 'modal'">
   <div class="modal-background"></div>
-  <div class="modal-content">
-    <section class="hero is-dark">
-      <div class="hero-body">
-        <a href="/portal/">
-          <p class="title has-text-centered">
-            {{extrafields.expired}}
-          </p>
-        </a>
-      </div>
-    </section>
+  <div class="modal-content az-dialog p-4">
+    <a href="/portal/">
+      <p class="title has-text-centered">
+        {{extrafields.expired}}
+      </p>
+    </a>
   </div>
 </div>
 
@@ -23,7 +19,7 @@
 
       <a class="level m-0 ml-4 mt-4 mr-4" routerLink="/" [tooltip]="tooltips.back" placement="right">
         <figure class="image level-item"><img class="logo" src="/assets/azura_logo.svg" alt="{{extrafields.logo}}"></figure>
-        <h2 class="is-size-3 has-text-white level-item">&nbsp;AZURA</h2>
+        <h2 class="is-size-3 az-brand level-item">&nbsp;AZURA</h2>
       </a>
       
       <nav class="ml-2">
@@ -145,7 +141,7 @@
             @if(new_message) { 
               <fa-layers [fixedWidth]="true">
                 <fa-icon icon="message"></fa-icon>
-                <fa-layers-counter content="!" style="background:Tomato"></fa-layers-counter>
+                <fa-layers-counter content="!" class="msg-counter"></fa-layers-counter>
               </fa-layers>
             }
             @else {
@@ -159,19 +155,19 @@
         </aside>
       </nav>
 
-      <div class="p-2 has-text-centered has-text-white">       
+      <div class="p-2 has-text-centered">       
         <span class="icon-text" [tooltip]="tooltips.expiration" placement="right">
           <span class="icon">
             <fa-icon icon="clock"></fa-icon>
           </span>
-          <span><strong class="has-text-white">{{expiration_str}}</strong></span>
+          <span><strong>{{expiration_str}}</strong></span>
         </span>
       </div>
       
       <div class="buttons m-0 p-2 is-centered">
       
         @if(!logout_started) {
-            <button class="button is-link" (click)="logout()" [tooltip]="extrafields.logout" placement="right">
+            <button class="az-btn-primary" (click)="logout()" [tooltip]="extrafields.logout" placement="right">
                 <span class="icon is-small">
                     <fa-icon icon="right-from-bracket"></fa-icon>
                 </span>
@@ -187,7 +183,7 @@
     
       </div>   
       
-      <div class="content has-text-centered has-text-white ml-2 mt-2">
+      <div class="content has-text-centered ml-2 mt-2">
         <p><span class="nopointer">{{extrafields.version}} {{version}}</span></p>
       </div>
       
@@ -195,7 +191,7 @@
 
     </div>
 
-    <div class="column has-background-dark m-0 p-0">
+    <div class="column m-0 p-0">
 
         <!-- TOP BAR -->
         <div class="noprint is-hidden-desktop">
@@ -205,7 +201,7 @@
                   (click)="toggleTopBar()"
                   [style.cursor]="'pointer'">
                 <a routerLink="/" (click)="closeTopBar()" class="navbar-item">
-                  <h2 class="menu-brand is-size-4 has-text-white">&nbsp;AZURA</h2>
+                  <h2 class="menu-brand az-brand is-size-4">&nbsp;AZURA</h2>
                 </a>
         
                 <div class="navbar-burger mt-2 mr-4 has-text-weight-bold" [ngClass]="{'is-active' : topBarActive}">
@@ -333,7 +329,7 @@
                 @if(new_message) { 
                   <fa-layers [fixedWidth]="true">
                     <fa-icon icon="envelope"></fa-icon>
-                    <fa-layers-counter content="!" style="background:Tomato"></fa-layers-counter>
+                    <fa-layers-counter content="!" class="msg-counter"></fa-layers-counter>
                   </fa-layers>
                 }
                 @else {
@@ -347,19 +343,19 @@
             </aside>
             </nav>
 
-            <div class="p-2 has-text-centered has-text-white">
+            <div class="p-2 has-text-centered">
               <span class="icon-text">
                 <span class="icon">
                   <fa-icon icon="clock"></fa-icon>
                 </span>
-                <span><strong class="has-text-white">{{expiration_str}}</strong></span>
+                <span><strong>{{expiration_str}}</strong></span>
               </span>
             </div>
       
             <div class="buttons m-0 p-2 is-centered">
       
               @if(!logout_started) {
-                  <button class="button is-link" (click)="toggleTopBar(); logout()" title="{{extrafields.logout}}">
+                  <button class="az-btn-primary" (click)="toggleTopBar(); logout()" title="{{extrafields.logout}}">
                       <span class="icon is-small"><fa-icon icon="right-from-bracket"></fa-icon></span>
                   </button>            
               }
@@ -371,7 +367,7 @@
       
             </div>
       
-            <div class="content has-text-centered has-text-white mt-2 pb-2">
+            <div class="content has-text-centered mt-2 pb-2">
               <p><span class="nopointer">&nbsp;{{extrafields.version}} {{version}}</span></p>
             </div>
 

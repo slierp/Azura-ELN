@@ -1,5 +1,5 @@
-<div class="window-max-width has-background-dark has-text-light">
-<hr class="m-0 p-0 has-background-grey-lighter noprint" />  
+<div class="window-max-width">
+<hr class="m-0 p-0 noprint" />  
 
 <div class="m-0 p-0 pl-2 pr-2">
 
@@ -16,13 +16,13 @@
       <div class="buttons level-item">
       @if(edit_mode) {
 
-          <button class="button is-link" [tooltip]="tooltips.add" placement="left" (click)="addGroupFormSubmit()"
+          <button class="az-btn-primary" [tooltip]="tooltips.add" placement="left" (click)="addGroupFormSubmit()"
                   [disabled]="groups.length > 52 ? true : false">
             <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
           </button>
 
           @if(!saving) {
-          <button class="button is-link" (click)="editGroupFormsSubmit()" [tooltip]="buttonfields.save" placement="left">
+          <button class="az-btn-primary" (click)="editGroupFormsSubmit()" [tooltip]="buttonfields.save" placement="left">
             <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
           </button>
           }
@@ -32,13 +32,13 @@
           </button>
           }
 
-          <button class="button is-link" (click)="edit_mode = false" [tooltip]="buttonfields.close" placement="bottom">
+          <button class="az-btn-primary" (click)="edit_mode = false" [tooltip]="buttonfields.close" placement="bottom">
             <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
           </button>          
 
       }
       @else if(state == 0) {
-        <button class="button is-link" (click)="edit_mode = true" [tooltip]="buttonfields.edit" placement="bottom">
+        <button class="az-btn-primary" (click)="edit_mode = true" [tooltip]="buttonfields.edit" placement="bottom">
           <span class="icon is-small"><fa-icon icon="pen-ruler"></fa-icon></span>
         </button>
       }
@@ -53,7 +53,7 @@
       @for(group of groups; track group; let i = $index) {
         @if(group.size) {
           <div class="column m-0 p-0 is-narrow">
-            <table class="table m-1 p-0">
+            <table class="table az-table m-1 p-0">
               <tbody>
                 <tr>
                   <td [tooltip]="tooltips.label" placement="top"><span><fa-icon icon="tag" class="fa-icon is-size-6"></fa-icon></span> {{ printEmpty(group.label) }}</td>
@@ -75,7 +75,7 @@
     <div class="columns is-multiline m-0 p-0">
       @for(editGroupForm of editGroupForms; track editGroupForm; let i = $index) {
       <div class="column m-0 p-0 is-narrow">
-        <table class="table m-1 p-0">
+        <table class="table az-table m-1 p-0">
           <tbody>
             <tr [formGroup]="editGroupForm">
               <td [tooltip]="tooltips.number" placement="top">
@@ -85,22 +85,22 @@
               <td class="m-0 p-0" [tooltip]="tooltips.label" placement="top">
                 <span>
                   <fa-icon icon="tag" class="is-size-6"></fa-icon><br />
-                  <input formControlName="label" class="input is-link" type="text" size="2" maxlength="3">
+                  <input formControlName="label" class="input" type="text" size="2" maxlength="3">
                 </span>
               </td>
               <td class="m-0 p-0" [tooltip]="tooltips.amount" placement="top">
                 <span><fa-icon icon="cubes-stacked" class="is-size-6"></fa-icon></span><br />
-                <input formControlName="size" class="input is-link" type="number" min="0" max="9999" step="1" size="4" maxlength="4">
+                <input formControlName="size" class="input" type="number" min="0" max="9999" step="1" size="4" maxlength="4">
 
                 @if(size(i)?.invalid && (size(i)?.dirty || size(i)?.touched)) {
-                <div class="notification is-danger is-light m-0 p-1">
+                <div class="az-notice az-notice-sm az-notice-danger">
                   {{notifications.number}}
                 </div>
                 }
               </td>
               <td class="m-0 p-0" [tooltip]="tooltips.type" placement="top">
                 {{extrafields.type}}<br />
-                <div class="select is-link mr-0">
+                <div class="select mr-0">
                   <select formControlName="sample_type">
                     <option value="" hidden>{{buttonfields.select}}</option>
                     @for(type of sampletypes; track type) {<option value="{{type.name}}">{{type.name}}</option>}
@@ -109,11 +109,11 @@
               </td>
               <td class="m-0 p-0" [tooltip]="tooltips.description" placement="top">
                 {{extrafields.description}}<br />
-                <input formControlName="description" class="input is-link" type="text" size="16" maxlength="16">
+                <input formControlName="description" class="input" type="text" size="16" maxlength="16">
               </td>
               <td class="m-0 p-0 pl-1">
                 &nbsp;<br />
-                <button class="button is-link" (click)="askConfirmDelete(i)" [tooltip]="buttonfields.delete" placement="left">
+                <button class="az-btn-primary" (click)="askConfirmDelete(i)" [tooltip]="buttonfields.delete" placement="left">
                   <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                 </button>
               </td>
@@ -132,13 +132,13 @@
 @if(confirm_delete.confirm) {
 <div class="modal is-active">
     <div class="modal-background" (click)="cancelConfirmDelete()"></div>
-    <div class="modal-content has-text-centered p-4">
+    <div class="modal-content az-dialog has-text-centered p-4">
       <p><strong>{{extrafields.ask1}}<br />{{extrafields.ask2}}<br /></strong></p>
   
       <div class="buttons is-centered pt-2">
         @if(!saving) {
           <button class="button is-danger" (click)="deleteGroup(confirm_delete.id)">{{buttonfields.confirm}}</button>
-          <button class="button is-link" (click)="cancelConfirmDelete()">{{buttonfields.cancel}}</button>          
+          <button class="az-btn-primary" (click)="cancelConfirmDelete()">{{buttonfields.cancel}}</button>          
         }
         @else {
           <button class="button is-danger is-loading">{{buttonfields.confirm}}</button>

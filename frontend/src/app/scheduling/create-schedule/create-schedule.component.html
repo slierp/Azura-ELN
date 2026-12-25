@@ -1,4 +1,4 @@
-<div class="window-max-width has-background-dark has-text-light">
+<div class="window-max-width">
 <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header> 
 
 @if(api_response) {
@@ -34,12 +34,12 @@
 
         
             <div class="buttons level-item">
-                <button routerLink="/user-guide/schedules/." fragment="automatic_scheduling" class="button is-link" [tooltip]="navfields.guide" placement="bottom">
+                <button routerLink="/user-guide/schedules/." fragment="automatic_scheduling" class="az-btn-primary" [tooltip]="navfields.guide" placement="bottom">
                 <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
                 </button>
 
                 @if(!saving) {
-                    <button class="button is-link" [tooltip]="tooltips.save" placement="bottom" (click)="editPriorityList()"
+                    <button class="az-btn-primary" [tooltip]="tooltips.save" placement="bottom" (click)="editPriorityList()"
                             [disabled]="disabled || !selected_headers.length">
                         <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
                     </button>
@@ -55,10 +55,10 @@
     </div>
     
     <div class="columns m-0 p-2 pl-4 pr-4">
-        <div class="column m-0 p-0" style="display: grid"> {{ '' // dirty hack to get table scrolling to work }}               
+        <div class="column m-0 p-0 table-scroll-grid"> {{ '' // dirty hack to get table scrolling to work }}               
         <div class="table-container max-heigth">
-        <table class="table is-hoverable is-fullwidth">
-            <caption class="has-background-link"><strong class="has-text-centered" [tooltip]="tooltips.exp_list" placement="top">{{extrafields.exp_list}}</strong></caption>            
+        <table class="table az-table is-hoverable is-fullwidth">
+            <caption class="accent-band"><strong class="has-text-centered" [tooltip]="tooltips.exp_list" placement="top">{{extrafields.exp_list}}</strong></caption>            
             <thead>
             <tr>
                 <th><span class="icon is-small" [tooltip]="tooltips.code" placement="bottom"><fa-icon icon="hashtag"></fa-icon></span></th>
@@ -93,7 +93,7 @@
         <div class="columns is-hidden-mobile">
     
             <div class="column m-0 p-0 pl-1 pr-1">
-            <button class="button is-link m-1" [tooltip]="tooltips.selectall" placement="right" (click)="moveAllRight()" [disabled]="disabled">
+            <button class="az-btn-primary m-1" [tooltip]="tooltips.selectall" placement="right" (click)="moveAllRight()" [disabled]="disabled">
                 <span class="icon"><fa-icon icon="angles-right"></fa-icon></span>
             </button>
             </div>
@@ -104,7 +104,7 @@
         <div class="columns is-hidden-mobile">
     
             <div class="column m-0 p-0 pl-1 pr-1">
-            <button class="button is-link m-1" [tooltip]="tooltips.deselectall" placement="right" (click)="moveAllLeft()" [disabled]="disabled">
+            <button class="az-btn-primary m-1" [tooltip]="tooltips.deselectall" placement="right" (click)="moveAllLeft()" [disabled]="disabled">
                 <span class="icon"><fa-icon icon="angles-left"></fa-icon></span>
             </button>
             </div>
@@ -114,7 +114,7 @@
         <div class="columns is-hidden-mobile">
     
             <div class="column m-0 p-0 pl-1 pr-1">
-            <button class="button is-link m-1" [tooltip]="tooltips.select" placement="right" (click)="moveRight()" [disabled]="disabled">
+            <button class="az-btn-primary m-1" [tooltip]="tooltips.select" placement="right" (click)="moveRight()" [disabled]="disabled">
                 <span class="icon"><fa-icon icon="right-long"></fa-icon></span>
             </button>
             </div>
@@ -124,7 +124,7 @@
         <div class="columns is-hidden-mobile">
     
             <div class="column m-0 p-0 pl-1 pr-1">
-            <button class="button is-link m-1" [tooltip]="tooltips.deselect" placement="right" (click)="moveLeft()" [disabled]="disabled">
+            <button class="az-btn-primary m-1" [tooltip]="tooltips.deselect" placement="right" (click)="moveLeft()" [disabled]="disabled">
                 <span class="icon"><fa-icon icon="left-long"></fa-icon></span>
             </button>
             </div>
@@ -135,25 +135,25 @@
         <div class="columns is-mobile is-hidden-tablet">
     
             <div class="column">
-            <button class="button is-link m-1" [tooltip]="tooltips.selectall" placement="right" (click)="moveAllRight()" [disabled]="disabled">
+            <button class="az-btn-primary m-1" [tooltip]="tooltips.selectall" placement="right" (click)="moveAllRight()" [disabled]="disabled">
                 <span class="icon"><fa-icon icon="angles-down"></fa-icon></span>
             </button>
             </div>
     
             <div class="column">
-            <button class="button is-link m-1" [tooltip]="tooltips.deselectall" placement="right" (click)="moveAllLeft()" [disabled]="disabled">
+            <button class="az-btn-primary m-1" [tooltip]="tooltips.deselectall" placement="right" (click)="moveAllLeft()" [disabled]="disabled">
                 <span class="icon"><fa-icon icon="angles-up"></fa-icon></span>
             </button>
             </div>
     
             <div class="column">
-            <button class="button is-link m-1" [tooltip]="tooltips.select" placement="right" (click)="moveRight()" [disabled]="disabled">
+            <button class="az-btn-primary m-1" [tooltip]="tooltips.select" placement="right" (click)="moveRight()" [disabled]="disabled">
                 <span class="icon"><fa-icon icon="down-long"></fa-icon></span>
             </button>
             </div>
     
             <div class="column">
-            <button class="button is-link m-1" [tooltip]="tooltips.deselect" placement="right" (click)="moveLeft()" [disabled]="disabled">
+            <button class="az-btn-primary m-1" [tooltip]="tooltips.deselect" placement="right" (click)="moveLeft()" [disabled]="disabled">
                 <span class="icon"><fa-icon icon="up-long"></fa-icon></span>
             </button>
             </div>
@@ -161,10 +161,10 @@
         </div>
     
         </div>
-        <div class="column m-0 p-0" style="display: grid"> {{ '' // dirty hack to get table scrolling to work }}
+        <div class="column m-0 p-0 table-scroll-grid"> {{ '' // dirty hack to get table scrolling to work }}
         <div class="table-container max-heigth">        
-        <table class="table is-fullwidth">
-            <caption class="has-background-link"><strong class="has-text-centered" [tooltip]="tooltips.prio_list" placement="top">{{extrafields.prio_list}}</strong></caption>                 
+        <table class="table az-table is-fullwidth">
+            <caption class="accent-band"><strong class="has-text-centered" [tooltip]="tooltips.prio_list" placement="top">{{extrafields.prio_list}}</strong></caption>                 
             <thead>
             <tr>
                 <th><span class="icon is-small" [tooltip]="tooltips.code" placement="bottom"><fa-icon icon="hashtag"></fa-icon></span></th>
@@ -227,12 +227,12 @@
 
             <div class="buttons level-item">                    
                     @if(!executing) {
-                        <button class="button is-link" [tooltip]="buttonfields.stop" placement="bottom"
+                        <button class="az-btn-primary" [tooltip]="buttonfields.stop" placement="bottom"
                                 (click)="stopSignal()"
                                 [disabled]="disabled">
                                 <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
                         </button>
-                        <button class="button is-link" [tooltip]="buttonfields.start" placement="bottom"
+                        <button class="az-btn-primary" [tooltip]="buttonfields.start" placement="bottom"
                                 (click)="createSchedule()"
                                 [disabled]="disabled">
                                 <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
@@ -267,8 +267,10 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="schedule_start_now" type="checkbox" id="schedule_start_now" name="schedule_start_now" class="switch is-rounded is-link" (click)="toggle_start_now()">
-                <label class="label" for="schedule_start_now"></label>   
+                <label class="az-switch" for="schedule_start_now">
+                    <input formControlName="schedule_start_now" type="checkbox" id="schedule_start_now" name="schedule_start_now" class="az-switch-input" (click)="toggle_start_now()">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>   
               </div>            
            </div>
         </div>         
@@ -279,7 +281,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="schedule_start" class="input is-link datetime-max-width" type="datetime-local" (change)="limitDateInput1hour()">
+                <input formControlName="schedule_start" class="input datetime-max-width" type="datetime-local" (change)="limitDateInput1hour()">
               </div>            
            </div>
         </div>  
@@ -297,7 +299,7 @@
               <label class="label" [tooltip]="tooltips.days" placement="right">{{extrafields.days}}</label>
             </div>
            <div class="field-body">
-                <div class="control select is-link">
+                <div class="control select">
                     <select formControlName="schedule_duration" value="">
                         <option value="" hidden>Select</option>
                         @for(i of durations; track $index; let j = $index) {<option [ngValue]="j+1">{{i}}</option>}
@@ -338,7 +340,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="start_time" class="input is-link time-max-width" type="time" (change)="limitTimeInput()" width="48" min="00:00" max="23:59" required>
+                <input formControlName="start_time" class="input time-max-width" type="time" (change)="limitTimeInput()" width="48" min="00:00" max="23:59" required>
               </div>            
            </div>
         </div>  
@@ -349,7 +351,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="end_time" class="input is-link time-max-width" type="time" (change)="limitTimeInput()" min="00:00" max="23:59" required>
+                <input formControlName="end_time" class="input time-max-width" type="time" (change)="limitTimeInput()" min="00:00" max="23:59" required>
               </div>            
            </div>
         </div>              
@@ -360,8 +362,10 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="business_block" type="checkbox" id="business_block" name="business_block" class="switch is-rounded is-link" (click)="toggle_business_block()">
-                <label class="label" for="business_block"></label>   
+                <label class="az-switch" for="business_block">
+                    <input formControlName="business_block" type="checkbox" id="business_block" name="business_block" class="az-switch-input" (click)="toggle_business_block()">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>   
               </div>            
            </div>
         </div> 
@@ -380,8 +384,10 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="replace_existing" type="checkbox" id="replace_existing" name="replace_existing" class="switch is-rounded is-link" (click)="toggle_replace_existing()">
-                <label class="label" for="replace_existing"></label>   
+                <label class="az-switch" for="replace_existing">
+                    <input formControlName="replace_existing" type="checkbox" id="replace_existing" name="replace_existing" class="az-switch-input" (click)="toggle_replace_existing()">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>   
               </div>            
            </div>
         </div> 
@@ -392,8 +398,10 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="strict_prioritization" type="checkbox" id="strict_prioritization" name="strict_prioritization" class="switch is-rounded is-link" (click)="toggle_strict_prioritization()">
-                <label class="label" for="strict_prioritization"></label>   
+                <label class="az-switch" for="strict_prioritization">
+                    <input formControlName="strict_prioritization" type="checkbox" id="strict_prioritization" name="strict_prioritization" class="az-switch-input" (click)="toggle_strict_prioritization()">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>   
               </div>            
            </div>
         </div>        

@@ -1,4 +1,4 @@
-<div class="window-max-width has-background-dark has-text-light">
+<div class="window-max-width">
     <div class="p-2 pb-0">
 
         <div class="level m-1 p-1">
@@ -11,12 +11,12 @@
           </div>
           <div class="level-right">
             <div class="buttons level-item">
-              <button routerLink="/user-guide/facilities/." fragment="recipes" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
+              <button routerLink="/user-guide/facilities/." fragment="recipes" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
                 <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
               </button>
 
               @if(refreshGuard.cooledDown()) {
-                <button class="button is-link" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
+                <button class="az-btn-primary" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
                   <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
                 </button>                
               }
@@ -27,7 +27,7 @@
               }
 
               @if(!saving) {
-              <button class="button is-link" (click)="editProcessRecipeFormsSubmit()" [tooltip]="buttonfields.save" placement="bottom"
+              <button class="az-btn-primary" (click)="editProcessRecipeFormsSubmit()" [tooltip]="buttonfields.save" placement="bottom"
                       [disabled]="disabled">
                 <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
               </button>
@@ -50,7 +50,7 @@
           </div>
           <div class="level-right">
             <div class="buttons level-item">
-              <button class="button is-link" (click)="finish()" [tooltip]="buttonfields.back" placement="bottom">
+              <button class="az-btn-primary" (click)="finish()" [tooltip]="buttonfields.back" placement="bottom">
                 <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
               </button>
             </div>
@@ -60,9 +60,9 @@
       
         @if(api_response && !customization) {
         <div class="pl-4 pr-4">
-          <div style="display: grid"> {{ '' // dirty hack to get table scrolling to work }}
+          <div class="table-scroll-grid"> {{ '' // dirty hack to get table scrolling to work }}
           <div class="table-container">
-            <table class="table">
+            <table class="table az-table">
               <thead>
                 <tr>
                   <th class="min-width"><span [tooltip]="tooltips.name" placement="top">{{extrafields.name}}</span></th>
@@ -117,7 +117,7 @@
                   <td>
       
                       <div class="buttons is-right">                        
-                        <button class="button is-link" (click)="customRecipe(i)" [tooltip]="buttonfields.customize" placement="bottom">
+                        <button class="az-btn-primary" (click)="customRecipe(i)" [tooltip]="buttonfields.customize" placement="bottom">
                           <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
                         </button>
                       </div>
@@ -138,10 +138,10 @@
         
                         <div class="control">
         
-                          <input formControlName="name" class="input is-link" type="text" size="16" maxlength="16" placeholder="Name" required>
+                          <input formControlName="name" class="input" type="text" size="16" maxlength="16" placeholder="Name" required>
                         </div>
                         <div class="control">
-                          <button class="button is-link" (click)="addRecipeFormSubmit()"
+                          <button class="az-btn-primary" (click)="addRecipeFormSubmit()"
                                   [disabled]="disabled" [tooltip]="extrafields.addrecipe" placement="bottom">
                             <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
                           </button>
@@ -170,7 +170,7 @@
             </div>
             <div class="level-right">
               <div class="buttons level-item">
-                <button class="button is-link" (click)="customization = !customization" [tooltip]="buttonfields.back" placement="bottom">
+                <button class="az-btn-primary" (click)="customization = !customization" [tooltip]="buttonfields.back" placement="bottom">
                   <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
                 </button>
               </div>
@@ -186,8 +186,10 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                        <input formControlName="active" type="checkbox" id="active" name="active" class="switch is-rounded is-link" (click)="toggle_active(customization_recipe)">
-                        <label class="label" for="active"></label>                                  
+                        <label class="az-switch" for="active">
+                            <input formControlName="active" type="checkbox" id="active" name="active" class="az-switch-input" (click)="toggle_active(customization_recipe)">
+                            <span class="az-switch-track" aria-hidden="true"></span>
+                        </label>                                  
                     </div>                  
                 </div>
               </div>
@@ -201,8 +203,10 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <input formControlName="same_day_needed" type="checkbox" id="same_day_needed" name="same_day_needed" class="switch is-rounded is-link" (click)="toggle_same_day_needed(customization_recipe)">
-                      <label class="label" for="same_day_needed"></label>                                  
+                      <label class="az-switch" for="same_day_needed">
+                          <input formControlName="same_day_needed" type="checkbox" id="same_day_needed" name="same_day_needed" class="az-switch-input" (click)="toggle_same_day_needed(customization_recipe)">
+                          <span class="az-switch-track" aria-hidden="true"></span>
+                      </label>                                  
                     </div>                  
                 </div>
               </div>
@@ -215,7 +219,7 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <input formControlName="name" class="input is-link" type="text" size="16" maxlength="16" required>                                  
+                      <input formControlName="name" class="input" type="text" size="16" maxlength="16" required>                                  
                     </div>                  
                 </div>
               </div>
@@ -229,7 +233,7 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <input formControlName="time_fixed" class="input is-link" type="time" min="00:00" max="23:59" required>                                
+                      <input formControlName="time_fixed" class="input" type="time" min="00:00" max="23:59" required>                                
                     </div>                  
                 </div>
               </div>
@@ -245,7 +249,7 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <input formControlName="time_per_batch" class="input is-link" type="time" min="00:00" max="23:59" required>                         
+                      <input formControlName="time_per_batch" class="input" type="time" min="00:00" max="23:59" required>                         
                     </div>                  
                 </div>
               </div>
@@ -259,9 +263,9 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <input formControlName="batch_size" class="input is-link" type="number" min="1" max="9999" step="1" required>
+                      <input formControlName="batch_size" class="input" type="number" min="1" max="9999" step="1" required>
                       @if(batch_size(customization_recipe)?.invalid && (batch_size(customization_recipe)?.dirty || batch_size(customization_recipe)?.touched)) {
-                        <div class="notification is-danger is-light m-0 p-1">
+                        <div class="az-notice az-notice-sm az-notice-danger">
                           {{notifications.number}}
                         </div>
                       }                     
@@ -277,7 +281,7 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <textarea class="textarea is-link" formControlName="protocol" placeholder="{{placeholders.protocol}}" maxlength="8192" rows="4"></textarea>                    
+                      <textarea class="textarea" formControlName="protocol" placeholder="{{placeholders.protocol}}" maxlength="8192" rows="4"></textarea>                    
                     </div>                  
                 </div>
               </div>
@@ -291,7 +295,7 @@
                 <div class="field">
                     <div class="control">
                       <div class="table-container">
-                        <table class="table is-fullwidth">
+                        <table class="table az-table is-fullwidth">
                           <thead>
                             <tr>
                               <th class="min-width"><span [tooltip]="tooltips.name" placement="top">{{extrafields.name}}</span></th>
@@ -303,12 +307,12 @@
                           <tbody>
                             @for(editCustomDummyForm of editCustomDummyForms; track editCustomDummyForm; let i = $index) {
                             <tr [formGroup]="editCustomDummyForm">
-                              <td class="is-vcentered"><input class="input is-link" formControlName="parameter" type="text" size="8" maxlength="8" (change)="confirmCustomParameter(i)" required></td>
-                              <td class="is-vcentered"><input class="input is-link" formControlName="value" type="number" min="0" max="9999" (change)="confirmCustomParameter(i)" required></td>
-                              <td class="is-vcentered"><input class="input is-link" formControlName="unit" type="text" size="4" maxlength="4" (change)="confirmCustomParameter(i)" required style='width:5em'></td>
+                              <td class="is-vcentered"><input class="input" formControlName="parameter" type="text" size="8" maxlength="8" (change)="confirmCustomParameter(i)" required></td>
+                              <td class="is-vcentered"><input class="input" formControlName="value" type="number" min="0" max="9999" (change)="confirmCustomParameter(i)" required></td>
+                              <td class="is-vcentered"><input class="input" formControlName="unit" type="text" size="4" maxlength="4" (change)="confirmCustomParameter(i)" required style='width:5em'></td>
                               <td>
                                 <div class="buttons">
-                                  <button class="button is-link" (click)="deleteCustomParameter(i)">
+                                  <button class="az-btn-primary" (click)="deleteCustomParameter(i)">
                                     <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                                   </button>
                                 </div>
@@ -327,10 +331,10 @@
                 
                                   <div class="control">
                 
-                                    <input formControlName="name" class="input is-link" type="text" size="8" maxlength="8" placeholder="{{placeholders.param}}" required>
+                                    <input formControlName="name" class="input" type="text" size="8" maxlength="8" placeholder="{{placeholders.param}}" required>
                                   </div>
                                   <div class="control">
-                                    <button class="button is-link" (click)="addCustomParameter()" [tooltip]="extrafields.addparam" placement="bottom"
+                                    <button class="az-btn-primary" (click)="addCustomParameter()" [tooltip]="extrafields.addparam" placement="bottom"
                                             [disabled]="disabled">
                                       <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
                                     </button>
@@ -356,7 +360,7 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <button class="button is-link" (click)="deleteSampleTypeFormSubmit(customization_recipe)" [tooltip]="buttonfields.delete" placement="bottom">
+                      <button class="az-btn-primary" (click)="deleteSampleTypeFormSubmit(customization_recipe)" [tooltip]="buttonfields.delete" placement="bottom">
                         <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                       </button>                  
                     </div>                  

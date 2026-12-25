@@ -1,4 +1,4 @@
-<div class="window-max-width has-background-dark has-text-light">
+<div class="window-max-width">
 <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
       
 <div class="m-0 p-2">
@@ -17,16 +17,16 @@
             
 
             <div class="buttons level-item">
-                <button routerLink="/user-guide/schedules/." fragment="automatic_update" class="button is-link" [tooltip]="navfields.guide" placement="bottom">
+                <button routerLink="/user-guide/schedules/." fragment="automatic_update" class="az-btn-primary" [tooltip]="navfields.guide" placement="bottom">
                 <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
                 </button>
 
                 @if(!executing) {
-                    <button class="button is-link" [tooltip]="buttonfields.stop" placement="bottom"
+                    <button class="az-btn-primary" [tooltip]="buttonfields.stop" placement="bottom"
                             (click)="stopSignal()" [disabled]="disabled">
                             <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
                     </button>
-                    <button class="button is-link" [tooltip]="buttonfields.start" placement="bottom"
+                    <button class="az-btn-primary" [tooltip]="buttonfields.start" placement="bottom"
                             (click)="automaticUpdate()" [disabled]="disabled">
                             <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
                     </button>            
@@ -59,8 +59,10 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="update_now" type="checkbox" id="update_now" name="update_now" class="switch is-rounded is-link" (click)="toggle_update_now()">
-                <label class="label" for="update_now"></label>   
+                <label class="az-switch" for="update_now">
+                    <input formControlName="update_now" type="checkbox" id="update_now" name="update_now" class="az-switch-input" (click)="toggle_update_now()">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>   
               </div>            
            </div>
         </div>
@@ -71,7 +73,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="update_date" class="input is-link datetime-max-width" type="datetime-local" (change)="limitDateInput1hour()">
+                <input formControlName="update_date" class="input datetime-max-width" type="datetime-local" (change)="limitDateInput1hour()">
               </div>            
            </div>
         </div>
@@ -90,8 +92,10 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="update_clear_all" type="checkbox" id="update_clear_all" name="update_clear_all" class="switch is-rounded is-link" (click)="toggle_update_clear_all()">
-                <label class="label" for="update_clear_all"></label>   
+                <label class="az-switch" for="update_clear_all">
+                    <input formControlName="update_clear_all" type="checkbox" id="update_clear_all" name="update_clear_all" class="az-switch-input" (click)="toggle_update_clear_all()">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>   
               </div>            
            </div>
         </div>
@@ -100,7 +104,7 @@
 
 </div>
 
-<hr class="m-0 p-0 has-background-grey-lighter noprint" />
+<hr class="m-0 p-0 noprint" />
 
 <div class="m-0 p-2">
 
@@ -116,7 +120,7 @@
             <div class="buttons">
 
                 @if(!saving) {
-                <button class="button is-link" [tooltip]="buttonfields.save" placement="left" (click)="editSettings()" [disabled]="disabled">
+                <button class="az-btn-primary" [tooltip]="buttonfields.save" placement="left" (click)="editSettings()" [disabled]="disabled">
                     <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
                 </button>
                 }
@@ -139,8 +143,10 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="enable" type="checkbox" id="enable" name="enable" class="switch is-rounded is-link" (click)="toggle_enable()">
-                <label class="label" for="enable"></label>   
+                <label class="az-switch" for="enable">
+                    <input formControlName="enable" type="checkbox" id="enable" name="enable" class="az-switch-input" (click)="toggle_enable()">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>   
               </div>            
            </div>
         </div>
@@ -159,7 +165,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="update_time" class="input is-link time-max-width" type="time" (change)="limitTimeInput1hour()" min="00:00" max="23:59" required>
+                <input formControlName="update_time" class="input time-max-width" type="time" (change)="limitTimeInput1hour()" min="00:00" max="23:59" required>
               </div>            
            </div>
         </div>
@@ -190,7 +196,7 @@
                 <span [tooltip]="tooltips.old" placement="right">{{extrafields.old}}</span>
             </div>
            <div class="field-body">
-            <div class="control select is-link">
+            <div class="control select">
                 <select formControlName="clear_old" value="">
                     <option value="" hidden>Select</option>
                     @for(i of durations; track i; let j = $index) {<option [ngValue]="j+1">{{i}}</option>}
@@ -205,8 +211,10 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="clear_all" type="checkbox" id="clear_all" name="clear_all" class="switch is-rounded is-link" (click)="toggle_recurring_clear_all()">
-                <label class="label" for="clear_all"></label>   
+                <label class="az-switch" for="clear_all">
+                    <input formControlName="clear_all" type="checkbox" id="clear_all" name="clear_all" class="az-switch-input" (click)="toggle_recurring_clear_all()">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>   
               </div>            
            </div>
         </div>        

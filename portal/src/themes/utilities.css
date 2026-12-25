@@ -296,3 +296,63 @@
   font-size: 0.8125rem;
   margin: 0.375rem 0 0;
 }
+
+/* ---- Data tables ----------------------------------------------------------
+   `.az-table` re-skins Bulma's `.table` purely from tokens: surface body,
+   opaque lifted header, zebra rows, brand-tinted hover, rounded corners.
+   Upstreamed from `frontend` (prompt 05) so table-heavy screens get the
+   token treatment without per-component CSS.
+
+   Specificity notes:
+   - Hover for `.table.is-hoverable` is fed through Bulma's own
+     `--bulma-table-row-hover-background-color` variable, so Bulma's
+     `.table.is-hoverable tbody tr:not(.is-selected):hover` rule (0,4,2)
+     paints the token tint without a specificity fight. The generic
+     `.az-table tbody tr:hover` below covers tables without `is-hoverable`.
+   - Corner radii are applied per-corner instead of `overflow: hidden` on
+     the table, which would clip the sticky header out of action. Zebra /
+     hover paint square at the extreme corners; at these radii on dark
+     surfaces that is not perceptible.
+*/
+.az-table {
+  background-color: var(--az-surface);
+  color: var(--az-text);
+  border-radius: var(--az-radius);
+  --bulma-table-row-hover-background-color: color-mix(in srgb, var(--az-primary) 16%, transparent);
+}
+
+.az-table thead th {
+  background-color: var(--az-surface-alt);
+  color: var(--az-text-strong);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.az-table tbody tr:nth-child(even) {
+  background-color: color-mix(in srgb, var(--az-border) 50%, transparent);
+}
+
+.az-table tbody tr:hover {
+  background-color: color-mix(in srgb, var(--az-primary) 16%, transparent);
+}
+
+.az-table small {
+  color: var(--az-text-muted);
+}
+
+.az-table thead tr:first-child th:first-child {
+  border-top-left-radius: var(--az-radius);
+}
+
+.az-table thead tr:first-child th:last-child {
+  border-top-right-radius: var(--az-radius);
+}
+
+.az-table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: var(--az-radius);
+}
+
+.az-table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: var(--az-radius);
+}

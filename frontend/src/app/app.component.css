@@ -32,15 +32,15 @@ span.larger {
 }
 
 .menu-item {
-  color:white;
-  background-color: hsla(0, 0%, 0%, 0.0);
+  color: var(--az-text);
+  background-color: transparent;
 }
 
 .menu-item:hover {
-  color:white;
-  background-color: hsl(0, 0%, 40%);
+  color: var(--az-text);
+  background-color: var(--az-surface-alt);
 }
 
 .menu-border-color {
-  border-left-color: white;
+  border-left-color: var(--az-border);
 }

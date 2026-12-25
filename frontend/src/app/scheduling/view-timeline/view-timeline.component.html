@@ -89,25 +89,25 @@
     <div class="column">
       <div class="buttons is-centered has-text-centered pt-2 mb-1">
   
-        <button class="button is-link" (click)="modal_mode_on();" [tooltip]="navfields.fullscreen" placement="bottom">
+        <button class="az-btn-primary" (click)="modal_mode_on();" [tooltip]="navfields.fullscreen" placement="bottom">
           <span>&nbsp;</span>
           <span class="icon is-small"><fa-icon icon="expand"></fa-icon></span>
           <span>&nbsp;</span>
         </button>
       
-        <button class="button is-link" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
+        <button class="az-btn-primary" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
           <span>&nbsp;</span>
           <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
           <span>&nbsp;</span>
         </button>
       
-        <button class="button is-link" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
+        <button class="az-btn-primary" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
           <span>&nbsp;</span>
           <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
           <span>&nbsp;</span>
         </button>
       
-        <button class="button is-link" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
+        <button class="az-btn-primary" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
           <span>&nbsp;</span>
           <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
           <span>&nbsp;</span>
@@ -132,11 +132,11 @@
 </div>
 
 <div class="p-2" [ngClass]="modal_active ? 'modal is-active' : ''">
-<div [ngClass]="modal_active ? 'modal-background has-background-dark' : ''" (click)="modal_mode_off()"></div>
-<div [ngClass]="modal_active ? 'modal-content has-background-dark' : ''">
+<div [ngClass]="modal_active ? 'modal-background' : ''" (click)="modal_mode_off()"></div>
+<div [ngClass]="modal_active ? 'modal-content az-dialog' : ''">
 
     <div class="is-narrow has-text-centered pb-2">
-    <strong [ngClass]="modal_active ? 'has-text-white' : ''">
+    <strong>
         <span class="icon-text" [tooltip]="navfields.range" placement="top">
         <span class="icon"><fa-icon icon="calendar"></fa-icon></span>
         <span>{{printStartEnd()}}</span>
@@ -161,13 +161,13 @@
                 <tr>
     
                   @if(i === 0) {
-                    <th class="m-0 p-0 is-link time-sch-section is-vcentered has-text-centered" [rowSpan]="periods.length">
+                    <th class="m-0 p-0 time-sch-section is-vcentered has-text-centered" [rowSpan]="periods.length">
                       <fa-icon icon="list"></fa-icon>
                     </th>
                   }
     
                   @for(dateTime of header.headerDetails; track $index) {
-                    <th class="m-0 p-0 is-link is-vcentered has-text-centered" [colSpan]="dateTime.colspan" [style.cursor]="'default'"> {{dateTime.name}}</th>
+                    <th class="m-0 p-0 is-vcentered has-text-centered" [colSpan]="dateTime.colspan" [style.cursor]="'default'"> {{dateTime.name}}</th>
                   }
     
                 </tr>
@@ -260,19 +260,19 @@
 
     @if(modal_active) {
         <div class="buttons is-centered pt-2">
-        <button class="button is-link" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
+        <button class="az-btn-primary" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
             <span>&nbsp;</span>
             <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
             <span>&nbsp;</span>
         </button>
 
-        <button class="button is-link" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
+        <button class="az-btn-primary" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
             <span>&nbsp;</span>
             <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
             <span>&nbsp;</span>
         </button>
 
-        <button class="button is-link" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
+        <button class="az-btn-primary" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
             <span>&nbsp;</span>
             <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
             <span>&nbsp;</span>

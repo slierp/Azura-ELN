@@ -1,5 +1,5 @@
-<div class="window-max-width has-background-dark has-text-light">
-<hr class="m-0 p-0 has-background-grey-lighter noprint" />
+<div class="window-max-width">
+<hr class="m-0 p-0 noprint" />
 
 <div class="m-0 p-0 pl-2 pr-2">
 
@@ -13,7 +13,7 @@
         <div class="level-right">  
         @if(steps.length) {           
             <div class="level-item noprint">
-                <button class="button is-link" (click)="toggle_matrix_mode()" [tooltip]="tooltips.table" placement="left">
+                <button class="az-btn-primary" (click)="toggle_matrix_mode()" [tooltip]="tooltips.table" placement="left">
                 <span class="icon"><fa-icon icon="border-all" size="lg"></fa-icon></span>
                 </button>
             </div>
@@ -53,12 +53,12 @@
                         @if(!step.operator_stop.length) {
                             <div class="p-1">                                
                             @if(!edit_mode_step[i]) {
-                                <button class="button is-link" (click)="set_edit_mode_step(i)" [tooltip]="buttonfields.edit" placement="left">
+                                <button class="az-btn-primary" (click)="set_edit_mode_step(i)" [tooltip]="buttonfields.edit" placement="left">
                                     <span class="icon is-small"><fa-icon icon="pen-ruler"></fa-icon></span>
                                 </button>
                             }
                             @else {
-                                <button class="button is-link" (click)="set_edit_mode_step()" [tooltip]="buttonfields.close" placement="left">
+                                <button class="az-btn-primary" (click)="set_edit_mode_step()" [tooltip]="buttonfields.close" placement="left">
                                     <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
                                 </button>   
                             }                               
@@ -68,7 +68,7 @@
                         @if(!step.operator_stop.length && !edit_mode_step[i] && show_add_note.id !== i) {                                                            
                             <div class="p-1">                                
                             @if(checkDelete(i)) {
-                                <button class="button is-link" (click)="askConfirmDelete(i)"
+                                <button class="az-btn-primary" (click)="askConfirmDelete(i)"
                                         [tooltip]="buttonfields.delete" placement="left">
                                     <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                                 </button>
@@ -86,7 +86,7 @@
 
                         @if(checkStart(i)) {
                             <div class="p-1">                                
-                            <button class="button is-link" (click)="startStep(i)"
+                            <button class="az-btn-primary" (click)="startStep(i)"
                                     [tooltip]="buttonfields.start" placement="left">
                                 <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
                             </button>
@@ -94,7 +94,7 @@
                         } 
                         @if(checkCancelStart(i)) {
                             <div class="p-1">                                
-                            <button class="button is-link" (click)="cancelStartStep(i)"
+                            <button class="az-btn-primary" (click)="cancelStartStep(i)"
                                     [tooltip]="buttonfields.cancel" placement="left">
                                 <span class="icon is-small"><fa-icon icon="ban"></fa-icon></span>
                             </button>
@@ -103,7 +103,7 @@
 
                         @if(checkStop(i)) {
                             <div class="p-1">                                
-                            <button class="button is-link" (click)="askConfirmStop(i)"
+                            <button class="az-btn-primary" (click)="askConfirmStop(i)"
                                     [tooltip]="buttonfields.stop" placement="left">
                                 <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
                             </button>
@@ -123,12 +123,12 @@
                     @if(state === 0 || state === 1) {
                         <div class="p-1">
                             @if(show_add_note.id !== i) {
-                                <button class="button is-link noprint" (click)="openNoteInput(i)" [tooltip]="buttonfields.note" placement="left">
+                                <button class="az-btn-primary noprint" (click)="openNoteInput(i)" [tooltip]="buttonfields.note" placement="left">
                                     <span class="icon is-small"><fa-icon icon="note-sticky"></fa-icon></span>
                                 </button>
                             }
                             @else{
-                                <button class="button is-link" (click)="closeNoteInput()" [tooltip]="buttonfields.close" placement="left">
+                                <button class="az-btn-primary" (click)="closeNoteInput()" [tooltip]="buttonfields.close" placement="left">
                                     <span class="icon is-small"><fa-icon icon="xmark"></fa-icon></span>
                                 </button>                        
                             } 
@@ -145,9 +145,9 @@
     }
     @else {
     <div class="columns is-centered is-mobile pl-2 pr-2 pb-2">
-        <div class="column" style="display: grid"> {{ '' // dirty hack to get table scrolling to work }}
+        <div class="column table-scroll-grid"> {{ '' // dirty hack to get table scrolling to work }}
         <div class="table-container">
-        <table class="table is-fullwidth is-bordered">
+        <table class="table az-table is-fullwidth is-bordered">
             <thead>
             <tr>
                 <th [tooltip]="tooltips.step" placement="top">
@@ -317,13 +317,13 @@
         <div class="level p-1 pt-2">
             <div class="level-left"></div>
             <div class="level-right">
-                <div class="select is-link level-item">
+                <div class="select level-item">
                     <select value="" [tooltip]="tooltips.categoryselect" placement="top" (change)="processCategorySelection($event)">
                     <option value="" hidden>{{extrafields.category}}</option>
                     @for(branch of branches_selection; track branch; let i = $index) {<option value="{{i}}">{{branch.name}}</option>}
                     </select>
                 </div>
-                <div class="select is-link level-item">
+                <div class="select level-item">
                     <select [disabled]="!recipes_selection.length" [tooltip]="tooltips.recipeselect" placement="top" value="" (change)="processRecipeSelection($event)">
                     <option value="" hidden>{{extrafields.recipe}}</option>
                     @for(recipe of recipes_selection; track recipe; let i = $index) {<option value="{{i}}">{{recipe.name}}</option>}
@@ -331,12 +331,12 @@
                 </div>
                 @if(!saving) {
                     <div class="level-item">
-                        <button class="button is-link" [tooltip]="tooltips.reset" placement="top" (click)="resetTree()">
+                        <button class="az-btn-primary" [tooltip]="tooltips.reset" placement="top" (click)="resetTree()">
                         <span class="icon is-small"><fa-icon icon="rotate-left"></fa-icon></span>
                         </button>
                     </div>                 
                     <div class="level-item">
-                        <button [disabled]="add_disable" [tooltip]="tooltips.add" placement="top" (click)="addStepFormSubmit()" class="button is-link">
+                        <button [disabled]="add_disable" [tooltip]="tooltips.add" placement="top" (click)="addStepFormSubmit()" class="az-btn-primary">
                         <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
                         </button>
                     </div>    

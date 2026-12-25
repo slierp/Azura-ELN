@@ -1,9 +1,9 @@
 .border-bottom {
-    border-bottom: 1px solid #555555;
+    border-bottom: 1px solid var(--az-border);
 }
 
 .border-top {
-    border-top: 1px solid gray;
+    border-top: 1px solid var(--az-border);
 }
 
 div.on-top-outer {
@@ -25,14 +25,6 @@ div.pre-wrap {
 
 .file-input {
     display: none;
-}
-
-a {
-    color: #f3f4f6;
-}
-
-a:hover {
-    color: #4258ff;
 }
 
 hr {

@@ -16,7 +16,7 @@ div.max-heigth {
 }
 
 table {
-  border: 1px solid #555555;
+  border: 1px solid var(--az-border);
 }
 
 td { /* make sure text does not wrap and cause misalignments */

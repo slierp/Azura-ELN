@@ -3,7 +3,7 @@ td.border-right {
 }
 
 td {
-    border-color: #555555;
+    border-color: var(--az-border);
 }
 
 input.time-max-width {

@@ -23,8 +23,10 @@
 
         @if(edit_mode) {
         <div class="p-1 has-text-centered">
-            <input formControlName="tool_needed" type="checkbox" id="tool_needed" name="tool_needed" class="switch is-rounded is-link" (click)="set_tool_needed(!tool_needed())">
-            <label class="label" for="tool_needed"></label>
+            <label class="az-switch" for="tool_needed">
+                <input formControlName="tool_needed" type="checkbox" id="tool_needed" name="tool_needed" class="az-switch-input" (click)="set_tool_needed(!tool_needed())">
+                <span class="az-switch-track" aria-hidden="true"></span>
+            </label>
         </div>
         }
     </div>
@@ -43,8 +45,10 @@
 
         @if(edit_mode) {
             <div class="p-1 has-text-centered">
-                <input formControlName="operator_needed" type="checkbox" id="operator_needed" name="operator_needed" class="switch is-rounded is-link" (click)="set_operator_needed(!operator_needed())">
-                <label class="label" for="operator_needed"></label>                            
+                <label class="az-switch" for="operator_needed">
+                    <input formControlName="operator_needed" type="checkbox" id="operator_needed" name="operator_needed" class="az-switch-input" (click)="set_operator_needed(!operator_needed())">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>                            
             </div>
         }                    
     </div>
@@ -63,8 +67,10 @@
 
         @if(edit_mode) {
         <div class="p-1 has-text-centered">
-            <input formControlName="dependency_needed" type="checkbox" id="dependency_needed" name="dependency_needed" class="switch is-rounded is-link" (click)="set_dependency_needed(!dependency_needed())">
-            <label class="label" for="dependency_needed"></label> 
+            <label class="az-switch" for="dependency_needed">
+                <input formControlName="dependency_needed" type="checkbox" id="dependency_needed" name="dependency_needed" class="az-switch-input" (click)="set_dependency_needed(!dependency_needed())">
+                <span class="az-switch-track" aria-hidden="true"></span>
+            </label> 
         </div>
         }
     </div>
@@ -83,8 +89,10 @@
 
         @if(edit_mode) {
             <div class="p-1 has-text-centered">
-                <input formControlName="chain_needed" type="checkbox" id="chain_needed" name="chain_needed" class="switch is-rounded is-link" (click)="set_chain_needed(!chain_needed())">
-                <label class="label" for="chain_needed"></label>                             
+                <label class="az-switch" for="chain_needed">
+                    <input formControlName="chain_needed" type="checkbox" id="chain_needed" name="chain_needed" class="az-switch-input" (click)="set_chain_needed(!chain_needed())">
+                    <span class="az-switch-track" aria-hidden="true"></span>
+                </label>                             
             </div>
         }
     </div>
@@ -108,17 +116,17 @@
                 <div class="control">
 
                     @if(time_delta_sign()) {
-                        <button class="button is-link" (click)="set_time_delta_sign(false)">
+                        <button class="az-btn-primary" (click)="set_time_delta_sign(false)">
                             <fa-icon icon="plus"></fa-icon>
                         </button>
                     }
                     @else {
-                        <button class="button is-link" (click)="set_time_delta_sign(true)">
+                        <button class="az-btn-primary" (click)="set_time_delta_sign(true)">
                             <fa-icon icon="minus"></fa-icon>
                         </button>
                     }
                 </div>
-                <div class="select is-link control">
+                <div class="select control">
                 <select formControlName="time_delta">
                     <option value="" hidden>{{buttonfields.select}}</option>
                     @for(time_delta of time_delta_options; track $index) {<option value="{{time_delta}}">{{time_delta}}</option>}
@@ -141,7 +149,7 @@
 
 
             @if(edit_mode) {
-            <div class="select is-link m-0 p-1">
+            <div class="select m-0 p-1">
                 <select (change)="groupOptionSelection($event)" formControlName="selection_method">
                 <option value="" hidden>{{buttonfields.select}}</option>
                 @for(option of groupOptions; track $index; let j = $index) {<option [ngValue]="j">{{option}}</option>}
@@ -172,7 +180,7 @@
     <!-- Edit custom parameters -->
     @if(step.customization && edit_mode) {
         <div class="column table-container is-narrow">
-            <table class="table is-narrow is-borderless">
+            <table class="table az-table is-narrow is-borderless">
             <tr>
                 <td class="with-separator">{{extrafields.parameter}}</td>
                 <td class="with-separator">{{extrafields.value}}</td>
@@ -183,11 +191,13 @@
             @for(editCustomDummyForm of editCustomDummyForms; track $index; let j = $index) {
                 <tr [formGroup]="editCustomDummyForm">
                 <td class="is-borderless">{{custom_settings[j].parameter}}</td>
-                <td class="is-borderless"><input class="input is-link" formControlName="value" type="number" min="0" max="9999" required></td>
+                <td class="is-borderless"><input class="input" formControlName="value" type="number" min="0" max="9999" required></td>
                 <td class="is-borderless">{{custom_settings[j].unit}}</td>
                 <td class="is-borderless has-text-centered">
-                    <input formControlName="active{{j}}" type="checkbox" id="active{{j}}" name="active{{j}}" class="switch is-rounded is-link" (click)="toggle_active(j)">
-                    <label class="label" for="active{{j}}"></label>                            
+                    <label class="az-switch" for="active{{j}}">
+                        <input formControlName="active{{j}}" type="checkbox" id="active{{j}}" name="active{{j}}" class="az-switch-input" (click)="toggle_active(j)">
+                        <span class="az-switch-track" aria-hidden="true"></span>
+                    </label>                            
                 </td>
             }
 
@@ -243,10 +253,10 @@
             {{group.label}}
             </button>
             }
-            <button class="button is-link" (click)="setAllCheckboxes(true)" [tooltip]="buttonfields.selectall" placement="top">
+            <button class="az-btn-primary" (click)="setAllCheckboxes(true)" [tooltip]="buttonfields.selectall" placement="top">
             <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
             </button>
-            <button class="button is-link" (click)="setAllCheckboxes(false)" [tooltip]="buttonfields.deselectall" placement="top">
+            <button class="az-btn-primary" (click)="setAllCheckboxes(false)" [tooltip]="buttonfields.deselectall" placement="top">
             <span class="icon is-small"><fa-icon icon="minus"></fa-icon></span>
             </button>
         </div>
@@ -261,14 +271,14 @@
                     <div class="column">
                         <div class="field">
                             <div class="control"> 
-                                <textarea class="textarea is-link" formControlName="protocol"
+                                <textarea class="textarea" formControlName="protocol"
                                         placeholder="{{placeholders.description}}"
                                         maxlength="8192" rows="4">{{step.protocol}}</textarea>
                             </div>
                         </div>                        
                     </div>
                     <div class="column is-narrow">
-                        <button class="button is-link" (click)="eraseProtocol()" [tooltip]="buttonfields.erase" placement="left">
+                        <button class="az-btn-primary" (click)="eraseProtocol()" [tooltip]="buttonfields.erase" placement="left">
                             <span class="icon is-small"><fa-icon icon="eraser"></fa-icon></span>
                         </button>
                     </div>
@@ -288,7 +298,7 @@
 
         <div class="p-1">
             @if(!saving) {
-                <button class="button is-link" (click)="editStepFormSubmit()"
+                <button class="az-btn-primary" (click)="editStepFormSubmit()"
                     [tooltip]="buttonfields.save" placement="left">
                     <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
                 </button>
@@ -306,13 +316,13 @@
 
             @if(checkMoveUp(step.previous_id) > 1 && !step.operator_stop.length) {
                 <div class="field has-addons mb-1">
-                    <div class="select is-link control">
+                    <div class="select control">
                     <select formControlName="move_up">
                         @for(i_up of [].constructor(checkMoveUp(step.previous_id)); track $index; let j = $index) {<option value="{{j+1}}">{{j+1}}</option>}
                     </select>
                     </div>
                     <div class="control">
-                    <button class="button is-link m-0" (click)="moveStep(true)">
+                    <button class="az-btn-primary m-0" (click)="moveStep(true)">
                         <fa-icon icon="up-long"></fa-icon>
                     </button>
                     </div>
@@ -321,13 +331,13 @@
 
             @if(checkMoveUp(step.previous_id) == 1 && !step.operator_stop.length) {
                 <div class="field has-addons mb-1">
-                    <div class="select is-link control">
+                    <div class="select control">
                     <select disabled>
                         <option>1</option>
                     </select>
                     </div>
                     <div class="control">
-                    <button class="button is-link m-0" (click)="moveStep(true)">
+                    <button class="az-btn-primary m-0" (click)="moveStep(true)">
                         <fa-icon icon="up-long"></fa-icon>
                     </button>
                     </div>
@@ -336,13 +346,13 @@
 
             @if(checkMoveDown(step.previous_id) > 1 && !step.operator_stop.length) {
                 <div class="field has-addons mb-1">
-                    <div class="select is-link control">
+                    <div class="select control">
                     <select formControlName="move_down">
                         @for(i_down of [].constructor(checkMoveDown(step.previous_id)); track $index; let j = $index) {<option value="{{j+1}}">{{j+1}}</option>}
                     </select>
                     </div>
                     <div class="control">
-                    <button class="button is-link m-0" (click)="moveStep(false)">
+                    <button class="az-btn-primary m-0" (click)="moveStep(false)">
                         <fa-icon icon="down-long"></fa-icon>
                     </button>
                     </div>
@@ -351,13 +361,13 @@
 
             @if(checkMoveDown(step.previous_id) == 1 && !step.operator_stop.length) {
                 <div class="field has-addons mb-1">
-                    <div class="select is-link control">
+                    <div class="select control">
                     <select disabled>
                         <option>1</option>
                     </select>
                     </div>
                     <div class="control">
-                    <button class="button is-link m-0" (click)="moveStep(false)">
+                    <button class="az-btn-primary m-0" (click)="moveStep(false)">
                         <fa-icon icon="down-long"></fa-icon>
                     </button>
                     </div>

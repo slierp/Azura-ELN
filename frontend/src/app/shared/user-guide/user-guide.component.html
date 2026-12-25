@@ -1,4 +1,4 @@
-<div class="window-max-width has-background-dark has-text-light">
+<div class="window-max-width">
 
 <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
       
@@ -92,7 +92,7 @@
                     Many icons, buttons and text fields will also show extra information if you hover the mouse pointer over them.
                   </span>
                   <span class="column is-narrow icon">
-                    <button class="button is-link"><span class="icon"><fa-icon icon="circle-info"></fa-icon></span></button>
+                    <button class="az-btn-primary"><span class="icon"><fa-icon icon="circle-info"></fa-icon></span></button>
                   </span>
                 </span>
               </p>
@@ -127,7 +127,7 @@
       
                     If desired, it is possible to submit a full name and a photo on the profile settings page.
                   </span>
-                  <span class="column is-narrow"><button class="button is-link" routerLink="/profile-settings/.">
+                  <span class="column is-narrow"><button class="az-btn-primary" routerLink="/profile-settings/.">
                     <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span></button></span>
                   </span>
               </p>
@@ -168,7 +168,7 @@
       
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/">
+                    <button class="az-btn-primary" routerLink="/">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -180,7 +180,7 @@
                     Administrators can send a message to individual users or to all users at the same time from the profile administration page.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/profile-administration/.">
+                    <button class="az-btn-primary" routerLink="/profile-administration/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -223,7 +223,7 @@
                     In the backend the timezone is always UTC standard time, so changing the timezone in the frontend can be done at any time, without affecting the stored data.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/global-settings/.">
+                    <button class="az-btn-primary" routerLink="/global-settings/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -272,7 +272,7 @@
                     For example, a 'T' prefix could be used to refer to templates, that users can copy and adapt for their experiments.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/experiments/new-sheet/.">
+                    <button class="az-btn-primary" routerLink="/experiments/new-sheet/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -289,7 +289,7 @@
                     Users can see their restrictions on their profile settings page.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/profile-settings/.">
+                    <button class="az-btn-primary" routerLink="/profile-settings/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -377,7 +377,7 @@
                     However, the actual order in which the experiments are put into the schedule is at the discretion of whoever makes the schedule.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/schedules/create-schedule/.">
+                    <button class="az-btn-primary" routerLink="/schedules/create-schedule/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -439,7 +439,7 @@
                     A change to a recipe therefore does not affect any experiment step that has already been created.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/facilities/facilities-overview/.">
+                    <button class="az-btn-primary" routerLink="/facilities/facilities-overview/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -466,7 +466,7 @@
                 Depending on how the recipe was defined, several options can appear for a newly added step:
               </p>
       
-              <table class="table">
+              <table class="table az-table">
                 <tr>
                   <td><fa-icon icon="gear"></fa-icon></td>
                   <td i18n>Equipment function</td>
@@ -624,7 +624,7 @@
                     The current schedule can be accessed on the live schedule page.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/schedules/schedule/view/.">
+                    <button class="az-btn-primary" routerLink="/schedules/schedule/view/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -653,7 +653,7 @@
                     The mouse pointer will change to an arrow symbol to indicate that the function is active.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link">
+                    <button class="az-btn-primary">
                       <span class="icon"><fa-icon icon="arrows-left-right"></fa-icon></span>
                     </button>
                   </span>
@@ -665,7 +665,7 @@
                     There is a button in the menu with a square symbol that switches to a full-screen mode.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link">
+                    <button class="az-btn-primary">
                       <span class="icon"><fa-icon icon="expand"></fa-icon></span>
                     </button>
                   </span>
@@ -727,7 +727,7 @@
                     Items that can be deleted also have a button for deletion.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link">
+                    <button class="az-btn-primary">
                       <span class="icon"><fa-icon icon="arrows-left-right"></fa-icon></span>
                     </button>
                   </span>
@@ -756,7 +756,7 @@
                     THere it is possible to select experiments, choose schedule settings and start the schedule creation process.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/schedules/create-schedule/.">
+                    <button class="az-btn-primary" routerLink="/schedules/create-schedule/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -853,7 +853,7 @@
                     It does not include user bookings in this procedure.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/schedules/automated-updates/.">
+                    <button class="az-btn-primary" routerLink="/schedules/automated-updates/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -907,7 +907,7 @@
                     Manual actions and automatic updates that did not result in any changes are not recorded.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/schedules/event-log/.">
+                    <button class="az-btn-primary" routerLink="/schedules/event-log/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -944,7 +944,7 @@
                     A full view of the category tree, along with the associated recipes, equipment and operators is available on the facilities overview page.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/facilities/facilities-overview/.">
+                    <button class="az-btn-primary" routerLink="/facilities/facilities-overview/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -970,7 +970,7 @@
                     Clicking the reset button returns the view to the root of the tree.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/facilities/categories-recipes/.">
+                    <button class="az-btn-primary" routerLink="/facilities/categories-recipes/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -1057,7 +1057,7 @@
                     Experiment sheet owners can select one of these types when defining experiment groups.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" routerLink="/facilities/materials/.">
+                    <button class="az-btn-primary" routerLink="/facilities/materials/.">
                       <span class="icon"><fa-icon icon="up-right-from-square"></fa-icon></span>
                     </button>
                   </span>
@@ -1165,7 +1165,7 @@
                     software to the schedule with the URL given below.
                   </span>
                   <span class="column is-narrow">
-                    <button class="button is-link" [tooltip]="buttonfields.copy" placement="bottom" (click)="copyURL()">
+                    <button class="az-btn-primary" [tooltip]="buttonfields.copy" placement="bottom" (click)="copyURL()">
                       <span class="icon is-small"><fa-icon icon="copy"></fa-icon></span>
                     </button>
                   </span>

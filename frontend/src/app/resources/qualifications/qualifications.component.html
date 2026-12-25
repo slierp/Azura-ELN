@@ -1,4 +1,4 @@
-<div class="window-max-width has-background-dark has-text-light">
+<div class="window-max-width">
 <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
       
 <div class="p-2 pb-0">
@@ -16,12 +16,12 @@
       
           <div class="level-right">
             <div class="buttons level-item">
-              <button routerLink="/user-guide/facilities/." fragment="qualifications" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
+              <button routerLink="/user-guide/facilities/." fragment="qualifications" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
                 <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
               </button>
 
               @if(refreshGuard.cooledDown()) {
-                <button class="button is-link" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
+                <button class="az-btn-primary" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
                     <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
                 </button>                
               }
@@ -32,7 +32,7 @@
               }
 
               @if(!view_mode) {
-                <button class="button is-link" (click)="view_mode=true">
+                <button class="az-btn-primary" (click)="view_mode=true">
                   <span class="icon"><fa-icon icon="arrow-left" size="lg"></fa-icon></span>
                 </button>
               }
@@ -45,7 +45,7 @@
         <div class="pl-4 pr-4 pb-4">
       
           <div class="table-container">
-            <table class="table is-hoverable is-fullwidth">
+            <table class="table az-table is-hoverable is-fullwidth">
               <thead>
                 <tr>
                   <th class="nowrap">
@@ -106,7 +106,7 @@
       <div class="p-2 pb-0">        
             
         <div class="table-container pl-4 pr-4">
-          <table class="table is-fullwidth">
+          <table class="table az-table is-fullwidth">
             <thead>
               <tr>
                 <th class="is-narrow"><span [tooltip]="tooltips.itemtype" placement="top">{{extrafields.itemtype}}</span></th>
@@ -123,7 +123,7 @@
                 <td></td>
                 <td class="is-vcentered">
                   <div class="buttons is-right">
-                    <button class="button is-link" (click)="deleteQualification(i)" [tooltip]="buttonfields.delete" placement="left"
+                    <button class="az-btn-primary" (click)="deleteQualification(i)" [tooltip]="buttonfields.delete" placement="left"
                             [disabled]="disabled">
                       <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>                 
                     </button>
@@ -147,7 +147,7 @@
               @else {
               <tr>
                 <td class="is-narrow">
-                  <div class="select is-link">
+                  <div class="select">
                     <select value="" (change)="itemTypeSelection($event)" [disabled]="disabled">
                       <option value="" hidden>{{extrafields.select}}</option>
                       @for(type of types; track $index; let i = $index) {
@@ -157,7 +157,7 @@
                   </div>
                 </td>
                 <td>
-                  <div class="select is-link">
+                  <div class="select">
                     <select [disabled]="!item_selection.length || disabled" value="" (change)="itemSelection($event)">
                       <option value="" hidden>{{extrafields.select}}</option>
                       @for(item of item_selection; track $index; let i = $index) {
@@ -169,7 +169,7 @@
                 <td></td>
                 <td class="is-vcentered">
                   <div class="buttons is-right">
-                    <button [disabled]="add_disable || disabled" class="button is-link" (click)="addQualification()" [tooltip]="extrafields.add" placement="left">
+                    <button [disabled]="add_disable || disabled" class="az-btn-primary" (click)="addQualification()" [tooltip]="extrafields.add" placement="left">
                       <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>                  
                     </button>
                   </div>

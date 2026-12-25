@@ -1,3 +1,3 @@
-.table {
-    --bulma-table-row-hover-background-color: #4258ff;
-}
+/* The old hover override here was dead (this page's table is not
+   `is-hoverable`) and hard-coded the brand blue. Row hover now comes from
+   `.az-table` (prompt 05). */

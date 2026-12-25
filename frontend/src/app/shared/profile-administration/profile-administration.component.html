@@ -1,4 +1,4 @@
-<div class="window-max-width has-background-dark has-text-light">
+<div class="window-max-width">
 
 
     <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
@@ -42,12 +42,12 @@
           
 
                     <div class="buttons level-item">
-                      <button routerLink="/user-guide/general" fragment="user_profiles" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
+                      <button routerLink="/user-guide/general" fragment="user_profiles" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
                         <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
                       </button>
 
                       @if(refreshGuard.cooledDown() && !registering) {
-                        <button class="button is-link" (click)="refresh()"
+                        <button class="az-btn-primary" (click)="refresh()"
                             [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
                             <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
                         </button>                        
@@ -60,7 +60,7 @@
                       }
 
                       @if(edit_mode) {
-                        <button class="button is-link" (click)="edit_mode=false; profile_index=-1;"
+                        <button class="az-btn-primary" (click)="edit_mode=false; profile_index=-1;"
                             [tooltip]="buttonfields.back" placement="bottom">
                         <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
                         </button>                        
@@ -74,7 +74,7 @@
             
                     @if(!edit_mode) {
                         <div class="table-container">
-                            <table class="table is-fullwidth">
+                            <table class="table az-table is-fullwidth">
                               <thead>
                                 <tr>
                                   <th class="is-narrow"><span [tooltip]="tooltips.tag" placement="top"><fa-icon icon="user-tag" size="lg"></fa-icon></span></th>
@@ -125,7 +125,7 @@
                                         </td>
                                         <td class="is-vcemtered">
                                           <div class="buttons is-right">
-                                            <button class="button is-link" (click)="editProfile(i)">
+                                            <button class="az-btn-primary" (click)="editProfile(i)">
                                               <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
                                             </button>  
                                           </div>
@@ -155,7 +155,7 @@
                             <div class="buttons">
                                 
                               @if(!saving) {
-                                  <button class="button is-link" (click)="editProfileFormSubmit()" [tooltip]="buttonfields.save" placement="bottom">
+                                  <button class="az-btn-primary" (click)="editProfileFormSubmit()" [tooltip]="buttonfields.save" placement="bottom">
                                   <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
                                   </button>                                    
                               }
@@ -177,8 +177,10 @@
                                 <div class="field-body">
                                 <div class="field">
                                     <div class="control">
-                                        <input formControlName="is_active" type="checkbox" id="is_active" name="is_active" class="switch is-rounded is-link" (click)="toggle_profile_is_active()">
-                                        <label class="label" for="is_active"></label>                                  
+                                        <label class="az-switch" for="is_active">
+                                            <input formControlName="is_active" type="checkbox" id="is_active" name="is_active" class="az-switch-input" (click)="toggle_profile_is_active()">
+                                            <span class="az-switch-track" aria-hidden="true"></span>
+                                        </label>                                  
                                     </div>                  
                                 </div>
                             </div>
@@ -192,8 +194,10 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="email_verified" type="checkbox" id="email_verified" name="email_verified" class="switch is-rounded is-link" (click)="toggle_profile_email_verified()">
-                                <label class="label" for="email_verified"></label>                                 
+                                <label class="az-switch" for="email_verified">
+                                    <input formControlName="email_verified" type="checkbox" id="email_verified" name="email_verified" class="az-switch-input" (click)="toggle_profile_email_verified()">
+                                    <span class="az-switch-track" aria-hidden="true"></span>
+                                </label>                                 
                               </div>                  
                           </div>
                         </div>
@@ -207,8 +211,10 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="is_staff" type="checkbox" id="is_staff" name="is_staff" class="switch is-rounded is-link" (click)="toggle_profile_is_staff()">
-                                <label class="label" for="is_staff"></label>                                 
+                                <label class="az-switch" for="is_staff">
+                                    <input formControlName="is_staff" type="checkbox" id="is_staff" name="is_staff" class="az-switch-input" (click)="toggle_profile_is_staff()">
+                                    <span class="az-switch-track" aria-hidden="true"></span>
+                                </label>                                 
                               </div>                  
                           </div>
                         </div>
@@ -222,8 +228,10 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="is_superuser" type="checkbox" id="is_superuser" name="is_superuser" class="switch is-rounded is-link" (click)="toggle_profile_is_superuser()">
-                                <label class="label" for="is_superuser"></label>                                  
+                                <label class="az-switch" for="is_superuser">
+                                    <input formControlName="is_superuser" type="checkbox" id="is_superuser" name="is_superuser" class="az-switch-input" (click)="toggle_profile_is_superuser()">
+                                    <span class="az-switch-track" aria-hidden="true"></span>
+                                </label>                                  
                               </div>                  
                           </div>
                         </div>
@@ -237,8 +245,10 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="restrict_access" type="checkbox" id="restrict_access" name="restrict_access" class="switch is-rounded is-link" (click)="toggle_profile_restrict_access()">
-                                <label class="label" for="restrict_access"></label>     
+                                <label class="az-switch" for="restrict_access">
+                                    <input formControlName="restrict_access" type="checkbox" id="restrict_access" name="restrict_access" class="az-switch-input" (click)="toggle_profile_restrict_access()">
+                                    <span class="az-switch-track" aria-hidden="true"></span>
+                                </label>     
                                 
                                 <div class="buttons is-grouped pl-4 pr-4">
                                   @for(prefix of prefixes; track prefix; let i = $index) {
@@ -265,7 +275,7 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="name" class="input is-link" type="text" size="4" maxlength="4">                             
+                                <input formControlName="name" class="input" type="text" size="4" maxlength="4">                             
                               </div>                  
                           </div>
                         </div>
@@ -279,7 +289,7 @@
                           <div class="field-body">
                           <div class="field">
                               <div class="control">
-                                <input formControlName="email" class="input is-link" type="text" size="32" maxlength="64">                           
+                                <input formControlName="email" class="input" type="text" size="32" maxlength="64">                           
                               </div>                  
                           </div>
                         </div>
@@ -293,7 +303,7 @@
                           <div class="field">
                               <div class="control">
                                 @if(!sending) {
-                                  <button class="button is-link" (click)="passwordResetRequestFormSubmit()">
+                                  <button class="az-btn-primary" (click)="passwordResetRequestFormSubmit()">
                                       <span class="icon is-small"><fa-icon icon="key"></fa-icon></span>
                                   </button>                                        
                                 }
@@ -316,7 +326,7 @@
                               <div class="control">
                                 @if(!deleteSignal) {
                                   @if(!deleteStarted) {
-                                      <button class="button is-link" (click)="switchSignal()">
+                                      <button class="az-btn-primary" (click)="switchSignal()">
                                           <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                                       </button>                                            
                                   }
@@ -368,7 +378,7 @@
                       <div class="control has-icons-left">
                         <input formControlName="to_user" type="text"
                                placeholder="{{placeholders.to_user}}"
-                               class="input is-link"
+                               class="input"
                                maxlength="4">
                         <span class="icon is-small is-left">
                           <fa-icon icon="user"></fa-icon>
@@ -378,10 +388,10 @@
                     <div class="field">
                       <label class="label">{{extrafields.msg}}</label>
                       <div class="control">
-                        <textarea formControlName="message" class="textarea is-link" placeholder="{{placeholders.message}}" maxlength="1023" rows="2"></textarea>
+                        <textarea formControlName="message" class="textarea" placeholder="{{placeholders.message}}" maxlength="1023" rows="2"></textarea>
                       </div>
                       @if(message?.invalid && (message?.dirty || message?.touched)) {
-                        <div class="notification is-danger is-light m-0 p-1">
+                        <div class="az-notice az-notice-sm az-notice-danger">
                             @if(message?.errors?.['required']) { {{extrafields.message_req}} }
                         </div>
                       }
@@ -390,7 +400,7 @@
             
                     <div class="control mt-2">
                         @if(!sending) {
-                            <button class="button is-link" (click)="messageFormSubmit()"
+                            <button class="az-btn-primary" (click)="messageFormSubmit()"
                                 [disabled]="disabled" [tooltip]="buttonfields.send" placement="left">
                                 <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
                             </button>                            
@@ -408,7 +418,7 @@
                 }
               </section>
             
-              <hr class="m-0 p-0 has-background-grey-lighter noprint" />
+              <hr class="m-0 p-0 noprint" />
             
               <section class="p-2">
             
@@ -430,13 +440,13 @@
                     <div class="field">
                       <label class="label">{{extrafields.email}}</label>
                       <div class="control has-icons-left">
-                        <input formControlName="email" type="email" placeholder="email@email.com" class="input is-link" maxlength="48">
+                        <input formControlName="email" type="email" placeholder="email@email.com" class="input" maxlength="48">
                         <span class="icon is-small is-left">
                           <fa-icon icon="envelope"></fa-icon>
                         </span>
                       </div>
                       @if(test_email?.invalid && (test_email?.dirty || test_email?.touched)) {
-                        <div class="notification is-danger is-light m-0 p-1">
+                        <div class="az-notice az-notice-sm az-notice-danger">
                             @if(test_email?.errors?.['required']) { {{extrafields.email_req}} }
                             @if(test_email?.errors?.['email']) { {{extrafields.email_inv}} }                            
                           </div>                        
@@ -445,7 +455,7 @@
             
                     <div class="control mt-2">
                         @if(!sending) {
-                            <button class="button is-link" (click)="testEmailFormSubmit()"
+                            <button class="az-btn-primary" (click)="testEmailFormSubmit()"
                                 [disabled]="disabled" [tooltip]="buttonfields.send" placement="left">
                                 <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
                             </button>                            
@@ -487,7 +497,7 @@
                     <div class="field-body">
                     <div class="field">
                       <div class="control has-icons-left">
-                        <input formControlName="name" type="text" id="tag" name="tag" placeholder="JDo" class="input is-link" maxlength="4" autocomplete="off" required>
+                        <input formControlName="name" type="text" id="tag" name="tag" placeholder="JDo" class="input" maxlength="4" autocomplete="off" required>
                         <span class="icon is-small is-left">
                           <fa-icon icon="user"></fa-icon>
                         </span>
@@ -509,7 +519,7 @@
                     <div class="field">
                       <div class="control has-icons-left">
                         <div class="control has-icons-left">
-                          <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input is-link" autocomplete="on" required>
+                          <input formControlName="email" type="email" id="email" name="email" placeholder="email@email.com" class="input" autocomplete="on" required>
                           <span class="icon is-small is-left">
                             <fa-icon icon="envelope"></fa-icon>
                           </span>
@@ -533,7 +543,7 @@
                     <div class="field">              
                         @if(!registering) {
                         <p class="control">
-                          <button class="button is-link" [disabled]="disabled">
+                          <button class="az-btn-primary" [disabled]="disabled">
                             <span class="icon is-small"><fa-icon icon="user-plus"></fa-icon></span>
                           </button>
                         </p>

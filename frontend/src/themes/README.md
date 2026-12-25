@@ -29,7 +29,7 @@ dropping Bulma for a bespoke layer, because:
 | `_tokens.css` | **Single source of truth.** Brand, semantic and scale tokens (`--az-*`). |
 | `azura-theme.css` | Maps Bulma 1.0 variables onto the tokens. Loads right after `bulma.css`. Forces the dark scheme deterministically (independent of OS `prefers-color-scheme`). |
 | `base.css` | App-agnostic element styles: `html`/`body`, focus ring, selection, links, scrollbars, reduced-motion, `color-scheme: dark`. |
-| `utilities.css` | Portable helpers: `.az-surface`, `.az-card`, `.az-muted`, `.az-brand`, `.az-hero`, `.az-field-label`, plus the prompt-05 component vocabulary: `.az-card-title`, `.az-btn-primary` (+`-sm`), `.az-notice` (+`-sm`, `-danger`, `-success`), the `.az-switch` family, `.az-input-toggle` / `.az-input--toggle`, `.az-dialog`, `.az-divider`, `.az-links`, `.az-checklist`, `.az-field-hint`. |
+| `utilities.css` | Portable helpers: `.az-surface`, `.az-card`, `.az-muted`, `.az-brand`, `.az-hero`, `.az-field-label`, plus the prompt-05 component vocabulary: `.az-card-title`, `.az-btn-primary` (+`-sm`), `.az-notice` (+`-sm`, `-danger`, `-success`), the `.az-switch` family, `.az-input-toggle` / `.az-input--toggle`, `.az-dialog`, `.az-divider`, `.az-links`, `.az-checklist`, `.az-field-hint`, and `.az-table` (token-driven data-table skin; upstreamed from `frontend` prompt 05). |
 
 ## How to copy into another app (the 3-step contract)
 
@@ -59,7 +59,7 @@ dropping Bulma for a bespoke layer, because:
 | App | Angular | Bulma | Notes |
 | --- | --- | --- | --- |
 | `portal` | 22.3 | 1.0 via the `styles` array | Prompts 04/05; `bulma-switch` removed (login toggle uses `.az-switch`). |
-| `frontend` | 18.2 | 1.0 + `bulma-switch` via the `styles` array | Prompt 07; Bulma lifted out of `styles.css` `@import`s into the array; consumer-side `src/themes/overrides.css` layer (currently zero divergence). |
+| `frontend` | 22.3 | 1.0 via the `styles` array | Bulma lifted out of `styles.css` `@import`s into the array; prompt 05 theme adoption (token utilities, `.az-table`, `bulma-switch` removed); consumer-side `src/themes/overrides.css` layer (currently zero divergence). |
 
 The theme is plain CSS (no Sass): it works unchanged on Angular 18 **and** 22 —
 both use the `application` builder's CSS pipeline, so no file-extension
@@ -70,7 +70,6 @@ adaptation is needed when porting. Only the `styles`-array wiring differs per ap
 ```json
 "styles": [
   "node_modules/bulma/css/bulma.css",
-  "node_modules/bulma-switch/dist/css/bulma-switch.min.css",
   "src/themes/_tokens.css",
   "src/themes/azura-theme.css",
   "src/themes/base.css",
@@ -80,8 +79,9 @@ adaptation is needed when porting. Only the `styles`-array wiring differs per ap
 ]
 ```
 
-- The `bulma-switch` line only when the app still uses it (portal dropped it in
-  prompt 05; frontend keeps it).
+- Both apps dropped `bulma-switch` in prompt 05 (portal's login toggle and
+  frontend's settings switches use the theme's `.az-switch` family); re-add
+  the package + `styles` entry only if an app ever needs it again.
 - `azura-theme.css` **must** follow `bulma.css` (it overrides Bulma's `:root`).
 - Apps that load Bulma via `@import` inside `styles.css` must lift it into the
   array: an `@import` in a later stylesheet loads Bulma *after* the theme bridge
@@ -105,6 +105,12 @@ it documents the pattern and currently keeps the shared identity 1:1.
 
 It copies `src/themes/` (including this README) into `<target>/src/themes/` and
 prints the remaining wiring steps.
+
+`.az-table` is the one utility that originated downstream: it was implemented
+for `frontend`'s table-heavy screens in prompt 05, then upstreamed into this
+file (direction: frontend → portal theme → copied back). Both apps consume it
+from `utilities.css`; `frontend/src/styles.css` deliberately does not duplicate
+it.
 
 ## Future: internal npm package (`@azura/theme`)
 
@@ -143,9 +149,9 @@ states stay on-brand.
   not change the look. A light variant = override the `--az-*` tokens.
 - `index.html` carries `class="has-background-dark"`; `--bulma-dark` is
   mapped to `--az-bg`, so the shell background matches exactly.
-- `bulma-switch` was removed in prompt 05 (portal only): the login auto-login toggle now uses
-  the theme's own `.az-switch` component (utilities.css); the package dependency
-  and the `styles` entry were removed with it. `frontend` still uses `bulma-switch`
-  and keeps it in its styles array.
+- `bulma-switch` was removed in prompt 05 (both apps): portal's login auto-login
+  toggle and frontend's settings switches use the theme's own `.az-switch`
+  component (utilities.css); the package dependency and the `styles` entry were
+  removed with it.
 - `base.css` deliberately contains **no component selectors**; component
   look-and-feel lives in `azura-theme.css` (Bulma mapping) or prompt 05.

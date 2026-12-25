@@ -1,13 +1,13 @@
 .has-background-grey { /* needed here so it can nullify border-width from gantt component css */
     opacity: 0.3;
-    background: repeating-linear-gradient( 45deg, #AAA 0px, #AAA 10px, #FFF 10px, #FFF 20px );
+    background: repeating-linear-gradient( 45deg, var(--az-text-muted) 0px, var(--az-text-muted) 10px, var(--az-surface-alt) 10px, var(--az-surface-alt) 20px );
     background-attachment: fixed;
     border-width: 0px;
   }
   
   table.selected td:first-child:hover {
-    color: white;
-    background-color: #485fc7;
+    color: var(--az-on-primary);
+    background-color: var(--az-primary);
   }
   
   td.nowrap { /* make sure text does not wrap and cause misalignments */
@@ -15,7 +15,7 @@
   }
   
   .time-sch-item-content:hover {
-    color: black;
+    color: var(--az-bg);
     overflow: visible;
   }
   

@@ -1,10 +1,9 @@
 @if (notifications().length > 0) {
   <div class="notification-feed" aria-live="polite">
     @for (n of notifications(); track n.id) {
-      <div class="notification p-2 is-light"
-           [class.is-success]="n.kind === 'success'"
-           [class.is-danger]="n.kind === 'error'"
-           [class.is-info]="n.kind === 'info'">
+      <div class="az-notice az-notice-sm"
+           [class.az-notice-success]="n.kind === 'success'"
+           [class.az-notice-danger]="n.kind === 'error'">
         {{ n.message }}
       </div>
     }

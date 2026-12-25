@@ -1,11 +1,11 @@
 .selected-transition {
-    color: white;
-    background-color: #485fc7;
+    color: var(--az-on-primary);
+    background-color: var(--az-primary);
     transition: background 1s ease,
 }
 
 td {
-    border-color: #555555;
+    border-color: var(--az-border);
 }
 
 input.max-width {

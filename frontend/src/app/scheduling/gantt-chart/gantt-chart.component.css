@@ -14,8 +14,8 @@ border: 0
 }
 
 caption {
-color: white;
-background-color: #485fc7;
+color: var(--az-on-primary);
+background-color: var(--az-primary);
 }
 
 .time-sch-wrapper {
@@ -49,10 +49,10 @@ border-width: 1px; /* things will mis-align if you increase it*/
 border-top-width: 0px;
 border-bottom-width: 0px;
 border-style: solid;
-border-top-color: #FFFFFF; /* #E1E1E1; */
-border-bottom-color: #FFFFFF; /* #E1E1E1; */
-border-left-color: #C1C1C1;
-border-right-color: #C1C1C1;
+border-top-color: var(--az-border);
+border-bottom-color: var(--az-border);
+border-left-color: var(--az-border);
+border-right-color: var(--az-border);
 }
 
 .time-sch-content-wrap {
@@ -81,8 +81,8 @@ clear: both;
 border-radius: 0px;
 border-width: 1px;
 border-style: solid;
-border-color: #C1C1C1;
-box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2), 0 8px 10px 1px rgba(0, 0, 0, 0.14), 0 3px 14px 2px rgba(0, 0, 0, 0.12);
+border-color: var(--az-border);
+box-shadow: var(--az-shadow);
 }
 
 .time-sch-item-content {
@@ -91,7 +91,7 @@ text-overflow: ellipsis;
 white-space: nowrap;
 position: relative;
 z-index: 1;
-color: white;
+color: var(--az-on-primary);
 }
 
 .time-sch-item-start, .time-sch-item-end {
@@ -102,12 +102,12 @@ bottom: 2px;
 
 .time-sch-item-start {
 left: 2px;
-border-right: 2px solid rgba(255,255,255,.5);
+border-right: 2px solid color-mix(in srgb, var(--az-on-primary) 50%, transparent);
 }
 
 .time-sch-item-end {
 right: 2px;
-border-left: 2px solid rgba(255,255,255,.5);
+border-left: 2px solid color-mix(in srgb, var(--az-on-primary) 50%, transparent);
 }
 
 .time-sch-current-time {
@@ -116,5 +116,5 @@ top: 0;
 bottom: 0;
 width: 10px;
 z-index: 2;
-background-color: rgba(255, 0, 0, 0.2);
+background-color: color-mix(in srgb, var(--az-danger) 20%, transparent);
 }

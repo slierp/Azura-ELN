@@ -26,10 +26,10 @@
 @if(show_add_note && editStepForm) {
     <div class="columns">
         <div [formGroup]="editStepForm" class="column">
-            <input autofocus-ext formControlName="notes" class="input is-link" placeholder="{{placeholders.description}}" maxlength="255" (keydown.enter)="addNote()">
+            <input autofocus-ext formControlName="notes" class="input" placeholder="{{placeholders.description}}" maxlength="255" (keydown.enter)="addNote()">
         </div>
         <div class="column is-narrow">
-            <button class="button is-link" (click)="addNote()" [tooltip]="buttonfields.save" placement="left">
+            <button class="az-btn-primary" (click)="addNote()" [tooltip]="buttonfields.save" placement="left">
                 <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
             </button>
         </div>

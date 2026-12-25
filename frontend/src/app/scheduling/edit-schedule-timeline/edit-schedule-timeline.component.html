@@ -91,32 +91,32 @@
         <div class="column">
           <div class="buttons is-centered has-text-centered pt-2 mb-1">
       
-            <button class="button is-link" (click)="modal_mode_on();" [tooltip]="navfields.fullscreen" placement="bottom">
+            <button class="az-btn-primary" (click)="modal_mode_on();" [tooltip]="navfields.fullscreen" placement="bottom">
               <span>&nbsp;</span>
               <span class="icon is-small"><fa-icon icon="expand"></fa-icon></span>
               <span>&nbsp;</span>
             </button>
           
-            <button class="button is-link" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
+            <button class="az-btn-primary" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
               <span>&nbsp;</span>
               <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
               <span>&nbsp;</span>
             </button>
           
-            <button class="button is-link" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
+            <button class="az-btn-primary" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
               <span>&nbsp;</span>
               <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
               <span>&nbsp;</span>
             </button>
           
-            <button class="button is-link" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
+            <button class="az-btn-primary" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
               <span>&nbsp;</span>
               <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
               <span>&nbsp;</span>
             </button>
       
             @if(!disabled) {
-              <button class="button is-link" (click)="toggle_clear_mode()" [tooltip]="extrafields.header" placement="bottom">
+              <button class="az-btn-primary" (click)="toggle_clear_mode()" [tooltip]="extrafields.header" placement="bottom">
                 <span>&nbsp;</span>
                   <span class="icon is-small"><fa-icon icon="calendar-xmark"></fa-icon></span>
                 <span>&nbsp;</span>
@@ -144,25 +144,25 @@
 @if(!disabled && clear_show_toggle) {
     <div class="modal is-active">
     <div class="modal-background" (click)="clear_show_toggle = false"></div>
-    <div class="modal-card">
+    <div class="modal-card az-dialog">
     
-      <header class="modal-card-head has-background-dark">
+      <header class="modal-card-head">
         <p class="modal-card-title">{{extrafields.header}}</p>
       </header>
   
-      <section class="modal-card-body has-background-dark">
+      <section class="modal-card-body">
   
         <div class="table-container">
-          <table class="table is-narrow">
+          <table class="table az-table is-narrow">
               <tr>
                 <td class="is-narrow m-2 p-2">
                   <p>{{extrafields.code}}</p>
-                  <input class="input is-link" type="number" value="1" min="1" step="1" [(ngModel)]="clear_runsheet_code" (change)="formatRunsheetCode($event)">
+                  <input class="input" type="number" value="1" min="1" step="1" [(ngModel)]="clear_runsheet_code" (change)="formatRunsheetCode($event)">
                 </td>
                 <td class="is-vcentered has-text-right is-narrow m-2 p-2">
                   
                   @if(!executing) {
-                    <button class="button is-link" [tooltip]="buttonfields.delete" placement="right" (click)="clearSchedule(2)" [disabled]="disabled">
+                    <button class="az-btn-primary" [tooltip]="buttonfields.delete" placement="right" (click)="clearSchedule(2)" [disabled]="disabled">
                       <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                     </button>
                   }
@@ -178,7 +178,7 @@
                 <td class="is-vcentered has-text-right is-narrow m-2 p-2">
                   
                   @if(!executing) {
-                    <button class="button is-link" [tooltip]="buttonfields.delete" placement="right"
+                    <button class="az-btn-primary" [tooltip]="buttonfields.delete" placement="right"
                       (click)="clear_upcoming_items = true; clear_past_items = false; include_user_bookings = false; clearSchedule(1)" [disabled]="disabled">
                       <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                     </button>
@@ -196,7 +196,7 @@
                 <td class="is-vcentered has-text-right is-narrow m-2 p-2">
                   
                   @if(!executing) {
-                    <button class="button is-link" [tooltip]="buttonfields.delete" placement="right"
+                    <button class="az-btn-primary" [tooltip]="buttonfields.delete" placement="right"
                       (click)="clear_upcoming_items = true; clear_past_items = false; include_user_bookings = true; clearSchedule(1)" [disabled]="disabled">
                       <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                     </button>
@@ -214,7 +214,7 @@
                 <td class="is-vcentered has-text-right is-narrow m-2 p-2">
                   
                   @if(!executing) {
-                    <button class="button is-link" [tooltip]="buttonfields.delete" placement="right"
+                    <button class="az-btn-primary" [tooltip]="buttonfields.delete" placement="right"
                       (click)="clear_upcoming_items = false; clear_past_items = true; include_user_bookings = false; clearSchedule(1)" [disabled]="disabled">
                       <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                     </button>
@@ -232,7 +232,7 @@
                 <td class="is-vcentered has-text-right is-narrow m-2 p-2">
                   
                   @if(!executing) {
-                    <button class="button is-link" [tooltip]="buttonfields.delete" placement="right"
+                    <button class="az-btn-primary" [tooltip]="buttonfields.delete" placement="right"
                       (click)="clear_upcoming_items = false; clear_past_items = true; include_user_bookings = true; clearSchedule(1)" [disabled]="disabled">
                       <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                     </button>
@@ -250,7 +250,7 @@
                 <td class="is-vcentered has-text-right is-narrow m-2 p-2" [tooltip]="buttonfields.delete" placement="right">
                   
                   @if(!executing) {
-                    <button class="button is-link" (click)="clearSchedule(0)" [disabled]="disabled">
+                    <button class="az-btn-primary" (click)="clearSchedule(0)" [disabled]="disabled">
                       <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                     </button>
                   }
@@ -265,7 +265,7 @@
         </div>
       </section>
   
-      <footer class="modal-card-foot has-background-dark">
+      <footer class="modal-card-foot">
       </footer>
     
     </div>
@@ -274,11 +274,11 @@
 }
 
 <div class="p-2" [ngClass]="modal_active ? 'modal is-active' : ''">
-<div [ngClass]="modal_active ? 'modal-background has-background-dark' : ''" (click)="modal_mode_off()"></div>
-<div [ngClass]="modal_active ? 'modal-content has-background-dark' : ''">
+<div [ngClass]="modal_active ? 'modal-background' : ''" (click)="modal_mode_off()"></div>
+<div [ngClass]="modal_active ? 'modal-content az-dialog' : ''">
 
     <div class="is-narrow has-text-centered pb-2">
-    <strong [ngClass]="modal_active ? 'has-text-white' : ''">
+    <strong>
         <span class="icon-text" [tooltip]="navfields.range" placement="top">
         <span class="icon"><fa-icon icon="calendar"></fa-icon></span>
         <span>{{printStartEnd()}}</span>
@@ -303,13 +303,13 @@
                 <tr>
   
                   @if(i === 0) {
-                    <th class="m-0 p-0 is-link time-sch-section is-vcentered has-text-centered" [rowSpan]="periods.length">
+                    <th class="m-0 p-0 time-sch-section is-vcentered has-text-centered" [rowSpan]="periods.length">
                       <fa-icon icon="list"></fa-icon>
                     </th>
                   }
   
                   @for(dateTime of header.headerDetails; track $index) {
-                    <th class="m-0 p-0 is-link is-vcentered has-text-centered" [colSpan]="dateTime.colspan" [style.cursor]="'default'">
+                    <th class="m-0 p-0 is-vcentered has-text-centered" [colSpan]="dateTime.colspan" [style.cursor]="'default'">
                       {{dateTime.name}}
                     </th>
                   }
@@ -437,19 +437,19 @@
 
     @if(modal_active) {
         <div class="buttons is-centered pt-2">
-          <button class="button is-link" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
+          <button class="az-btn-primary" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
             <span>&nbsp;</span>
             <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
             <span>&nbsp;</span>
           </button>
   
-          <button class="button is-link" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
+          <button class="az-btn-primary" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
             <span>&nbsp;</span>
             <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
             <span>&nbsp;</span>
           </button>
   
-          <button class="button is-link" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
+          <button class="az-btn-primary" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
             <span>&nbsp;</span>
             <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
             <span>&nbsp;</span>
@@ -465,15 +465,15 @@
 <div class="modal is-active">
 <div class="modal-background" (click)="cancelEdit()"></div>
 
-<div class="modal-card">
-    <header class="modal-card-head has-background-dark">
+<div class="modal-card az-dialog">
+    <header class="modal-card-head">
     <p class="modal-card-title">{{extrafields.edit}}</p>
     <button class="delete" (click)="cancelEdit()"></button>
     </header>
 
-    <section class="modal-card-body has-background-dark">
+    <section class="modal-card-body">
     <div [formGroup]="editForm" class="table-container">
-        <table class="table is-fullwidth is-bordered">
+        <table class="table az-table is-fullwidth is-bordered">
         <tbody>
             <tr>
             <td><span><fa-icon icon="list"class="is-size-6"></fa-icon></span><span>&nbsp;{{navfields.experiment}}</span></td>
@@ -493,14 +493,14 @@
 
                 @switch(selectedItem.object_type) {
                     @case(0) {
-                      <div class="select is-link is-pulled-right">
+                      <div class="select is-pulled-right">
                         <select formControlName="object_id">
                           @for(tool of tools; track $index) {<option value="{{tool.object_id}}">{{tool.name}}</option>}
                         </select>
                       </div>                    
                     }
                     @case(1) {
-                      <div class="select is-link is-pulled-right">
+                      <div class="select is-pulled-right">
                         <select formControlName="object_id">
                           @for(operator of operators; track $index) {<option value="{{operator.object_id}}">{{operator.name}}</option>}
                         </select>
@@ -508,7 +508,7 @@
                     }
                     @case(2) {
                       <div class="p-1 is-pulled-right">
-                        <input class="input is-link" type="text" placeholder="{{navfields.wait_s}}" disabled>
+                        <input class="input" type="text" placeholder="{{navfields.wait_s}}" disabled>
                       </div>                    
                     }                                    
                 }
@@ -518,33 +518,33 @@
             <tr>
             <td><span><fa-icon icon="clock"class="is-size-6"></fa-icon></span><span>&nbsp;{{navfields.start}}</span></td>
             <td class="is-narrow is-vcentered m-0 p-0">
-                <input formControlName="start" class="input is-link" type="datetime-local" (change)="formatDateTimeInput()" required>
+                <input formControlName="start" class="input" type="datetime-local" (change)="formatDateTimeInput()" required>
             </td>
             </tr>
             <tr>
             <td><span><fa-icon icon="clock"class="is-size-6"></fa-icon></span><span>&nbsp;{{navfields.stop}}</span></td>
             <td class="is-narrow is-vcentered m-0 p-0">
-                <input formControlName="stop" class="input is-link" type="datetime-local" (change)="formatDateTimeInput()" required>
+                <input formControlName="stop" class="input" type="datetime-local" (change)="formatDateTimeInput()" required>
             </td>
             </tr>
         </tbody>
         </table>
     </div>
     </section>
-    <footer class="modal-card-foot has-background-dark">
+    <footer class="modal-card-foot">
 
       <div class="level">
         <div class="level-left">
           <div class="buttons level-item">
 
             @if(!saving) {
-              <button class="button is-link" (click)="submit()" [disabled]="!edit_enabled" [tooltip]="buttonfields.save" placement="bottom">
+              <button class="az-btn-primary" (click)="submit()" [disabled]="!edit_enabled" [tooltip]="buttonfields.save" placement="bottom">
                 <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
               </button>
-              <button class="button is-link" (click)="cancelEdit()" [tooltip]="buttonfields.cancel" placement="bottom">
+              <button class="az-btn-primary" (click)="cancelEdit()" [tooltip]="buttonfields.cancel" placement="bottom">
                 <span class="icon is-small"><fa-icon icon="ban"></fa-icon></span>
               </button>
-              <button class="button is-link" (click)="delItem(selectedItem.id,selectedItem.object_type,false)" [disabled]="!edit_enabled" [tooltip]="buttonfields.delete" placement="bottom">
+              <button class="az-btn-primary" (click)="delItem(selectedItem.id,selectedItem.object_type,false)" [disabled]="!edit_enabled" [tooltip]="buttonfields.delete" placement="bottom">
                 <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
               </button>
             }

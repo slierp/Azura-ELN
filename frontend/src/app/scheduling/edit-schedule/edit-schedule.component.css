@@ -1,17 +1,17 @@
 .has-background-grey { /* needed here so it can nullify border-width from gantt component css */
     opacity: 0.3;
-    background: repeating-linear-gradient( 45deg, #AAA 0px, #AAA 10px, #FFF 10px, #FFF 20px );
+    background: repeating-linear-gradient( 45deg, var(--az-text-muted) 0px, var(--az-text-muted) 10px, var(--az-surface-alt) 10px, var(--az-surface-alt) 20px );
     background-attachment: fixed;
     border-width: 0px;
 }
   
 .show-overflow {
-  color: black;
+  color: var(--az-bg);
   overflow: visible;
 }
 
 .button-border {
-  border: 1px solid rgba(255,255,255,.5);
+  border: 1px solid color-mix(in srgb, var(--az-on-primary) 50%, transparent);
 }
 
 .modal-content {
@@ -20,7 +20,7 @@
 }
 
 span.hover-link:hover {
-  color: red;
+  color: var(--az-danger);
   filter: drop-shadow(1px 1px 1px black);
 }
 

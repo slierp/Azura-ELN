@@ -1,4 +1,4 @@
-<div class="window-max-width has-background-dark has-text-light">
+<div class="window-max-width">
 
   <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
       
@@ -16,11 +16,11 @@
           <div class="level-right">
 
             <div class="buttons level-item">
-              <button routerLink="/user-guide/export/." fragment="reporting" class="button is-link" [tooltip]="tooltips.guide" placement="bottom">
+              <button routerLink="/user-guide/export/." fragment="reporting" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
                 <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
               </button>
               @if(!saving) {
-                <button class="button is-link" (click)="submit()" [disabled]="disabled"
+                <button class="az-btn-primary" (click)="submit()" [disabled]="disabled"
                     [tooltip]="tooltips.generate" placement="bottom">
                     <span class="icon is-small"><fa-icon icon="save"></fa-icon></span>
                 </button>                
@@ -51,14 +51,14 @@
           </div>
          <div class="field-body">
           <div class="field has-addons">              
-            <div class="select control is-link">
+            <div class="select control">
               <select formControlName="month" required>
                   @for(item of month_select; track $index;let j = $index) {
                       <option [ngValue]="j">{{item}}</option>                            
                   }
               </select>
             </div>
-            <div class="select control is-link">
+            <div class="select control">
               <select formControlName="year" required>
                 @for(item of year_select; track $index;let j = $index) {
                   <option [ngValue]="j">{{item}}</option>                            

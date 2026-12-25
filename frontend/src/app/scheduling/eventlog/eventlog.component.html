@@ -1,4 +1,4 @@
-<div class="window-max-width has-background-dark has-text-light">
+<div class="window-max-width">
 <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
     
 @if(searchForm) {
@@ -7,7 +7,7 @@
     <div class="level is-mobile">
         <div class="level-left">
             <div class="level-item">
-                <div class="select is-link m-0 p-0">
+                <div class="select m-0 p-0">
                 <select formControlName="page_size" value="" (change)="getEvents()">
                     @for(item of page_sizes; track item) {<option>{{item}}</option>}
                 </select>
@@ -19,10 +19,10 @@
             <div class="buttons">
             
                 @if(!processing_events) {
-                    <button class="button is-link" [tooltip]="tooltips.delete" placement="left" [disabled]="disabled" (click)="clearEvents()">
+                    <button class="az-btn-primary" [tooltip]="tooltips.delete" placement="left" [disabled]="disabled" (click)="clearEvents()">
                         <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                     </button>
-                    <button class="button is-link" [tooltip]="tooltips.logbook" placement="bottom" (click)="getEvents()"
+                    <button class="az-btn-primary" [tooltip]="tooltips.logbook" placement="bottom" (click)="getEvents()"
                             [disabled]="disabled">
                         <span class="icon"><fa-icon icon="download"></fa-icon></span>
                     </button>                    
@@ -45,7 +45,7 @@
     
 @if(api_response) {
     <div class="table-container panel-block m-0 pl-4 pr-4 pb-4">
-        <table class="table is-fullwidth">
+        <table class="table az-table is-fullwidth">
         <thead>
             <tr>
             <th class="is-narrow"><span [tooltip]="tooltips.date" placement="top">{{extrafields.date}}</span></th>

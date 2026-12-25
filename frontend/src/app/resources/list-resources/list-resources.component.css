@@ -2,10 +2,6 @@ th.nowrap, td.nowrap { /* make sure text does not wrap and cause misalignments *
     white-space: nowrap;
 }
 
-tr.is-hoverable:hover {
-    background-color: #4258ff;
-}
-
-revo-grid {
-    width: 100%;
-}
+/* Dead rules removed (prompt 05): `tr.is-hoverable:hover` never matched
+   (no tr carries is-hoverable) and `revo-grid` disappeared with the
+   revolist dep in prompt 03. Row hover now comes from `.az-table`. */

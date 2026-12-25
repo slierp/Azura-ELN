@@ -91,25 +91,25 @@
   <div class="column">
     <div class="buttons is-centered has-text-centered pt-2 mb-1">
 
-      <button class="button is-link" (click)="modal_mode_on();" [tooltip]="navfields.fullscreen" placement="bottom">
+      <button class="az-btn-primary" (click)="modal_mode_on();" [tooltip]="navfields.fullscreen" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="expand"></fa-icon></span>
         <span>&nbsp;</span>
       </button>
     
-      <button class="button is-link" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
+      <button class="az-btn-primary" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
         <span>&nbsp;</span>
       </button>
     
-      <button class="button is-link" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
+      <button class="az-btn-primary" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
         <span>&nbsp;</span>
       </button>
     
-      <button class="button is-link" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
+      <button class="az-btn-primary" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
         <span>&nbsp;</span>
         <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
         <span>&nbsp;</span>
@@ -134,11 +134,11 @@
 </div>
   
 <div class="p-2" [ngClass]="modal_active ? 'modal is-active' : ''">
-  <div [ngClass]="modal_active ? 'modal-background has-background-dark' : ''" (click)="modal_mode_off()"></div>
-  <div [ngClass]="modal_active ? 'modal-content has-background-dark' : ''">
+  <div [ngClass]="modal_active ? 'modal-background' : ''" (click)="modal_mode_off()"></div>
+  <div [ngClass]="modal_active ? 'modal-content az-dialog' : ''">
 
     <div class="is-narrow has-text-centered pb-2">
-      <strong [ngClass]="modal_active ? 'has-text-white' : ''">
+      <strong>
         <span class="icon-text" [tooltip]="navfields.range" placement="top">
           <span class="icon"><fa-icon icon="calendar"></fa-icon></span>
           <span>{{printStartEnd()}}</span>
@@ -163,13 +163,13 @@
               <tr>
   
                 @if(i === 0) {
-                  <th class="m-0 p-0 is-link time-sch-section is-vcentered has-text-centered" [rowSpan]="periods.length">
+                  <th class="m-0 p-0 time-sch-section is-vcentered has-text-centered" [rowSpan]="periods.length">
                     <fa-icon icon="gears"></fa-icon>
                   </th>
                 }
   
                 @for(dateTime of header.headerDetails; track $index) {
-                  <th class="m-0 p-0 is-link is-vcentered has-text-centered" [colSpan]="dateTime.colspan" [style.cursor]="'default'"> {{dateTime.name}}</th>
+                  <th class="m-0 p-0 is-vcentered has-text-centered" [colSpan]="dateTime.colspan" [style.cursor]="'default'"> {{dateTime.name}}</th>
                 }
   
               </tr>
@@ -268,19 +268,19 @@
 
     @if(modal_active) {
       <div class="buttons is-centered pt-2">
-        <button class="button is-link" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
+        <button class="az-btn-primary" (click)="gotoToday();" [tooltip]="navfields.today" placement="bottom">
           <span>&nbsp;</span>
           <span class="icon is-small"><fa-icon icon="calendar-day"></fa-icon></span>
           <span>&nbsp;</span>
         </button>
 
-        <button class="button is-link" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
+        <button class="az-btn-primary" (click)="previousPeriod();" [tooltip]="navfields.prev" placement="bottom">
           <span>&nbsp;</span>
           <span class="icon is-small"><fa-icon icon="chevron-left"></fa-icon></span>
           <span>&nbsp;</span>
         </button>
 
-        <button class="button is-link" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
+        <button class="az-btn-primary" (click)="nextPeriod();" [tooltip]="navfields.next" placement="bottom">
           <span>&nbsp;</span>
           <span class="icon is-small"><fa-icon icon="chevron-right"></fa-icon></span>
           <span>&nbsp;</span>
@@ -295,15 +295,15 @@
 <div [formGroup]="editForm" class="modal is-active">
   <div class="modal-background" (click)="endClickSelect()"></div>
 
-  <div class="modal-card">
-    <header class="modal-card-head has-background-dark">
+  <div class="modal-card az-dialog">
+    <header class="modal-card-head">
       <p class="modal-card-title">{{extrafields.add}}</p>
       <button class="delete" (click)="endClickSelect()"></button>
     </header>
 
-    <section class="modal-card-body has-background-dark">
+    <section class="modal-card-body">
       <div class="table-container">
-        <table class="table is-fullwidth is-bordered">
+        <table class="table az-table is-fullwidth is-bordered">
           <tbody>
             <tr>
               <td><span><fa-icon icon="gears" class="is-size-6"></fa-icon></span><span>&nbsp;{{navfields.facility}}</span></td>
@@ -316,22 +316,22 @@
               <td class="is-narrow is-vcentered m-0 p-0">
                 <div class="field has-addons">
                   <div class="control">
-                    <button class="button is-link pl-1 pr-1" (click)="decreaseCode()">
+                    <button class="az-btn-primary pl-1 pr-1" (click)="decreaseCode()">
                       <fa-icon icon="minus"></fa-icon>
                     </button>
                   </div>
                   <div class="control">
-                    <input formControlName="code" class="input is-link" type="number" min="0" step="1" required>
+                    <input formControlName="code" class="input" type="number" min="0" step="1" required>
                   </div>
                   <div class="control">
-                    <button class="button is-link pl-1 pr-1" (click)="increaseCode()">
+                    <button class="az-btn-primary pl-1 pr-1" (click)="increaseCode()">
                       <fa-icon icon="plus"></fa-icon>
                     </button>
                   </div>
                 </div>
 
                 @if(code?.invalid && (code?.dirty || code?.touched)) {
-                  <div class="notification is-danger is-light m-0 p-1">
+                  <div class="az-notice az-notice-sm az-notice-danger">
                     {{extrafields.number}}
                   </div>
                 }
@@ -343,22 +343,22 @@
               <td class="is-narrow is-vcentered m-0 p-0">
                 <div class="field has-addons">
                   <div class="control">
-                    <button class="button is-link pl-1 pr-1" (click)="decreasePreviousID()">
+                    <button class="az-btn-primary pl-1 pr-1" (click)="decreasePreviousID()">
                       <fa-icon icon="minus"></fa-icon>
                     </button>
                   </div>
                   <div class="control">
-                    <input formControlName="previous_id" class="input is-link" type="number" min="0" step="1" required>
+                    <input formControlName="previous_id" class="input" type="number" min="0" step="1" required>
                   </div>
                   <div class="control">
-                    <button class="button is-link pl-1 pr-1" (click)="increasePreviousID()">
+                    <button class="az-btn-primary pl-1 pr-1" (click)="increasePreviousID()">
                       <fa-icon icon="plus"></fa-icon>
                     </button>
                   </div>
                 </div>
 
                 @if(previous_id?.invalid && (previous_id?.dirty || previous_id?.touched)) {
-                  <div class="notification is-danger is-light m-0 p-1">
+                  <div class="az-notice az-notice-sm az-notice-danger">
                     {{extrafields.number}}
                   </div>
                 }
@@ -368,13 +368,13 @@
             <tr>
               <td><span><fa-icon icon="clock" class="is-size-6"></fa-icon></span><span>&nbsp;{{navfields.start}}</span></td>
               <td class="is-narrow is-vcentered m-0 p-0">
-                <input formControlName="start" class="input is-link" type="datetime-local" (change)="formatDateTimeInput()">
+                <input formControlName="start" class="input" type="datetime-local" (change)="formatDateTimeInput()">
               </td>
             </tr>
             <tr>
               <td><span><fa-icon icon="clock" class="is-size-6"></fa-icon></span><span>&nbsp;{{navfields.stop}}</span></td>
               <td class="is-narrow is-vcentered m-0 p-0">
-                <input formControlName="stop" class="input is-link" type="datetime-local" (change)="formatDateTimeInput()" required>
+                <input formControlName="stop" class="input" type="datetime-local" (change)="formatDateTimeInput()" required>
               </td>
             </tr>
 
@@ -382,8 +382,10 @@
               <tr>
                 <td><span><fa-icon icon="user" class="is-size-6"></fa-icon></span><span>&nbsp;{{navfields.user}}</span></td>
                 <td class="is-narrow is-vcentered m-0 p-1">
-                    <input formControlName="user_booking" type="checkbox" id="user_booking" name="user_booking" class="switch is-rounded is-link" (click)="toggle_user_booking()">
-                    <label class="label" for="user_booking"></label>                                     
+                    <label class="az-switch" for="user_booking">
+                        <input formControlName="user_booking" type="checkbox" id="user_booking" name="user_booking" class="az-switch-input" (click)="toggle_user_booking()">
+                        <span class="az-switch-track" aria-hidden="true"></span>
+                    </label>                                     
                 </td>
               </tr>
             }
@@ -391,13 +393,13 @@
         </table>
       </div>
     </section>
-    <footer class="modal-card-foot has-background-dark">
+    <footer class="modal-card-foot">
 
       <div class="level">
         <div class="level-left">
           <div class="buttons level-item">
             @if(!saving) {
-              <button class="button is-link" (click)="submit()" [tooltip]="buttonfields.save" placement="bottom"
+              <button class="az-btn-primary" (click)="submit()" [tooltip]="buttonfields.save" placement="bottom"
                       [disabled]="code?.value === 0 || previous_id?.value === 0">
                 <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
               </button>

@@ -1,5 +1,5 @@
 /* App-global styles.
-   Bulma (and bulma-switch) are loaded BEFORE the Azura theme via the
+   Bulma is loaded BEFORE the Azura theme via the
    angular.json `styles` array — do NOT re-add @imports here: an @import in
    this (later) stylesheet would load Bulma after azura-theme.css and undo
    the token mapping. See src/themes/README.md ("Per-app wiring"). */
@@ -15,24 +15,27 @@ div.window-max-width {
     max-width: 1408px;
 }
 
-.tooltip-example {
-    text-align: center;
-    padding: 0 50px;
-}
-
 .nowrap { /* make sure text does not wrap and cause misalignments */
     white-space: nowrap;
 }
 
-.tooltip-example [tooltip] {
-    display: inline-block;
-    margin: 50px 20px;
-    width: 180px;
-    height: 50px;
-    border: 1px solid gray;
-    border-radius: 5px;
-    line-height: 50px;
-    text-align: center;
+/* display:grid wrapper that lets the sibling table scroll correctly
+   (replaces the six inline style="display: grid" hacks; prompt 05). */
+.table-scroll-grid {
+    display: grid;
+}
+
+/* Unread-message counter badge on fa-layers-counter (app shell). */
+.msg-counter {
+    background-color: var(--az-danger);
+}
+
+/* Accent band: section-marker strip on the brand colour — token-driven
+   replacement for `has-background-link` (+ its white text) on the category
+   breadcrumb bar and the schedule-table captions. */
+.accent-band {
+    background-color: var(--az-primary);
+    color: var(--az-on-primary);
 }
 
 .ng-tooltip {
@@ -40,10 +43,12 @@ div.window-max-width {
     max-width: 150px;
     font-size: 14px;
     text-align: center;
-    color: #f8f8f2;
+    color: var(--az-text);
     padding: 3px 8px;
-    background: #282a36;
-    border-radius: 4px;
+    background: var(--az-surface-alt);
+    border: 1px solid var(--az-border);
+    border-radius: var(--az-radius-sm);
+    box-shadow: var(--az-shadow);
     z-index: 1000;
     opacity: 0;
 }
@@ -59,7 +64,7 @@ div.window-max-width {
     left: 50%;
     margin-left: -5px;
     border-width: 5px;
-    border-color: black transparent transparent transparent;
+    border-color: var(--az-surface-alt) transparent transparent transparent;
 }
 
 .ng-tooltip-bottom:after {
@@ -67,7 +72,7 @@ div.window-max-width {
     left: 50%;
     margin-left: -5px;
     border-width: 5px;
-    border-color: transparent transparent black transparent;
+    border-color: transparent transparent var(--az-surface-alt) transparent;
 }
 
 .ng-tooltip-left:after {
@@ -75,7 +80,7 @@ div.window-max-width {
     left: 100%;
     margin-top: -5px;
     border-width: 5px;
-    border-color: transparent transparent transparent black;
+    border-color: transparent transparent transparent var(--az-surface-alt);
 }
 
 .ng-tooltip-right:after {
@@ -83,7 +88,7 @@ div.window-max-width {
     right: 100%;
     margin-top: -5px;
     border-width: 5px;
-    border-color: transparent black transparent transparent;
+    border-color: transparent var(--az-surface-alt) transparent transparent;
 }
 
 .ng-tooltip-show {
@@ -91,6 +96,24 @@ div.window-max-width {
 }
 
 @media print { /* needs to be after all other elements */
+
+    /* The app is dark-by-default; printing must force a light sheet. */
+    :root {
+      color-scheme: light;
+    }
+
+    html,
+    body {
+      background-color: #ffffff;
+      color: #000000;
+    }
+
+    /* Bulma's .has-background-dark utility is !important — beat it on the
+       html element (the shell class sits there) so the printed canvas is
+       white on every page, not only under body's box. */
+    html.has-background-dark {
+      background-color: #ffffff !important;
+    }
 
     .fa-icon {
       color:black;

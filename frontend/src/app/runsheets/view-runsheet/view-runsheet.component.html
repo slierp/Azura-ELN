@@ -13,25 +13,25 @@
         </div>            
         @if(actionsDropdown) {      
           <div class="dropdown-menu">
-            <div class="dropdown-content has-background-dark">
-              <a class="dropdown-item has-text-light has-background-dark" routerLink="/user-guide/experiments/.">
+            <div class="dropdown-content">
+              <a class="dropdown-item" routerLink="/user-guide/experiments/.">
                 <span class="icon is-small"><fa-icon icon="circle-info"></fa-icon></span>
                 <span>&nbsp;{{extrafields.guide}}</span>
               </a>
-              <a class="dropdown-item has-text-light has-background-dark" (click)="printSheet()">
+              <a class="dropdown-item" (click)="printSheet()">
                 <span class="icon is-small"><fa-icon icon="print"></fa-icon></span>
                 <span>&nbsp;{{extrafields.print}}</span>
               </a>
-              <a class="dropdown-item has-text-light has-background-dark" (click)="generateCSV()">
+              <a class="dropdown-item" (click)="generateCSV()">
                 <span class="icon is-small"><fa-icon icon="save"></fa-icon></span>
                 <span>&nbsp;{{extrafields.export}}</span>
               </a>
-              <a class="dropdown-item has-text-light has-background-dark" (click)="askDelete = false; askReassign = true; actionsDropdown = false;">
+              <a class="dropdown-item" (click)="askDelete = false; askReassign = true; actionsDropdown = false;">
                 <span class="icon is-small"><fa-icon icon="people-carry-box"></fa-icon></span>
                 <span>&nbsp;{{extrafields.reassign}}</span>
               </a>
               <hr class="dropdown-divider" />
-              <a class="dropdown-item has-text-light has-background-dark" (click)="askDelete = true; askReassign = false; actionsDropdown = false;">
+              <a class="dropdown-item" (click)="askDelete = true; askReassign = false; actionsDropdown = false;">
                 <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                 <span>&nbsp;{{extrafields.delete}}</span>
               </a>
@@ -44,7 +44,7 @@
   <div class="level-right">
     <div class="level-item pr-2">
       @if(refreshGuard.cooledDown()) {
-        <button class="button is-link" (click)="refresh()" [tooltip]="tooltips.refresh" placement="bottom">
+        <button class="az-btn-primary" (click)="refresh()" [tooltip]="tooltips.refresh" placement="bottom">
           <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
         </button>            
       }
@@ -61,7 +61,7 @@
   @if(enable_delete) {
     <div class="buttons is-centered p-2">
       <button class="button is-danger" (click)="delete()">{{extrafields.delete}}</button>
-      <button class="button is-link" (click)="askDelete = false">{{buttonfields.cancel}}</button>
+      <button class="az-btn-primary" (click)="askDelete = false">{{buttonfields.cancel}}</button>
     </div>
   }
   @else {
@@ -74,11 +74,11 @@
 
 @if(askReassign && reassignForm) {
   <div [formGroup]="reassignForm" class="p-2">
-      <input autofocus-ext formControlName="to_user" type="text" placeholder="{{placeholders.tag}}" class="input is-link" maxlength="4" required>
+      <input autofocus-ext formControlName="to_user" type="text" placeholder="{{placeholders.tag}}" class="input" maxlength="4" required>
 
       <div class="buttons is-centered p-2">
         <button class="button is-danger" (click)="reassign()">{{buttonfields.submit}}</button>
-        <button class="button is-link" (click)="askReassign = false">{{buttonfields.cancel}}</button>
+        <button class="az-btn-primary" (click)="askReassign = false">{{buttonfields.cancel}}</button>
       </div>    
   </div>
 }
