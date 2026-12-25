@@ -345,8 +345,11 @@ div.window-max-width {
       color:black;
     }
   
+    /* !important: component styles (e.g. .side-nav { display: flex }) are
+       injected after this sheet and would win an equal-specificity tie,
+       leaving the nav visible on the printed page (prompt 10 B4 proof). */
     .noprint {
-      display: none;
+      display: none !important;
     }
     
 }

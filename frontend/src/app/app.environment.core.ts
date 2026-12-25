@@ -1,5 +1,5 @@
 export const environmentCore = {
-    VERSION: '1.34',
+    VERSION: '1.35',
     STATIC: false,    
     locales: ['en-GB', 'en-US'],
     globe_areas: ['Africa', 'America', 'Antarctica', 'Asia', 'Atlantic', 'Australia', 'Europe', 'Indian', 'Pacific'],

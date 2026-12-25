@@ -126,6 +126,19 @@ export function app(): express.Express {
   // All regular routes use the Angular engine
   server.get('**', (req, res, next) => {
     const { protocol, originalUrl, headers } = req;
+
+    // `/backend/api` is proxied by nginx in production (see note above); the
+    // demo server must not fake API answers with SSR HTML, or a browser can
+    // heuristically cache an "API" response (prompt 10 B7 proof).
+    if (originalUrl.startsWith('/backend/api')) {
+      res.status(404).json({ error: 'API not served by the frontend demo server' });
+      return;
+    }
+
+    // SSR output is per-request dynamic: never let the browser heuristically
+    // cache it (prompt 10 B7 proof).
+    res.setHeader('Cache-Control', 'no-store');
+
     const { baseHref, publicPath } = renderTargetsFor(originalUrl, browserDistFolder);
 
     commonEngine

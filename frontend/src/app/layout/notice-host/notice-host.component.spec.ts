@@ -28,8 +28,13 @@ describe('NoticeHostComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders nothing while the queue is empty', () => {
-    expect(fixture.nativeElement.querySelector('.notice-host')).toBeNull();
+  it('renders an empty live region while the queue is empty', () => {
+    // The aria-live container must exist before content is inserted so
+    // screen readers announce later insertions (prompt 10 D proof).
+    const host = fixture.nativeElement.querySelector('.notice-host') as HTMLElement;
+    expect(host).toBeTruthy();
+    expect(host.getAttribute('aria-live')).toBe('polite');
+    expect(host.children.length).toBe(0);
   });
 
   it('announces new notices in a live region and dismisses on demand', () => {
@@ -43,6 +48,8 @@ describe('NoticeHostComponent', () => {
 
     (host.querySelector('.notice-host-dismiss') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.notice-host')).toBeNull();
+    // The live region stays in the DOM; only its content goes away.
+    expect(fixture.nativeElement.querySelector('.notice-host-message')).toBeNull();
+    expect(host.children.length).toBe(0);
   });
 });

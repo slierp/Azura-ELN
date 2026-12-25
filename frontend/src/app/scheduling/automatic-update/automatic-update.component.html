@@ -175,7 +175,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                @for(day of day_names; track day; let i = $index) {
+                @for(day of day_names; track $index; let i = $index) {
                     <button [tooltip]="day_names_full[i]" placement="bottom" type="button" class="az-chip m-1" [class.az-chip-active]="week_days_checkboxes[i]" (click)="week_days_checkboxes[i] = !week_days_checkboxes[i]">{{day}}</button>
                 }
               </div>            

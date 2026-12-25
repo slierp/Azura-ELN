@@ -48,7 +48,7 @@
   padding: 0.5rem 1rem;
   border-radius: var(--az-radius-sm);
   background-color: var(--az-primary);
-  color: #ffffff;
+  color: var(--az-on-primary);
   font-weight: 600;
   text-decoration: none;
   transform: translateY(-250%);
