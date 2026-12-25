@@ -135,6 +135,16 @@ export class AppComponentCore implements OnInit, OnDestroy {
   }
 
   checkMessages() {
+    // Prompt 08 (step 7): skip the poll while the tab is hidden — fetching
+    // messages nobody can see wastes a request every 60 s per open tab. The
+    // loop keeps rescheduling, so polling resumes automatically once the tab
+    // is visible again. Browser-only: reached solely from the polling loop
+    // that ngOnInit starts behind an isPlatformBrowser guard (prompt 03 B1).
+    if (this._doc.hidden) {
+      this.checkMessagesLoop();
+      return;
+    }
+
     // Reset new message flag
     this.new_message.set(false);
 
