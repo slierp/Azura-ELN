@@ -1,0 +1,110 @@
+# Azura-ELN frontend CI - prompt 09 §E.
+#
+# Mirrors backend-ci.yml's philosophy exactly:
+#   - NO DEPLOY STEP. A workflow that can push anywhere is a workflow whose
+#     credentials are production secrets; keeping deploy out keeps this file
+#     secret-free and fork-safe.
+#   - NO SECRETS. Nothing below reads a secret.
+#   - Path-filtered: only frontend/ changes (or this file) trigger the job,
+#     and the job is strictly additive - it never gates the backend pipeline.
+#   - concurrency: a second push to the same ref cancels the first run.
+#
+# Gates, cheapest first:
+#   1. npm ci                      - reproducible install from the lockfile
+#   2. tsc -p tsconfig.spec.json   - the spec tree must type-check (karma's
+#                                    builder does NOT type-check specs fully)
+#   3. i18n-diff.mjs               - every locale carries every source unit
+#                                    with a non-empty target (prompt 09 §D)
+#   4. extract-i18n drift check    - messages.xlf must reproduce byte-for-byte
+#                                    from the current templates; drift means a
+#                                    $localize message was reworded (prompt 09
+#                                    §D: rewording silently unlinks translations)
+#   5. npm run test:ci             - Karma, Chrome resolved on demand by
+#                                    scripts/run-tests.mjs (no CHROME_BIN here)
+#   6. production-static build     - the shippable artefact, budgets included
+#   7. 7-locale smoke              - dist/frontend/browser/<lang>/index.html
+#                                    must exist for en nl de fr it es pt, so a
+#                                    missing/broken locale cannot ship
+#
+# Preconditions (prompt 09 §E):
+#   - `npm ci` needs package-lock.json - it is committed (prompt 01 decision).
+#   - node-version "26" matches the .nenv development venv (Node 26.x). If a
+#     runner image ever lacks 26, pin the highest available and record the
+#     divergence in prompts/09-i18n-notes.md rather than silently drifting.
+
+name: frontend CI
+
+on:
+  push:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: typecheck, i18n, test, build
+    runs-on: ubuntu-latest
+
+    # The repo root holds backend/, frontend/ and portal/. Everything below
+    # runs inside frontend/, which is where package.json and angular.json live.
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Spec type-check (tsconfig.spec.json)
+        run: npx tsc -p tsconfig.spec.json --noEmit
+
+      - name: i18n locale consistency (scripts/i18n-diff.mjs)
+        run: node scripts/i18n-diff.mjs
+
+      # Regenerate the source XLIFF and fail if it drifted: this is the
+      # "someone reworded a $localize message" alarm. Verified locally clean
+      # at prompt 09 (messages.xlf reproduces byte-for-byte).
+      - name: i18n extraction drift check (messages.xlf)
+        run: |
+          npm run extract-i18n
+          git diff --exit-code src/locale/messages.xlf
+
+      # scripts/run-tests.mjs resolves Chrome itself (CHROME_BIN, then
+      # FRONTEND_CHROME_DIR, then an on-demand puppeteer install), so the job
+      # needs no CHROME_BIN and no system Chrome pin.
+      - name: Karma (headless, no watch)
+        run: npm run test:ci
+
+      - name: Production-static build
+        run: npx ng build --configuration production-static
+
+      # The 7-locale smoke loop from prompt 09 §D: every locale folder must
+      # exist in the built output. `en` is the default locale bundle.
+      - name: 7-locale smoke (built output)
+        run: |
+          for l in en nl de fr it es pt; do
+            if test -f "dist/frontend/browser/$l/index.html"; then
+              echo "$l ok"
+            else
+              echo "$l MISSING"
+              exit 1
+            fi
+          done
