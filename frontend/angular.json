@@ -76,12 +76,12 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "2.6MB",
-                  "maximumError": "3MB"
+                  "maximumWarning": "1.4MB",
+                  "maximumError": "1.7MB"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "2kB",
+                  "maximumWarning": "3kB",
                   "maximumError": "4kB"
                 }
               ],
@@ -92,12 +92,12 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "2.6MB",
-                  "maximumError": "3MB"
+                  "maximumWarning": "1.4MB",
+                  "maximumError": "1.7MB"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "2kB",
+                  "maximumWarning": "3kB",
                   "maximumError": "4kB"
                 }
               ],
