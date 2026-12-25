@@ -9,15 +9,15 @@
         <div class="tags has-addons are-medium">
         @for(note of notes; track note; let j = $index) {                
             @if(step.operator_stop.length) {
-                <span class="tag is-dark is-narrow"><u>{{note.name}}</u>:</span>
+                <span class="az-pill"><u>{{note.name}}</u>:</span>
             }
             @else {
-                <span class="tag is-dark is-narrow is-clickable" [tooltip]="tooltips.delete" placement="bottom" (click)="deleteNote(j)">
+                <span class="az-chip" [tooltip]="tooltips.delete" placement="bottom" (click)="deleteNote(j)">
                     <u>{{note.name}}</u>:
                 </span>
             }
 
-            <span class="tag is-dark" [innerHTML]="note.text | linky"></span>            
+            <span class="az-pill" [innerHTML]="note.text | linky"></span>            
         }
         </div>
     </div>

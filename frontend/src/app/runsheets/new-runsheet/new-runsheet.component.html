@@ -1,6 +1,5 @@
-<div class="window-max-width">
-<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
-    
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
+
 <div class="m-0 p-2 pb-4">
 
 <div class="level m-1 p-1">
@@ -16,7 +15,7 @@
 </div>
 
 @if(createHeaderForm) {
-<div [formGroup]="createHeaderForm" class="pt-4 pl-4 pr-4">
+<div [formGroup]="createHeaderForm" class="az-card pt-4 pl-4 pr-4 pb-4">
 
     <div class="field is-horizontal">
         <div class="field-label is-normal">
@@ -27,7 +26,7 @@
             <input formControlName="title" class="input" type="text" placeholder="{{placeholders.title}}" maxlength="32" size="32">
         </div>            
         @if(title?.invalid && (title?.dirty || title?.touched)) {
-            <div class="control has-text-danger pl-4">
+            <div class="az-notice az-notice-sm az-notice-danger pl-4">
                 {{notifications.title}}
             </div>
         }        
@@ -52,7 +51,7 @@
            
           </div>
             @if(prefix?.invalid && (prefix?.dirty || prefix?.touched)) {
-                <div class="control has-text-danger pl-4">
+                <div class="az-notice az-notice-sm az-notice-danger pl-4">
                     {{notifications.prefix}}
                 </div>
             }                 
@@ -68,7 +67,7 @@
             <input formControlName="code_copy" class="input" type="number" min="0" step="1" required>           
         </div>               
         @if(code_copy?.invalid && (code_copy?.dirty || code_copy?.touched)) {
-            <div class="control has-text-danger pl-4">
+            <div class="az-notice az-notice-sm az-notice-danger pl-4">
             {{notifications.number}}
             </div>
         }
@@ -102,9 +101,9 @@
         </button>
     }
     @else {
-        <button class="button is-link is-loading">
+        <button class="az-btn-primary" disabled aria-busy="true">
             <span>&nbsp;</span>
-            <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+            <span class="icon is-small"><fa-icon icon="plus" animation="spin"></fa-icon></span>
             <span>&nbsp;</span>
         </button>
     }
@@ -134,8 +133,8 @@
             </button>
             }
             @else {
-            <button class="button is-link is-loading">
-            <span class="icon is-small"><fa-icon icon="bolt"></fa-icon></span>
+            <button class="az-btn-primary" disabled aria-busy="true">
+            <span class="icon is-small"><fa-icon icon="bolt" animation="spin"></fa-icon></span>
             </button>
             }
         </div>
@@ -150,5 +149,5 @@
     
     </form>
 }
-      
-</div>
+
+</app-page-shell>

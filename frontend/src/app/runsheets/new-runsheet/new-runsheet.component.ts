@@ -10,13 +10,13 @@ import { headerfields, notifications, apiresponses } from '../runsheets.enums'
 import { tooltips, placeholders, extrafields } from './new-runsheet.enums'
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-new-runsheet',
-    imports: [ReactiveFormsModule, FontAwesomeModule, TooltipDirective, PageHeaderComponent],
+    imports: [ReactiveFormsModule, FontAwesomeModule, TooltipDirective, PageShellComponent],
     templateUrl: './new-runsheet.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './new-runsheet.component.css'

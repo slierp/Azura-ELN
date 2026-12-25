@@ -1,6 +1,5 @@
-<div class="window-max-width">
-<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
-        
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
+
 @if(searchForm) {
 <div [formGroup]="searchForm" class="level pt-4 pl-4 pr-4">
     <div class="level-left">
@@ -76,8 +75,8 @@
                 }
                 @else {
                 <p class="control">
-                <button class="button is-link is-loading">
-                    <span><fa-icon icon="magnifying-glass"></fa-icon></span>
+                <button class="az-btn-primary" type="submit" disabled aria-busy="true">
+                    <span><fa-icon icon="magnifying-glass" animation="spin"></fa-icon></span>
                 </button>
                 </p>
                 }
@@ -106,7 +105,11 @@
             <tr (click)="gotoHeader(header.code)">
             <td class="is-narrow">{{ header.prefix + header.code }}</td>
             <td class="is-narrow">{{ header.name }}</td>
-            <td class="is-narrow">{{ printState(header.state) }}</td>
+            <td class="is-narrow">
+                @if(header.state == 1) {<span class="az-pill az-pill-success">{{ printState(header.state) }}</span>}
+                @else if(header.state == 3) {<span class="az-pill az-pill-danger">{{ printState(header.state) }}</span>}
+                @else {<span class="az-pill az-pill-muted">{{ printState(header.state) }}</span>}
+            </td>
             <td class="is-narrow">{{ convertAndFormatFromUTCDateTime(header.last_update) }}</td>
             <td class="rs_title">{{ header.title }}</td>
             </tr>
@@ -155,13 +158,7 @@
 }
 
 @if(!api_response) {
-    <div class="m-0 p-2 pl-4 pr-4 pb-4">
-        <div class="columns is-gapless is-flex is-vcentered">
-            <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
-            <div class="column"><button class="button is-dark large is-loading is-fullwidth title is-1">{{apiresponses.loading}}</button></div>
-            <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
-        </div>
-    </div> 
+    <app-skeleton-table [rows]="8"></app-skeleton-table>
 }
 
-</div>
+</app-page-shell>

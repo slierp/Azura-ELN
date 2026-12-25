@@ -1,4 +1,3 @@
-<div class="window-max-width">
 <hr class="m-0 p-0 noprint" />  
 
 <div class="m-0 p-0 pl-2 pr-2">
@@ -27,8 +26,8 @@
           </button>
           }
           @else {
-          <button class="button is-link is-loading">
-            <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+          <button class="az-btn-primary" disabled aria-busy="true">
+            <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
           </button>
           }
 
@@ -137,17 +136,15 @@
   
       <div class="buttons is-centered pt-2">
         @if(!saving) {
-          <button class="button is-danger" (click)="deleteGroup(confirm_delete.id)">{{buttonfields.confirm}}</button>
+          <button class="az-btn-danger" (click)="deleteGroup(confirm_delete.id)">{{buttonfields.confirm}}</button>
           <button class="az-btn-primary" (click)="cancelConfirmDelete()">{{buttonfields.cancel}}</button>          
         }
         @else {
-          <button class="button is-danger is-loading">{{buttonfields.confirm}}</button>
-          <button class="button is-link is-loading">{{buttonfields.cancel}}</button>
+          <button class="az-btn-danger" disabled aria-busy="true">{{buttonfields.confirm}}</button>
+          <button class="az-btn-primary" disabled aria-busy="true">{{buttonfields.cancel}}</button>
         }
       </div>
   
     </div>
 </div> 
 }
-
-</div>

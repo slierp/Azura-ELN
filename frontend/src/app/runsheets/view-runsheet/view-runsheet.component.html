@@ -1,121 +1,105 @@
-<div class="window-max-width">
+<app-page-shell section="experiments" component="sheets" [privilege]="0">
 
-<div class="level is-mobile noprint p-2">
-  <div class="level-left">
-    <div class="level-item">
-      <div class="dropdown is-active">
-        <div class="dropdown-trigger">
-          <div class="button noprint is-dark" (click)="actionsDropdown = !actionsDropdown">
-            <span (mouseenter)="actionsDropdown = true">{{extrafields.actions}}</span>&nbsp;
-            @if(actionsDropdown) { <span class="icon is-small"><fa-icon icon="angle-up"></fa-icon></span> }
-            @else { <span class="icon is-small"><fa-icon icon="angle-down"></fa-icon></span> }
-          </div>
-        </div>            
-        @if(actionsDropdown) {      
-          <div class="dropdown-menu">
-            <div class="dropdown-content">
-              <a class="dropdown-item" routerLink="/user-guide/experiments/.">
-                <span class="icon is-small"><fa-icon icon="circle-info"></fa-icon></span>
-                <span>&nbsp;{{extrafields.guide}}</span>
-              </a>
-              <a class="dropdown-item" (click)="printSheet()">
-                <span class="icon is-small"><fa-icon icon="print"></fa-icon></span>
-                <span>&nbsp;{{extrafields.print}}</span>
-              </a>
-              <a class="dropdown-item" (click)="generateCSV()">
-                <span class="icon is-small"><fa-icon icon="save"></fa-icon></span>
-                <span>&nbsp;{{extrafields.export}}</span>
-              </a>
-              <a class="dropdown-item" (click)="askDelete = false; askReassign = true; actionsDropdown = false;">
-                <span class="icon is-small"><fa-icon icon="people-carry-box"></fa-icon></span>
-                <span>&nbsp;{{extrafields.reassign}}</span>
-              </a>
-              <hr class="dropdown-divider" />
-              <a class="dropdown-item" (click)="askDelete = true; askReassign = false; actionsDropdown = false;">
-                <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
-                <span>&nbsp;{{extrafields.delete}}</span>
-              </a>
-            </div>
-          </div>
-        }
+  <ng-template #actions>
+    <div class="dropdown is-active noprint">
+      <div class="dropdown-trigger">
+        <div class="button noprint az-btn-primary" (click)="actionsDropdown = !actionsDropdown">
+          <span (mouseenter)="actionsDropdown = true">{{extrafields.actions}}</span>&nbsp;
+          @if(actionsDropdown) { <span class="icon is-small"><fa-icon icon="angle-up"></fa-icon></span> }
+          @else { <span class="icon is-small"><fa-icon icon="angle-down"></fa-icon></span> }
+        </div>
       </div>
-    </div>
-  </div>
-  <div class="level-right">
-    <div class="level-item pr-2">
-      @if(refreshGuard.cooledDown()) {
-        <button class="az-btn-primary" (click)="refresh()" [tooltip]="tooltips.refresh" placement="bottom">
-          <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-        </button>            
+      @if(actionsDropdown) {
+        <div class="dropdown-menu">
+          <div class="dropdown-content">
+            <a class="dropdown-item" routerLink="/user-guide/experiments/.">
+              <span class="icon is-small"><fa-icon icon="circle-info"></fa-icon></span>
+              <span>&nbsp;{{extrafields.guide}}</span>
+            </a>
+            <a class="dropdown-item" (click)="printSheet()">
+              <span class="icon is-small"><fa-icon icon="print"></fa-icon></span>
+              <span>&nbsp;{{extrafields.print}}</span>
+            </a>
+            <a class="dropdown-item" (click)="generateCSV()">
+              <span class="icon is-small"><fa-icon icon="save"></fa-icon></span>
+              <span>&nbsp;{{extrafields.export}}</span>
+            </a>
+            <a class="dropdown-item" (click)="askDelete = false; askReassign = true; actionsDropdown = false;">
+              <span class="icon is-small"><fa-icon icon="people-carry-box"></fa-icon></span>
+              <span>&nbsp;{{extrafields.reassign}}</span>
+            </a>
+            <hr class="dropdown-divider" />
+            <a class="dropdown-item" (click)="askDelete = true; askReassign = false; actionsDropdown = false;">
+              <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+              <span>&nbsp;{{extrafields.delete}}</span>
+            </a>
+          </div>
+        </div>
       }
-      @else {
-        <button class="button is-link is-loading">
-          <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-        </button>            
-      }
     </div>
-  </div>
-</div>
 
-@if(askDelete) {
-  @if(enable_delete) {
-    <div class="buttons is-centered p-2">
-      <button class="button is-danger" (click)="delete()">{{extrafields.delete}}</button>
-      <button class="az-btn-primary" (click)="askDelete = false">{{buttonfields.cancel}}</button>
-    </div>
-  }
-  @else {
-    <div class="buttons is-centered p-2">
-      <button class="button is-danger is-loading">{{extrafields.delete}}</button>
-      <button class="button is-link is-loading" (click)="askDelete = false">{{buttonfields.cancel}}</button>
-    </div>
-  }
-}
+    @if(refreshGuard.cooledDown()) {
+      <button class="az-btn-primary noprint" (click)="refresh()" [tooltip]="tooltips.refresh" placement="bottom">
+        <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+      </button>
+    }
+    @else {
+      <button class="az-btn-primary noprint" disabled aria-busy="true" [tooltip]="tooltips.refresh" placement="bottom">
+        <span class="icon is-small"><fa-icon icon="cog" animation="spin"></fa-icon></span>
+      </button>
+    }
+  </ng-template>
 
-@if(askReassign && reassignForm) {
-  <div [formGroup]="reassignForm" class="p-2">
+  @if(askDelete) {
+    @if(enable_delete) {
+      <div class="buttons is-centered p-2">
+        <button class="az-btn-danger" (click)="delete()">{{extrafields.delete}}</button>
+        <button class="az-btn-primary" (click)="askDelete = false">{{buttonfields.cancel}}</button>
+      </div>
+    }
+    @else {
+      <div class="buttons is-centered p-2">
+        <button class="az-btn-danger" disabled aria-busy="true">{{extrafields.delete}}</button>
+        <button class="az-btn-primary" disabled aria-busy="true" (click)="askDelete = false">{{buttonfields.cancel}}</button>
+      </div>
+    }
+  }
+
+  @if(askReassign && reassignForm) {
+    <div [formGroup]="reassignForm" class="az-card p-4">
       <input autofocus-ext formControlName="to_user" type="text" placeholder="{{placeholders.tag}}" class="input" maxlength="4" required>
 
       <div class="buttons is-centered p-2">
-        <button class="button is-danger" (click)="reassign()">{{buttonfields.submit}}</button>
+        <button class="az-btn-danger" (click)="reassign()">{{buttonfields.submit}}</button>
         <button class="az-btn-primary" (click)="askReassign = false">{{buttonfields.cancel}}</button>
-      </div>    
-  </div>
-}
-
-</div>
-
-@if(api_response) {
-  <app-header (new_state)="onNewState($event)"
-              [locale]="locale"
-              [timezone]="timezone"
-              [fileserverPath]="fileserverPath"
-              [header_view]="headerView"
-              [api_response]="api_response"></app-header>
-  <app-groups [headerId]="headerId"
-              [state]="state"
-              [groupsView]="groupsView"
-              [sampletypesView]="sampletypesView"
-              [api_response]="api_response"></app-groups>
-  <app-steps [headerId]="headerId"
-              [stepsView]="stepsView"
-              [categoriesView]="categoriesView"
-              [recipesView]="recipesView"
-              [api_response]="api_response"
-              [groupsView]="groupsView"
-              [state]="state"
-              [locale]="locale"
-              [timezone]="timezone"
-              (steps_csv)="setStepsCSV($event)"></app-steps>
-}
-@else {
-  <div class="m-0 p-0 pl-2 pr-2">      
-
-    <div class="columns is-gapless is-flex is-vcentered">
-    <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
-    <div class="column"><button class="button is-dark large is-loading is-fullwidth title is-1">{{apiresponses.loading}}</button></div>
-    <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
+      </div>
     </div>
+  }
+  @if(api_response) {
+    <app-header (new_state)="onNewState($event)"
+                [locale]="locale"
+                [timezone]="timezone"
+                [fileserverPath]="fileserverPath"
+                [header_view]="headerView"
+                [api_response]="api_response"></app-header>
+    <app-groups [headerId]="headerId"
+                [state]="state"
+                [groupsView]="groupsView"
+                [sampletypesView]="sampletypesView"
+                [api_response]="api_response"></app-groups>
+    <app-steps [headerId]="headerId"
+               [stepsView]="stepsView"
+               [categoriesView]="categoriesView"
+               [recipesView]="recipesView"
+               [api_response]="api_response"
+               [groupsView]="groupsView"
+               [state]="state"
+               [locale]="locale"
+               [timezone]="timezone"
+               (steps_csv)="setStepsCSV($event)"></app-steps>
+  }
+  @else {
+    <app-skeleton-table [rows]="8"></app-skeleton-table>
+  }
 
-  </div>
-}
+</app-page-shell>

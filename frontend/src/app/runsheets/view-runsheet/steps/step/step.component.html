@@ -247,8 +247,8 @@
         <div class="m-0 p-1 buttons is-grouped">
             {{extrafields.groupselect}}:&nbsp;
             @for(group of groups; track $index; let k = $index) {
-            <button class="button is-small is-dark"
-                    [ngClass]="groupCheckboxes[k] ? 'is-link' : ''"
+            <button type="button" class="az-chip"
+                    [class.az-chip-active]="groupCheckboxes[k]"
                     (click)="groupCheckboxes[k] = !groupCheckboxes[k]">
             {{group.label}}
             </button>
@@ -304,9 +304,9 @@
                 </button>
             }
             @else {
-                <button class="button is-link is-loading"
+                <button class="az-btn-primary" disabled aria-busy="true"
                     [tooltip]="buttonfields.save" placement="left">
-                    <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                    <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
                 </button>
             }            
         </div>

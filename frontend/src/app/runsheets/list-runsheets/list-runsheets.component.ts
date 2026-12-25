@@ -13,14 +13,15 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { AutofocusDirective } from '../../ui/autofocus.directive';
 import { NgClass } from '@angular/common';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 import { Header } from '../models/header.model';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-list-runsheets',
-    imports: [FontAwesomeModule, TooltipDirective, AutofocusDirective, ReactiveFormsModule, NgClass, PageHeaderComponent],
+    imports: [FontAwesomeModule, TooltipDirective, AutofocusDirective, ReactiveFormsModule, NgClass, PageShellComponent, SkeletonTableComponent],
     templateUrl: './list-runsheets.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './list-runsheets.component.css'

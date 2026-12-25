@@ -21,10 +21,12 @@ import { RouterLink } from '@angular/router';
 import { NotificationService } from '../../core/notification.service';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 
 @Component({
     selector: 'app-view-runsheet',
-    imports: [TooltipDirective, AutofocusDirective, HeaderComponent, GroupsComponent, StepsComponent, ReactiveFormsModule, FontAwesomeModule, RouterLink],
+    imports: [TooltipDirective, AutofocusDirective, HeaderComponent, GroupsComponent, StepsComponent, ReactiveFormsModule, FontAwesomeModule, RouterLink, PageShellComponent, SkeletonTableComponent],
     providers: [RefreshGuardService],
     templateUrl: './view-runsheet.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
