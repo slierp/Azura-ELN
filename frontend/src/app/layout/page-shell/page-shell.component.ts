@@ -48,13 +48,22 @@ export class PageShellComponent {
   /** Optional right-aligned toolbar slot: `<ng-template #actions>`. */
   @ContentChild('actions', { static: false }) actionsTemplate?: TemplateRef<void>;
 
+  /**
+   * Optional heading/icon overrides for screens that are not a nav shortcut
+   * of their own (prompt 07): the live timeline and a single experiment
+   * sheet have no nav entry, so they pass an existing localised label /
+   * icon instead of inventing new strings.
+   */
+  readonly titleOverride = input<string | null>(null);
+  readonly iconOverride = input<string | null>(null);
+
   readonly staticEnvironment = environment.STATIC;
   readonly staticTitle = $localize`Demo version with static content`;
 
   readonly navItem = computed(() => this.nav.lookup(this.section(), this.component()));
 
-  readonly title = computed(() => this.navItem()?.label ?? '');
-  readonly icon = computed(() => this.navItem()?.icon ?? 'spinner');
+  readonly title = computed(() => this.titleOverride() ?? this.navItem()?.label ?? '');
+  readonly icon = computed(() => this.iconOverride() ?? this.navItem()?.icon ?? 'spinner');
 
   readonly privilegeHint = computed<string>(() => {
     switch (this.privilege()) {
