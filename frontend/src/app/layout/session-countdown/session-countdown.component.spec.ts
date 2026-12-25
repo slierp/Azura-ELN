@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { extrafields } from '../../app.enums';
 import { SessionService } from '../../core/session.service';
 import { SPEC_IMPORTS, registerSolidIconPacks } from '../../testing/spec-setup';
@@ -24,6 +24,10 @@ describe('SessionCountdownComponent', () => {
     fixture = TestBed.createComponent(SessionCountdownComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy(); // stop the chip's tracked interval (prompt 09)
   });
 
   it('should create', () => {
@@ -72,4 +76,24 @@ describe('SessionCountdownComponent', () => {
     component['tick']();
     expect(fired).toBe(1);
   });
+
+  // Prompt 09 C.3: the chip's tracked interval must be cleared on destroy —
+  // no callback can fire against a detached component (prompt 03 B3).
+  it('clears its interval on destroy and emits nothing afterwards', fakeAsync(() => {
+    session.expirationTime.set(new Date(Date.now() - 1000)); // already passed
+    const fx = TestBed.createComponent(SessionCountdownComponent);
+    const chip = fx.componentInstance;
+    fx.detectChanges(); // ngOnInit schedules the tick interval
+    expect(chip['timer']).toBeTruthy();
+
+    let fired = 0;
+    chip.expired.subscribe(() => fired++);
+
+    fx.destroy(); // ngOnDestroy clears the interval
+    expect(chip['timer']).toBeNull();
+
+    // Advancing the fake clock past TICK_MS must not run the cleared interval.
+    expect(() => tick(60_000)).not.toThrow();
+    expect(fired).toBe(0);
+  }));
 });

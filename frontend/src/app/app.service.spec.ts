@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { DOCUMENT } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 
 import { AppService } from './app.service';
+import { computeBackendUrl } from './core/api-client';
 
 describe('AppService', () => {
   let service: AppService;
@@ -73,6 +75,30 @@ describe('AppService', () => {
     it('does not match a cookie whose name merely starts with the given name', () => {
       service = createWithCookies('expiration-x=1; expiration=2');
       expect(service.getCookie('expiration')).toBe('2');
+    });
+  });
+
+  // Prompt 09 C.2: logout is AppService's one HTTP call (through the
+  // API_CLIENT abstraction). Pin its verb, path, the deliberately non-empty
+  // {} body and the credentials flag.
+  describe('logout', () => {
+    it('POSTs /logout with a {} body and withCredentials', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ imports: [HttpClientTestingModule] });
+      const app = TestBed.inject(AppService);
+      const httpMock = TestBed.inject(HttpTestingController);
+      const base = computeBackendUrl(TestBed.inject(DOCUMENT));
+
+      app.logout().subscribe();
+
+      const req = httpMock.expectOne(`${base}/logout`);
+      expect(req.request.method).toBe('POST');
+      // The {} body is intentional (see app.service.core.ts): some browsers
+      // refuse to clear cookies on a bodyless POST.
+      expect(req.request.body).toEqual({});
+      expect(req.request.withCredentials).toBeTrue();
+      req.flush({});
+      httpMock.verify();
     });
   });
 });

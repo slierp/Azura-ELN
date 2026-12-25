@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RouterOutlet } from '@angular/router';
 import { of } from 'rxjs';
@@ -74,23 +74,27 @@ class FakeAppService {
 }
 
 class FakeSharedService {
-  getMessages() { return of([]); }
+  /** Prompt 09: count poll calls so the timer-lifecycle tests can assert on them. */
+  getMessagesCalls = 0;
+  getMessages() { this.getMessagesCalls++; return of([]); }
 }
 describe('AppComponent', () => {
   let component: AppComponent;
   let fixture: ComponentFixture<AppComponent>;
   let appService: FakeAppService;
   let session: FakeSessionService;
+  let sharedService: FakeSharedService;
 
   beforeEach(async () => {
     appService = new FakeAppService();
     session = new FakeSessionService();
+    sharedService = new FakeSharedService();
 
     await TestBed.configureTestingModule({
       imports: [AppComponent, ...SPEC_IMPORTS],
       providers: [
         { provide: AppService, useValue: appService },
-        { provide: SharedService, useValue: new FakeSharedService() },
+        { provide: SharedService, useValue: sharedService },
         { provide: SessionService, useValue: session },
         { provide: NavStateService, useValue: new FakeNavStateService() },
       ],
@@ -109,6 +113,10 @@ describe('AppComponent', () => {
   });
 
   afterEach(() => {
+    // Destroy the shell so its tracked timers (message polling chain, cookie
+    // check, redirect countdown) cannot outlive the spec — the recursive
+    // chains used to leak into every later spec (prompt 03 B3 discipline).
+    fixture.destroy();
     // The shell seeds these localStorage keys during ngOnInit; keep the
     // shared karma storage clean for the specs that run next.
     const storage = document.defaultView?.localStorage;
@@ -191,5 +199,47 @@ describe('AppComponent', () => {
     topbar.logoutClicked.emit();
     expect(appService.logoutCalls).toBe(1);
     expect(component.logout_started()).toBeTrue();
+  });
+
+  // Prompt 09 C.3: the shell's recursive timer chains (message polling,
+  // redirect countdown) must stop on destroy — "destroying the host before
+  // tick throws nothing and writes nothing" (prompt 03 B3 discipline).
+  describe('shell timers (prompt 09)', () => {
+    /** Pin tab visibility: `checkMessages()` skips the poll while hidden. */
+    function withVisibleTab(fn: () => void): void {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      try { fn(); } finally { Reflect.deleteProperty(document, 'hidden'); }
+    }
+
+    it('polls getMessages on the 60 s chain while visible and stops on destroy', fakeAsync(() => {
+      withVisibleTab(() => {
+        const fx = TestBed.createComponent(AppComponent);
+        fx.detectChanges(); // ngOnInit starts the polling chain
+        expect(sharedService.getMessagesCalls).toBe(0);
+
+        tick(60_000); // CHECK_MESSAGES_INTERVAL
+        expect(sharedService.getMessagesCalls).toBe(1);
+
+        fx.destroy(); // the tracked chain is cleared
+        tick(180_000);
+        expect(sharedService.getMessagesCalls).toBe(1); // no further polls
+      });
+    }));
+
+    it('destroying before the first tick throws nothing and fetches nothing', fakeAsync(() => {
+      const fx = TestBed.createComponent(AppComponent);
+      fx.detectChanges();
+      fx.destroy();
+      expect(() => tick(300_000)).not.toThrow();
+      expect(sharedService.getMessagesCalls).toBe(0);
+    }));
+
+    it('stops the redirect countdown on destroy (logoutWrapper never fires)', fakeAsync(() => {
+      component.expireSession(); // schedules the 1 s redirect tick chain
+      expect(component.redirect_seconds()).toBe(5);
+      fixture.destroy();
+      expect(() => tick(10_000)).not.toThrow();
+      expect(appService.logoutCalls).toBe(0);
+    }));
   });
 });
