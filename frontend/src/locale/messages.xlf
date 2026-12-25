@@ -2,6 +2,13 @@
 <xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
   <file source-language="en" datatype="plaintext" original="ng2.template">
     <body>
+      <trans-unit id="6685978388892787789" datatype="html">
+        <source>Redirecting to the login portal in <x id="PH" equiv-text="this.redirect_seconds()"/> seconds</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.component.core.ts</context>
+          <context context-type="linenumber">67</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="802458941707537739" datatype="html">
         <source>Low</source>
         <context-group purpose="location">
@@ -42,7 +49,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">161</context>
+          <context context-type="linenumber">177</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8170535608674211442" datatype="html">
@@ -60,7 +67,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">166</context>
+          <context context-type="linenumber">182</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/resources/samples/samples.enums.ts</context>
@@ -79,7 +86,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">170</context>
+          <context context-type="linenumber">186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4273460998206847730" datatype="html">
@@ -90,7 +97,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">168</context>
+          <context context-type="linenumber">184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1519954996184640001" datatype="html">
@@ -101,7 +108,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">171</context>
+          <context context-type="linenumber">187</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1378871011999089271" datatype="html">
@@ -112,11 +119,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">159</context>
+          <context context-type="linenumber">175</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">24</context>
+          <context context-type="linenumber">13</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/resources/resources.enums.ts</context>
@@ -135,11 +142,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">176</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">18</context>
+          <context context-type="linenumber">192</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
@@ -165,7 +168,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">177</context>
+          <context context-type="linenumber">193</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2724055831234181057" datatype="html">
@@ -492,7 +495,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">174</context>
+          <context context-type="linenumber">190</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6932865105766151309" datatype="html">
@@ -854,7 +857,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">140</context>
+          <context context-type="linenumber">156</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5088299077507139147" datatype="html">
@@ -864,11 +867,78 @@
           <context context-type="linenumber">136</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="3411805131914952915" datatype="html">
+        <source>Skip to content</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.enums.ts</context>
+          <context context-type="linenumber">144</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="2102825898069375693" datatype="html">
+        <source>Menu</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.enums.ts</context>
+          <context context-type="linenumber">145</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7172610509240246759" datatype="html">
+        <source>Breadcrumb</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.enums.ts</context>
+          <context context-type="linenumber">146</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="1348774649041038169" datatype="html">
+        <source>Navigation</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.enums.ts</context>
+          <context context-type="linenumber">147</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/user-guide/user-guide.enums.ts</context>
+          <context context-type="linenumber">17</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="6553658937712657269" datatype="html">
+        <source>Collapse navigation</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.enums.ts</context>
+          <context context-type="linenumber">148</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7779688372777658604" datatype="html">
+        <source>Expand navigation</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.enums.ts</context>
+          <context context-type="linenumber">149</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="8110367050267853536" datatype="html">
+        <source>More options</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.enums.ts</context>
+          <context context-type="linenumber">150</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="128882352589398024" datatype="html">
+        <source>Demo session</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.enums.ts</context>
+          <context context-type="linenumber">151</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3432829306936850573" datatype="html">
+        <source>Continue to login</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/app.enums.ts</context>
+          <context context-type="linenumber">152</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="3789062473839221073" datatype="html">
         <source>Experiments</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">141</context>
+          <context context-type="linenumber">157</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/scheduling/eventlog/eventlog.enums.ts</context>
@@ -879,11 +949,11 @@
         <source>Experiment sheets</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">142</context>
+          <context context-type="linenumber">158</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">26</context>
+          <context context-type="linenumber">15</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/runsheets/list-runsheets/list-runsheets.enums.ts</context>
@@ -894,46 +964,46 @@
         <source>New sheet</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">143</context>
+          <context context-type="linenumber">159</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1055686627716339120" datatype="html">
         <source>Archive</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">144</context>
+          <context context-type="linenumber">160</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7988633056301568717" datatype="html">
         <source>Schedules</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">145</context>
+          <context context-type="linenumber">161</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8801405692918503292" datatype="html">
         <source>Live schedule</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">146</context>
+          <context context-type="linenumber">162</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3897348120591552265" datatype="html">
         <source>Manage</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">147</context>
+          <context context-type="linenumber">163</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6012938957697677369" datatype="html">
         <source>Create schedule</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">148</context>
+          <context context-type="linenumber">164</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">30</context>
+          <context context-type="linenumber">19</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/scheduling/create-schedule/create-schedule.enums.ts</context>
@@ -948,25 +1018,25 @@
         <source>Updates</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">149</context>
+          <context context-type="linenumber">165</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7049274058494102098" datatype="html">
         <source>Logbook</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">150</context>
+          <context context-type="linenumber">166</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">34</context>
+          <context context-type="linenumber">23</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1551920764795208868" datatype="html">
         <source>Facilities</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">151</context>
+          <context context-type="linenumber">167</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/resources/resources.enums.ts</context>
@@ -977,11 +1047,11 @@
         <source>Facilities overview</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">152</context>
+          <context context-type="linenumber">168</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">18</context>
+          <context context-type="linenumber">7</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/resources/resources.enums.ts</context>
@@ -992,14 +1062,14 @@
         <source>Overview</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">153</context>
+          <context context-type="linenumber">169</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1902100407096396858" datatype="html">
         <source>Categories</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">154</context>
+          <context context-type="linenumber">170</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/resources/resources.enums.ts</context>
@@ -1010,11 +1080,11 @@
         <source>Materials</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">155</context>
+          <context context-type="linenumber">171</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">20</context>
+          <context context-type="linenumber">9</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/resources/resources.enums.ts</context>
@@ -1025,11 +1095,11 @@
         <source>Equipment</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">156</context>
+          <context context-type="linenumber">172</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">21</context>
+          <context context-type="linenumber">10</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/resources/qualifications/qualifications.enums.ts</context>
@@ -1048,11 +1118,11 @@
         <source>Operators</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">157</context>
+          <context context-type="linenumber">173</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">22</context>
+          <context context-type="linenumber">11</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/resources/resources.enums.ts</context>
@@ -1063,11 +1133,11 @@
         <source>Qualifications</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">158</context>
+          <context context-type="linenumber">174</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">23</context>
+          <context context-type="linenumber">12</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/resources/resources.enums.ts</context>
@@ -1078,7 +1148,7 @@
         <source>Profiles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">160</context>
+          <context context-type="linenumber">176</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/profile-administration/profile-administration.enums.ts</context>
@@ -1089,91 +1159,91 @@
         <source>Profile</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">162</context>
+          <context context-type="linenumber">178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7844706011418789951" datatype="html">
         <source>Administration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">163</context>
+          <context context-type="linenumber">179</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3437679369074503203" datatype="html">
         <source>Global</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">164</context>
+          <context context-type="linenumber">180</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8703572208950935791" datatype="html">
         <source>Global settings</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">165</context>
+          <context context-type="linenumber">181</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2988913619186922499" datatype="html">
         <source>Data reporting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">167</context>
+          <context context-type="linenumber">183</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8766986604725685506" datatype="html">
         <source>User guide</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">169</context>
+          <context context-type="linenumber">185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6439365426343089851" datatype="html">
         <source>General</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">172</context>
+          <context context-type="linenumber">188</context>
         </context-group>
       </trans-unit>
       <trans-unit id="123842545276072825" datatype="html">
         <source>General information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">173</context>
+          <context context-type="linenumber">189</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6174434086682396825" datatype="html">
         <source>Live timeline</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">175</context>
+          <context context-type="linenumber">191</context>
         </context-group>
       </trans-unit>
       <trans-unit id="326281569793279925" datatype="html">
         <source>Main page</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">178</context>
+          <context context-type="linenumber">194</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1949800099101277248" datatype="html">
         <source>Languages</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.enums.ts</context>
-          <context context-type="linenumber">182</context>
+          <context context-type="linenumber">198</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2322530195532560556" datatype="html">
         <source>Categories &amp; recipes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">19</context>
+          <context context-type="linenumber">8</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1816990163185072883" datatype="html">
         <source>New experiment sheet</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">27</context>
+          <context context-type="linenumber">16</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/runsheets/new-runsheet/new-runsheet.enums.ts</context>
@@ -1184,7 +1254,7 @@
         <source>Experiment sheet</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">28</context>
+          <context context-type="linenumber">17</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/runsheets/view-runsheet/header/header.enums.ts</context>
@@ -1195,21 +1265,28 @@
         <source>Automation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">31</context>
+          <context context-type="linenumber">20</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5433782699501161466" datatype="html">
         <source>Schedule</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">32</context>
+          <context context-type="linenumber">21</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6814295386768519176" datatype="html">
         <source>Timeline</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/app.routes.ts</context>
-          <context context-type="linenumber">33</context>
+          <context context-type="linenumber">22</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3354922236460897830" datatype="html">
+        <source>Demo version with static content</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/page-shell/page-shell.component.ts</context>
+          <context context-type="linenumber">61</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5619397843060714412" datatype="html">
@@ -1264,10 +1341,6 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/global-settings/global-settings.enums.ts</context>
-          <context context-type="linenumber">2</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
           <context context-type="linenumber">2</context>
         </context-group>
         <context-group purpose="location">
@@ -2755,7 +2828,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">562,563</context>
+          <context context-type="linenumber">560,561</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4808589666930368915" datatype="html">
@@ -2978,7 +3051,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">351,352</context>
+          <context context-type="linenumber">349,350</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2374374421944777655" datatype="html">
@@ -3328,10 +3401,6 @@
           <context context-type="linenumber">7</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">6</context>
-        </context-group>
-        <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
           <context context-type="linenumber">6</context>
         </context-group>
@@ -3651,7 +3720,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">780,781</context>
+          <context context-type="linenumber">778,779</context>
         </context-group>
       </trans-unit>
       <trans-unit id="723187031361396103" datatype="html">
@@ -3669,7 +3738,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">789,790</context>
+          <context context-type="linenumber">787,788</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7862535319446053186" datatype="html">
@@ -3680,7 +3749,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">798,799</context>
+          <context context-type="linenumber">796,797</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1417241087948340838" datatype="html">
@@ -4446,45 +4515,25 @@
           <context context-type="linenumber">4</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="8057207058544011638" datatype="html">
-        <source>Type message here. Use a format such as http:// for adding links.</source>
+      <trans-unit id="3868088849938444301" datatype="html">
+        <source>Quick jump</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
           <context context-type="linenumber">7</context>
         </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
-          <context context-type="linenumber">7</context>
-        </context-group>
       </trans-unit>
-      <trans-unit id="4672050601677267631" datatype="html">
-        <source>User tag is required</source>
+      <trans-unit id="3789023280677909280" datatype="html">
+        <source>Search experiments</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">11</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
-          <context context-type="linenumber">11</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/profile-administration/profile-administration.enums.ts</context>
-          <context context-type="linenumber">36</context>
+          <context context-type="linenumber">8</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="6492112053574806213" datatype="html">
-        <source>Message cannot be empty</source>
+      <trans-unit id="6670838739710358330" datatype="html">
+        <source>Go to experiment</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">12</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
-          <context context-type="linenumber">12</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/profile-administration/profile-administration.enums.ts</context>
-          <context context-type="linenumber">40</context>
+          <context context-type="linenumber">9</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6364737658449194273" datatype="html">
@@ -4498,12 +4547,44 @@
           <context context-type="linenumber">13</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="8057207058544011638" datatype="html">
+        <source>Type message here. Use a format such as http:// for adding links.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
+          <context context-type="linenumber">7</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="4672050601677267631" datatype="html">
+        <source>User tag is required</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
+          <context context-type="linenumber">11</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/profile-administration/profile-administration.enums.ts</context>
+          <context context-type="linenumber">36</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="6492112053574806213" datatype="html">
+        <source>Message cannot be empty</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
+          <context context-type="linenumber">12</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/profile-administration/profile-administration.enums.ts</context>
+          <context context-type="linenumber">40</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3045523018766859841" datatype="html">
+        <source>Welcome to</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
+          <context context-type="linenumber">18</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="5203279511751768967" datatype="html">
         <source>From</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">19</context>
-        </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
           <context context-type="linenumber">20</context>
@@ -4512,20 +4593,12 @@
       <trans-unit id="3973931101896534797" datatype="html">
         <source>Date</source>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">20</context>
-        </context-group>
-        <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
           <context context-type="linenumber">21</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8066608938393600549" datatype="html">
         <source>Message</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">21</context>
-        </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
           <context context-type="linenumber">22</context>
@@ -4538,33 +4611,8 @@
       <trans-unit id="7884965915711326781" datatype="html">
         <source>Shortcuts</source>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">22</context>
-        </context-group>
-        <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
           <context context-type="linenumber">23</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="3789023280677909280" datatype="html">
-        <source>Search experiments</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">23</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="6670838739710358330" datatype="html">
-        <source>Go to experiment</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/main/main.enums.ts</context>
-          <context context-type="linenumber">24</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="3045523018766859841" datatype="html">
-        <source>Welcome to</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
-          <context context-type="linenumber">18</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4442926641425549164" datatype="html">
@@ -4579,13 +4627,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/messages/messages.enums.ts</context>
           <context context-type="linenumber">26</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="3354922236460897830" datatype="html">
-        <source>Demo version with static content</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/page-header/page-header.component.ts</context>
-          <context context-type="linenumber">35</context>
         </context-group>
       </trans-unit>
       <trans-unit id="109383804414601009" datatype="html">
@@ -4825,833 +4866,833 @@
         <source> Welcome to Azura. Here we give some general pointers on how to use the features of the application. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">85</context>
+          <context context-type="linenumber">83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="684293190074908787" datatype="html">
         <source> Throughout the application you will find direct links to this user guide under the information button. Many icons, buttons and text fields will also show extra information if you hover the mouse pointer over them. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">90,92</context>
+          <context context-type="linenumber">88,90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="9008469500547265762" datatype="html">
         <source> By default, the application is pre-loaded with a few example experiments and facilities, which represent the type of work that can be done in a solar cell pilot line. These examples can be freely altered or removed. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">100,102</context>
+          <context context-type="linenumber">98,100</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1348282894682636802" datatype="html">
         <source> For some of the features of the app, it is important to understand that the software can run in either the frontend or the backend. The website that is running on a computer of a user is what we call the frontend, while the software that is running on the server is called the backend. The frontend provides the user interface while the backend does most of the heavy lifting with regards to things like user authentication and automated schedule creation. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">105,111</context>
+          <context context-type="linenumber">103,109</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1084297943880311345" datatype="html">
         <source> During the registration process a new user will have entered a user tag. Each user tag is unique in a case-insensitive manner, so it uniquely identifies all users. If desired, it is possible to submit a full name and a photo on the profile settings page. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">124,128</context>
+          <context context-type="linenumber">122,126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4512465687290712979" datatype="html">
         <source> The application supports three types of user types: regular user, controller and administrator. When there is a requirement for higher access rights it is indicated in the page header title. When processing a request from a user, the backend server checks both the authentication and the user type and will disallow any inadequate requests. In addition, the frontend also automatically disables functions in case the user does not have the required access rights. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">136,142</context>
+          <context context-type="linenumber">134,140</context>
         </context-group>
       </trans-unit>
       <trans-unit id="530307462618687054" datatype="html">
         <source> Login credentials remain valid for a fixed period of time after logging in, after which the user will be transferred to the login page. To prevent any unwelcome surprises, the menu bar has a timer to show how much time is left for the login credentials. The credentials remain valid even after restarting the browser program, provided that the browser history is not erased. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">146,150</context>
+          <context context-type="linenumber">144,148</context>
         </context-group>
       </trans-unit>
       <trans-unit id="99763918072511451" datatype="html">
         <source> Users can send and receive messages on the main landing page. The frontend automatically checks for new messages every few minutes, provided that the site is actively being used. A regular user can send one message at a time using the user tag of the intended recipient. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">163,167</context>
+          <context context-type="linenumber">161,165</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3558278056236007343" datatype="html">
         <source> Administrators can send a message to individual users or to all users at the same time from the profile administration page. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">180</context>
+          <context context-type="linenumber">178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="504626893705772764" datatype="html">
         <source> Saving data can be done using the appropriate buttons. These actions trigger a message coming from the backend that describes the success or failure of the operation. On many pages there is also a refresh button to reload the data from the backend, if desired. Most save and refresh buttons within the application have a time-out feature, which limits the frequency with which the action can be executed. It helps to avoid any unnecessary workload on the backend server, which in turns helps to retain the quick responsiveness of the application. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">198,206</context>
+          <context context-type="linenumber">196,204</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7529913520990338390" datatype="html">
         <source> Administrators can select a timezone on the global settings page, which is used by the frontend for all users. The frontend timezone for users is set during login, so any change will only affect users when the login again. In the backend the timezone is always UTC standard time, so changing the timezone in the frontend can be done at any time, without affecting the stored data. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">219,223</context>
+          <context context-type="linenumber">217,221</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7764149632746608542" datatype="html">
         <source> Administrators can also choose a date and time format (12 hour clock and 24 hour clock). The format of date input fields are not affected by this setting and will depend on browser settings of the user. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">233,235</context>
+          <context context-type="linenumber">231,233</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8432746111810182448" datatype="html">
         <source> Automated schedule creation is done using the frontend timezone, but schedule items are stored in the database in UTC time. Changing the timezone will therefore not affect an existing schedule. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">238,240</context>
+          <context context-type="linenumber">236,238</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4687437782740096016" datatype="html">
         <source> The application has support for several languages, which can be chosen by selecting the appropriate browser path. For English the correct path is &apos;/en&apos;. For support of other languages it is recommended to use the translation service which is built into most browsers. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">243,245</context>
+          <context context-type="linenumber">241,243</context>
         </context-group>
       </trans-unit>
       <trans-unit id="9171051611400088646" datatype="html">
         <source> One of the main purposes of Azura is to allow users to create, edit and execute experiment sheets. An experiment can be created on the new experiment sheet page. To do so, the user needs to select a prefix, which helps to differentiate between different types of sheets. For example, a &apos;T&apos; prefix could be used to refer to templates, that users can copy and adapt for their experiments. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">266,272</context>
+          <context context-type="linenumber">264,270</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8859511816621293544" datatype="html">
         <source> Administrators can decide to restrict access to particular types of experiment sheets for any individual user, by selecting prefix values that the user should have access to. Any change in these settings only take effect after the user logs in again. Users can see their restrictions on their profile settings page. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">284,289</context>
+          <context context-type="linenumber">282,287</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4355811328102678119" datatype="html">
         <source> On all experiment pages there is a menu at the top with several functionalities, such as a printing function. The edit mode button toggles between normal mode and edit mode. Edit mode can be used for drafting experiment sheets, while normal mode can be used to view and execute experiment steps. On smaller screens, edit mode is not accessible. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">307,311</context>
+          <context context-type="linenumber">305,309</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7971376682639897055" datatype="html">
         <source> An experiment sheet is separated into the following sections. Each section has a separate function to save data. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">316</context>
+          <context context-type="linenumber">314</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4082323968212451649" datatype="html">
         <source>A collection of settings such as the title and budget code</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">320,321</context>
+          <context context-type="linenumber">318,319</context>
         </context-group>
       </trans-unit>
       <trans-unit id="9121198018217689299" datatype="html">
         <source>A list of experiment groups and material types</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">322,323</context>
+          <context context-type="linenumber">320,321</context>
         </context-group>
       </trans-unit>
       <trans-unit id="743226805466438559" datatype="html">
         <source>A list of experiment steps that are to be executed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">324,325</context>
+          <context context-type="linenumber">322,323</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5285620301681176520" datatype="html">
         <source>A text field that can be used for search purposes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">341,342</context>
+          <context context-type="linenumber">339,340</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3951282079757560248" datatype="html">
         <source>A text field that can be used for budgeting purposes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">343,344</context>
+          <context context-type="linenumber">341,342</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1640612375971639066" datatype="html">
         <source>A text field that can specify any experiment collaborators</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">345,346</context>
+          <context context-type="linenumber">343,344</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7724165370397736644" datatype="html">
         <source>A date field that could be used for performance metrics; to see whether experiments are executed in a timely manner</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">347,348</context>
+          <context context-type="linenumber">345,346</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2323398928558039178" datatype="html">
         <source>A text field to describe the purpose of the experiment</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">349,350</context>
+          <context context-type="linenumber">347,348</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8698385692574146003" datatype="html">
         <source> The experiment state needs to be in draft mode to enable editing of the experiment groups and experiment steps. Changing the state to active mode enables the experiment execution function and makes the experiment available to the schedule creation function. The time and date of the activation is stored, so that experiments can be scheduled in the order of their activation date. Changing any other field within the header does not affect the activation date. Setting the state to completed or discontinued disables edit mode and disables the experiment execution function. The experiment will no longer be available to the schedule creation function. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">356,364</context>
+          <context context-type="linenumber">354,362</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8322327256364513786" datatype="html">
         <source> A user can request a low or a high priority for an experiment by changing the priority field. A high priority means that it will appear in a higher position on the create schedule page. However, the actual order in which the experiments are put into the schedule is at the discretion of whoever makes the schedule. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">373,377</context>
+          <context context-type="linenumber">371,375</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7297615527007807871" datatype="html">
         <source> To delay the start of an experiment, a user can set the earliest start date. The field is checked during each schedule update, so it can be used to delay the first step of an experiment, but it can also be used for other steps during the course of an experiment. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">389,392</context>
+          <context context-type="linenumber">387,390</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2395969600026008786" datatype="html">
         <source> In this section, experiment groups can be added and defined. Each group has a label to identify the group and it also automatically gets a group number. The group number is used to enable group selection methods such as &apos;all odd numbered groups&apos;. The maximum number of groups is 53. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">403,407</context>
+          <context context-type="linenumber">401,405</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2079317188755965422" datatype="html">
         <source> When deleting a group, users first get a warning that deleting a group resets the group selection of any unfinished steps to &apos;None selected&apos;. This reset is required because deletion of a group can otherwise affect existing group selections for those experiment steps. It is also possible to hide a group by setting the amount of material to zero. Hidden groups keep their group number and therefore still affect the group numbering. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">412,418</context>
+          <context context-type="linenumber">410,416</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8573604901513941380" datatype="html">
         <source> An experiment step is always made using a recipe and each recipe is tied to a particular category. An overview of all available categories and recipes can be found on the facilities overview page. Facilities can be defined by a user with controller access rights. When a user adds a experiment step, the predefined recipe is copied. A change to a recipe therefore does not affect any experiment step that has already been created. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">431,439</context>
+          <context context-type="linenumber">429,437</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7406586057809121983" datatype="html">
         <source> In draft mode, steps can be added using the menu. As a first step, the user needs to select a category from the menu. If the selected category has subcategories then the list of subcategories will appear in the same selection menu. Any recipes associated with the selected category will appear in the recipe selection menu. After selecting a recipe, an experiment step can be added. There is a reset button to go back to the root category. The maximum number of steps in one experiment is 128. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">451,461</context>
+          <context context-type="linenumber">449,459</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3889791642990743518" datatype="html">
         <source> Depending on how the recipe was defined, several options can appear for a newly added step: </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">466</context>
+          <context context-type="linenumber">464</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7672287923151353071" datatype="html">
         <source>Equipment function</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">472,473</context>
+          <context context-type="linenumber">470,471</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1146715525420816700" datatype="html">
         <source>Enable the function to get equipment in the schedule to perform the experiment step</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">473,474</context>
+          <context context-type="linenumber">471,472</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1909506896086190746" datatype="html">
         <source>Operator function</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">477,478</context>
+          <context context-type="linenumber">475,476</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3158006464850631161" datatype="html">
         <source>Enable the function to get operators in the schedule to perform the experiment step</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">478,479</context>
+          <context context-type="linenumber">476,477</context>
         </context-group>
       </trans-unit>
       <trans-unit id="9040295621457950261" datatype="html">
         <source>Dependency function</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">482,483</context>
+          <context context-type="linenumber">480,481</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7595124336287217875" datatype="html">
         <source>Enable the function on steps to allow them to start simultaneously</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">483,484</context>
+          <context context-type="linenumber">481,482</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8823106854149007623" datatype="html">
         <source>Chain function</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">487,488</context>
+          <context context-type="linenumber">485,486</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7543184423040317062" datatype="html">
         <source>Enable the function to indicate that a step can only start if the next step can follow immediately after</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">488,489</context>
+          <context context-type="linenumber">486,487</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1136679735783885027" datatype="html">
         <source>Duration change function</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">492,493</context>
+          <context context-type="linenumber">490,491</context>
         </context-group>
       </trans-unit>
       <trans-unit id="262137853809004522" datatype="html">
         <source>Change the value to increase or decrease the duration of the experiment step</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">493,494</context>
+          <context context-type="linenumber">491,492</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2035394731275836312" datatype="html">
         <source>Group selection function</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">497,498</context>
+          <context context-type="linenumber">495,496</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6767735292531670376" datatype="html">
         <source>Select a method for selecting groups</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">498,499</context>
+          <context context-type="linenumber">496,497</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7260798301233843974" datatype="html">
         <source>Customization function</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">502,503</context>
+          <context context-type="linenumber">500,501</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7334174209363954631" datatype="html">
         <source>Additional parameters that can be set by the user</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">503,504</context>
+          <context context-type="linenumber">501,502</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8685210638435153100" datatype="html">
         <source>Step dependency</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">507,508</context>
+          <context context-type="linenumber">505,506</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4268455077342757757" datatype="html">
         <source> Enabling the dependency function on steps means that the user wants to allow those steps to start at the same time, instead of one after the other. To illustrate the function, let us take four steps where steps 2 and 3 having the dependency function enabled. In that situation step 2 and 3 will wait for step 1 and they are then both ready to start. That means that they can both be put into the schedule at the same time, provided that the required facilities are available. In this example, step 4 will wait for both step 2 and 3 to finish. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">509,516</context>
+          <context context-type="linenumber">507,514</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2465557732262796576" datatype="html">
         <source>Step chaining</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">521,522</context>
+          <context context-type="linenumber">519,520</context>
         </context-group>
       </trans-unit>
       <trans-unit id="291988338101363560" datatype="html">
         <source> Enabling the chain function means that a step should only start if the next step can follow immediately after. If there are no facilities available for the next step then the step should not start. In this way, also multiple step can be chained together. The chain function can only be active when the schedule creation settings use a strict priority policy. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">523,529</context>
+          <context context-type="linenumber">521,527</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6205246960869737522" datatype="html">
         <source> The dependency and chaining functionalities cannot both be active. Enabling one will disable the other. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">533</context>
+          <context context-type="linenumber">531</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5382330871953265054" datatype="html">
         <source>Step duration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">536,537</context>
+          <context context-type="linenumber">534,535</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5267374731465192615" datatype="html">
         <source> In normal mode, each step will show the amount of material that was selected and the calculated experiment step duration. The duration will depend on the recipe settings, the amount of material and the duration change function. A step duration of 00:00 is regarded as lasting infinitely long (∞), which means that the step will not be put into the schedule. Steps that have a duration but do not require any facilities will be planned in as a wait step. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">538,544</context>
+          <context context-type="linenumber">536,542</context>
         </context-group>
       </trans-unit>
       <trans-unit id="697076056480592666" datatype="html">
         <source>Active mode</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">547,548</context>
+          <context context-type="linenumber">545,546</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1633525445768551235" datatype="html">
         <source> When the experiment is placed into an active state then the experiment sheet can be executed using the start and stop buttons. Any user can start and stop a step. When starting or stopping a step, the time and date and the user tag of the user who performed the action are saved in the database. Azura is designed in such a way that a stopped step can no longer be modified in any way. To that end, also the experiment groups that were used for the experiment step are saved when a step is stopped. Any subsequent changes to the groups will therefore not affect any step which has already been executed. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">549,559</context>
+          <context context-type="linenumber">547,557</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3918678786776186839" datatype="html">
         <source> Notes can be added by any user, as long as the step has not been stopped. They can for example be used to mention a deviation that occurred during the execution of the experiment step. Notes can be deleted by clicking on the user tag. The author of the note and the owner of the experiment sheet are allowed to do such a deletion. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">564,570</context>
+          <context context-type="linenumber">562,568</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2635331835010311580" datatype="html">
         <source> An experiment sheet is always owned by one user. The owner is the only user that is allowed to edit an experiment sheet. A user can re-assign ownership to another user, provided that the other user has the correct access rights. Users with controller access rights can re-assign ownership even if they are not the current owner. The controller will also need to have access rights to the prefix used. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">581,587</context>
+          <context context-type="linenumber">579,585</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7552791747589772197" datatype="html">
         <source> Experiment sheets can be deleted using the menu. It can be done by the owner of the experiment sheet or by a user with controller access rights. Upon deleteion, all information related to the experiment, including groups and schedule information, will be removed from the database. Deletion is disallowed when the experiment has any experiment steps which have been executed. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">592,599</context>
+          <context context-type="linenumber">590,597</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4442037567998103035" datatype="html">
         <source> Azura has both a manual and an automated schedule function to organize the use of facilities. The automated function can gather all the active experiment sheets and make a schedule for all unprocessed steps within these experiments. The current schedule can be accessed on the live schedule page. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">620,624</context>
+          <context context-type="linenumber">618,622</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2217051443918925559" datatype="html">
         <source> There are three modes which are meant for viewing the schedule, adding schedule items and editing the schedule. Each mode has a navigation menu to select the time period that is in view. When using a computer mouse, there is a short-cut to increase or decrease the time period in view. For this short-cut, move the mouse pointer to an area within the schedule, keep the left mouse button pressed down and then scroll the mouse wheel up or down. The mouse pointer will change to an arrow symbol to indicate that the function is active. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">644,651</context>
+          <context context-type="linenumber">642,649</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7350507063056802500" datatype="html">
         <source> There is a button in the menu with a square symbol that switches to a full-screen mode. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">665</context>
+          <context context-type="linenumber">663</context>
         </context-group>
       </trans-unit>
       <trans-unit id="751736867627272642" datatype="html">
         <source> In view mode, users can see the current schedule and click on a facility item to get a list of schedule items. Clicking on schedule items brings the user to the associated experiment sheet. When in view mode, the page automatically refreshes every few minutes to get the latest schedule information. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">683,687</context>
+          <context context-type="linenumber">681,685</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8873539007674994391" datatype="html">
         <source> A schedule item can be made manually when in add mode. Users can click on the schedule to select a free time slot. It is required to select an experiment sheet and an experiment step that is associated with the schedule item. Schedule items that were booked manually in this way are marked with a user icon (<x id="START_TAG_FA_ICON" ctype="x-fa_icon" equiv-text="&lt;fa-icon icon=&quot;user&quot; class=&quot;is-size-7&quot;&gt;"/><x id="CLOSE_TAG_FA_ICON" ctype="x-fa_icon" equiv-text="&lt;/fa-icon&gt;"/>). </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">698,707</context>
+          <context context-type="linenumber">696,705</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3253958847540359277" datatype="html">
         <source> Users with controller access rights have an additional option to decide between making a user booking or not. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">708</context>
+          <context context-type="linenumber">706</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3430207923454466931" datatype="html">
         <source> In edit mode it is possible to edit and delete items. Editing an item can be done by clicking on the item, which opens an editing dialog. Items with an arrow symbol can also be dragged to change the date and time of the item. Items that can be deleted also have a button for deletion. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">721,725</context>
+          <context context-type="linenumber">719,723</context>
         </context-group>
       </trans-unit>
       <trans-unit id="926516923400902743" datatype="html">
         <source> Regular users can edit or delete items that they created manually. Users with controller access rights can edit or delete any schedule item. With these access rights it is also possible to open a menu for deleting multiple schedule items. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">737,741</context>
+          <context context-type="linenumber">735,739</context>
         </context-group>
       </trans-unit>
       <trans-unit id="544006981861323180" datatype="html">
         <source> The automated schedule function resides on the create schedule page. THere it is possible to select experiments, choose schedule settings and start the schedule creation process. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">754,756</context>
+          <context context-type="linenumber">752,754</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2523942153112462000" datatype="html">
         <source> Automated schedule creation is done in the timezone that was set in the global settings, but schedule items are stored in the database in UTC time. Changing the timezone global setting will therefore not affect an existing schedule. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">766,768</context>
+          <context context-type="linenumber">764,766</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7547716206537653753" datatype="html">
         <source>Experiment list</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">771,772</context>
+          <context context-type="linenumber">769,770</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1098945498892381459" datatype="html">
         <source> On the left is a list of active and incomplete experiments that are available. The presented list is sorted, first by the priority and then by activation date. The experiments can be copied in the given order to the priority list and sorted into a preferred order. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">773,777</context>
+          <context context-type="linenumber">771,775</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8789439806476862197" datatype="html">
         <source> The priority list represents the experiments that are selected for the automated schedule function and the desired order. The priority list is stored and re-used for future updates. Experiments that are no longer active or have become complete are automatically removed. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">782,786</context>
+          <context context-type="linenumber">780,784</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6390785008775056297" datatype="html">
         <source> If the replace existing option is enabled the automated schedule function will check whether experiments in the priority list are in the schedule. If so, then it will remove any pre-existing items and make a new schedule for the incompleted experiment steps. When the option is disabled then only those experiments that are not yet present in the schedule will be added to the schedule. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">791,795</context>
+          <context context-type="linenumber">789,793</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6771811586025009999" datatype="html">
         <source> Enabling a strict priority policy indicates that that the first experiment in the priority list should be completely entered into the schedule before continuing with the next experiment in the list. If the policy is disabled then any available work item will be put into the schedule, starting with the first experiment in the priority list. Disabling the policy can give a higher utilization of the available facilities. The function needs to be enabled to enable the experiment step chaining function. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">800,806</context>
+          <context context-type="linenumber">798,804</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2523892483773010250" datatype="html">
         <source>Daily business hours</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">811,812</context>
+          <context context-type="linenumber">809,810</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5917211910505305899" datatype="html">
         <source> Setting the daily business hours allows users to see the schedule for those hours only. Secondly, it is possible to block all facilities outside of these business hours when creating a schedule. For a 24-hour operation the business hour start and stop time can be set to &apos;00:00&apos;. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">813,817</context>
+          <context context-type="linenumber">811,815</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3688602457231194722" datatype="html">
         <source> The schedule period and week days to schedule for can be selected. A schedule period of 1 day means that the schedule will be made until the end of the day. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">820,822</context>
+          <context context-type="linenumber">818,820</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7575915702274520466" datatype="html">
         <source> By default, the schedule creation function will immediately, but another time and date can also be selected. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">825</context>
+          <context context-type="linenumber">823</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6472971370703197733" datatype="html">
         <source>Start and stop</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">828,829</context>
+          <context context-type="linenumber">826,827</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5920468474789530676" datatype="html">
         <source> The schedul creation function runs as an independent process on the backend server. For that reason, there is a function to send a stop signal. Creating a schedule for a few experiments normally takes only a few seconds. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">830,834</context>
+          <context context-type="linenumber">828,832</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4620591251923410695" datatype="html">
         <source> On the automated updates page it is possible to execute a single schedule update and to enable a function that executes an update on a daily basis. The update function checks the schedule for experiments that are behind of the schedule and re-schedules those experiments. It does not include user bookings in this procedure. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">847,851</context>
+          <context context-type="linenumber">845,849</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3458431099091835373" datatype="html">
         <source> A time of day and week days can be selected to run the recurring update function. Items older than a selected amount of days will be deleted by the recurring update function, including user bookings. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">863,865</context>
+          <context context-type="linenumber">861,863</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3108916950611743029" datatype="html">
         <source> It is possible to a different date and time to start the update. Selecting another time means that the update will compare the current state of the experiments with the schedule at the selected date and time. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">869,871</context>
+          <context context-type="linenumber">867,869</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1978684630755987153" datatype="html">
         <source> An update will re-schedule experiments in accordance with the stored priority list. Any experiments which are not present in the priority list will be added after the priority list experiments. These experiments are sorted in order of the priority set by the experiment sheet owner. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">875,879</context>
+          <context context-type="linenumber">873,877</context>
         </context-group>
       </trans-unit>
       <trans-unit id="82832736801384857" datatype="html">
         <source> Changes in the settings for a recurring update are not implemented immediately. The settings are automatically checked a few times a day and then implemented. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">882,884</context>
+          <context context-type="linenumber">880,882</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2611988368797505741" datatype="html">
         <source> As a very rare occurrence, it is possible that the backend server was down temporarily at a time when the automatic update was supposed to happen. In that case, the scheduler will do the update that was planned for that day when the server starts up again. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">887,890</context>
+          <context context-type="linenumber">885,888</context>
         </context-group>
       </trans-unit>
       <trans-unit id="856585529778971046" datatype="html">
         <source> On the event logbook page all users can check the history of schedule updates. Events are created when any experiments are added to the schedule or are re-scheduled through an automatic update. Manual actions and automatic updates that did not result in any changes are not recorded. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">903,907</context>
+          <context context-type="linenumber">901,905</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1554230943881762155" datatype="html">
         <source> Facilities are organized into categories and subcategories. A wet chemical category could for example have subcategories for etching steps and and for cleaning steps. Each category can have a set of recipes, which in this example could be a set of etching and cleaning steps. Furthermore, it is possible to define equipment and operators and make them qualified to execute any recipe within a set of selected categories. A full view of the category tree, along with the associated recipes, equipment and operators is available on the facilities overview page. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">935,944</context>
+          <context context-type="linenumber">933,942</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7615200044380578202" datatype="html">
         <source> Categories </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">958</context>
+          <context context-type="linenumber">956</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2816676229921196447" datatype="html">
         <source> Categories can be added and defined on the categories and recipes page. The page shows a tree-like view, starting with the top categories. With the subcategories button the page enters a tree branch and shows the defined subcategories within it. Clicking the reset button returns the view to the root of the tree. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">964,969</context>
+          <context context-type="linenumber">962,967</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6256953372906884677" datatype="html">
         <source> For any category it is possible to enable or disable functions that are applied in recipes, such as the possibility to add equipment. Disabling a function within a category means that a user who adds an experiment step using a recipe within that category will not see the function and be unable to activate it. Subcategories are not affected when a function is disabled. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">980,985</context>
+          <context context-type="linenumber">978,983</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2302809255113677495" datatype="html">
         <source> Deleting a category automatically deletes any associated subcategories, recipes and qualifications. Schedule items that were based on such qualifications are not automatically removed. Categories can also be de-activated. A de-activated category or any of its subcategories will no longer be available for making a new experiment step. Automated schedule creation will also stop using any of the associated facilities. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">988,996</context>
+          <context context-type="linenumber">986,994</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5476703682414730797" datatype="html">
         <source> Recipes </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1003</context>
+          <context context-type="linenumber">1001</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8498593770429859876" datatype="html">
         <source> Recipes can also be added and defined on the categories and recipes page. Recipes serve as a template for experiment steps. One of the main functions of a recipe is to enable the calculation of a step duration, which is used to make a schedule. To that end, a recipe encompasses a few settings, such as a fixed time duration. These settings cannot be altered when making an experiment sheet. Recipes can be deleted or de-activated. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1007,1015</context>
+          <context context-type="linenumber">1005,1013</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3866030519096843747" datatype="html">
         <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i&gt;"/>Custom settings<x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="LINE_BREAK" ctype="lb" equiv-text="&lt;br /&gt;"/> It is possible to define a number of custom settings and give them a default value. A user who has added a experiment step will be able to change these values in the experiment sheet. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1020,1023</context>
+          <context context-type="linenumber">1018,1021</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8638429459002764074" datatype="html">
         <source> Wait and pause recipes </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1030</context>
+          <context context-type="linenumber">1028</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5937397800258151737" datatype="html">
         <source> It is recommended to make a separate category for wait and pause recipes. For this category most of the category functions such as equipment selection need to be disabled. A wait recipe should have a fixed time duration in the recipe. A pause recipe should have a fixed duration of 00:00. An experiment that is ready for a pause step will not be put into the schedule until the the pause step has been executed. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1034,1042</context>
+          <context context-type="linenumber">1032,1040</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8504285362816277310" datatype="html">
         <source> Materials </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1049</context>
+          <context context-type="linenumber">1047</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5448933990566145441" datatype="html">
         <source> On the materials page it is possible to define material types that are to be used in experiments. Experiment sheet owners can select one of these types when defining experiment groups. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1055,1057</context>
+          <context context-type="linenumber">1053,1055</context>
         </context-group>
       </trans-unit>
       <trans-unit id="411260675130785731" datatype="html">
         <source> Equipment and operators </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1071</context>
+          <context context-type="linenumber">1069</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4767173248197297538" datatype="html">
         <source> Equipment and operators can be defined on their respective pages. It is possible to limit the daily availability, by setting a daily start and stop time and by selecting days of the week on which the facility is available. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1075,1078</context>
+          <context context-type="linenumber">1073,1076</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6688823539186980768" datatype="html">
         <source> There is currently a maximum amount of up to 53 pieces of equipment and 53 operators. Equipment items and operators can be deleted and they can be de-activated. Performing a deletion will also result in the removal any associated qualifications and schedule items. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1081,1085</context>
+          <context context-type="linenumber">1079,1083</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3676033166188637480" datatype="html">
         <source> Qualifications </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1092</context>
+          <context context-type="linenumber">1090</context>
         </context-group>
       </trans-unit>
       <trans-unit id="8927095137372484809" datatype="html">
         <source> A qualification indicates whether a particular piece of equipment is capable of performing an experiment step that is associated with a particular category. Quaifications can be defined on the qualifications page. The page gives a tree-like view, similar to the categories page. If a particular item is qualified for a particular category then that also means that the item is qualified for any subcategories. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1096,1103</context>
+          <context context-type="linenumber">1094,1101</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5175772144999917835" datatype="html">
         <source> Irregular availability and maintenance </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1110</context>
+          <context context-type="linenumber">1108</context>
         </context-group>
       </trans-unit>
       <trans-unit id="866340022864373584" datatype="html">
         <source> When an item is unavailable unexpectedly, then it needs to blocked to be able to continue creating schedules in a good way. To do this, we recommend to manually create schedule items. Subsequently, the scheduler can be used to create a new schedule, which will takes the changes into account. To be able to track such events we recommend to dedicate one prefix to it. The manually created schedule items can then refer to experiment sheets with that prefix. The experiment sheets themselves can contain a &apos;wait or a &apos;pause&apos; step, which can be started and stopped like any other experiment sheet. In this way, all such events are stored in the database for tracking purposes. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1114,1124</context>
+          <context context-type="linenumber">1112,1122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5628226765831467229" datatype="html">
         <source>Data export and reporting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1137,1138</context>
+          <context context-type="linenumber">1135,1136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6477592091671741615" datatype="html">
         <source> Experiment sheets </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1140</context>
+          <context context-type="linenumber">1138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7520504291136210063" datatype="html">
         <source> Experiment sheets can be exported using the menu at the top of an experiment sheet page. The exported file has a CSV format. Experiment sheets were designed to be printable, which can be done using the same menu. It is recommended to use a landscape page orientation when printing an experiment sheet. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1144,1147</context>
+          <context context-type="linenumber">1142,1145</context>
         </context-group>
       </trans-unit>
       <trans-unit id="846528917746530981" datatype="html">
         <source> Schedules </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1154</context>
+          <context context-type="linenumber">1152</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4270172870432460280" datatype="html">
         <source> It is possible to make a connection batween the Azura schedule and other calendar software, such as Google Calendar and Microsoft Outlook. The calendar software needs to support the iCalendar format. Any schedule changes made in other software do not affect the schedule in Azura. To enable the connection, an administrator needs to set a password on the global settings page. Subsequently, users can connect their calendar software to the schedule with the URL given below. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1160,1164</context>
+          <context context-type="linenumber">1158,1162</context>
         </context-group>
       </trans-unit>
       <trans-unit id="6637243200689831400" datatype="html">
         <source> Reporting </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1181</context>
+          <context context-type="linenumber">1179</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5248762075870859082" datatype="html">
         <source> On the data reporting page it is possible to generate a utilization report that contains all executed experiment steps for a selected period. The detailed information that need to be included in the report can be selected as well. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1185,1187</context>
+          <context context-type="linenumber">1183,1185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="7201464639335541705" datatype="html">
         <source> The generated report will include all executed experiment steps without any alteration. This is because Azura was designed to make any alteration or deletion of executed experiment steps impossible. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1190,1192</context>
+          <context context-type="linenumber">1188,1190</context>
         </context-group>
       </trans-unit>
       <trans-unit id="1461850745044572604" datatype="html">
         <source> Backups </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1198</context>
+          <context context-type="linenumber">1196</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5193641439249492780" datatype="html">
         <source> The Azura cloud service includes automatic daily backups of the whole server. Such backups can be used in case of server-wide errors, which are extremely rare. In addition to these automatic backups, customers can also make backups by themselves. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1202,1206</context>
+          <context context-type="linenumber">1200,1204</context>
         </context-group>
       </trans-unit>
       <trans-unit id="5110171184573188883" datatype="html">
         <source> Azura has functions for making internal backups, which are stored on the Azura server itself. An internal backup can be used to restore an earlier state of being. Restoring a backup can affect other things, such as existing schedule items, because the information in the backup is linked to these objects within the database. Adequate warnings will be given when trying to start a backup restore operation. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1209,1216</context>
+          <context context-type="linenumber">1207,1214</context>
         </context-group>
       </trans-unit>
       <trans-unit id="4969302575295014526" datatype="html">
         <source> Azura also has functions for making external backups, which can be downloaded and uploaded to the Azura server. An external backup can be used to restore an earlier state of being or to transport data from one Azura server to another. External backups are made on the server by copying an internal backup and encrypting it. Subsequently, the encrypted file can be downloaded, uploaded and used to restore the backup. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.component.html</context>
-          <context context-type="linenumber">1219,1226</context>
+          <context context-type="linenumber">1217,1224</context>
         </context-group>
       </trans-unit>
       <trans-unit id="2171894153326157864" datatype="html">
@@ -5736,13 +5777,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/user-guide/user-guide.enums.ts</context>
           <context context-type="linenumber">16</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="1348774649041038169" datatype="html">
-        <source>Navigation</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/shared/user-guide/user-guide.enums.ts</context>
-          <context context-type="linenumber">17</context>
         </context-group>
       </trans-unit>
       <trans-unit id="3696338105011917411" datatype="html">
