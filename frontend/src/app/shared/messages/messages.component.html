@@ -1,6 +1,4 @@
-<div class="window-max-width">
-
-    <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>  
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">  
   
     <section>
 
@@ -22,7 +20,7 @@
         </div>
     
         @if(messageForm) {
-            <div [formGroup]="messageForm" class="container is-max-desktop p-4">
+            <div [formGroup]="messageForm" class="az-card container is-max-desktop p-4">
         
                 <div class="field">
                     <label class="label">{{placeholders.tag}}</label>
@@ -60,8 +58,8 @@
                         </button>                    
                     }
                     @else {
-                        <button class="button is-link is-loading">
-                            <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
+                        <button class="az-btn-primary" disabled aria-busy="true">
+                            <span class="icon is-small"><fa-icon icon="paper-plane" animation="spin"></fa-icon></span>
                         </button>                    
                     }            
         
@@ -94,8 +92,8 @@
               </button>            
             }
             @else {
-              <button class="button is-link is-loading">
-                  <span class="icon is-small"><fa-icon icon="download"></fa-icon></span>
+              <button class="az-btn-primary" disabled aria-busy="true">
+                  <span class="icon is-small"><fa-icon icon="download" animation="spin"></fa-icon></span>
               </button>
             }
   
@@ -131,5 +129,5 @@
     }
     
     </section>
-  
-</div>
+
+</app-page-shell>

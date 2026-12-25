@@ -1,7 +1,4 @@
-<div class="window-max-width">
-
-
-    <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
       
     <div class="tabs is-toggle is-centered m-0 p-0 pt-2">
         <ul>
@@ -54,8 +51,8 @@
                       }
 
                       @if(!refreshGuard.cooledDown() || registering) {
-                        <button class="button is-link is-loading">
-                            <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+                        <button class="az-btn-primary" disabled aria-busy="true">
+                            <span class="icon is-small"><fa-icon icon="rotate" animation="spin"></fa-icon></span>
                         </button>
                       }
 
@@ -160,9 +157,9 @@
                                   </button>                                    
                               }
                               @else {
-                                  <a class="button is-link is-loading">
-                                      <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-                                  </a>
+                                  <button class="az-btn-primary" disabled aria-busy="true">
+                                      <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
+                                  </button>
                               }
           
                             </div>
@@ -252,15 +249,15 @@
                                 
                                 <div class="buttons is-grouped pl-4 pr-4">
                                   @for(prefix of prefixes; track prefix; let i = $index) {
-                                      <button class="button is-small is-dark" [ngClass]="prefixIndexSelection[i] ? 'is-link' : ''"
+                                      <button class="az-chip" [class.az-chip-active]="prefixIndexSelection[i]"
                                           (click)="prefixIndexSelection[i] = !prefixIndexSelection[i]"
                                           [disabled]="!profile_restrict_access?.value"
                                           >{{prefixes[i]}}
                                       </button>                                    
                                   }
   
-                                  <button class="button is-small is-link" (click)="setAllCheckboxes(true)" [disabled]="!profile_restrict_access?.value">{{extrafields.selectall}}</button>
-                                  <button class="button is-small is-link" (click)="setAllCheckboxes(false)" [disabled]="!profile_restrict_access?.value">{{extrafields.deselectall}}</button>
+                                  <button class="az-btn-primary az-btn-sm" (click)="setAllCheckboxes(true)" [disabled]="!profile_restrict_access?.value">{{extrafields.selectall}}</button>
+                                  <button class="az-btn-primary az-btn-sm" (click)="setAllCheckboxes(false)" [disabled]="!profile_restrict_access?.value">{{extrafields.deselectall}}</button>
                                   </div>                                
                               </div>                  
                           </div>
@@ -308,9 +305,9 @@
                                   </button>                                        
                                 }
                                 @else {
-                                    <a class="button is-link is-loading">
-                                        <span class="icon is-small"><fa-icon icon="key"></fa-icon></span>
-                                    </a>                                        
+                                    <button class="az-btn-primary" disabled aria-busy="true">
+                                        <span class="icon is-small"><fa-icon icon="key" animation="spin"></fa-icon></span>
+                                    </button>                                        
                                 }                        
                               </div>                  
                           </div>
@@ -331,13 +328,13 @@
                                       </button>                                            
                                   }
                                   @else {
-                                      <button class="button is-link is-loading">
-                                          <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                                      <button class="az-btn-primary" disabled aria-busy="true">
+                                          <span class="icon is-small"><fa-icon icon="trash" animation="spin"></fa-icon></span>
                                       </button>                                                
                                   }                                    
                                 }
                                 @else {
-                                    <button class="button is-danger" (click)="deleteProfileFormSubmit()">
+                                    <button class="az-btn-danger" [tooltip]="extrafields.confirm" placement="top" (click)="deleteProfileFormSubmit()">
                                         <span class="icon is-small"><fa-icon icon="triangle-exclamation"></fa-icon></span>
                                     </button>                                        
                                 }                    
@@ -406,9 +403,9 @@
                             </button>                            
                         }
                         @else {
-                            <a class="button is-link is-loading">
-                                <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
-                            </a>
+                            <button class="az-btn-primary" disabled aria-busy="true">
+                                <span class="icon is-small"><fa-icon icon="paper-plane" animation="spin"></fa-icon></span>
+                            </button>
                         }
 
                     </div>
@@ -461,9 +458,9 @@
                             </button>                            
                         }
                         @else {
-                            <a class="button is-link is-loading">
-                                <span class="icon is-small"><fa-icon icon="paper-plane"></fa-icon></span>
-                            </a>
+                            <button class="az-btn-primary" disabled aria-busy="true">
+                                <span class="icon is-small"><fa-icon icon="paper-plane" animation="spin"></fa-icon></span>
+                            </button>
                         }
                     </div>
             
@@ -503,7 +500,7 @@
                         </span>
                       </div>
                       @if(register_name.invalid && (register_name.dirty || register_name.touched)) {
-                        <div class="control has-text-danger pl-4">
+                        <div class="az-notice az-notice-sm az-notice-danger pl-4">
                             @if(register_name.errors?.['required']) { {{extrafields.tag_req}} }
                         </div>                            
                       }                                    
@@ -525,7 +522,7 @@
                           </span>
                         </div>
                         @if(register_email.invalid && (register_email.dirty || register_email.touched)) {
-                            <div class="control has-text-danger pl-4">
+                            <div class="az-notice az-notice-sm az-notice-danger pl-4">
                                 @if(register_email.errors?.['required']) { {{extrafields.email_req}} }
                                 @if(register_email.errors?.['email']) { {{extrafields.email_inv}} }                                
                             </div>
@@ -550,8 +547,8 @@
                         }
                         @else {
                         <p class="control">
-                          <button class="button is-link is-loading">
-                            <span class="icon is-small"><fa-icon icon="user-plus"></fa-icon></span>
+                          <button class="az-btn-primary" disabled aria-busy="true">
+                            <span class="icon is-small"><fa-icon icon="user-plus" animation="spin"></fa-icon></span>
                           </button>
                         </p>
                         }               
@@ -562,6 +559,9 @@
               
             </section>            
         }
-    }           
-      
-</div>
+    }
+    @else {
+        <app-skeleton-table [rows]="6"></app-skeleton-table>
+    }
+
+</app-page-shell>

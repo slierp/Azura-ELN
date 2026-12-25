@@ -1,6 +1,4 @@
-<div class="window-max-width">
-
-  <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header> 
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges"> 
 
   @if(api_response && form) {
       <section [formGroup]="form" class="p-2">
@@ -26,8 +24,8 @@
                     </button>                    
                 }
                 @else {
-                  <button class="button is-link is-loading">
-                      <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                  <button class="az-btn-primary" disabled aria-busy="true">
+                      <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
                   </button>
                 }
 
@@ -205,7 +203,10 @@
             </div>
           }        
         
-      </section>        
-  }
+      </section>
+    }
+    @else {
+      <app-skeleton-table [rows]="6"></app-skeleton-table>
+    }
 
-</div>
+</app-page-shell>

@@ -11,14 +11,15 @@ import { tooltips, extrafields, placeholders } from './profile-administration.en
 import { NgClass } from '@angular/common';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-profile-administration',
-    imports: [NgClass, TooltipDirective, FontAwesomeModule, ReactiveFormsModule, PageHeaderComponent],
+    imports: [NgClass, TooltipDirective, FontAwesomeModule, ReactiveFormsModule, PageShellComponent, SkeletonTableComponent],
     providers: [RefreshGuardService],
     templateUrl: './profile-administration.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

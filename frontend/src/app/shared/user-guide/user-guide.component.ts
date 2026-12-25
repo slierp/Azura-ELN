@@ -9,11 +9,11 @@ import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { SharedService } from '../shared.service';
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 
 @Component({
     selector: 'app-user-guide',
-    imports: [FontAwesomeModule, RouterLink, NgClass, TooltipDirective, PageHeaderComponent],
+    imports: [FontAwesomeModule, RouterLink, NgClass, TooltipDirective, PageShellComponent],
     templateUrl: './user-guide.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './user-guide.component.css'

@@ -1,9 +1,13 @@
-<div class="window-max-width">
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
 
-  <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>      
-      
+  <ng-template #actions>
+    <button routerLink="/user-guide/export/." fragment="backups" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
+      <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+    </button>
+  </ng-template>
+
   <section class="p-2">
-  
+
     <div class="level m-1 p-1">
       <div class="level-left">
         <div class="level-item">
@@ -11,25 +15,15 @@
             {{extrafields.title}}
           </p>
         </div>
-
-      </div>
-  
-      <div class="level-right">
-
-        <div class="buttons level-item">
-          <button routerLink="/user-guide/export/." fragment="backups" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
-            <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
-          </button>
-        </div>
       </div>
     </div>
-  
+
     <input class="file-input is-hidden" type="file" (change)="onFileSelected($event)" #fileUpload>
-  
+
     <div class="table-container m-0 p-0 pl-4 pr-4">
       <table class="table az-table is-fullwidth">
         <tbody>
-          <tr><td colspan="3"></td></tr>          
+          <tr><td colspan="3"></td></tr>
           <tr>
             <td class="border-right pr-4" rowspan="3"><span [tooltip]="tooltips.internal" placement="top">{{extrafields.internal}}</span></td>
             <td>{{extrafields.last}}</td>
@@ -43,14 +37,13 @@
               @if(!saving) {
                 <button class="az-btn-primary" [disabled]="disabled" (click)="createInternalBackup()">
                   <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-                </button>                
+                </button>
               }
               @else {
-                <button class="button is-link is-loading">
-                  <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-                </button>              
+                <button class="az-btn-primary" disabled aria-busy="true">
+                  <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
+                </button>
               }
-
             </td>
           </tr>
           <tr>
@@ -59,14 +52,13 @@
               @if(!saving) {
                 <button class="az-btn-primary" [disabled]="disabled || disable_int_restore()" (click)="confirmRestore(true)">
                   <span class="icon is-small"><fa-icon icon="arrow-rotate-left"></fa-icon></span>
-                </button>                
+                </button>
               }
               @else {
-                <button class="button is-link is-loading">
-                  <span class="icon is-small"><fa-icon icon="arrow-rotate-left"></fa-icon></span>
-                </button>                
+                <button class="az-btn-primary" disabled aria-busy="true">
+                  <span class="icon is-small"><fa-icon icon="arrow-rotate-left" animation="spin"></fa-icon></span>
+                </button>
               }
-
             </td>
           </tr>
           <tr>
@@ -82,14 +74,13 @@
               @if(!saving) {
                 <button class="az-btn-primary" [disabled]="disabled || disable_ext_create()" (click)="createExternalBackup()">
                   <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-                </button>             
+                </button>
               }
               @else {
-                <button class="button is-link is-loading">
-                  <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-                </button>         
-              }              
-
+                <button class="az-btn-primary" disabled aria-busy="true">
+                  <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
+                </button>
+              }
             </td>
           </tr>
           <tr>
@@ -98,14 +89,13 @@
               @if(!saving) {
                 <button class="az-btn-primary" [disabled]="disabled || disable_download()" (click)="downloadExternalBackup()">
                   <span class="icon is-small"><fa-icon icon="download"></fa-icon></span>
-                </button>           
+                </button>
               }
               @else {
-                <button class="button is-link is-loading">
-                  <span class="icon is-small"><fa-icon icon="download"></fa-icon></span>
-                </button>      
-              }                
-
+                <button class="az-btn-primary" disabled aria-busy="true">
+                  <span class="icon is-small"><fa-icon icon="download" animation="spin"></fa-icon></span>
+                </button>
+              }
             </td>
           </tr>
           <tr>
@@ -114,14 +104,13 @@
               @if(!saving) {
                 <button class="az-btn-primary" [disabled]="disabled" (click)="fileUpload.click()">
                   <span class="icon is-small"><fa-icon icon="upload"></fa-icon></span>
-                </button>          
+                </button>
               }
               @else {
-                <button class="button is-link is-loading">
-                  <span class="icon is-small"><fa-icon icon="upload"></fa-icon></span>
-                </button>   
-              }                
-
+                <button class="az-btn-primary" disabled aria-busy="true">
+                  <span class="icon is-small"><fa-icon icon="upload" animation="spin"></fa-icon></span>
+                </button>
+              }
             </td>
           </tr>
           <tr>
@@ -130,27 +119,27 @@
               @if(!saving) {
                 <button class="az-btn-primary" [disabled]="disabled || disable_ext_restore()" (click)="confirmRestore(false)">
                   <span class="icon is-small"><fa-icon icon="arrow-rotate-left"></fa-icon></span>
-                </button>       
+                </button>
               }
               @else {
-                <button class="button is-link is-loading">
-                  <span class="icon is-small"><fa-icon icon="arrow-rotate-left"></fa-icon></span>
+                <button class="az-btn-primary" disabled aria-busy="true">
+                  <span class="icon is-small"><fa-icon icon="arrow-rotate-left" animation="spin"></fa-icon></span>
                 </button>
-              }                
+              }
             </td>
           </tr>
           <tr><td colspan="3"></td></tr>
         </tbody>
       </table>
-  
+
     </div>
-  
+
   </section>
-      
+
   <hr class="m-0 p-0 noprint" />
-      
+
   <section class="p-2">
-  
+
     <div class="level m-1 p-1">
       <div class="level-left">
         <div class="level-item">
@@ -159,7 +148,7 @@
           </p>
         </div>
       </div>
-  
+
       <div class="level-right">
         <div class="buttons level-item">
           @if(enable_events && !processing_events) {
@@ -167,13 +156,13 @@
               [tooltip]="tooltips.delete" placement="bottom"
               (click)="clearEvents()" [disabled]="disabled">
               <span class="icon"><fa-icon icon="trash"></fa-icon></span>
-            </button>            
+            </button>
           }
 
           @if(enable_events && processing_events) {
-            <button class="button is-link is-loading">
-              <span class="icon"><fa-icon icon="trash"></fa-icon></span>
-            </button>            
+            <button class="az-btn-primary" disabled aria-busy="true" [tooltip]="tooltips.delete" placement="bottom">
+              <span class="icon"><fa-icon icon="trash" animation="spin"></fa-icon></span>
+            </button>
           }
 
           @if(!processing_events) {
@@ -181,19 +170,19 @@
               placement="bottom" (click)="getEvents()"
               [disabled]="disabled">
               <span class="icon"><fa-icon icon="download"></fa-icon></span>
-            </button>            
+            </button>
           }
 
           @if(processing_events) {
-            <button class="button is-link is-loading">
-              <span class="icon"><fa-icon icon="download"></fa-icon></span>
-            </button>            
+            <button class="az-btn-primary" disabled aria-busy="true" [tooltip]="tooltips.logbook" placement="bottom">
+              <span class="icon"><fa-icon icon="download" animation="spin"></fa-icon></span>
+            </button>
           }
 
         </div>
       </div>
     </div>
-  
+
     @if(enable_events) {
       <div class="table-container panel-block m-0 pl-4 pr-4 pb-4">
         <table class="table az-table is-fullwidth">
@@ -218,33 +207,32 @@
             @empty {
               <tr>
                 <td colspan="100"><i>{{extrafields.noevents}}</i></td>
-              </tr>              
+              </tr>
             }
 
           </tbody>
         </table>
-      </div>      
+      </div>
     }
 
-  
+
   </section>
-      
   @if(confirm_restore) {
     <div class="modal is-active">
       <div class="modal-background" (click)="cancelConfirm()"></div>
       <div class="modal-content az-dialog has-text-centered p-4">
         <p><strong>{{extrafields.ask1}}<br />{{extrafields.ask2}}<br /></strong></p>
-    
-        <div class="buttons is-centered pt-2">
-          @if(confirm_int_restore && !saving) {<button class="button is-danger" (click)="restoreBackup(true)">{{buttonfields.confirm}}</button>}
-          @if(confirm_ext_restore && !saving) {<button class="button is-danger" (click)="restoreBackup(false)">{{buttonfields.confirm}}</button>}
-          @if((confirm_int_restore || confirm_ext_restore) && saving) {<button class="button is-danger is-loading">{{buttonfields.confirm}}</button>}
-          @if(!saving) {<button class="az-btn-primary" (click)="cancelConfirm()">{{buttonfields.cancel}}</button>}
-          @else {<button class="button is-link is-loading">{{buttonfields.cancel}}</button>}                                        
-        </div>
-    
-      </div>
-    </div>   
-  }             
 
-</div>
+        <div class="buttons is-centered pt-2">
+          @if(confirm_int_restore && !saving) {<button class="az-btn-danger" (click)="restoreBackup(true)">{{buttonfields.confirm}}</button>}
+          @if(confirm_ext_restore && !saving) {<button class="az-btn-danger" (click)="restoreBackup(false)">{{buttonfields.confirm}}</button>}
+          @if((confirm_int_restore || confirm_ext_restore) && saving) {<button class="az-btn-danger" disabled aria-busy="true">{{buttonfields.confirm}}</button>}
+          @if(!saving) {<button class="az-btn-primary" (click)="cancelConfirm()">{{buttonfields.cancel}}</button>}
+          @else {<button class="az-btn-primary" disabled aria-busy="true">{{buttonfields.cancel}}</button>}
+        </div>
+
+      </div>
+    </div>
+  }
+
+</app-page-shell>

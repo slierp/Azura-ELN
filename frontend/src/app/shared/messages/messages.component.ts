@@ -12,7 +12,7 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
 import { LinkyModule } from 'ngx-linky';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import { NotificationService } from '../../core/notification.service';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../api-error';
@@ -28,7 +28,7 @@ interface Message {
     selector: 'app-messages',
     imports: [
         TooltipDirective, NgClass, ReactiveFormsModule, RouterLink, LinkyModule,
-        FontAwesomeModule, PageHeaderComponent
+        FontAwesomeModule, PageShellComponent
     ],
     providers: [RefreshGuardService],
     templateUrl: './messages.component.html',

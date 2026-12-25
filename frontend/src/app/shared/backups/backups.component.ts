@@ -8,13 +8,13 @@ import { convertAndFormatFromUTCDateTime } from '../../core/date-utils';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-shared-backups',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageShellComponent],
     templateUrl: './backups.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./backups.component.css']

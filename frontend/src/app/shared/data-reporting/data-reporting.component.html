@@ -1,6 +1,4 @@
-<div class="window-max-width">
-
-  <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
       
       <div class="p-2">    
       
@@ -26,8 +24,8 @@
                 </button>                
               }
               @else {
-                <button class="button is-link is-loading">
-                    <span class="icon is-small"><fa-icon icon="save"></fa-icon></span>
+                <button class="az-btn-primary" disabled aria-busy="true">
+                    <span class="icon is-small"><fa-icon icon="save" animation="spin"></fa-icon></span>
                 </button>
               }
 
@@ -36,7 +34,7 @@
         </div>
 
         @if(form) {
-        <div [formGroup]="form" class="pl-4 pr-4">
+        <div [formGroup]="form" class="az-card pl-4 pr-4 pt-4 pb-4">
         <div class="field is-horizontal">
           <div class="field-label is-normal">
             <label class="subtitle">{{extrafields.filter}}</label>
@@ -118,5 +116,6 @@
         </div>   
       </div>     
       }
-      </div>        
-</div>
+      </div>
+
+</app-page-shell>

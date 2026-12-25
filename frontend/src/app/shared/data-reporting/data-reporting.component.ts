@@ -10,13 +10,13 @@ import { tooltips, extrafields } from './data-reporting.enums';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-data-reporting',
-    imports: [FontAwesomeModule, RouterLink, TooltipDirective, ReactiveFormsModule, PageHeaderComponent],
+    imports: [FontAwesomeModule, RouterLink, TooltipDirective, ReactiveFormsModule, PageShellComponent],
     templateUrl: './data-reporting.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./data-reporting.component.css']

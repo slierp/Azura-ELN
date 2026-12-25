@@ -6,13 +6,14 @@ import { SharedService } from '../shared.service';
 import { navfields, apiresponses } from '../../app.enums';
 import { extrafields } from './list-profiles.enums';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-list-profiles',
-    imports: [FontAwesomeModule, PageHeaderComponent],
+    imports: [FontAwesomeModule, PageShellComponent, SkeletonTableComponent],
     templateUrl: './list-profiles.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './list-profiles.component.css'

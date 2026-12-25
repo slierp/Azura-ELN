@@ -12,13 +12,14 @@ import { tooltips, extrafields } from './profile-settings.enums';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-profile-settings',
-    imports: [TooltipDirective, FontAwesomeModule, ReactiveFormsModule, RouterLink, PageHeaderComponent],
+    imports: [TooltipDirective, FontAwesomeModule, ReactiveFormsModule, RouterLink, PageShellComponent, SkeletonTableComponent],
     templateUrl: './profile-settings.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './profile-settings.component.css'
