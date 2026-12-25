@@ -38,6 +38,215 @@ div.window-max-width {
     color: var(--az-on-primary);
 }
 
+/* ==========================================================================
+   Prompt 07 — screen-level vocabulary. These live in the app-owned
+   `styles.css` (not the portal-synced `themes/utilities.css`) because they
+   encode frontend screen patterns; the portable helpers stay in the theme.
+   ========================================================================== */
+
+/* ---- Status pills (prompt 07 A7) -----------------------------------------
+   One family so status colour means the same thing everywhere: active/
+   completed states, booking states, backup states, sheet states. Variants
+   are token-driven tints of --az-success / --az-warning / --az-danger /
+   --az-border, mirroring the .az-notice construction. */
+.az-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid var(--az-border);
+    border-radius: 9999px;
+    padding: 0.125rem 0.625rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.az-pill-success {
+    background-color: color-mix(in srgb, var(--az-success) 14%, transparent);
+    border-color: color-mix(in srgb, var(--az-success) 40%, transparent);
+    color: color-mix(in srgb, var(--az-success) 60%, white);
+}
+
+.az-pill-warning {
+    background-color: color-mix(in srgb, var(--az-warning) 14%, transparent);
+    border-color: color-mix(in srgb, var(--az-warning) 40%, transparent);
+    color: color-mix(in srgb, var(--az-warning) 65%, white);
+}
+
+.az-pill-danger {
+    background-color: color-mix(in srgb, var(--az-danger) 14%, transparent);
+    border-color: color-mix(in srgb, var(--az-danger) 40%, transparent);
+    color: color-mix(in srgb, var(--az-danger) 72%, white);
+}
+
+.az-pill-muted {
+    background-color: color-mix(in srgb, var(--az-border) 60%, transparent);
+    border-color: var(--az-border);
+    color: var(--az-text-muted);
+}
+
+/* ---- Filter chips (prompt 07 C/D) ----------------------------------------
+   Toggleable pill buttons for filter bars (runsheet filters, week days,
+   category flags). Same geometry as .az-pill, interactive. */
+.az-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: 1px solid var(--az-border);
+    border-radius: 9999px;
+    padding: 0.3125rem 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--az-text-muted);
+    background-color: transparent;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.az-chip:hover {
+    color: var(--az-text);
+    border-color: color-mix(in srgb, var(--az-primary) 45%, var(--az-border));
+}
+
+.az-chip:focus-visible {
+    outline: 2px solid var(--az-focus);
+    outline-offset: 2px;
+}
+
+.az-chip-active {
+    background-color: var(--az-primary);
+    border-color: var(--az-primary);
+    color: var(--az-on-primary);
+}
+
+.az-chip-active:hover {
+    background-color: var(--az-primary-hover);
+    color: var(--az-on-primary);
+}
+
+/* ---- Sticky filter row (prompt 07 D) -------------------------------------
+   Filter bars that stay reachable while the log/table scrolls. */
+.az-filter-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--az-space);
+    flex-wrap: wrap;
+    padding: calc(var(--az-space) * 0.75) 0;
+    background-color: var(--az-bg);
+    border-bottom: 1px solid var(--az-border);
+}
+
+/* ---- Sticky save bar (prompt 07 E) ----------------------------------------
+   Save actions for long settings screens stay reachable at the bottom. */
+.az-save-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--az-space);
+    padding: calc(var(--az-space) * 0.75) 0;
+    background-color: var(--az-bg);
+    border-top: 1px solid var(--az-border);
+}
+
+/* ---- Gallery grid (prompt 07 E, list-profiles) ----------------------------
+   Responsive card grid replacing the Bulma columns-is-multiline layout. */
+.az-gallery {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--az-space);
+}
+
+@media (min-width: 640px) {
+    .az-gallery {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1024px) {
+    .az-gallery {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+.az-gallery-card {
+    display: flex;
+    align-items: center;
+    gap: var(--az-space);
+    padding: var(--az-space);
+}
+
+.az-gallery-card img {
+    width: 64px;
+    height: 64px;
+    border-radius: 9999px;
+    object-fit: cover;
+    border: 1px solid var(--az-border);
+    flex-shrink: 0;
+}
+
+/* ---- Two-pane layouts (prompt 07 B/E: processes, messages) ---------------
+   Master/detail side by side on desktop, stacked on mobile. */
+.az-two-pane {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--az-space);
+    align-items: start;
+}
+
+@media (min-width: 1024px) {
+    .az-two-pane {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+}
+
+/* ---- Destructive action button (prompt 07 A2) -----------------------------
+   Consistent with .az-notice-danger; replaces the raw Bulma `is-danger`
+   modifier on delete/confirm buttons. */
+.az-btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    background-color: color-mix(in srgb, var(--az-danger) 16%, transparent);
+    color: color-mix(in srgb, var(--az-danger) 72%, white);
+    border: 1px solid color-mix(in srgb, var(--az-danger) 45%, transparent);
+    border-radius: var(--az-radius);
+    padding: 0.5em 1.25em;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+.az-btn-danger:hover {
+    background-color: color-mix(in srgb, var(--az-danger) 26%, transparent);
+    color: color-mix(in srgb, var(--az-danger) 80%, white);
+}
+
+.az-btn-danger:focus-visible {
+    outline: 2px solid var(--az-focus);
+    outline-offset: 2px;
+}
+
+.az-btn-danger:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.az-btn-danger .icon {
+    color: inherit;
+}
+
 .ng-tooltip {
     position: absolute;
     max-width: 150px;
