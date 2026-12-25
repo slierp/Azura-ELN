@@ -1,3 +1,5 @@
+<app-page-shell section="schedules" component="schedule" [privilege]="1">
+
 <div class="columns m-0 p-0">
   <div class="column m-0 p-0"></div>
   <div class="column m-0 p-0">
@@ -52,8 +54,8 @@
           </button>
         }
         @else {
-          <button class="button is-link is-loading">
-            <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+          <button class="az-btn-primary" disabled aria-busy="true">
+            <span class="icon is-small"><fa-icon icon="rotate" animation="spin"></fa-icon></span>
           </button>
         }
       }
@@ -96,3 +98,5 @@
                     [row_elements]="row_elements"
                     [api_response]="api_response"
                     [areas]="areas"></app-edit-schedule>
+
+</app-page-shell>

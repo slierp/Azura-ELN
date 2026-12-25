@@ -15,6 +15,7 @@ import { NgClass } from '@angular/common';
 import { ViewScheduleComponent } from '../view-schedule/view-schedule.component';
 import { MakeBookingComponent } from '../make-booking/make-booking.component';
 import { EditScheduleComponent } from '../edit-schedule/edit-schedule.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import dayjs from 'dayjs';
 import { NotificationService } from '../../core/notification.service';
@@ -23,7 +24,7 @@ import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-scheduling-master',
-    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewScheduleComponent, MakeBookingComponent, EditScheduleComponent],
+    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewScheduleComponent, MakeBookingComponent, EditScheduleComponent, PageShellComponent],
     providers: [RefreshGuardService],
     templateUrl: './scheduling-master.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

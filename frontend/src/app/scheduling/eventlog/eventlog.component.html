@@ -1,5 +1,4 @@
-<div class="window-max-width">
-<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
     
 @if(searchForm) {
 <div [formGroup]="searchForm" class="pl-4 pr-4 pt-4">
@@ -28,11 +27,11 @@
                     </button>                    
                 }
                 @else {
-                    <button class="button is-link is-loading">
-                        <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                    <button class="az-btn-primary" disabled aria-busy="true">
+                        <span class="icon is-small"><fa-icon icon="trash" animation="spin"></fa-icon></span>
                     </button>
-                    <button class="button is-link is-loading">
-                        <span class="icon"><fa-icon icon="download"></fa-icon></span>
+                    <button class="az-btn-primary" disabled aria-busy="true">
+                        <span class="icon"><fa-icon icon="download" animation="spin"></fa-icon></span>
                     </button>
                 }
             </div>
@@ -147,14 +146,7 @@
     
 }
 @else {
-<div class="m-0 p-2 pl-4 pr-4 pb-4">
-    
-    <div class="columns is-gapless is-flex is-vcentered">
-        <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
-        <div class="column"><button class="button is-light large is-loading is-fullwidth title is-1">{{apiresponses.loading}}</button></div>
-        <div class="column"><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /></div>
-    </div>
-    
-</div>      
+    <app-skeleton-table [rows]="8"></app-skeleton-table>
 }
-</div>
+
+</app-page-shell>

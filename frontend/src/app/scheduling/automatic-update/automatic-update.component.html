@@ -1,6 +1,5 @@
-<div class="window-max-width">
-<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
-      
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
+
 <div class="m-0 p-2">
 
     <div class="level m-1 p-1">
@@ -32,12 +31,12 @@
                     </button>            
                 }
                 @else {
-                    <button class="button is-link is-loading">
-                        <span class="icon is-small"><fa-icon icon="stop"></fa-icon></span>
+                    <button class="az-btn-primary" disabled aria-busy="true">
+                        <span class="icon is-small"><fa-icon icon="stop" animation="spin"></fa-icon></span>
                     </button>
-                    <button class="button is-link is-loading">
-                        <span class="icon is-small"><fa-icon icon="play"></fa-icon></span>
-                    </button>            
+                    <button class="az-btn-primary" disabled aria-busy="true">
+                        <span class="icon is-small"><fa-icon icon="play" animation="spin"></fa-icon></span>
+                    </button>
                 }         
             </div>
         </div>
@@ -125,8 +124,8 @@
                 </button>
                 }
                 @else {
-                <button class="button is-link is-loading">
-                    <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                <button class="az-btn-primary" disabled aria-busy="true">
+                    <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
                 </button>
                 }
             </div>
@@ -177,7 +176,7 @@
            <div class="field-body">
             <div class="control">
                 @for(day of day_names; track day; let i = $index) {
-                    <button [tooltip]="day_names_full[i]" placement="bottom" class="button is-small m-1" [ngClass]="week_days_checkboxes[i] ? 'is-link' : 'is-dark'" (click)="week_days_checkboxes[i] = !week_days_checkboxes[i]">{{day}}</button>
+                    <button [tooltip]="day_names_full[i]" placement="bottom" type="button" class="az-chip m-1" [class.az-chip-active]="week_days_checkboxes[i]" (click)="week_days_checkboxes[i] = !week_days_checkboxes[i]">{{day}}</button>
                 }
               </div>            
            </div>
@@ -221,6 +220,7 @@
 
     </div>
     }
-      
-</div>      
+
 </div>
+
+</app-page-shell>

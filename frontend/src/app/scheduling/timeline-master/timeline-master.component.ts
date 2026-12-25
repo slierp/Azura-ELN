@@ -8,16 +8,17 @@ import { RouterLink } from '@angular/router';
 import { ViewTimelineComponent } from '../view-timeline/view-timeline.component';
 import { MakeBookingTimelineComponent } from '../make-booking-timeline/make-booking-timeline.component';
 import { EditScheduleTimelineComponent } from '../edit-schedule-timeline/edit-schedule-timeline.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import dayjs from 'dayjs';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { navfields } from '../scheduling.enums'
 import { tooltips, extrafields } from '../scheduling-master/scheduling-master.enums'
-import { apiresponses } from '../../app.enums';
+import { apiresponses, navfields as app_navfields } from '../../app.enums';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-timeline-master',
-    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewTimelineComponent, MakeBookingTimelineComponent, EditScheduleTimelineComponent],
+    imports: [TooltipDirective, NgClass, FontAwesomeModule, RouterLink, ViewTimelineComponent, MakeBookingTimelineComponent, EditScheduleTimelineComponent, PageShellComponent],
     providers: [RefreshGuardService],
     templateUrl: './timeline-master.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -28,6 +29,10 @@ export class TimelineMasterComponent extends SchedulingMasterComponent {
   override tooltips = tooltips;
   override extrafields = extrafields;
   override sort_mode: number = 1;
+
+  // The timeline has no nav entry of its own; reuse the existing localised
+  // label instead of inventing a new string (prompt 07, zero i18n drift).
+  readonly timelineTitle = app_navfields.timeline;
 
   override getScheduleData() {
     this.subscription = this.schedulingService.getScheduleData().subscribe(

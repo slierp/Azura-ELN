@@ -9,15 +9,14 @@ import { navfields, apiresponses, buttonfields, privileges, days_s, days } from 
 import { tooltips, extrafields } from './automatic-update.enums'
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
-import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-automatic-update',
-    imports: [FontAwesomeModule, TooltipDirective, ReactiveFormsModule, NgClass, RouterLink, PageHeaderComponent],
+    imports: [FontAwesomeModule, TooltipDirective, ReactiveFormsModule, RouterLink, PageShellComponent],
     templateUrl: './automatic-update.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './automatic-update.component.css'

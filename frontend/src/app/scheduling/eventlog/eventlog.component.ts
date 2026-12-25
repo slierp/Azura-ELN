@@ -9,13 +9,14 @@ import { tooltips, extrafields } from './eventlog.enums'
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { NgClass } from '@angular/common';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-eventlog',
-    imports: [FontAwesomeModule, TooltipDirective, NgClass, ReactiveFormsModule, PageHeaderComponent],
+    imports: [FontAwesomeModule, TooltipDirective, NgClass, ReactiveFormsModule, PageShellComponent, SkeletonTableComponent],
     templateUrl: './eventlog.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './eventlog.component.css'
