@@ -1,7 +1,5 @@
-<div class="window-max-width">
-  <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
-</div>
-  
-<app-categories [hidden]="!toggle" [disabled]="disabled"></app-categories>
-<app-recipes (finish_edit)="onFinish()" [hidden]="toggle" [disabled]="disabled"></app-recipes>
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
+  <app-categories [hidden]="!toggle" [disabled]="disabled"></app-categories>
+  <app-recipes (finish_edit)="onFinish()" [hidden]="toggle" [disabled]="disabled"></app-recipes>
+</app-page-shell>
   

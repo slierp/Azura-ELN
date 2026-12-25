@@ -1,95 +1,75 @@
-<div class="window-max-width">
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
 
-<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
-
-<section class="p-2">
-
-<div class="level m-1 p-1">
-    <div class="level-left">
-    <div class="level-item">
-        <p class="menu-label is-size-5 m-0">
-        {{extrafields.title}}
-        </p>
-    </div>
-    </div>
-    <div class="level-right"><div class="level-item">
+  <ng-template #actions>
     <button routerLink="/user-guide/facilities/." class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
-        <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+      <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
     </button>
-    </div>
-    </div>
-</div>
+  </ng-template>
 
-@if(api_response) { 
+  @if(!api_response) {
+    <app-skeleton-table [rows]="8"></app-skeleton-table>
+  }
+  @else {
 
-    <div class="p-4 table-container">
-        <table class="table az-table is-fullwidth">
-        <thead>
-            <tr class="nowrap">
-            <th>
-                <span class="button is-dark m-0 p-1" [tooltip]="tooltips.categories" placement="top">
-                <span class="icon">
-                    <fa-icon icon="folder"></fa-icon>
-                </span>
-                <span>{{navfields.categories}}</span>
-                </span>
-            </th>
-            <th>
-                <span class="button is-dark m-0 p-1" [tooltip]="tooltips.recipes" placement="top">
-                <span class="icon">
-                    <fa-icon icon="file-lines"></fa-icon>
-                </span>
-                <span>{{navfields.recipes}}</span>
-                </span>
-            </th>
-            <th>
-                <span class="button is-dark m-0 p-1" [tooltip]="tooltips.tools" placement="top">
-                <span class="icon">
-                    <fa-icon icon="gear"></fa-icon>
-                </span>
-                <span>{{navfields.tools}}</span>
-                </span>
-            </th>
-            <th>
-                <span class="button is-dark m-0 p-1" [tooltip]="tooltips.operators" placement="top">
-                <span class="icon">
-                    <fa-icon icon="helmet-safety"></fa-icon>
-                </span>
-                <span>{{navfields.operators}}</span>
-                </span>
-            </th>
-            </tr>
-        </thead>
-        <tbody>
-            @for(row of grid_rows; track row) {
+    <div class="table-scroll-grid">
+      @if(grid_rows?.length) {
+        <div class="p-4 table-container">
+          <table class="table az-table is-fullwidth">
+            <thead>
+              <tr class="nowrap">
+                <th>
+                  <span class="icon-text az-muted" [tooltip]="tooltips.categories" placement="top">
+                    <span class="icon"><fa-icon icon="folder"></fa-icon></span>
+                    <span>{{navfields.categories}}</span>
+                  </span>
+                </th>
+                <th>
+                  <span class="icon-text az-muted" [tooltip]="tooltips.recipes" placement="top">
+                    <span class="icon"><fa-icon icon="file-lines"></fa-icon></span>
+                    <span>{{navfields.recipes}}</span>
+                  </span>
+                </th>
+                <th>
+                  <span class="icon-text az-muted" [tooltip]="tooltips.tools" placement="top">
+                    <span class="icon"><fa-icon icon="gear"></fa-icon></span>
+                    <span>{{navfields.tools}}</span>
+                  </span>
+                </th>
+                <th>
+                  <span class="icon-text az-muted" [tooltip]="tooltips.operators" placement="top">
+                    <span class="icon"><fa-icon icon="helmet-safety"></fa-icon></span>
+                    <span>{{navfields.operators}}</span>
+                  </span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for(row of grid_rows; track row) {
                 <tr>
-                    <td class="nowrap">
-                        @if(row.level) { <span class="icon small ml-{{row.level}}"><fa-icon icon="folder" size="xs"></fa-icon></span> }
-                        {{row.name}}
-                    </td>
-                    <td class="nowrap">
-                        @for(recipe of row.recipes; track $index) { <div>&#8226; {{recipe}}</div> }
-                    </td>
-                    <td class="nowrap">
-                        @for(tool of row.tools; track $index) { <div>&#8226; {{tool}}</div> }
-                    </td>
-                    <td class="nowrap">
-                        @for(operator of row.operators; track $index) { <div>&#8226; {{operator}}</div> }
-                    </td>                                           
-                </tr>            
-            }
-            @empty {
-                <tr>
-                    <td colspan="100">
-                        <i>{{extrafields.none}}</i>
-                    </td>
-                </tr>                
-            }
-        </tbody>
-        </table>
-    
+                  <td class="nowrap">
+                    @if(row.level) { <span class="icon small ml-{{row.level}}"><fa-icon icon="folder" size="xs"></fa-icon></span> }
+                    {{row.name}}
+                  </td>
+                  <td class="nowrap">
+                    @for(recipe of row.recipes; track $index) { <div>&#8226; {{recipe}}</div> }
+                  </td>
+                  <td class="nowrap">
+                    @for(tool of row.tools; track $index) { <div>&#8226; {{tool}}</div> }
+                  </td>
+                  <td class="nowrap">
+                    @for(operator of row.operators; track $index) { <div>&#8226; {{operator}}</div> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @else {
+        <app-empty-state icon="sitemap" [message]="extrafields.none"></app-empty-state>
+      }
     </div>
-}
 
-</section>
-</div>
+  }
+
+</app-page-shell>

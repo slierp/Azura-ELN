@@ -7,14 +7,16 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
 import { ReactiveFormsModule} from '@angular/forms';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { EmptyStateComponent } from '../../layout/empty-state/empty-state.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { apiresponses } from '../../app.enums';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-operators',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, PageHeaderComponent],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, PageShellComponent, EmptyStateComponent, SkeletonTableComponent],
     providers: [RefreshGuardService],
     templateUrl: '../tools/tools.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -32,11 +34,13 @@ export class OperatorsComponent extends ToolsComponent {
   override getAllTools() {
     this.resourcesService.getOperators(false).subscribe(
       (res) => {
+        this.api_response = true;
         this.tools = res || [];
         this.buildForms();
         this.limitTimeInput();
       },
       err => {
+        this.api_response = true;
         this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
       }
     );

@@ -12,14 +12,16 @@ import { tooltips, extrafields } from './qualifications.enums'
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { EmptyStateComponent } from '../../layout/empty-state/empty-state.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-qualifications',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageShellComponent, EmptyStateComponent, SkeletonTableComponent],
     providers: [RefreshGuardService],
     templateUrl: './qualifications.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

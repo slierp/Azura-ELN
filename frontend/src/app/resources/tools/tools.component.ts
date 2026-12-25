@@ -11,7 +11,9 @@ import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { EmptyStateComponent } from '../../layout/empty-state/empty-state.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
@@ -20,7 +22,7 @@ import { describeApiError } from '../../shared/api-error';
     selector: 'app-tools',
     imports: [
         TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule,
-        PageHeaderComponent
+        PageShellComponent, EmptyStateComponent, SkeletonTableComponent
     ],
     providers: [RefreshGuardService],
     templateUrl: './tools.component.html',
@@ -56,6 +58,10 @@ export class ToolsComponent implements OnInit {
 
   disabled: boolean = false;
   hide_inactive: boolean = false;
+  // First-response flag so the screen can show <app-skeleton-table> while the
+  // inventory loads (prompt 07): the table only renders once data (or an
+  // error) has arrived, exactly as before.
+  api_response: boolean = false;
   confirm_delete: ConfirmDelete = new ConfirmDelete();
 
   tooltips = tooltips;
@@ -100,11 +106,13 @@ export class ToolsComponent implements OnInit {
   getAllTools() {
     this.resourcesService.getTools(false).subscribe(
       (res) => {
+        this.api_response = true;
         this.tools = res || [];
         this.buildForms();
         this.limitTimeInput();
       },
       err => {
+        this.api_response = true;
         this.notify.fail(`${apiresponses.read_fail}: ${describeApiError(err, apiresponses.noresponse)}`);
       }
     );

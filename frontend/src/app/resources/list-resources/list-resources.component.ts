@@ -10,13 +10,16 @@ import { tooltips, extrafields } from './list-resources.enums';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { EmptyStateComponent } from '../../layout/empty-state/empty-state.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 
 @Component({
     selector: 'app-list-resources',
     imports: [
-        TooltipDirective, FontAwesomeModule, RouterLink, PageHeaderComponent
+        TooltipDirective, FontAwesomeModule, RouterLink,
+        PageShellComponent, EmptyStateComponent, SkeletonTableComponent
     ],
     templateUrl: './list-resources.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

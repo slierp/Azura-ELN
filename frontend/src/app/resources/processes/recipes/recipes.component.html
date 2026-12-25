@@ -1,5 +1,4 @@
-<div class="window-max-width">
-    <div class="p-2 pb-0">
+<div class="p-2 pb-0">
 
         <div class="level m-1 p-1">
           <div class="level-left">
@@ -18,12 +17,12 @@
               @if(refreshGuard.cooledDown()) {
                 <button class="az-btn-primary" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
                   <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-                </button>                
+                </button>
               }
               @else {
-                <button class="button is-link is-loading">
-                  <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-                </button>                
+                <button class="az-btn-primary" disabled aria-busy="true" [tooltip]="buttonfields.refresh" placement="bottom">
+                  <span class="icon is-small"><fa-icon icon="cog" animation="spin"></fa-icon></span>
+                </button>
               }
 
               @if(!saving) {
@@ -33,8 +32,8 @@
               </button>
               }
               @else {
-              <button class="button is-link is-loading">
-                <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+              <button class="az-btn-primary" disabled aria-busy="true" [tooltip]="buttonfields.save" placement="bottom">
+                <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
               </button>
               }
             </div>
@@ -58,9 +57,13 @@
         </div>
         }
       
+        @if(!api_response) {
+        <app-skeleton-table [rows]="6"></app-skeleton-table>
+        }
+
         @if(api_response && !customization) {
         <div class="pl-4 pr-4">
-          <div class="table-scroll-grid"> {{ '' // dirty hack to get table scrolling to work }}
+          <div class="table-scroll-grid">
           <div class="table-container">
             <table class="table az-table">
               <thead>
@@ -106,12 +109,12 @@
                   <td class="is-vcentered has-text-centered">{{time_per_batch(i)?.value}}</td>
                   <td class="is-vcentered has-text-centered">{{batch_size(i)?.value}}</td>                  
                   <td class="is-narrow is-vcentered has-text-centered m-0 p-1">
-                    @if(same_day_needed(i)?.value) {<fa-icon icon="check"></fa-icon>}
-                    @else {<fa-icon icon="xmark"></fa-icon>}                                 
+                    @if(same_day_needed(i)?.value) {<span class="az-pill az-pill-success"><fa-icon icon="check"></fa-icon></span>}
+                    @else {<span class="az-pill az-pill-muted"><fa-icon icon="xmark"></fa-icon></span>}
                   </td>
                   <td class="is-narrow is-vcentered has-text-centered m-0 p-1">
-                    @if(active(i)?.value) {<fa-icon icon="check"></fa-icon>}
-                    @else {<fa-icon icon="xmark"></fa-icon>}                                            
+                    @if(active(i)?.value) {<span class="az-pill az-pill-success"><fa-icon icon="check"></fa-icon></span>}
+                    @else {<span class="az-pill az-pill-muted"><fa-icon icon="xmark"></fa-icon></span>}
                   </td>
                   <td></td>
                   <td>
@@ -177,7 +180,7 @@
             </div>
           </div>
       
-          <div [formGroup]="editRecipeForms[customization_recipe]">
+          <div [formGroup]="editRecipeForms[customization_recipe]" class="az-card pl-4 pr-4 pt-2 pb-4">
             <div class="pl-4 pr-4">
               <div class="field is-horizontal">
                 <div class="field-label is-normal" [tooltip]="tooltips.activerecipe" placement="right">
@@ -360,9 +363,9 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <button class="az-btn-primary" (click)="deleteSampleTypeFormSubmit(customization_recipe)" [tooltip]="buttonfields.delete" placement="bottom">
+                      <button class="az-btn-danger" (click)="deleteSampleTypeFormSubmit(customization_recipe)" [tooltip]="buttonfields.delete" placement="bottom">
                         <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
-                      </button>                  
+                      </button>
                     </div>                  
                 </div>
               </div>
@@ -372,7 +375,5 @@
           </div>
       
         }
-      
+
       </div>
-      
-</div>

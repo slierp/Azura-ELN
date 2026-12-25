@@ -4,11 +4,11 @@ import { SharedBackupsComponent } from '../../shared/backups/backups.component'
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 
 @Component({
     selector: 'app-backups',
-    imports: [FontAwesomeModule, TooltipDirective, RouterLink, PageHeaderComponent],
+    imports: [FontAwesomeModule, TooltipDirective, RouterLink, PageShellComponent],
     templateUrl: '../../shared/backups/backups.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../../shared/backups/backups.component.css'

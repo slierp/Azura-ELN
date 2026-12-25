@@ -1,5 +1,4 @@
-<div class="window-max-width">
-    <div class="p-2 pb-0">
+<div class="p-2 pb-0">
 
         <div class="level m-1 p-1">
           <div class="level-left">
@@ -18,22 +17,22 @@
               @if(refreshGuard.cooledDown()) {
                 <button class="az-btn-primary" (click)="refresh()" [disabled]="disabled">
                   <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-                </button>                
+                </button>
               }
               @else {
-                <button class="button is-link is-loading">
-                    <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-                </button>                
+                <button class="az-btn-primary" disabled aria-busy="true">
+                  <span class="icon is-small"><fa-icon icon="cog" animation="spin"></fa-icon></span>
+                </button>
               }
 
               @if(!saving) {
                 <button class="az-btn-primary" (click)="editProcessCategoryFormsSubmit()" [disabled]="disabled">
                   <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-                </button>                
+                </button>
               }
               @else {
-                <button class="button is-link is-loading">
-                  <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+                <button class="az-btn-primary" disabled aria-busy="true">
+                  <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
                 </button>
               }
 
@@ -75,9 +74,11 @@
           </div>
         </div>
       
-        @if(api_response) {
+        @if(!api_response) {
+        <app-skeleton-table [rows]="6"></app-skeleton-table>
+        }
+        @else {
         <div class="pl-4 pr-4">
-      
           @if(view_mode == 0) { <!--Default viewing mode-->
           <div class="table-container">
             <table class="table az-table is-fullwidth">
@@ -160,7 +161,7 @@
               </div>
             </div>
 
-            <div [formGroup]="branches_selection[selected]">
+            <div [formGroup]="branches_selection[selected]" class="az-card pl-4 pr-4 pt-2 pb-4">
 
               <div class="p-4">
               <div class="field is-horizontal">
@@ -295,14 +296,14 @@
                       
                       <div class="buttons is-grouped pl-4 pr-4">
                         @for(prefix of prefixes; track $index; let i = $index) {
-                        <button class="button is-dark is-small" [ngClass]="prefixIndexSelection[i] ? 'is-link' : ''"
+                        <button type="button" class="az-chip" [class.az-chip-active]="prefixIndexSelection[i]"
                                 (click)="prefixIndexSelection[i] = !prefixIndexSelection[i]" [disabled]="!restrict_access(selected).value">
                           {{prefixes[i]}}
                         </button>
                         }
-                        <button class="button is-small is-link" (click)="setAllCheckboxes(true)" [disabled]="!restrict_access(selected).value">{{extrafields.selectall}}</button>
-                        <button class="button is-small is-link" (click)="setAllCheckboxes(false)" [disabled]="!restrict_access(selected).value">{{extrafields.deselectall}}</button>
-                        <button class="button is-small is-link" (click)="confirmRestrictions()" [disabled]="!restrict_access(selected).value" [tooltip]="buttonfields.confirm" placement="bottom">
+                        <button type="button" class="az-chip" (click)="setAllCheckboxes(true)" [disabled]="!restrict_access(selected).value">{{extrafields.selectall}}</button>
+                        <button type="button" class="az-chip" (click)="setAllCheckboxes(false)" [disabled]="!restrict_access(selected).value">{{extrafields.deselectall}}</button>
+                        <button type="button" class="az-chip" (click)="confirmRestrictions()" [disabled]="!restrict_access(selected).value" [tooltip]="buttonfields.confirm" placement="bottom">
                           <span class="icon is-small"><fa-icon icon="thumbs-up"></fa-icon></span>
                         </button>                        
                       </div> 
@@ -326,7 +327,7 @@
                     }
                     @if(confirm_delete.id == selected && confirm_delete.confirm) {
                     <p class="control">
-                      <button class="button is-danger" (click)="deleteProcessCategoryFormSubmit(selected)"
+                      <button class="az-btn-danger" (click)="deleteProcessCategoryFormSubmit(selected)"
                               [tooltip]="buttonfields.confirm" placement="bottom" [disabled]="disabled">
                         <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
                       </button>
@@ -342,6 +343,5 @@
       
         </div>
         }
-      
-    </div>          
-</div>
+
+    </div>

@@ -1,288 +1,297 @@
-<div class="window-max-width">
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
 
-<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
-      
-<section class="p-2">
-    
-    <div class="level m-1 p-1">
-        <div class="level-left">
-        <div class="level-item">
-            <p class="menu-label is-size-5 m-0">
-            {{extrafields.title}}
-            </p>
-        </div>
-        </div>
-    
-        <div class="level-right">
-            <div class="buttons level-item">
-            <button routerLink="/user-guide/facilities/." fragment="tools_operators" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
-            <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
-            </button>
+  <ng-template #actions>
+    <button routerLink="/user-guide/facilities/." fragment="tools_operators" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
+      <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+    </button>
 
-            @if(refreshGuard.cooledDown()) {
-            <button class="az-btn-primary" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
-                <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-            </button>                
-            }
-            @else {
-            <button class="button is-link is-loading">
-                <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-            </button>
-            }
+    @if(refreshGuard.cooledDown()) {
+      <button class="az-btn-primary" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
+        <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+      </button>
+    }
+    @else {
+      <button class="az-btn-primary" disabled aria-busy="true" [tooltip]="buttonfields.refresh" placement="bottom">
+        <span class="icon is-small"><fa-icon icon="cog" animation="spin"></fa-icon></span>
+      </button>
+    }
 
-            @if(!saving) {
-            <button class="az-btn-primary" (click)="editToolFormsSubmit()" [tooltip]="buttonfields.save" placement="bottom" [disabled]="disabled"> 
-                <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-            </button>                
-            }
-            @else {
-            <button class="button is-link is-loading">
-                <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-            </button>
-            }
+    @if(!saving) {
+      <button class="az-btn-primary" (click)="editToolFormsSubmit()" [tooltip]="buttonfields.save" placement="bottom" [disabled]="disabled">
+        <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+      </button>
+    }
+    @else {
+      <button class="az-btn-primary" disabled aria-busy="true" [tooltip]="buttonfields.save" placement="bottom">
+        <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
+      </button>
+    }
 
-        </div>
-        </div>
-    </div>
-    
-    <div class="table-scroll-grid"> {{ '' // dirty hack to get table scrolling to work }}
-    @if(!customization) {
+    @if(hide_inactive) {
+      <button class="az-btn-primary" (click)="toggleHideInactive()" [tooltip]="tooltips.show" placement="bottom">
+        <span class="icon"><fa-icon icon="eye-slash"></fa-icon></span>
+      </button>
+    }
+    @else {
+      <button class="az-btn-primary" (click)="toggleHideInactive()" [tooltip]="tooltips.hide" placement="bottom">
+        <span class="icon"><fa-icon icon="eye"></fa-icon></span>
+      </button>
+    }
+  </ng-template>
 
+  @if(!api_response) {
+    <app-skeleton-table [rows]="8"></app-skeleton-table>
+  }
+  @else {
+
+  @if(!customization) {
+
+    <div class="table-scroll-grid">
+      @if(editToolForms.length) {
         <div class="pl-4 pr-4 table-container">
-            <table class="table az-table">
+          <table class="table az-table">
             <thead>
-                <tr>
+              <tr>
                 <th class="min-width is-vcentered"><span [tooltip]="tooltips.name" placement="bottom">{{extrafields.name}}</span></th>
                 <th class="is-vcentered">{{extrafields.area}}</th>
                 <th class="is-vcentered">{{extrafields.spec}}</th>
                 <th></th>
                 <th class="is-vcentered has-text-centered"><span [tooltip]="tooltips.active" placement="bottom"><fa-icon icon="power-off"></fa-icon></span></th>
-                <th class="is-vcentered has-text-centered"><span [tooltip]="tooltips.avail" placement="bottom"><fa-icon icon="business-time"></fa-icon></span></th> 
+                <th class="is-vcentered has-text-centered"><span [tooltip]="tooltips.avail" placement="bottom"><fa-icon icon="business-time"></fa-icon></span></th>
                 <th></th>
-                <th>
-                    <div class="buttons is-right">
-                        @if(hide_inactive) {<button class="button is-dark" (click)="toggleHideInactive()" [tooltip]="tooltips.show" placement="top"><fa-icon icon="eye-slash" size="lg"></fa-icon></button>}
-                        @else {<button class="button is-dark" (click)="toggleHideInactive()" [tooltip]="tooltips.hide" placement="top"><fa-icon icon="eye" size="lg"></fa-icon></button>}                    
-                    </div>
-                </th>
-                </tr>
+                <th></th>
+              </tr>
             </thead>
             <tbody>
-                @for(editToolForm of editToolForms; track $index; let i = $index) {
-                    <tr [formGroup]="editToolForm" [ngClass]="hide_inactive && !active(i) ? 'is-hidden' : ''">
-                        <td class="is-vcentered">{{name(i)}}</td>
-                        <td class="is-vcentered">{{area(i)}}</td>   
-                        <td class="is-vcentered">{{specification(i)}}</td>   
-                        <td></td>
-                        <td class="is-vcentered has-text-centered">
-                            @if(active(i)) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
-                            @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}                                        
-                        </td>                        
-                        <td class="is-vcentered has-text-centered">
-                            @if(availability_set(i)) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
-                            @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}                                                                       
-                        </td>
-                        <td></td>
-                        <td class="is-vcentered is-narrow">
-                            <div class="buttons is-right">
-                            <button class="az-btn-primary" (click)="CustomAvailability(i)" [tooltip]="extrafields.edit" placement="left">
-                                <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
-                            </button>
-                            </div>
-                        </td>
-                        </tr>                    
-                }
+              @for(editToolForm of editToolForms; track editToolForm; let i = $index) {
+                <tr [formGroup]="editToolForm" [ngClass]="hide_inactive && !active(i) ? 'is-hidden' : ''">
+                  <td class="is-vcentered">{{name(i)}}</td>
+                  <td class="is-vcentered">{{area(i)}}</td>
+                  <td class="is-vcentered">{{specification(i)}}</td>
+                  <td></td>
+                  <td class="is-vcentered has-text-centered">
+                    @if(active(i)) {<span class="az-pill az-pill-success"><fa-icon icon="check"></fa-icon></span>}
+                    @else {<span class="az-pill az-pill-muted"><fa-icon icon="xmark"></fa-icon></span>}
+                  </td>
+                  <td class="is-vcentered has-text-centered">
+                    @if(availability_set(i)) {<span class="az-pill az-pill-success"><fa-icon icon="check"></fa-icon></span>}
+                    @else {<span class="az-pill az-pill-muted"><fa-icon icon="xmark"></fa-icon></span>}
+                  </td>
+                  <td></td>
+                  <td class="is-vcentered is-narrow">
+                    <div class="buttons is-right">
+                      <button class="az-btn-primary" (click)="CustomAvailability(i)" [tooltip]="extrafields.edit" placement="left">
+                        <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
 
-                @empty {
-                    <tr>
-                        <td colspan="100"><i>{{extrafields.none}}</i></td>
-                    </tr>                    
-                }
-
-                <tr>
-                @if(addToolForm){
-                    <td [formGroup]="addToolForm" class="min-width">
-            
-                        <div class="field has-addons">
-            
-                        <div class="control">        
-                            <input formControlName="name" class="input" type="text" placeholder="{{placeholders.name}}" size="16" maxlength="16">
-                        </div>
-                        <div class="control">
-                            <button class="az-btn-primary" (click)="addToolFormSubmit()" [tooltip]="extrafields.add" placement="bottom"
-                                    [disabled]="disabled">
-                            <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
-                            </button>
-                        </div>
-                        </div>
-                    </td>
+              <tr>
+                @if(addToolForm) {
+                  <td [formGroup]="addToolForm" class="min-width">
+                    <div class="field has-addons">
+                      <div class="control">
+                        <input formControlName="name" class="input" type="text" placeholder="{{placeholders.name}}" size="16" maxlength="16">
+                      </div>
+                      <div class="control">
+                        <button class="az-btn-primary" (click)="addToolFormSubmit()" [tooltip]="extrafields.add" placement="bottom" [disabled]="disabled">
+                          <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+                        </button>
+                      </div>
+                    </div>
+                  </td>
                 }
                 <td colspan="100">
                 </td>
-                </tr>
+              </tr>
             </tbody>
-            </table>
-        </div>        
-    }
-    </div>
-    
-    @if(customization) {
-        <div class="level m-1 p-1">
-            <div class="level-left">
-            <div class="level-item subtitle">
-                {{extrafields.dailyfor}} "{{name(customization_object)}}"
-            </div>
-            </div>
-            <div class="level-right">
-            <div class="buttons level-item">
-                <button class="az-btn-primary" (click)="stopCustomization()" [tooltip]="buttonfields.back" placement="bottom">
-                <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>       
+          </table>
+        </div>
+      }
+      @else {
+        <app-empty-state icon="gear" [message]="extrafields.none">
+          @if(addToolForm) {
+            <div class="field has-addons" [formGroup]="addToolForm">
+              <div class="control">
+                <input formControlName="name" class="input" type="text" placeholder="{{placeholders.name}}" size="16" maxlength="16">
+              </div>
+              <div class="control">
+                <button class="az-btn-primary" (click)="addToolFormSubmit()" [tooltip]="extrafields.add" placement="bottom" [disabled]="disabled">
+                  <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
                 </button>
+              </div>
             </div>
-            </div>
-        </div>        
-    }
+          }
+        </app-empty-state>
+      }
+    </div>
 
-    @if(customization) {
-        <div [formGroup]="editToolForms[customization_object]">
+  }
 
-        <div class="pl-4 pr-4">
-        <div class="field is-horizontal pt-4">
-                <div class="field-label is-normal" [tooltip]="tooltips.active" placement="right">
-                    <label class="label">{{extrafields.active}}</label>
-                </div>
-                <div class="field-body">
-                <div class="field">
-                    <div class="control">
-                        <label class="az-switch" for="active">
-                            <input formControlName="active" type="checkbox" id="active" name="active" class="az-switch-input" (click)="toggle_active(customization_object)">
-                            <span class="az-switch-track" aria-hidden="true"></span>
-                        </label>                                  
-                    </div>                  
-                </div>
-            </div>
-        </div>             
-        <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal" [tooltip]="tooltips.name" placement="right">
-                <label class="label">{{extrafields.name}}</label>
-            </div>
-            <div class="field-body">
-            <div class="field">
-                <div class="control">
-                <input formControlName="name" class="input" type="text" size="64" maxlength="16" placeholder="{{placeholders.name}}">                                    
-                </div>                  
-            </div>
-            </div>
-        </div> 
-        <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal">
-                <label class="label">{{extrafields.area}}</label>
-            </div>
-            <div class="field-body">
-            <div class="field">
-                <div class="control">
-                <input formControlName="area" class="input" type="text" size="64" maxlength="16" placeholder="{{placeholders.area}}">                                    
-                </div>                  
-            </div>
-            </div>
-        </div>   
-        <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal">
-                <label class="label">{{extrafields.spec}}</label>
-            </div>
-            <div class="field-body">
-            <div class="field">
-                <div class="control">
-                <input formControlName="specification" class="input" type="text" size="64" maxlength="64" placeholder="{{placeholders.spec}}">                                    
-                </div>                  
-            </div>
-            </div>
-        </div>   
-        <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal" [tooltip]="tooltips.avail" placement="right">
-                <label class="label">{{extrafields.avail}}</label>
-            </div>
-            <div class="field-body">
-            <div class="field">
-                <div class="control">
-                    <label class="az-switch" for="availability_set">
-                        <input formControlName="availability_set" type="checkbox" id="availability_set" name="availability_set" class="az-switch-input" (click)="toggle_availability_set(customization_object)">
-                        <span class="az-switch-track" aria-hidden="true"></span>
-                    </label>                                  
-                </div>                  
-            </div>
+  @if(customization) {
+
+    <div class="level m-1 p-1">
+      <div class="level-left">
+        <div class="level-item subtitle">
+          {{extrafields.dailyfor}} "{{name(customization_object)}}"
         </div>
+      </div>
+      <div class="level-right">
+        <div class="buttons level-item">
+          <button class="az-btn-primary" (click)="stopCustomization()" [tooltip]="buttonfields.back" placement="bottom">
+            <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    @if(editToolForms.length) {
+      <section class="az-card pl-4 pr-4 pt-2 pb-4" [formGroup]="editToolForms[customization_object]">
+
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal" [tooltip]="tooltips.active" placement="right">
+            <label class="label">{{extrafields.active}}</label>
+          </div>
+          <div class="field-body">
+            <div class="field">
+              <div class="control">
+                <label class="az-switch" for="active">
+                  <input formControlName="active" type="checkbox" id="active" name="active" class="az-switch-input" (click)="toggle_active(customization_object)">
+                  <span class="az-switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal" [tooltip]="tooltips.name" placement="right">
+            <label class="label">{{extrafields.name}}</label>
+          </div>
+          <div class="field-body">
+            <div class="field">
+              <div class="control">
+                <input formControlName="name" class="input" type="text" size="64" maxlength="16" placeholder="{{placeholders.name}}">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal">
+            <label class="label">{{extrafields.area}}</label>
+          </div>
+          <div class="field-body">
+            <div class="field">
+              <div class="control">
+                <input formControlName="area" class="input" type="text" size="64" maxlength="16" placeholder="{{placeholders.area}}">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal">
+            <label class="label">{{extrafields.spec}}</label>
+          </div>
+          <div class="field-body">
+            <div class="field">
+              <div class="control">
+                <input formControlName="specification" class="input" type="text" size="64" maxlength="64" placeholder="{{placeholders.spec}}">
+              </div>
+            </div>
+          </div>
         </div>
         <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal" [tooltip]="tooltips.start" placement="right">
-                <label class="label">{{extrafields.start}}</label>
-            </div>
-            <div class="field-body">
+          <div class="field-label is-normal" [tooltip]="tooltips.avail" placement="right">
+            <label class="label">{{extrafields.avail}}</label>
+          </div>
+          <div class="field-body">
             <div class="field">
-                <div class="control">
-                    <input formControlName="start_time" class="input" type="time" (change)="limitTimeInput()"
-                    min="00:00" max="23:59" required>                            
-                </div>                  
+              <div class="control">
+                <label class="az-switch" for="availability_set">
+                  <input formControlName="availability_set" type="checkbox" id="availability_set" name="availability_set" class="az-switch-input" (click)="toggle_availability_set(customization_object)">
+                  <span class="az-switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
             </div>
+          </div>
         </div>
-        </div> 
+
         <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal" [tooltip]="tooltips.stop" placement="right">
-                <label class="label">{{extrafields.stop}}</label>
-            </div>
-            <div class="field-body">
+          <div class="field-label is-normal" [tooltip]="tooltips.start" placement="right">
+            <label class="label">{{extrafields.start}}</label>
+          </div>
+          <div class="field-body">
             <div class="field">
-                <div class="control">
-                    <input formControlName="end_time" class="input" type="time" (change)="limitTimeInput()"
-                    min="00:00" max="23:59" required>                               
-                </div>                  
+              <div class="control">
+                <input formControlName="start_time" class="input" type="time" (change)="limitTimeInput()" min="00:00" max="23:59" required>
+              </div>
             </div>
+          </div>
         </div>
-        </div> 
+
         <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal" [tooltip]="tooltips.days" placement="right">
-                <label class="label">{{extrafields.days}}</label>
-            </div>
-            <div class="field-body">
+          <div class="field-label is-normal" [tooltip]="tooltips.stop" placement="right">
+            <label class="label">{{extrafields.stop}}</label>
+          </div>
+          <div class="field-body">
             <div class="field">
-                @for(day of day_names; track $index; let j = $index) {
-                    <button [tooltip]="day_names_full[j]" placement="bottom" class="button is-small m-1"
-                    [ngClass]="week_days_checkboxes[customization_object][j] ? 'is-link' : ''"
-                    (click)="week_days_checkboxes[customization_object][j] = !week_days_checkboxes[customization_object][j]">
-                    {{day}}
-                    </button>                
-                }             
+              <div class="control">
+                <input formControlName="end_time" class="input" type="time" (change)="limitTimeInput()" min="00:00" max="23:59" required>
+              </div>
             </div>
+          </div>
         </div>
-        </div>                         
+
         <div class="field is-horizontal pt-4">
-            <div class="field-label is-normal">
-                <label class="label">{{extrafields.delete}}</label>
-            </div>
-            <div class="field-body">
+          <div class="field-label is-normal" [tooltip]="tooltips.days" placement="right">
+            <label class="label">{{extrafields.days}}</label>
+          </div>
+          <div class="field-body">
             <div class="field">
-                @if(checkDelete(customization_object)) {
-                    <p class="control">
-                        <button class="az-btn-primary" (click)="askConfirmDelete(customization_object)" [tooltip]="buttonfields.delete" placement="bottom" [disabled]="disabled">
-                            <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
-                        </button>
-                    </p>                        
+              <div class="buttons are-small">
+                @for(day_name of day_names; track $index; let i = $index) {
+                  <button type="button" class="az-chip" [class.az-chip-active]="week_days_checkboxes[customization_object][i]"
+                          [tooltip]="day_names_full[i]" placement="bottom"
+                          (click)="week_days_checkboxes[customization_object][i] = !week_days_checkboxes[customization_object][i]">{{day_name}}</button>
                 }
-
-                @if(confirm_delete.id == customization_object && confirm_delete.confirm) {
-                    <p class="control">
-                        <button class="button is-danger" (click)="deleteToolFormSubmit(customization_object)"
-                                [tooltip]="buttonfields.confirm" placement="bottom" [disabled]="disabled">
-                            <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
-                        </button>
-                    </p>                        
-                }                  
+              </div>
             </div>
+          </div>
         </div>
-        </div>                                             
-        </div> 
-    </div>        
+
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal">
+            <label class="label">{{extrafields.delete}}</label>
+          </div>
+          <div class="field-body">
+            <div class="field">
+              @if(checkDelete(customization_object)) {
+                <p class="control">
+                  <button class="az-btn-primary" (click)="askConfirmDelete(customization_object)" [tooltip]="buttonfields.delete" placement="bottom" [disabled]="disabled">
+                    <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                  </button>
+                </p>
+              }
+              @if(confirm_delete.id == customization_object && confirm_delete.confirm) {
+                <p class="control">
+                  <button class="az-btn-danger" (click)="deleteToolFormSubmit(customization_object)" [tooltip]="buttonfields.confirm" placement="bottom" [disabled]="disabled">
+                    <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
+                  </button>
+                </p>
+              }
+            </div>
+          </div>
+        </div>
+
+      </section>
     }
-    
-</section>      
-</div>
+
+  }
+
+  }
+
+</app-page-shell>

@@ -11,13 +11,14 @@ import { TooltipDirective } from '../../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { NgClass } from '@angular/common';
+import { SkeletonTableComponent } from '../../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../../core/notification.service';
 import { RefreshGuardService } from '../../../core/refresh-guard.service';
 import { describeApiError } from '../../../shared/api-error';
 
 @Component({
     selector: 'app-recipes',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, SkeletonTableComponent],
     providers: [RefreshGuardService],
     templateUrl: './recipes.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

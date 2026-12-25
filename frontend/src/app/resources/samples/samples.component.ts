@@ -8,14 +8,16 @@ import { tooltips, extrafields, placeholders } from './samples.enums'
 import { TooltipDirective } from '../../ui/tooltip.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { EmptyStateComponent } from '../../layout/empty-state/empty-state.component';
+import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-samples',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, ReactiveFormsModule, PageHeaderComponent],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, ReactiveFormsModule, PageShellComponent, EmptyStateComponent, SkeletonTableComponent],
     providers: [RefreshGuardService],
     templateUrl: './samples.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

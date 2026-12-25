@@ -1,213 +1,212 @@
-<div class="window-max-width">
-<app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>
+<app-page-shell [section]="page_section" [component]="page_component" [privilege]="page_privileges">
 
-<div class="p-2">
+  <ng-template #actions>
+    <button routerLink="/user-guide/facilities/." fragment="samples" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
+      <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+    </button>
+
+    @if(refreshGuard.cooledDown()) {
+      <button class="az-btn-primary" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom" [disabled]="disabled">
+        <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
+      </button>
+    }
+    @else {
+      <button class="az-btn-primary" disabled aria-busy="true" [tooltip]="buttonfields.refresh" placement="bottom">
+        <span class="icon is-small"><fa-icon icon="cog" animation="spin"></fa-icon></span>
+      </button>
+    }
+
+    @if(!saving) {
+      <button class="az-btn-primary" (click)="editSampleTypeFormsSubmit()" [tooltip]="buttonfields.save" placement="bottom" [disabled]="disabled">
+        <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
+      </button>
+    }
+    @else {
+      <button class="az-btn-primary" disabled aria-busy="true" [tooltip]="buttonfields.save" placement="bottom">
+        <span class="icon is-small"><fa-icon icon="floppy-disk" animation="spin"></fa-icon></span>
+      </button>
+    }
+  </ng-template>
+
+  @if(!api_response) {
+    <app-skeleton-table [rows]="6"></app-skeleton-table>
+  }
+  @else {
+
+  @if(!edit_mode) {
+
+    <div class="table-scroll-grid">
+      @if(editSampleTypeForms.length) {
+        <div class="pl-4 pr-4 table-container">
+          <table class="table az-table">
+            <thead>
+              <tr>
+                <th class="min-width is-vcentered"><span [tooltip]="tooltips.name" placement="top">{{extrafields.name}}</span></th>
+                <th class="is-vcentered"><span [tooltip]="tooltips.unit" placement="top">{{extrafields.unit}}</span></th>
+                <th class="is-vcentered"><span>{{extrafields.spec}}</span></th>
+                <th></th>
+                <th class="is-vcentered has-text-centered">
+                  <span [tooltip]="tooltips.active" placement="top"><fa-icon icon="power-off"></fa-icon></span>
+                </th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for(editSampleTypeForm of editSampleTypeForms; track editSampleTypeForm; let i = $index) {
+                <tr [formGroup]="editSampleTypeForm">
+                  <td class="is-vcentered">{{get_name(i)}}</td>
+                  <td class="is-vcentered">{{get_unit(i)}}</td>
+                  <td class="is-vcentered">{{get_specification(i)}}</td>
+                  <td></td>
+                  <td class="is-vcentered has-text-centered">
+                    @if(active(i)) {<span class="az-pill az-pill-success"><fa-icon icon="check"></fa-icon></span>}
+                    @else {<span class="az-pill az-pill-muted"><fa-icon icon="xmark"></fa-icon></span>}
+                  </td>
+                  <td class="is-vcentered is-narrow">
+                    <div class="buttons is-centered">
+                      <button class="az-btn-primary" (click)="edit(i)" [tooltip]="extrafields.edit" placement="left">
+                        <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+
+              <tr>
+                @if(addSampleTypeForm) {
+                  <td class="is-vcentered" [formGroup]="addSampleTypeForm">
+                    <div class="field has-addons">
+                      <div class="control">
+                        <input formControlName="name" class="input" type="text" placeholder="{{placeholders.name}}" size="16" maxlength="16">
+                      </div>
+                      <div class="control">
+                        <button class="az-btn-primary" (click)="addSampleTypeFormSubmit()" [tooltip]="extrafields.add" placement="bottom" [disabled]="disabled">
+                          <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                }
+                <td colspan="100">
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      }
+      @else {
+        <app-empty-state icon="flask" [message]="extrafields.none">
+          @if(addSampleTypeForm) {
+            <div class="field has-addons" [formGroup]="addSampleTypeForm">
+              <div class="control">
+                <input formControlName="name" class="input" type="text" placeholder="{{placeholders.name}}" size="16" maxlength="16">
+              </div>
+              <div class="control">
+                <button class="az-btn-primary" (click)="addSampleTypeFormSubmit()" [tooltip]="extrafields.add" placement="bottom" [disabled]="disabled">
+                  <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
+                </button>
+              </div>
+            </div>
+          }
+        </app-empty-state>
+      }
+    </div>
+
+  }
+
+  @if(edit_mode) {
 
     <div class="level m-1 p-1">
       <div class="level-left">
-        <div class="level-item">
-          <p class="menu-label is-size-5 m-0">
-            {{extrafields.header}}
-          </p>
+        <div class="level-item subtitle">
+          {{extrafields.settings}}
         </div>
       </div>
-  
       <div class="level-right">
         <div class="buttons level-item">
-          <button routerLink="/user-guide/facilities/." fragment="samples" class="az-btn-primary" [tooltip]="tooltips.guide" placement="bottom">
-            <span class="icon"><fa-icon icon="circle-info" size="lg"></fa-icon></span>
+          <button class="az-btn-primary" (click)="edit_mode = !edit_mode" [tooltip]="buttonfields.back" placement="bottom">
+            <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>
           </button>
-          @if(refreshGuard.cooledDown()) {
-          <button class="az-btn-primary" (click)="refresh()" [tooltip]="buttonfields.refresh" placement="bottom"
-                  [disabled]="disabled">
-            <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-          </button>
-            }
-            @else {
-          <button class="button is-link is-loading">
-            <span class="icon is-small"><fa-icon icon="rotate"></fa-icon></span>
-          </button>
-            }
-
-            @if(!saving) {
-          <button class="az-btn-primary" (click)="editSampleTypeFormsSubmit()" [tooltip]="buttonfields.save" placement="bottom"
-                  [disabled]="disabled">
-            <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-          </button>
-            }
-            @else {
-          <button class="button is-link is-loading">
-            <span class="icon is-small"><fa-icon icon="floppy-disk"></fa-icon></span>
-          </button>
-            }
         </div>
       </div>
-    </div>   
-  
-    @if(api_response) {
+    </div>
 
-    <div class="table-scroll-grid"> {{ '' // dirty hack to get table scrolling to work }}
-      @if(!edit_mode) {
-  
-          <div class="pl-4 pr-4 table-container">
-              <table class="table az-table">
-              <thead>
-                  <tr>
-                    <th class="min-width is-vcentered"><span [tooltip]="tooltips.name" placement="top">{{extrafields.name}}</span></th>
-                    <th class="is-vcentered"><span [tooltip]="tooltips.unit" placement="top">{{extrafields.unit}}</span></th>
-                    <th class="is-vcentered"><span>{{extrafields.spec}}</span></th>
-                    <th></th>                    
-                    <th class="is-vcentered has-text-centered">
-                      <span [tooltip]="tooltips.active" placement="top"><fa-icon icon="power-off"></fa-icon></span>
-                    </th>
-                    <th></th>                    
-                  </tr>
-              </thead>
-              <tbody>
-                  @for(editSampleTypeForm of editSampleTypeForms; track editSampleTypeForm;let i = $index) {
-                      <tr [formGroup]="editSampleTypeForm">
-                          <td class="is-vcentered">{{get_name(i)}}</td>
-                          <td class="is-vcentered">{{get_unit(i)}}</td>   
-                          <td class="is-vcentered">{{get_specification(i)}}</td>   
-                          <td></td>
-                          <td class="is-vcentered has-text-centered">
-                              @if(active(i)) {<span><fa-icon class="fa-icon" icon="check"></fa-icon></span>}
-                              @else {<span><fa-icon class="fa-icon" icon="xmark"></fa-icon></span>}                                        
-                          </td>                        
-                          <td class="is-vcentered is-narrow">
-                              <div class="buttons is-centered">
-                              <button class="az-btn-primary" (click)="edit(i)" [tooltip]="extrafields.edit" placement="left">
-                                  <span class="icon is-small"><fa-icon icon="pen"></fa-icon></span>
-                              </button>
-                              </div>
-                          </td>
-                        </tr>                    
-                  }
-  
-                  @empty {
-                      <tr>
-                          <td colspan="100"><i>{{extrafields.none}}</i></td>
-                      </tr>                    
-                  }
-  
-                  <tr>
-                    @if(addSampleTypeForm) {
-                      <td class="is-vcentered" [formGroup]="addSampleTypeForm">
-            
-            
-                        <div class="field has-addons">
-            
-                          <div class="control">
-            
-                            <input formControlName="name" class="input" type="text" placeholder="{{placeholders.name}}" size="16" maxlength="16">
-                          </div>
-                          <div class="control">
-                            <button class="az-btn-primary" (click)="addSampleTypeFormSubmit()" [tooltip]="extrafields.add" placement="bottom"
-                                    [disabled]="disabled">
-                              <span class="icon is-small"><fa-icon icon="plus"></fa-icon></span>
-                            </button>
-                          </div>
-                        </div>
-                      </td>
-                    }
-                    <td colspan="100">
-                    </td>
-                  </tr>
-              </tbody>
-              </table>
-          </div>        
-      }
-      </div>
+    @if(editSampleTypeForms.length) {
+      <section class="az-card pl-4 pr-4 pt-2 pb-4" [formGroup]="editSampleTypeForms[edit_index]">
 
-      @if(edit_mode) {
-        <div class="level m-1 p-1">
-          <div class="level-left">
-          <div class="level-item subtitle">
-              {{extrafields.settings}}
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal" [tooltip]="tooltips.active" placement="right">
+            <label class="label">{{extrafields.active}}</label>
           </div>
+          <div class="field-body">
+            <div class="field">
+              <div class="control">
+                <label class="az-switch" for="active">
+                  <input formControlName="active" type="checkbox" id="active" name="active" class="az-switch-input" (click)="toggle_active(edit_index)">
+                  <span class="az-switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
           </div>
-          <div class="level-right">
-          <div class="buttons level-item">
-              <button class="az-btn-primary" (click)="edit_mode = !edit_mode" [tooltip]="buttonfields.back" placement="bottom">
-              <span class="icon is-small"><fa-icon icon="arrow-left"></fa-icon></span>       
+        </div>
+
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal" [tooltip]="tooltips.name" placement="right">
+            <label class="label">{{extrafields.name}}</label>
+          </div>
+          <div class="field-body">
+            <div class="field">
+              <div class="control">
+                <input formControlName="name" class="input" type="text" size="64" maxlength="16" placeholder="{{placeholders.name}}">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal">
+            <label class="label">{{extrafields.unit}}</label>
+          </div>
+          <div class="field-body">
+            <div class="field">
+              <div class="control">
+                <input formControlName="unit" class="input" type="text" size="64" maxlength="8">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal">
+            <label class="label">{{extrafields.spec}}</label>
+          </div>
+          <div class="field-body">
+            <div class="field">
+              <div class="control">
+                <input formControlName="specification" class="input" type="text" size="64" maxlength="64">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field is-horizontal pt-4">
+          <div class="field-label is-normal">
+            <label class="label">{{extrafields.delete}}</label>
+          </div>
+          <div class="field-body">
+            <div class="field">
+              <button class="az-btn-danger" (click)="deleteSampleTypeFormSubmit(edit_index)" [tooltip]="buttonfields.delete" placement="bottom" [disabled]="disabled">
+                <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
               </button>
+            </div>
           </div>
-          </div>
-        </div> 
-      }
+        </div>
 
-      @if(edit_mode) {
-        <div [formGroup]="editSampleTypeForms[edit_index]">
-
-          <div class="pl-4 pr-4">
-          <div class="field is-horizontal pt-4">
-                  <div class="field-label is-normal" [tooltip]="tooltips.active" placement="right">
-                      <label class="label">{{extrafields.active}}</label>
-                  </div>
-                  <div class="field-body">
-                  <div class="field">
-                      <div class="control">
-                          <label class="az-switch" for="active">
-                              <input formControlName="active" type="checkbox" id="active" name="active" class="az-switch-input" (click)="toggle_active(edit_index)">
-                              <span class="az-switch-track" aria-hidden="true"></span>
-                          </label>                                  
-                      </div>                  
-                  </div>
-              </div>
-          </div>             
-          <div class="field is-horizontal pt-4">
-              <div class="field-label is-normal" [tooltip]="tooltips.name" placement="right">
-                  <label class="label">{{extrafields.name}}</label>
-              </div>
-              <div class="field-body">
-              <div class="field">
-                  <div class="control">
-                  <input formControlName="name" class="input" type="text" size="64" maxlength="16" placeholder="{{placeholders.name}}">                                    
-                  </div>                  
-              </div>
-              </div>
-          </div> 
-          <div class="field is-horizontal pt-4">
-              <div class="field-label is-normal">
-                  <label class="label">{{extrafields.unit}}</label>
-              </div>
-              <div class="field-body">
-              <div class="field">
-                  <div class="control">
-                  <input formControlName="unit" class="input" type="text" size="64" maxlength="8">                                    
-                  </div>                  
-              </div>
-              </div>
-          </div>   
-          <div class="field is-horizontal pt-4">
-              <div class="field-label is-normal">
-                  <label class="label">{{extrafields.spec}}</label>
-              </div>
-              <div class="field-body">
-              <div class="field">
-                  <div class="control">
-                  <input formControlName="specification" class="input" type="text" size="64" maxlength="64">                                    
-                  </div>                  
-              </div>
-              </div>
-          </div>                        
-          <div class="field is-horizontal pt-4">
-              <div class="field-label is-normal">
-                  <label class="label">{{extrafields.delete}}</label>
-              </div>
-              <div class="field-body">
-              <div class="field">
-                <button class="az-btn-primary" (click)="deleteSampleTypeFormSubmit(edit_index)"  [tooltip]="buttonfields.delete" placement="bottom"
-                [disabled]="disabled">
-                    <span class="icon is-small"><fa-icon icon="trash"></fa-icon></span>
-                </button>               
-              </div>
-          </div>
-          </div>                                             
-          </div> 
-        </div>         
-      }
+      </section>
     }
-  </div>  
 
-</div>
+  }
+
+  }
+
+</app-page-shell>
