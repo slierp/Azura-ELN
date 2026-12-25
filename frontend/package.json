@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
+    "test": "node scripts/run-tests.mjs",
+    "test:ci": "node scripts/run-tests.mjs --watch=false --browsers=ChromeHeadless --no-progress",
     "extract-i18n": "ng extract-i18n --output-path src/locale",
     "serve:ssr:frontend": "node dist/frontend/server/en/server.mjs"
   },
@@ -39,6 +40,7 @@
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
     "@angular/localize": "^22.3.4",
+    "@puppeteer/browsers": "^3.3.3",
     "@types/express": "^4.17.17",
     "@types/jasmine": "~5.1.0",
     "@types/node": "^18.18.0",
