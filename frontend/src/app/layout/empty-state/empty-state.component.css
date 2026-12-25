@@ -1,0 +1,28 @@
+/* Prompt 06 F: empty list state. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--az-space);
+  text-align: center;
+  padding: calc(var(--az-space) * 3) calc(var(--az-space) * 1.5);
+}
+
+.empty-state-icon {
+  font-size: 2.5rem;
+  color: var(--az-text-muted);
+}
+
+.empty-state-message {
+  margin: 0;
+  color: var(--az-text-muted);
+  font-size: 0.9375rem;
+  max-width: 32rem;
+}
+
+.empty-state-action {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}

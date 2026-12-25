@@ -1,0 +1,31 @@
+/* Prompt 06 C: labelled session chip. Token-driven; state colours come from
+   the warning/danger tokens via data-state. */
+.session-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.25em 0.75em;
+  border: 1px solid var(--az-border);
+  border-radius: 9999px;
+  background-color: var(--az-surface-alt);
+  color: var(--az-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.session-chip[data-state="warning"] {
+  color: var(--az-warning);
+  border-color: color-mix(in srgb, var(--az-warning) 45%, transparent);
+}
+
+.session-chip[data-state="danger"] {
+  color: color-mix(in srgb, var(--az-danger) 75%, white);
+  border-color: var(--az-danger);
+  background-color: color-mix(in srgb, var(--az-danger) 12%, var(--az-surface));
+}
+
+.session-chip[data-state="demo"] {
+  color: var(--az-text-muted);
+}

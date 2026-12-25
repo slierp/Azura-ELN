@@ -1,0 +1,7 @@
+@if (visible()) {
+  <span class="session-chip" [attr.data-state]="state()"
+        [tooltip]="tooltips.expiration" placement="bottom">
+    <fa-icon icon="clock" aria-hidden="true"></fa-icon>
+    <span class="session-chip-label">{{ label() }}</span>
+  </span>
+}

@@ -95,6 +95,23 @@ div.window-max-width {
     opacity: 1;
 }
 
+/* Font Awesome spin animation for `<fa-icon [animation]="'spin'">`
+   (prompt 06): this app renders icons as inline SVG and does not load
+   fontawesome-free's stylesheet, so the keyframes live here instead. */
+@keyframes fa-spin {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+.fa-spin {
+    animation: fa-spin 2s infinite linear;
+}
+
 @media print { /* needs to be after all other elements */
 
     /* The app is dark-by-default; printing must force a light sheet. */

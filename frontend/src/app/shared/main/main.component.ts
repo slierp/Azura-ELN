@@ -1,17 +1,23 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { navfields } from '../../app.enums';
-import { extrafields, notifications } from './main.enums';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { schedule_shortcuts, runsheet_shortcuts, facilities_shortcuts, profiles_shortcuts, global_shortcuts, other_shortcuts } from '../../app.shortcuts';
-import { sections } from '../../app.sections';
-import { AppService } from '../../app.service';
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { NavService } from '../../core/nav.service';
+import { extrafields, notifications } from './main.enums';
 
+/**
+ * Dashboard (prompt 06): the `PageShell` frame + a quick-jump panel + tile
+ * cards grouped by the prompt-04 nav sections (`NavService.sections`) — the
+ * same model the sidebar and drawer render, with real `routerLink`s instead
+ * of the old per-page shortcut copies.
+ *
+ * The logout tile is gone: logout lives in the topbar now (the shell owns it),
+ * and the dashboard no longer talks to `AppService` directly.
+ */
 @Component({
     selector: 'app-main',
-    imports: [ReactiveFormsModule, RouterLink, FontAwesomeModule, PageHeaderComponent],
+    imports: [ReactiveFormsModule, RouterLink, FontAwesomeModule, PageShellComponent],
     templateUrl: './main.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './main.component.css'
@@ -22,28 +28,20 @@ export class MainComponent implements OnInit {
   searchForm: FormGroup | null = null;
   gotoForm: FormGroup | null = null;
 
-  // Enum and shortcut declarations
-  navfields = navfields;
-  extrafields = extrafields;
-  notifications = notifications;
+  readonly extrafields = extrafields;
+  readonly notifications = notifications;
 
-  schedule_shortcuts = Object.values(schedule_shortcuts);
-  runsheet_shortcuts = Object.values(runsheet_shortcuts);
-  facilities_shortcuts = Object.values(facilities_shortcuts);
-  profiles_shortcuts = Object.values(profiles_shortcuts);
-  global_shortcuts = Object.values(global_shortcuts);
-  other_shortcuts = other_shortcuts;
-  sections = sections;
+  private readonly nav = inject(NavService);
 
-  // Component state variables
-  page_section: string = 'other';
-  page_component: string = 'main';
-  page_privileges: number = 0;
+  /** The five nav sections with their shortcut tiles, in menu order. */
+  readonly sections = this.nav.sections;
+
+  /** Messages entry ('other' bucket) — the one tile that is not a section. */
+  readonly messagesItem = this.nav.lookup('other', 'messages');
 
   constructor(
     private formBuilder: FormBuilder,
     private router: Router,
-    private appService: AppService
   ) {
   }
 
@@ -68,9 +66,9 @@ export class MainComponent implements OnInit {
   // Method to handle search form submission
   searchFormSubmit() {
     this.searchForm?.markAllAsTouched();
-    
-    if (!this.searchForm?.valid) { 
-      return; 
+
+    if (!this.searchForm?.valid) {
+      return;
     }
 
     this.router.navigate(['/experiments/sheets/' + this.search?.value + '/.']);
@@ -80,15 +78,10 @@ export class MainComponent implements OnInit {
   gotoFormSubmit() {
     this.gotoForm?.markAllAsTouched();
 
-    if (!this.gotoForm?.valid) { 
-      return; 
+    if (!this.gotoForm?.valid) {
+      return;
     }
 
     this.router.navigate(['/experiments/sheet/' + this.code?.value + '/.']);
-  }
-
-  // Method to log out the user
-  logout(): void {
-    this.appService.logoutWrapper();
   }
 }

@@ -1,156 +1,92 @@
-<div class="window-max-width">
+<app-page-shell section="other" component="main" [privilege]="0">
 
-  <app-page-header [section_input]=page_section [component_input]=page_component [privileges_input]=page_privileges></app-page-header>        
+  <!-- Quick jump: search sheets by title, or open one directly by code. -->
+  <section class="az-card">
+    <h2 class="az-card-title main-jump-title">
+      <fa-icon icon="magnifying-glass" aria-hidden="true"></fa-icon>&nbsp;{{ extrafields.quickjump }}
+    </h2>
 
-  <section class="p-4">
+    <div class="main-jump-forms">
 
-    <div class="columns">
-
-      <div class="column is-4">
-
-        <div class="menu-label has-text-centered is-size-4 pb-4"><fa-icon icon="{{sections.experiments[0]}}" size="lg" class="pr-4"></fa-icon>{{sections.experiments[1]}}</div>        
-
-        @for(shortcut of runsheet_shortcuts; track shortcut) {
-          <button class="button is-medium is-fullwidth is-light mb-2" routerLink="{{shortcut[0]}}">
-            <span class="icon">
-              <fa-icon icon="{{shortcut[1]}}" size="lg"></fa-icon>
+      @if (searchForm) {
+        <div [formGroup]="searchForm" class="field has-addons">
+          <div class="control has-icons-left is-expanded">
+            <input formControlName="search" class="input" type="text" placeholder="{{extrafields.search}}" (keydown.enter)="searchFormSubmit()" required>
+            <span class="icon is-small is-left">
+              <fa-icon icon="magnifying-glass"></fa-icon>
             </span>
-            <span>{{shortcut[2]}}</span>
-          </button>
-        }    
-  
-        @if(searchForm) {
-          <div [formGroup]="searchForm" class="field has-addons pt-2">
-            <div class="control has-icons-left is-expanded">
-              <input formControlName="search" class="input" type="text" placeholder="{{extrafields.search}}" (keydown.enter)="searchFormSubmit()" required>
-              <span class="icon is-small is-left">
-                <fa-icon icon="magnifying-glass"></fa-icon>
-              </span>
-            </div>
-            <div class="control">
-              <button class="az-btn-primary" type="submit" (click)="searchFormSubmit()">
-                <span><fa-icon icon="magnifying-glass" size="lg"></fa-icon></span>
-              </button>
-            </div>
-
-            @if(search?.invalid && (search?.dirty || search?.touched)) {
-              <div class="az-notice az-notice-sm az-notice-danger">
-                  {{notifications.search}}
-              </div>                
-            }          
           </div>
-        }
-
-
-        @if(gotoForm) {
-          <div [formGroup]="gotoForm" class="field has-addons">
-            <div class="control has-icons-left is-expanded">
-              <input formControlName="code" class="input" type="number" placeholder="{{extrafields.goto}}" (keydown.enter)="gotoFormSubmit()" required>
-              <span class="icon is-small is-left">
-                <fa-icon icon="hashtag"></fa-icon>
-              </span>
-            </div>
-            <div class="control">
-              <button class="az-btn-primary" type="submit" (click)="gotoFormSubmit()">
-                <span><fa-icon icon="up-right-from-square" size="lg"></fa-icon></span>
-              </button>
-            </div>
-
-            @if(code?.invalid && (code?.dirty || code?.touched)) {
-              <div class="az-notice az-notice-sm az-notice-danger">
-                  {{notifications.number}}
-              </div>
-            }
+          <div class="control">
+            <button class="az-btn-primary" type="submit" (click)="searchFormSubmit()">
+              <span><fa-icon icon="magnifying-glass"></fa-icon></span>
+            </button>
           </div>
-        }        
 
-      </div>
+          @if(search?.invalid && (search?.dirty || search?.touched)) {
+            <div class="az-notice az-notice-sm az-notice-danger">
+                {{notifications.search}}
+            </div>
+          }
+        </div>
+      }
 
-      <div class="column is-4">
-  
-        <div class="menu-label has-text-centered is-size-4 pb-4"><fa-icon icon="{{sections.schedules[0]}}" size="lg" class="pr-4"></fa-icon>{{sections.schedules[1]}}</div>
-
-        @for(shortcut of schedule_shortcuts; track shortcut) {
-          <button class="button is-medium is-fullwidth is-light mb-2" routerLink="{{shortcut[0]}}">
-            <span class="icon">
-              <fa-icon icon="{{shortcut[1]}}" size="lg"></fa-icon>
+      @if (gotoForm) {
+        <div [formGroup]="gotoForm" class="field has-addons">
+          <div class="control has-icons-left is-expanded">
+            <input formControlName="code" class="input" type="number" placeholder="{{extrafields.goto}}" (keydown.enter)="gotoFormSubmit()" required>
+            <span class="icon is-small is-left">
+              <fa-icon icon="hashtag"></fa-icon>
             </span>
-            <span>{{shortcut[2]}}</span>
-          </button>            
-        }      
-  
-      </div>      
+          </div>
+          <div class="control">
+            <button class="az-btn-primary" type="submit" (click)="gotoFormSubmit()">
+              <span><fa-icon icon="up-right-from-square"></fa-icon></span>
+            </button>
+          </div>
+
+          @if(code?.invalid && (code?.dirty || code?.touched)) {
+            <div class="az-notice az-notice-sm az-notice-danger">
+                {{notifications.number}}
+            </div>
+          }
+        </div>
+      }
+
     </div>
-
-    <div class="columns">
-      <div class="column is-4">
-  
-        <div class="menu-label has-text-centered is-size-4 pb-4"><fa-icon icon="{{sections.resources[0]}}" size="lg" class="pr-4"></fa-icon>{{sections.resources[1]}}</div>
-  
-        @for(shortcut of facilities_shortcuts; track shortcut) {
-          <button class="button is-medium is-fullwidth is-light mb-2" routerLink="{{shortcut[0]}}">
-            <span class="icon">
-              <fa-icon icon="{{shortcut[1]}}" size="lg"></fa-icon>
-            </span>
-            <span>{{shortcut[2]}}</span>
-          </button>                
-        }      
-  
-      </div>
-
-      <div class="column is-4">       
-  
-        <div class="menu-label has-text-centered is-size-4 pb-4"><fa-icon icon="{{sections.profiles[0]}}" size="lg" class="pr-4"></fa-icon>{{sections.profiles[1]}}</div>
-  
-        @for(shortcut of profiles_shortcuts; track shortcut) {
-          <button class="button is-medium is-fullwidth is-light mb-2" routerLink="{{shortcut[0]}}">
-            <span class="icon">
-              <fa-icon icon="{{shortcut[1]}}" size="lg"></fa-icon>
-            </span>
-            <span>{{shortcut[2]}}</span>
-          </button>                  
-        }  
-  
-      </div>   
-      
-      <div class="column is-4">
-
-        <div class="menu-label has-text-centered is-size-4 pb-4"><fa-icon icon="{{sections.global[0]}}" size="lg" class="pr-4"></fa-icon>{{sections.global[1]}}</div>
-  
-        @for(shortcut of global_shortcuts; track shortcut) {
-          <button class="button is-medium is-fullwidth is-light mb-2" routerLink="{{shortcut[0]}}">
-            <span class="icon">
-              <fa-icon icon="{{shortcut[1]}}" size="lg"></fa-icon>
-            </span>
-            <span>{{shortcut[2]}}</span>
-          </button>                  
-        } 
- 
-      </div>
-    </div>
-
-    <div class="menu-label has-text-centered is-size-4 pb-4"><fa-icon icon="ellipsis" size="lg" class="pr-4"></fa-icon>&nbsp;</div>
-
-    <div class="columns">
-      <div class="column is-4">
-        <button class="button is-medium is-fullwidth is-light mb-2" routerLink="{{other_shortcuts.messages[0]}}">
-          <span class="icon">
-            <fa-icon icon="{{other_shortcuts.messages[1]}}" size="lg"></fa-icon>
-          </span>
-          <span>{{other_shortcuts.messages[2]}}</span>
-        </button>  
-      </div>
-
-      <div class="column is-4">
-        <button class="button is-medium is-fullwidth is-light mb-2" (click)="logout()">
-          <span class="icon">
-            <fa-icon icon="right-from-bracket" size="lg"></fa-icon>
-          </span>
-          <span>{{navfields.logout}}</span>
-        </button>
-      </div>      
-    </div>
-  
   </section>
 
-</div>
+  <!-- One tile card per nav section — the same model the sidebar renders. -->
+  <div class="main-groups">
+    @for (section of sections; track section.key) {
+      <section class="az-card">
+        <h2 class="az-card-title main-group-title">
+          <fa-icon [icon]="section.icon" aria-hidden="true"></fa-icon>&nbsp;{{ section.label }}
+        </h2>
+        <div class="main-tiles">
+          @for (item of section.items; track item.key) {
+            <a class="main-tile" [routerLink]="item.path">
+              <fa-icon [icon]="item.icon" aria-hidden="true"></fa-icon>
+              <span>{{ item.label }}</span>
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Messages: the 'other'-bucket entry, not a sidebar section. -->
+    @if (messagesItem) {
+      <section class="az-card">
+        <h2 class="az-card-title main-group-title">
+          <fa-icon icon="ellipsis" aria-hidden="true"></fa-icon>&nbsp;{{ messagesItem.label }}
+        </h2>
+        <div class="main-tiles">
+          <a class="main-tile" [routerLink]="messagesItem.path">
+            <fa-icon [icon]="messagesItem.icon" aria-hidden="true"></fa-icon>
+            <span>{{ messagesItem.label }}</span>
+          </a>
+        </div>
+      </section>
+    }
+  </div>
+
+</app-page-shell>

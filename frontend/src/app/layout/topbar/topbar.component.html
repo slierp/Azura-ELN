@@ -1,0 +1,86 @@
+<header class="topbar noprint">
+
+  <button type="button" class="topbar-hamburger"
+          [attr.aria-label]="shellfields.menu"
+          [attr.aria-expanded]="drawerOpen"
+          aria-controls="mobile-nav-drawer"
+          (click)="menuRequested.emit()">
+    <fa-icon icon="bars" aria-hidden="true"></fa-icon>
+  </button>
+
+  <nav class="topbar-breadcrumbs" [attr.aria-label]="shellfields.breadcrumb">
+    <ol class="breadcrumb-list">
+      @for (crumb of crumbs(); track crumb.label; let last = $last) {
+        <li class="breadcrumb-item">
+          @if (crumb.path && !crumb.current) {
+            <a class="breadcrumb-link" [routerLink]="crumb.path" (click)="closeMenus()">{{ crumb.label }}</a>
+          } @else {
+            <span class="breadcrumb-current" [attr.aria-current]="crumb.current ? 'page' : null">{{ crumb.label }}</span>
+          }
+          @if (!last) {
+            <span class="breadcrumb-sep" aria-hidden="true">/</span>
+          }
+        </li>
+      }
+    </ol>
+  </nav>
+
+  <span class="topbar-title">{{ pageTitle() }}</span>
+
+  <div class="topbar-actions">
+
+    <app-session-countdown (expired)="sessionExpired.emit()"></app-session-countdown>
+
+    <div class="topbar-lang topbar-desktop-only">
+      <button type="button" class="topbar-icon-button"
+              [attr.aria-label]="languageLabel"
+              [attr.aria-expanded]="languageMenuOpen()"
+              (click)="languageMenuOpen.set(!languageMenuOpen())">
+        <fa-icon icon="earth-americas" aria-hidden="true"></fa-icon>
+      </button>
+      @if (languageMenuOpen()) {
+        <div class="topbar-menu">
+          @for (code of languageCodes; track code) {
+            <a class="topbar-menu-item" [href]="language.switchUrl(code)"
+               [attr.aria-current]="code === currentLocale ? 'true' : null"
+               (click)="onLanguageChosen()">{{ languageNames[code] }}</a>
+          }
+        </div>
+      }
+    </div>
+
+    <a class="topbar-profile topbar-desktop-only" routerLink="/profile-settings/"
+       [tooltip]="profileLabel" placement="bottom" (click)="closeMenus()">
+      <fa-icon icon="id-badge" aria-hidden="true"></fa-icon>
+      <span class="topbar-profile-text">{{ profileLabel }}</span>
+    </a>
+
+    <button type="button" class="topbar-icon-button topbar-logout topbar-desktop-only"
+            [attr.aria-label]="logoutLabel" [tooltip]="logoutLabel" placement="bottom"
+            [disabled]="logoutStarted" (click)="logoutClicked.emit()">
+      <fa-icon [icon]="logoutStarted ? 'spinner' : 'right-from-bracket'" [animation]="logoutStarted ? 'spin' : undefined" aria-hidden="true"></fa-icon>
+    </button>
+
+    <div class="topbar-overflow topbar-mobile-only">
+      <button type="button" class="topbar-icon-button"
+              [attr.aria-label]="shellfields.more"
+              [attr.aria-expanded]="overflowOpen()"
+              (click)="overflowOpen.set(!overflowOpen())">
+        <fa-icon icon="ellipsis-vertical" aria-hidden="true"></fa-icon>
+      </button>
+      @if (overflowOpen()) {
+        <div class="topbar-menu topbar-menu--overflow">
+          @for (code of languageCodes; track code) {
+            <a class="topbar-menu-item" [href]="language.switchUrl(code)"
+               [attr.aria-current]="code === currentLocale ? 'true' : null"
+               (click)="onLanguageChosen()">{{ languageNames[code] }}</a>
+          }
+          <a class="topbar-menu-item" routerLink="/profile-settings/" (click)="closeMenus()">{{ profileLabel }}</a>
+          <button type="button" class="topbar-menu-item" [disabled]="logoutStarted"
+                  (click)="closeMenus(); logoutClicked.emit()">{{ logoutLabel }}</button>
+        </div>
+      }
+    </div>
+
+  </div>
+</header>

@@ -1,20 +1,28 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { navfields } from '../../app.enums'
-import { extrafields } from './error.enums'
-import { PageHeaderComponent } from '../../layout/page-header/page-header.component';
+import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { buttonfields } from '../../app.enums';
+import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
+import { extrafields } from './error.enums';
 
+/**
+ * Wildcard error page (prompt 06): the themed `PageShell` card instead of
+ * the old bare hero band, showing the URL the wildcard caught plus a back
+ * button to the main page.
+ */
 @Component({
     selector: 'app-error',
-    imports: [PageHeaderComponent],
+    imports: [RouterLink, FontAwesomeModule, PageShellComponent],
     templateUrl: './error.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './error.component.css'
 })
 export class ErrorComponent {
-  navfields = navfields;
-  extrafields = extrafields;
+  readonly extrafields = extrafields;
+  readonly backLabel = buttonfields.back;
 
-  page_section: string = 'other';
-  page_component: string = 'error';  
-  page_privileges: number = 0;
+  private readonly router = inject(Router);
+
+  /** The URL the `**` route caught (shown as diagnostics). */
+  readonly caughtUrl = this.router.url;
 }

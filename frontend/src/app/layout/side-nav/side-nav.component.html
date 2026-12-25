@@ -1,0 +1,77 @@
+<nav class="side-nav noprint" [class.side-nav--rail]="railCollapsed()"
+     [attr.aria-label]="shellfields.navigation">
+
+  <a class="side-nav-logo" routerLink="/"
+     [tooltip]="railCollapsed() ? tooltips.back : ''" placement="right">
+    <img class="side-nav-logo-img" src="/assets/azura_logo.svg" alt="{{ extrafields.logo }}">
+    @if (!railCollapsed()) {
+      <span class="az-brand side-nav-wordmark">AZURA</span>
+    }
+  </a>
+
+  <div class="side-nav-scroll">
+    @for (section of nav.sections; track section.key) {
+      @if (railCollapsed()) {
+        <button type="button" class="side-nav-rail-button"
+                [attr.aria-label]="section.label" [tooltip]="section.label" placement="right"
+                (click)="navState.expandRailAndOpen(section.key)">
+          <fa-icon [icon]="section.icon" aria-hidden="true"></fa-icon>
+        </button>
+      } @else {
+        <div class="side-nav-section">
+          <button type="button" class="side-nav-heading"
+                  [attr.aria-expanded]="!navState.isSectionCollapsed(section.key)"
+                  (click)="navState.toggleSection(section.key)">
+            <fa-icon [icon]="section.icon" aria-hidden="true"></fa-icon>
+            <span class="side-nav-heading-text">{{ section.label }}</span>
+            <fa-icon class="side-nav-chevron" aria-hidden="true"
+                     [icon]="navState.isSectionCollapsed(section.key) ? 'chevron-down' : 'chevron-up'"></fa-icon>
+          </button>
+          @if (!navState.isSectionCollapsed(section.key)) {
+            <ul class="side-nav-items">
+              @for (item of section.items; track item.key) {
+                <li>
+                  <a class="side-nav-item" [routerLink]="item.path"
+                     routerLinkActive="is-active" [ariaCurrentWhenActive]="'page'"
+                     [tooltip]="item.label" placement="right">
+                    <fa-icon [icon]="item.icon" aria-hidden="true"></fa-icon>
+                    <span class="side-nav-item-text">{{ item.label }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    }
+
+    @if (messagesItem) {
+      <a class="side-nav-item side-nav-messages" routerLink="{{ messagesItem.path }}"
+         routerLinkActive="is-active" [ariaCurrentWhenActive]="'page'"
+         [tooltip]="messagesItem.label" placement="right"
+         (click)="newMessageClicked.emit()">
+        @if (newMessage) {
+          <fa-layers [fixedWidth]="true">
+            <fa-icon icon="message" aria-hidden="true"></fa-icon>
+            <fa-layers-counter content="!" class="msg-counter"></fa-layers-counter>
+          </fa-layers>
+        } @else {
+          <fa-icon icon="message" aria-hidden="true"></fa-icon>
+        }
+        <span class="side-nav-item-text">{{ messagesItem.label }}</span>
+      </a>
+    }
+  </div>
+
+  <div class="side-nav-footer">
+    <button type="button" class="side-nav-rail-toggle"
+            [attr.aria-label]="railCollapsed() ? shellfields.expand : shellfields.collapse"
+            [tooltip]="railCollapsed() ? shellfields.expand : shellfields.collapse" placement="right"
+            (click)="navState.toggleRail()">
+      <fa-icon [icon]="railCollapsed() ? 'bars' : 'arrow-right-arrow-left'" aria-hidden="true"></fa-icon>
+    </button>
+    @if (!railCollapsed()) {
+      <span class="side-nav-version nopointer">{{ extrafields.version }} {{ version }}</span>
+    }
+  </div>
+</nav>

@@ -1,0 +1,64 @@
+/* Prompt 06 E: the standard page frame. Token-driven header band + consistent
+   body rhythm; pages stop inventing their own p-4/m-0 soup. */
+.page-shell {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--az-space) * 1.5);
+}
+
+.page-shell-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--az-space);
+  flex-wrap: wrap;
+  padding: calc(var(--az-space) * 1.25) calc(var(--az-space) * 1.5);
+  background: linear-gradient(180deg, var(--az-surface-alt) 0%, var(--az-bg) 100%);
+  border: 1px solid var(--az-border);
+  border-radius: var(--az-radius-lg);
+}
+
+.page-shell-header-main {
+  min-width: 0;
+}
+
+.page-shell-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--az-text-strong);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.page-shell-title .fa-icon {
+  color: var(--az-primary);
+}
+
+.page-shell-privilege {
+  margin: 0.35rem 0 0;
+  color: var(--az-text-muted);
+  font-size: 0.875rem;
+}
+
+.page-shell-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.page-shell-banner {
+  margin: 0;
+}
+
+.page-shell-body {
+  width: 100%;
+  padding: 0 calc(var(--az-space) * 1.5) calc(var(--az-space) * 1.5);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--az-space) * 1.5);
+}

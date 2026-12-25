@@ -1,0 +1,16 @@
+<div class="skeleton-table az-card" aria-hidden="true">
+  <div class="skeleton-row skeleton-row--head">
+    <span class="skeleton-bar" style="width: 18%"></span>
+    <span class="skeleton-bar" style="width: 34%"></span>
+    <span class="skeleton-bar" style="width: 26%"></span>
+    <span class="skeleton-bar" style="width: 14%"></span>
+  </div>
+  @for (row of rowIndices(); track row) {
+    <div class="skeleton-row">
+      <span class="skeleton-bar" style="width: 18%"></span>
+      <span class="skeleton-bar" style="width: 34%"></span>
+      <span class="skeleton-bar" style="width: 26%"></span>
+      <span class="skeleton-bar" style="width: 14%"></span>
+    </div>
+  }
+</div>

@@ -1,0 +1,15 @@
+@if (notices().length > 0) {
+  <div class="notice-host noprint" aria-live="polite">
+    @for (n of notices(); track n.id) {
+      <div class="az-notice az-notice-sm notice-host-item"
+           [class.az-notice-success]="n.kind === 'success'"
+           [class.az-notice-danger]="n.kind === 'error'">
+        <span class="notice-host-message">{{ n.message }}</span>
+        <button type="button" class="notice-host-dismiss"
+                [attr.aria-label]="dismissCloseLabel" (click)="dismiss(n.id)">
+          <fa-icon icon="xmark" aria-hidden="true"></fa-icon>
+        </button>
+      </div>
+    }
+  </div>
+}

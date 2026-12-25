@@ -36,6 +36,18 @@ export class SessionService {
   readonly type = signal<string>(environment.COOKIE_VALUE);
   /** Fileserver base URL used by runsheets. Mirrors the `fileserver_path` key. */
   readonly fileserverPath = signal<string>('');
+  /**
+   * Wall-clock session expiration, or `null` while unresolved. Owned by
+   * `AppComponentCore.readExpirationDate()` (prompt 03 B7 cookie rules); the
+   * shell's `SessionCountdownComponent` ticks off this signal instead of
+   * polling (prompt 06 A). Stays `null` in the static demo build.
+   */
+  readonly expirationTime = signal<Date | null>(null);
+  /**
+   * `true` once the session is expired: the shell shows the expired dialog and
+   * schedules the logout redirect. Set by `AppComponentCore.expireSession()`.
+   */
+  readonly sessionExpired = signal(false);
 
   readonly isStaff = computed(() => this.type() === environment.COOKIE_VALUE_STAFF);
   readonly isAdmin = computed(() => this.type() === environment.COOKIE_VALUE_ADMIN);

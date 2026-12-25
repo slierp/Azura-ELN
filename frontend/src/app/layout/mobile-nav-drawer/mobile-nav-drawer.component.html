@@ -1,0 +1,58 @@
+@if (open()) {
+  <div class="drawer-backdrop noprint" (click)="closed.emit()"></div>
+
+  <div class="drawer-panel noprint" id="mobile-nav-drawer" role="dialog" aria-modal="true"
+       [attr.aria-label]="shellfields.navigation"
+       cdkTrapFocus cdkTrapFocusAutoCapture>
+
+    <div class="drawer-header">
+      <a class="az-brand drawer-title" routerLink="/" (click)="closed.emit()">AZURA</a>
+      <button type="button" class="drawer-close" [attr.aria-label]="closeLabel" (click)="closed.emit()">
+        <fa-icon icon="xmark" aria-hidden="true"></fa-icon>
+      </button>
+    </div>
+
+    <div class="drawer-scroll">
+      @for (section of nav.sections; track section.key) {
+        <div class="drawer-section">
+          <h2 class="drawer-heading">
+            <fa-icon [icon]="section.icon" aria-hidden="true"></fa-icon>
+            <span>{{ section.label }}</span>
+          </h2>
+          <ul class="drawer-items">
+            @for (item of section.items; track item.key) {
+              <li>
+                <a class="drawer-item" [routerLink]="item.path"
+                   routerLinkActive="is-active" [ariaCurrentWhenActive]="'page'"
+                   (click)="closed.emit()">
+                  <fa-icon [icon]="item.icon" aria-hidden="true"></fa-icon>
+                  <span>{{ item.label }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
+      @if (messagesItem) {
+        <a class="drawer-item drawer-messages" [routerLink]="messagesItem.path"
+           routerLinkActive="is-active" [ariaCurrentWhenActive]="'page'"
+           (click)="newMessageClicked.emit(); closed.emit()">
+          @if (newMessage) {
+            <fa-layers [fixedWidth]="true">
+              <fa-icon icon="message" aria-hidden="true"></fa-icon>
+              <fa-layers-counter content="!" class="msg-counter"></fa-layers-counter>
+            </fa-layers>
+          } @else {
+            <fa-icon icon="message" aria-hidden="true"></fa-icon>
+          }
+          <span>{{ messagesItem.label }}</span>
+        </a>
+      }
+    </div>
+
+    <div class="drawer-footer">
+      <span class="drawer-version nopointer">{{ extrafields.version }} {{ version }}</span>
+    </div>
+  </div>
+}

@@ -1,46 +1,128 @@
-div.columns {
+/* Prompt 06: the shell grid — sidebar | (topbar + scrolling content).
+   Replaces the old Bulma `div.columns` layout (and its `height: 100vh`);
+   every region keeps its own styling in `src/app/layout/`. The content
+   column is the scroll container so the topbar can stay sticky inside it
+   while the sidebar scrolls independently. */
+
+.shell-grid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
   height: 100vh;
+  height: 100dvh; /* dynamic viewport on mobile browsers; older ones keep 100vh */
 }
-  
+
+/* Icon-rail mode (NavStateService `nav_state`): 260 px ↔ 68 px. */
+.shell-grid--rail {
+  grid-template-columns: 68px minmax(0, 1fr);
+}
+
+/* The <app-side-nav> host is the grid cell: it stretches to the row height
+   and the inner <nav> (height: 100%) scrolls via `.side-nav-scroll`. */
+.shell-sidebar {
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.shell-content {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Skip link (prompt 06 A): offscreen until focused, then a visible pill. */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2000;
+  padding: 0.5rem 1rem;
+  border-radius: var(--az-radius-sm);
+  background-color: var(--az-primary);
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-250%);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* Expired-session dialog (prompt 06 F): token-driven modal with the redirect
+   countdown; replaces the old Bulma `modal is-active` block. */
+.expired-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--az-space);
+  background-color: rgba(0, 0, 0, 0.55);
+}
+
+.expired-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 26rem;
+  padding: calc(var(--az-space) * 1.5);
+  text-align: center;
+}
+
+.expired-title {
+  margin: 0;
+  color: var(--az-text-strong);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.expired-countdown {
+  margin: 0;
+  color: var(--az-text-muted);
+  font-size: 0.9375rem;
+}
+
+.expired-portal {
+  text-decoration: none;
+}
+
+/* Footer credit inside the content column (was absolutely positioned). */
 #watermark {
-  bottom: 0;
+  margin-top: auto;
   text-align: left;
-  z-index: 999;
-} 
-
-/* for topbar */
-.navbar-menu.is-active {
-  position: absolute;
-  right: 0;
-  left: 0;
-}
-  
-span.larger {
-  width: 30px;
-  height: 2px;
-}  
-
-/* for sidebar */
-.sidebar-wrapper {
-  position: sticky;
-  top: 2rem;
-}
-  
-.logo {
-  height: 82px;
-  width: auto;
+  color: var(--az-text-muted);
+  font-size: 0.8125rem;
 }
 
-.menu-item {
+#watermark a {
+  color: var(--az-text-muted);
+}
+
+#watermark a:hover {
   color: var(--az-text);
-  background-color: transparent;
 }
 
-.menu-item:hover {
-  color: var(--az-text);
-  background-color: var(--az-surface-alt);
-}
+/* Mobile (< is-desktop, 1024 px): the drawer replaces the sidebar. */
+@media (max-width: 1023px) {
+  .shell-grid,
+  .shell-grid--rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.menu-border-color {
-  border-left-color: var(--az-border);
+  .shell-sidebar {
+    display: none;
+  }
 }

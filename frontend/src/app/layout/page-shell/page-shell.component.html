@@ -1,0 +1,30 @@
+<div class="page-shell">
+
+  <header class="page-shell-header">
+    <div class="page-shell-header-main">
+      <h1 class="page-shell-title">
+        <fa-icon [icon]="icon()" aria-hidden="true"></fa-icon>
+        <span>{{ title() }}</span>
+      </h1>
+      @if (privilegeHint()) {
+        <p class="page-shell-privilege">{{ privilegeHint() }}</p>
+      }
+    </div>
+    @if (actionsTemplate) {
+      <div class="page-shell-actions">
+        <ng-container *ngTemplateOutlet="actionsTemplate"></ng-container>
+      </div>
+    }
+  </header>
+
+  @if (staticEnvironment) {
+    <div class="page-shell-banner az-notice az-notice-sm az-notice-success">
+      {{ staticTitle }}
+    </div>
+  }
+
+  <div class="page-shell-body window-max-width">
+    <ng-content></ng-content>
+  </div>
+
+</div>

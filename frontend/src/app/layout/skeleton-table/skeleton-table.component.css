@@ -1,0 +1,35 @@
+/* Prompt 06 F: shimmering table skeleton. base.css's reduced-motion rule
+   neutralises the animation for users who ask for it. */
+.skeleton-row {
+  display: flex;
+  gap: var(--az-space);
+  align-items: center;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--az-border);
+}
+
+.skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+.skeleton-row--head .skeleton-bar {
+  height: 0.75rem;
+}
+
+.skeleton-bar {
+  height: 0.875rem;
+  border-radius: var(--az-radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--az-surface-alt) 25%,
+    color-mix(in srgb, var(--az-surface-alt) 55%, var(--az-text-muted)) 50%,
+    var(--az-surface-alt) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}

@@ -136,6 +136,22 @@ export const tooltips = {
   'expiration': $localize`Expiration time for login credentials`,
 };
 
+/**
+ * App-shell strings (prompt 06): skip link, drawer/hamburger/rail controls,
+ * the session chip's demo label and the expired-session redirect action.
+ */
+export const shellfields = {
+  'skip': $localize`Skip to content`,
+  'menu': $localize`Menu`,
+  'breadcrumb': $localize`Breadcrumb`,
+  'navigation': $localize`Navigation`,
+  'collapse': $localize`Collapse navigation`,
+  'expand': $localize`Expand navigation`,
+  'more': $localize`More options`,
+  'demo_session': $localize`Demo session`,
+  'portal': $localize`Continue to login`,
+};
+
 export const navfields = {
   'back': $localize`Back to main page`,
   'experiments': $localize`Experiments`,

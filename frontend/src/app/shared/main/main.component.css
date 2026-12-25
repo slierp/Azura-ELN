@@ -1,15 +1,74 @@
-.border-bottom {
-  border-bottom: 1px solid LightGray;
-}
+/* Prompt 06: dashboard layout. `PageShell` owns the frame, measure and
+   vertical rhythm; this file only arranges the quick-jump panel and the
+   per-section tile cards. */
 
-td.msg_title, th.msg_title {
-  min-width: 200px;
-}
-
-div.is-vcentered {
+.main-jump-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+}
+
+.main-jump-title .fa-icon {
+  color: var(--az-primary);
+}
+
+/* The two jump forms side by side on desktop, stacked on narrow screens. */
+.main-jump-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--az-space) calc(var(--az-space) * 1.5);
+  align-items: start;
+}
+
+.main-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: calc(var(--az-space) * 1.5);
+}
+
+.main-group-title {
+  display: flex;
+  align-items: center;
+  font-size: 1.125rem;
+}
+
+.main-group-title .fa-icon {
+  color: var(--az-primary);
+}
+
+.main-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Tile: ≥ 44 px touch target, token colours, visible focus ring. */
+.main-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--az-border);
+  border-radius: var(--az-radius);
+  background-color: var(--az-surface-alt);
+  color: var(--az-text);
+  text-decoration: none;
+}
+
+.main-tile:hover {
+  border-color: var(--az-primary);
+  color: var(--az-text-strong);
+}
+
+.main-tile:focus-visible {
+  outline: 2px solid var(--az-focus);
+  outline-offset: 2px;
+}
+
+.main-tile .fa-icon {
+  width: 1.25rem;
+  text-align: center;
+  color: var(--az-primary);
 }
 
 /* No input spinners in Chrome, Safari, Edge, Opera */
@@ -23,15 +82,3 @@ input::-webkit-inner-spin-button {
 input[type=number] {
   -moz-appearance: textfield;
 }
-
-.card {
-  /* Overrides the global value */
-  --bulma-card-color: hsl(0,0%,21%);
-  --bulma-card-background-color: LightGrey;
-}
-
-.card.hover:hover {
-  background-color: White;
-}
-
-  

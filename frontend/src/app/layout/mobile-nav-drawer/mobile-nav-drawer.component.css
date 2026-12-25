@@ -1,0 +1,153 @@
+/* Prompt 06 D: slide-in drawer. Backdrop + panel; animation only under
+   prefers-reduced-motion: no-preference (see bottom). */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background-color: rgba(0, 0, 0, 0.55);
+}
+
+.drawer-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 1301;
+  display: flex;
+  flex-direction: column;
+  width: min(85vw, 320px);
+  background-color: var(--az-surface);
+  border-right: 1px solid var(--az-border);
+  box-shadow: var(--az-shadow);
+  overflow: hidden;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--az-border);
+}
+
+.drawer-title {
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+
+.drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--az-radius-sm);
+  background: transparent;
+  color: var(--az-text-muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.drawer-close:hover {
+  color: var(--az-text);
+  background-color: var(--az-surface-alt);
+}
+
+.drawer-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0.5rem 0.75rem 1rem;
+}
+
+.drawer-section {
+  margin-top: 0.75rem;
+}
+
+.drawer-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.25rem;
+  padding: 0.5rem 0.5rem;
+  color: var(--az-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.drawer-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ≥ 44 px touch targets (prompt 06 D). */
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--az-radius-sm);
+  color: var(--az-text-muted);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.drawer-item:hover {
+  color: var(--az-text);
+  background-color: var(--az-surface-alt);
+}
+
+.drawer-item.is-active {
+  color: var(--az-text-strong);
+  background-color: color-mix(in oklab, var(--az-primary) 18%, transparent);
+  box-shadow: inset 3px 0 0 var(--az-primary);
+}
+
+.drawer-item .fa-icon {
+  display: inline-flex;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.25rem;
+}
+
+.drawer-messages {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--az-border);
+  border-radius: 0;
+}
+
+.drawer-footer {
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--az-border);
+}
+
+.drawer-version {
+  font-size: 0.6875rem;
+  color: var(--az-text-muted);
+}
+
+/* Animation only for users who allow motion (prompt 06 D). */
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-panel {
+    animation: drawer-slide-in 200ms ease-out;
+  }
+
+  .drawer-backdrop {
+    animation: drawer-fade-in 200ms ease-out;
+  }
+}
+
+@keyframes drawer-slide-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes drawer-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
