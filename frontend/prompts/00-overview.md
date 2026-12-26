@@ -133,6 +133,8 @@ To keep the session moving, follow these rules on EVERY turn:
 | 08 | `08-performance-and-bundle.md` | Shrink the 2.36 MB initial payload, realistic budgets, defer/lazy, OnPush |
 | 09 | `09-i18n-tests-ci.md` | Real tests (headless Chrome), i18n extract + translation workflow, optional CI |
 | 10 | `10-release-hardening-and-report.md` | SSR/SW/locales smoke test, before/after report |
+| 11 | `11-followup-dialog-a11y-and-blocking-notes.md` | Post-release follow-up (shipped): B16 dialog contract, B13 DST fixes + gantt header |
+| 12 | `12-live-backend-e2e.md` | Live-backend functional suite on a throwaway database (`e2e/`: provisioning, write round trips, session/privilege/i18n coverage) |
 
 ## Definition of Done (whole series)
 
