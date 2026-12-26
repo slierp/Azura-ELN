@@ -61,10 +61,16 @@ export class Header { // list of headerdetails
 export class HeaderDetails { // names of table columns representing days and dates
   name: string = '';
   colspan: number = 0;
+  // Width of this header slice in *real* elapsed minutes between calendar
+  // boundaries (hour/day/month start clipped to the viewport). The header rows
+  // flex their cells by this value so a 23/25-hour DST day renders narrower/
+  // wider instead of duplicating or omitting a column (B13, prompts/03).
+  spanMinutes: number = 0;
 
-  constructor(name: string, colspan: number) {
+  constructor(name: string, colspan: number, spanMinutes: number = 0) {
     this.name = name;
     this.colspan = colspan;
+    this.spanMinutes = spanMinutes;
   }
 }
 

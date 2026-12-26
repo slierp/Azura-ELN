@@ -251,38 +251,44 @@ export class GanttChartComponent implements OnDestroy { // destroy for cancellin
     
   }
 
-  // KNOWN LIMITATION (accepted impact, prompts/03-audit-notes.md §B13): a DST
-  // transition inside the viewport duplicates/omits one header column around
-  // the changeover (e.g. two columns on 30 Oct 2022 in the two-week view).
-  // Cosmetic only — no data loss, no wrong timestamps stored. A DST-aware
-  // rework of the header-slot arithmetic and the CSS width maths spans all
-  // four view modes and needs the dayjs timezone plugin + owner sign-off; the
-  // schedule-master blocking grid (the same B13 item) was fixed with
-  // real-minute slot counts in the follow-up (see the release report §7).
-  getDatesBetweenTwoDates(format: string): Header { 
-    let now = dayjs(this.viewport.start);
+  // B13 (DST) FIXED: one header row built from calendar slices aligned with the
+  // viewport's real-minutes axis. Granularity comes from the format token
+  // ('HH' → hours, 'DD ddd'/'ddd DD MMM' → calendar days, 'MMM YYYY' → calendar
+  // months). Each cell records the slice's real elapsed minutes (`spanMinutes`),
+  // which the header flex rows use as flex-grow — so a 23/25-hour DST day
+  // renders narrower/wider and stays aligned with the item axis (`itemMetaCal`),
+  // which already uses real minutes. This replaces the old fixed
+  // `timeFramePeriod`-minute step + colspan-merge arithmetic that duplicated
+  // or omitted columns (and shifted every later label) around changeovers.
+  getDatesBetweenTwoDates(format: string): Header {
     const dates: Header = new Header();
-    let prev: string = '';
-    let colspan: number = 0;
+    const start = this.viewport.start;
+    const end = this.viewport.end;
+
+    // granularity implied by the format tokens themselves
+    const unit: 'hour' | 'day' | 'month' =
+      format.includes('H') ? 'hour' : format.includes('D') ? 'day' : 'month';
+
+    let cursor =
+      unit === 'hour' ? dayjs(start) :
+      unit === 'day' ? dayjs(start).startOf('day') :
+      dayjs(start).startOf('month');
     let iter: number = 0;
 
     // continue until we reach end date; have iter to prevent any infinite loops
-    while ((now.isBefore(this.viewport.end) || now.isSame(this.viewport.end)) && iter < 1000) {
-      const headerDetails: HeaderDetails = new HeaderDetails(now.locale(this.locale).format(format).toString(),1);
+    while ((cursor.isBefore(end) || cursor.isSame(end)) && iter < 1000) {
+      const sliceStart = cursor.isBefore(start) ? start : cursor;
+      const next =
+        unit === 'hour' ? cursor.add(1, 'hour') :
+        unit === 'day' ? cursor.add(1, 'day') :
+        cursor.add(1, 'month');
+      const sliceEnd = next.isAfter(end) ? end : next;
+      const spanMinutes = Math.max(0, sliceEnd.diff(sliceStart, 'minutes'));
 
-      if (prev.length && prev !== headerDetails.name) {        
-        headerDetails.colspan = colspan = 1;
-        dates.headerDetails.push(headerDetails);
-      }
-      else {
-        colspan++;
-        dates.headerDetails.pop();
-        headerDetails.colspan = colspan;
-        dates.headerDetails.push(headerDetails);
-      }
+      dates.headerDetails.push(new HeaderDetails(
+        cursor.locale(this.locale).format(format).toString(), 1, spanMinutes));
 
-      prev = headerDetails.name;   
-      now = now.add(this.viewport.currentPeriod.timeFramePeriod, 'minutes');
+      cursor = next;
       iter++;
     }
 

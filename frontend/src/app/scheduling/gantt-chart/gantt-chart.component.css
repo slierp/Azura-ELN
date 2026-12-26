@@ -118,3 +118,48 @@ width: 10px;
 z-index: 2;
 background-color: color-mix(in srgb, var(--az-danger) 20%, transparent);
 }
+
+/* DST-aware header rows (B13): each cell flex-grows by the slice's real
+   minutes (HeaderDetails.spanMinutes), so header boundaries land exactly on
+   the real-minutes axis the items use, even when a calendar day is 23 or 25
+   hours. Mirrors the old fixed-table look: 10em row-label column, 1px cell
+   separators, centered names. */
+.time-sch-header-flex {
+  display: flex;
+  align-items: stretch;
+}
+
+.time-sch-header-rowlabel {
+  flex: 0 0 10em; /* mirrors .time-sch-section so body and header align */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--az-border);
+  border-right: 1px solid var(--az-border);
+}
+
+.time-sch-header-rows {
+  flex: 1;
+  min-width: 0;
+}
+
+.time-sch-header-row {
+  display: flex;
+}
+
+.time-sch-header-cell {
+  flex-basis: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2em 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border-left: 1px solid var(--az-border);
+  cursor: default;
+}
+
+.time-sch-header-cell:last-child {
+  border-right: 1px solid var(--az-border);
+}

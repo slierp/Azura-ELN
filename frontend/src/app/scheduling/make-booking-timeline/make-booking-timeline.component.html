@@ -155,28 +155,24 @@
   
         <div class="m-0 p-0 time-sch-table-wrapper min-width">
   
-          <!-- table for the headers rows only -->
-          <table class="table m-0 p-0 time-sch-table">
-            <thead>
-
-              @for(header of headers; track $index; let i = $index) {
-                <tr>
-    
-                  @if(i === 0) {
-                    <th class="m-0 p-0 time-sch-section is-vcentered has-text-centered" [rowSpan]="periods.length">
-                      <fa-icon icon="list"></fa-icon>
-                    </th>
-                  }
-    
+          <!-- DST-aware header rows (B13): each cell flex-grows by the slice's real
+               minutes (HeaderDetails.spanMinutes), so 23/25-hour DST days render
+               narrower/wider instead of duplicating or omitting columns, keeping the
+               headers aligned with the real-minutes axis the items are placed on. -->
+          <div class="time-sch-header-flex">
+            <div class="time-sch-header-rowlabel m-0 p-0">
+              <fa-icon icon="list"></fa-icon>
+            </div>
+            <div class="time-sch-header-rows">
+              @for(header of headers; track $index) {
+                <div class="time-sch-header-row">
                   @for(dateTime of header.headerDetails; track $index) {
-                    <th class="m-0 p-0 is-vcentered has-text-centered" [colSpan]="dateTime.colspan" [style.cursor]="'default'"> {{dateTime.name}}</th>
+                    <div class="time-sch-header-cell" [style.flexGrow]="dateTime.spanMinutes">{{dateTime.name}}</div>
                   }
-    
-                </tr>
+                </div>
               }
-
-            </thead>
-          </table>
+            </div>
+          </div>
   
           <div class="m-0 p-0 time-sch-content-wrap">
             <table class="table is-striped m-0 p-0 time-sch-table transparency">

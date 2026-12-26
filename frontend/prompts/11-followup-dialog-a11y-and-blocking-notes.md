@@ -108,3 +108,49 @@ Verification (`scheduling-master.component.spec.ts`, new suite):
 No new user-facing strings: `[appDialogLabel]` reuses the existing
 `$localize`d `navfields.fullscreen`; catalogs unchanged (diff gate green).
 
+## D. Gantt header DST fix (B13 second half) + leap-year proof
+
+`getDatesBetweenTwoDates()` in `gantt-chart/gantt-chart.component.ts` stepped
+by a fixed number of *real* minutes (`timeFramePeriod`: 60/1440) while the
+labels came from *calendar* formats, merging repeats via `colspan`. A 25-hour
+DST day produced two steps inside one calendar day → duplicated (and
+double-wide) "30 Oct" column, and every later day boundary drifted off
+midnight — while the item axis (`itemMetaCal`) already used real minutes, so
+items stayed correct and only the header lied.
+
+Fix (design: calendar slices + real-minute widths):
+
+- Granularity now comes from the format token itself (`'HH'` → hours,
+  `'DD ddd'`/`'ddd DD MMM'` → calendar days, `'MMM YYYY'` → calendar months);
+  cursor advances with dayjs `add(1,'hour'|'day'|'month')` — inherently
+  DST- and leap-safe; no clamping (months always iterate from `startOf('month')`).
+- Each cell clips `[cursor, cursor+1 unit]` to the viewport and stores the
+  slice's **real elapsed minutes** in the new `HeaderDetails.spanMinutes`.
+- The `colspan`-merge logic is gone (no cell ever needs merging).
+- The header `<table>` in all six scheduling templates becomes a flex row:
+  each cell `flex-grow: spanMinutes`, so boundaries land exactly on the
+  real-minutes axis the items use; `.time-sch-header-*` classes added to the
+  shared `gantt-chart.component.css` (10em row-label mirrors
+  `.time-sch-section`; 1px separators preserved). Body spacer `<td>` loops are
+  unchanged.
+- Consistent truncation is kept: `viewport.end = endOf('day')` is 1 ms short of
+  midnight, so the last slice reads 1439 minutes — and the per-row span sums
+  equal `currentPeriodMinuteDiff` exactly (asserted in specs).
+
+Leap years (user question this session): safe **by construction** — every
+cursor uses dayjs calendar arithmetic (`add(1,'day'|'month')`,
+`add(n-1,'days').endOf('day')`), loops terminate at `viewport.end`, and spans
+are real-minute diffs; there is no fixed days-in-month or 365-day constant in
+the gantt path (same for `slotCount` in scheduling-master). 29 Feb is an
+ordinary 24-hour column; the new spec over 26 Feb → 10 Mar 2024 pins it:
+14 distinct day columns including "29 Thu", February's month cell spans all
+four remaining days (5760 real minutes), and both rows sum to the viewport.
+
+Verification (`gantt-chart.component.spec.ts`, 5 specs incl. the four new):
+two-week DST-free window (one column per day, widths, row sums); DST 1-day
+view (one hour column per *real* hour, single day column of 23/25 h);
+two-week window over a **runtime-detected** DST changeover (portable to any
+browser timezone, `pending()` where no DST exists — it runs on this CET
+machine): changeover cell spans its real 1380/1500 minutes and every cell
+boundary maps back to its calendar day on the item axis; leap window as above.
+

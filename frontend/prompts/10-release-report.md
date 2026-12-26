@@ -39,7 +39,7 @@ commit (`02-upgrade-notes.md` §4). `ng update` silently skips `@angular/cdk` an
 | B10 | FIXED (invalid CSS) | `.table` block tokenised; stray `color` keyword and hardcoded hex gone |
 | B11 | DEFERRED at 03 → resolved in 04 | `selected_shortcuts: any` and the privilege-literal pattern typed/relocated (04 §) |
 | B12 | VERIFIED + COMMENTED | backend enforces via signed JWT claims (`backend/shared/views.py:78-109`); cookies are UX-only, commented in `app.environment.core.ts` |
-| B13 | scheduling-master FIXED (follow-up 11); gantt RECORDED | `slotCount()` real-minute slot spec (25 h → 101, 23 h → 93) + two-resource grid spec; stale `intervalStart` cursor fixed; gantt keeps a KNOWN LIMITATION note (cosmetic) |
+| B13 | FIXED (follow-up 11) | scheduling-master: `slotCount()` real-minute spec (25 h → 101, 23 h → 93) + stale-`intervalStart` spec; gantt: header cells are calendar slices flexing by real minutes — 4 specs incl. DST changeover alignment + leap day |
 | B14 | FIXED (cleanups) | 444 `tooltip="{{…}}"` → `[tooltip]`; `read_success` → `read_fail` key rename |
 | B15 | FIXED (static `checked=`) | `grep -rn 'checked=' src/app --include=*.html` → 0 (35 sites) |
 | B16 | DEFERRED at 03 → FIXED in follow-up 11 | `AppDialogDirective` on all 15 overlay sites: `role="dialog"`/`aria-modal`/labelling, CDK focus trap + restore, topmost-only Escape, scroll lock; 7 directive specs |
@@ -120,11 +120,11 @@ profile-image CLS/lazy fix.
   `http://localhost:8000` during the release run, so countdown ticks, warning/danger
   thresholds, expiry modal + `/portal` redirect and logout cookie clearing were not
   exercised (stated, not faked — hardening notes §G).
-- **DST edges**: the scheduling-master blocking grid now counts real elapsed
-  minutes (`slotCount`, follow-up 11); the remaining **gantt-chart** header
-  arithmetic still duplicates/omits a column around DST changeovers in two-week
-  views (cosmetic, accepted impact recorded in 03 B13; DST-aware rework needs
-  the dayjs timezone plugin + visual sign-off).
+- **DST edges**: RESOLVED in follow-up 11 — the scheduling-master blocking grid
+  counts real elapsed minutes (`slotCount`) and the gantt header rows are
+  calendar slices flexed by their real-minute width, so headers, items and the
+  blocking grid share one axis across 23/25-hour days (specs over a detected
+  DST changeover + a leap-day window).
 - **Dialog keyboard semantics**: all 15 overlays carry the B16 contract now
   (follow-up 11); still open from B15 — convert the 35 switch `(click)`
   handlers to `(change)`/`valueChanges` so keyboard toggles fire side effects.

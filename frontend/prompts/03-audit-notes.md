@@ -207,7 +207,7 @@ Frontend: comment added at the cookie values in `app.environment.core.ts`
 stating explicitly that the values are UX-only, not a security boundary, and
 that the UI gating must not be weakened nor treated as protection.
 
-## B13. Daylight-saving TODOs — scheduling-master FIXED (follow-up); gantt-chart RECORDED
+## B13. Daylight-saving TODOs — BOTH FIXED (follow-up, prompts/11)
 
 Both TODOs compute slots as `duration * 24 * 4` fixed 15-minute intervals over
 DST-sensitive ranges:
@@ -229,9 +229,14 @@ pointing at this note so they are not the only artefact.
 count now derived from real elapsed minutes (`slotCount()` helper), plus a
 stale-`intervalStart`-cursor defect found in the same loop was fixed
 (availability of every resource after the first was evaluated a full window
-late); specs cover both. The gantt-chart half stays **RECORDED** — header
-slot/CSS arithmetic across four view modes needs the dayjs timezone plugin
-and visual sign-off; the raw TODO is now a KNOWN LIMITATION comment here.
+late); specs cover both. The gantt-chart half is now **FIXED too** (same
+follow-up, prompts/11 §D): `getDatesBetweenTwoDates()` builds calendar-unit
+slices (hour/day/month from the format token) whose cells record their **real
+elapsed minutes** and flex the header rows by that width — a 23/25-hour DST day
+renders narrower/wider instead of duplicating/omitting a column, and header
+boundaries coincide with the real-minutes axis the items use. Leap years were
+never affected (pure calendar arithmetic, no fixed month lengths) and now have
+a regression spec over 29 Feb 2024.
 
 ## B14. Small cleanups — FIXED
 
