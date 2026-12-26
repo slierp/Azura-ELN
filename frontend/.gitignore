@@ -2,3 +2,5 @@ node_modules/
 .venv
 .nenv
 e2e/shots/
+# live-backend e2e runtime artifacts (api.log, state.json, sweep reports, traces)
+e2e/.tmp/

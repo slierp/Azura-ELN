@@ -1,0 +1,150 @@
+# Azura-ELN live-backend e2e - prompt 12 §H. MANUAL-ONLY by design.
+#
+# Why not a required check: the suite needs a PostgreSQL server AND a
+# backend venv; the shared dev server (192.168.2.25) and its seeded fixture
+# database are not reachable from a GitHub runner, and the runner has no
+# database credentials. If a hosted Postgres is ever introduced, revisit
+# making this required - say so in prompts/12-live-backend-e2e-notes.md
+# rather than half-doing it now.
+#
+# What this job does: provisions everything IT owns (a postgres service
+# container, a generated backend/settings_local.py with placeholder secrets,
+# Chrome for Testing in the same cache scripts/run-tests.mjs uses), then runs
+#   e2e:doctor -> e2e:up -> e2e:live -> (optional e2e:prod) -> e2e:down
+# Teardown ALWAYS runs (`if: always()`), and the prefix guard means even a
+# misconfiguration can never name a real database (azura_fe_e2e_* only).
+#
+# frontend-ci.yml is deliberately untouched (prompt 12 §H: "leave it as it
+# is"); this file is strictly additive and secret-free.
+
+name: live e2e (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      prod_parity:
+        description: "Also run the §F prod-parity pass (e2e:prod - needs a full 7-locale build)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: live-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-e2e:
+    name: doctor, up, live, down
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Backend venv (Django + deps)
+        run: |
+          python3 -m venv ../backend/.venv
+          ../backend/.venv/bin/pip install --disable-pip-version-check -r ../backend/requirements.txt
+
+      - name: Generate backend/settings_local.py for the runner
+        # Placeholder secrets - this database is created, migrated, seeded and
+        # DROPPED inside the job; nothing here is a real credential. The three
+        # COOKIE_VALUE literals MUST equal src/app/app.environment.core.ts or
+        # e2e:doctor check 5 fails (privilege gating would be silently broken).
+        run: |
+          cat > ../backend/backend/settings_local.py <<'EOF'
+          SECRET_KEY = "ci-run-only-not-a-real-secret"
+          COOKIE_VALUE = "RgcZHHLmtHvgPX6"
+          COOKIE_VALUE_STAFF = "Bfi0yf55aVY7KDg"
+          COOKIE_VALUE_ADMIN = "zGGBLDiKyy0bKce"
+          BACKUP_ENCRYPTION_KEY = 0
+          DATABASES = {
+              "default": {
+                  "ENGINE": "django.db.backends.postgresql",
+                  "NAME": "localhostdb",
+                  "USER": "postgres",
+                  "PASSWORD": "postgres",
+                  "HOST": "127.0.0.1",
+                  "PORT": "",
+              }
+          }
+          EOF
+
+      - run: npm ci
+
+      - name: Chrome for Testing (same cache + download path scripts/run-tests.mjs uses)
+        run: |
+          node --input-type=module <<'EOF'
+          import { Browser, computeExecutablePath, detectBrowserPlatform, install, resolveBuildId } from '@puppeteer/browsers';
+          import { existsSync, readdirSync } from 'node:fs';
+          import { join } from 'node:path';
+          const cacheDir = process.env.FRONTEND_CHROME_DIR ?? join(process.env.HOME ?? '.', '.cache', 'puppeteer');
+          const platform = detectBrowserPlatform();
+          const root = join(cacheDir, Browser.CHROME);
+          if (existsSync(root)) {
+            const builds = readdirSync(root)
+              .filter((n) => n.startsWith(platform + '-'))
+              .sort((a, c) => c.localeCompare(a, undefined, { numeric: true }));
+            for (const b of builds) {
+              const p = computeExecutablePath({ browser: Browser.CHROME, platform, buildId: b, cacheDir });
+              if (existsSync(p)) { console.log('chrome already cached:', p); process.exit(0); }
+            }
+          }
+          const buildId = await resolveBuildId(Browser.CHROME, platform, 'stable');
+          await install({ browser: Browser.CHROME, buildId, cacheDir, buildIdAlias: 'stable', downloadProgressCallback: 'default' });
+          const execPath = computeExecutablePath({ browser: Browser.CHROME, platform, buildId, cacheDir });
+          if (!existsSync(execPath)) throw new Error('Chrome install completed but executable is missing: ' + execPath);
+          console.log('chrome downloaded:', execPath);
+          EOF
+
+      - name: e2e:doctor (preflight, read-only)
+        run: npm run e2e:doctor
+
+      - name: e2e:up (throwaway DB + backend :8011 + ng serve :4200)
+        run: npm run e2e:up
+
+      - name: e2e:live (full suite set; exits non-zero on any failed check)
+        run: npm run e2e:live
+
+      - name: e2e:prod (§F prod-parity pass, opt-in via the dispatch input)
+        if: ${{ inputs.prod_parity }}
+        run: npm run e2e:prod
+
+      - name: e2e:down (ALWAYS - processes, ports, throwaway DB, .tmp)
+        if: always()
+        run: npm run e2e:down
+
+      - name: Upload JUnit report + failure screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-e2e-report
+          path: |
+            frontend/e2e/shots/report.xml
+            frontend/e2e/shots/live-sweep-report.json
+            frontend/e2e/shots/fail-*.png
+          if-no-files-found: warn
+          retention-days: 14

@@ -6,7 +6,9 @@ export class Tool {
   availability_set: boolean = false;
   start_time: string = '00:00';
   end_time: string = '00:00';
-  week_days: number = 31;
+  // The wire ships `null` for "no weekday restriction" (prompt 10 §4 - the
+  // backend refuses 0 = "never available"); 31 is only the local default.
+  week_days: number | null = 31;
   area: string = '';
 
   // for list resources only

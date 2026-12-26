@@ -164,9 +164,17 @@ two-week period (drag + wheel), and stepped prev to the window containing
 proportional widths ≤2 px, DST width ratio 1500/1440, header/item axis
 coincidence ≤2 px) with 0 console errors; evidence in
 `screenshots/fe-live-gantt-today.png` / `screenshots/fe-live-gantt-dst.png`.
-Note for future runs: in dev mode the app calls `http://localhost:8000/api`
-directly (`isDevMode()` in `core/api-client.ts`) and the bare dev backend
-serves no CORS headers, so browser-side dev testing needs either the backend on
-same origin or header injection; the prod same-origin `/backend/api` path works
-without CORS.
+Note for future runs (CORRECTED by prompt 12 §Verified facts — the original
+sentence here claimed the dev backend "serves no CORS headers", which is
+wrong): in dev mode the app does call `http://localhost:8000/api` directly
+(`isDevMode()` in `core/api-client.ts`), but the dev flavour's CORS list is
+already correct — an `OPTIONS` preflight with `Origin: http://localhost:4200`
+answers `access-control-allow-origin: http://localhost:4200` +
+`access-control-allow-credentials: true` (`dev.py`, list from
+`AZURA_CORS_ALLOWED_ORIGINS`; re-measured by `e2e/doctor.mjs` whenever a
+backend is up). Browser-side dev testing therefore needs no proxy and no
+header injection against the dev backend. The same-origin/`/backend/api`
+caveat only holds for a **prod** `dist` served without the nginx
+`/backend/api` proxy — that path is exercised proxy-first by
+`npm run e2e:prod` (prompt 12 §F).
 

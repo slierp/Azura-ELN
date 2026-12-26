@@ -8,7 +8,11 @@
     "watch": "ng build --watch --configuration development",
     "test": "node scripts/run-tests.mjs",
     "test:ci": "node scripts/run-tests.mjs --watch=false --browsers=ChromeHeadless --no-progress",
+    "e2e:doctor": "node e2e/doctor.mjs",
+    "e2e:up": "node e2e/stack.mjs up",
+    "e2e:down": "node e2e/stack.mjs down",
     "e2e:live": "node e2e/live-sweep.mjs",
+    "e2e:prod": "node e2e/prod-sweep.mjs",
     "extract-i18n": "ng extract-i18n --output-path src/locale",
     "serve:ssr:frontend": "node dist/frontend/server/en/server.mjs"
   },

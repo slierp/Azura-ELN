@@ -46,6 +46,11 @@ export function boolArrayToInt(boolArray: boolean[]): number {
  * Convert an integer back into its boolean bit array (most significant bit
  * first), the inverse of `boolArrayToInt`.
  */
-export function intToBoolArray(int: number): boolean[] {
+export function intToBoolArray(int: number | null | undefined): boolean[] {
+  // `null`/`undefined` means "never set" on the wire (e.g. a tool whose
+  // `availability_set` is false ships `week_days: null`) - treat it like 0 so
+  // pages render the unset state instead of crashing. Found by the live e2e
+  // suite on /facilities/equipment/. (fixtures TOOLA), prompt 12.
+  if (int === null || int === undefined) { int = 0; }
   return int.toString(2).split('').map(x => x === '1');
 }

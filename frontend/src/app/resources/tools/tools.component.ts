@@ -248,7 +248,15 @@ export class ToolsComponent implements OnInit {
       }
 
       week_days_int = boolArrayToInt(boolArray.reverse());
-      form['week_days'] = week_days_int;
+      // `0` means "never available" and the backend refuses it (`serializers.py`
+      // validate_week_days: "leave it null for every day!"). A tool that shipped
+      // `week_days: null` (no weekday restriction) must keep that meaning when no
+      // day chip is toggled - the form always submits an integer, so without this
+      // guard saving ANY null-week_days tool (the e2e fixture's TOOLA/TOOLB ship
+      // null) is impossible. Found by the prompt-12 live suite on
+      // /facilities/equipment/.
+      form['week_days'] =
+        week_days_int === 0 && this.tools[i].week_days === null ? null : week_days_int;
 
       formData.push(form); 
     }

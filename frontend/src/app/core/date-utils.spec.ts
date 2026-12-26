@@ -36,6 +36,15 @@ describe('date-utils', () => {
     it('treats falsy bits as 0', () => {
       expect(boolArrayToInt([false, true, false])).toBe(2);
     });
+
+    it('treats a null/undefined mask as unset (0) instead of crashing', () => {
+      // The backend sends week_days/runsheet_access as null when never set
+      // (tool with availability_set=false). The live e2e suite caught the
+      // crash on /facilities/equipment/. - prompt 12.
+      expect(intToBoolArray(null)).toEqual(intToBoolArray(0));
+      expect(intToBoolArray(undefined)).toEqual(intToBoolArray(0));
+      expect(intToBoolArray(null)).toEqual([false]);
+    });
   });
 
   describe('convertAndFormatFromUTCDateTime / convertAndFormatFromUTCDateOnly', () => {
