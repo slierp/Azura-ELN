@@ -6,6 +6,7 @@ import { SharedService } from '../shared.service';
 import { convertAndFormatFromUTCDateTime } from '../../core/date-utils';
 
 import { TooltipDirective } from '../../ui/tooltip.directive';
+import { AppDialogDirective } from '../../ui/dialog/dialog.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { RouterLink } from '@angular/router';
 import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
@@ -14,7 +15,7 @@ import { describeApiError } from '../api-error';
 
 @Component({
     selector: 'app-shared-backups',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, PageShellComponent],
+    imports: [TooltipDirective, AppDialogDirective, FontAwesomeModule, RouterLink, PageShellComponent],
     templateUrl: './backups.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./backups.component.css']

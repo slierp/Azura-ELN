@@ -218,7 +218,7 @@
 
   </section>
   @if(confirm_restore) {
-    <div class="modal is-active">
+    <div class="modal is-active" appDialog (appDialogEscape)="cancelConfirm()">
       <div class="modal-background" (click)="cancelConfirm()"></div>
       <div class="modal-content az-dialog has-text-centered p-4">
         <p><strong>{{extrafields.ask1}}<br />{{extrafields.ask2}}<br /></strong></p>

@@ -18,9 +18,21 @@ import { EditScheduleComponent } from '../edit-schedule/edit-schedule.component'
 import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import dayjs from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { NotificationService } from '../../core/notification.service';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
+
+/**
+ * 15-minute slots covering the half-open range [start, end) plus the closing
+ * boundary slot (prompt 03 B13, DST-aware): `diff('minutes')` measures real
+ * elapsed time, so a daylight-saving day (23 or 25 hours) yields 4 fewer or
+ * more slots than a 24-hour day instead of silently misaligning the blocking
+ * grid with the gantt's real-minute width.
+ */
+export function slotCount(start: Dayjs, end: Dayjs): number {
+  return 1 + Math.max(0, Math.round(end.diff(start, 'minutes') / 15));
+}
 
 @Component({
     selector: 'app-scheduling-master',
@@ -242,11 +254,17 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
     let boolarray = intToBoolArray(this.creation_settings.week_days).reverse()
     while (boolarray.length < 7) boolarray.push(false);
 
-    // TODO: no of intervals should increase/decrease in case of daylight saving time change
-    let intervals = 1 + this.creation_settings.schedule_duration * 24 * 4;
+    const rangeStart = this.currentTime.startOf('day');
+    // Prompt 03 B13 (DST): the slot grid spans the *actual* minutes between
+    // the range start and start + schedule_duration days. A daylight-saving
+    // day has 23 or 25 hours, so the grid grows/shrinks by 4 slots and stays
+    // aligned with the gantt's real-time axis (this replaces the old fixed
+    // `schedule_duration * 24 * 4` wall-clock count).
+    const rangeEnd = rangeStart.add(this.creation_settings.schedule_duration, 'days');
+    const intervals = slotCount(rangeStart, rangeEnd);
 
     let creationSettingsBlock: boolean[] = [];
-    let intervalStart = this.currentTime.startOf('day');
+    let intervalStart = rangeStart;
 
     const start_time = dayjs(`2010-01-01 ` + this.creation_settings.start_time);
     const end_time = dayjs(`2010-01-01 ` + this.creation_settings.end_time);
@@ -273,6 +291,11 @@ export class SchedulingMasterComponent implements OnInit, OnDestroy {
       element.load = [...creationSettingsBlock]; // clone array
 
       if (element.availability_set) {
+        // Rewind the slot cursor to the range start for every resource: the
+        // settings loop above consumed it through the whole range, so the
+        // availability of every resource after the first used to be evaluated
+        // at shifted (wrong) times.
+        intervalStart = rangeStart;
         let boolarray = intToBoolArray(element.week_days).reverse()
         while (boolarray.length < 7) boolarray.push(false);
 

@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { MakeBookingComponent } from '../make-booking/make-booking.component'
 import { Item } from '../models/gantt-chart.model';
 import { TooltipDirective } from '../../ui/tooltip.directive';
+import { AppDialogDirective } from '../../ui/dialog/dialog.directive';
 import { NgClass } from '@angular/common';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -14,7 +15,7 @@ dayjs.extend(minMax);
 
 @Component({
     selector: 'app-make-booking-timeline',
-    imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule],
+    imports: [TooltipDirective, AppDialogDirective, NgClass, ReactiveFormsModule, FontAwesomeModule],
     templateUrl: './make-booking-timeline.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', '../make-booking/make-booking.component.css']

@@ -5,13 +5,14 @@ import { Group, ConfirmDelete } from '../../models/group.model'
 import { apiresponses, buttonfields, notifications } from '../../runsheets.enums'
 import { tooltips, extrafields } from './groups.enums'
 import { TooltipDirective } from '../../../ui/tooltip.directive';
+import { AppDialogDirective } from '../../../ui/dialog/dialog.directive';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NotificationService } from '../../../core/notification.service';
 import { describeApiError } from '../../../shared/api-error';
 
 @Component({
     selector: 'app-groups',
-    imports: [TooltipDirective, ReactiveFormsModule, FontAwesomeModule],
+    imports: [TooltipDirective, AppDialogDirective, ReactiveFormsModule, FontAwesomeModule],
     templateUrl: './groups.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './groups.component.css'

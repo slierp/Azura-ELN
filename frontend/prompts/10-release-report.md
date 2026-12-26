@@ -1,6 +1,8 @@
 # Azura ELN `frontend` — Release Report (rebuild series, prompts 01–10)
 
-Release: **version 1.35** (bumped from 1.34 in `src/app/app.environment.core.ts`; the
+Release: **version 1.36** (1.34 → 1.35 at prompt 10; → **1.36** with the
+post-release follow-up `11-followup-dialog-a11y-and-blocking-notes.md`; bumped in
+`src/app/app.environment.core.ts`; the
 side-nav shows it). Branch `upgrade/frontend-angular`. This report aggregates the
 per-prompt notes (`prompts/01…09-*-notes.md`) plus the prompt-10 verification matrix;
 working detail lives in `prompts/10-release-hardening-notes.md`. Every number below
@@ -37,10 +39,10 @@ commit (`02-upgrade-notes.md` §4). `ng update` silently skips `@angular/cdk` an
 | B10 | FIXED (invalid CSS) | `.table` block tokenised; stray `color` keyword and hardcoded hex gone |
 | B11 | DEFERRED at 03 → resolved in 04 | `selected_shortcuts: any` and the privilege-literal pattern typed/relocated (04 §) |
 | B12 | VERIFIED + COMMENTED | backend enforces via signed JWT claims (`backend/shared/views.py:78-109`); cookies are UX-only, commented in `app.environment.core.ts` |
-| B13 | RECORDED (accepted impact) | 2 DST TODOs remain (`scheduling-master.component.ts:245`, `gantt-chart.component.ts:254`) with an accepted-impact note |
+| B13 | scheduling-master FIXED (follow-up 11); gantt RECORDED | `slotCount()` real-minute slot spec (25 h → 101, 23 h → 93) + two-resource grid spec; stale `intervalStart` cursor fixed; gantt keeps a KNOWN LIMITATION note (cosmetic) |
 | B14 | FIXED (cleanups) | 444 `tooltip="{{…}}"` → `[tooltip]`; `read_success` → `read_fail` key rename |
 | B15 | FIXED (static `checked=`) | `grep -rn 'checked=' src/app --include=*.html` → 0 (35 sites) |
-| B16 | DEFERRED (inventory) | 16 hand-rolled `.modal-background` sites without `role="dialog"`/Escape — inventory in 03 §B16 |
+| B16 | DEFERRED at 03 → FIXED in follow-up 11 | `AppDialogDirective` on all 15 overlay sites: `role="dialog"`/`aria-modal`/labelling, CDK focus trap + restore, topmost-only Escape, scroll lock; 7 directive specs |
 
 **Prompt-10 additions** (exposed by the runtime proof, see hardening notes §B):
 print output hid nothing (`.noprint` lost a cascade tie to component CSS → `!important`);
@@ -118,11 +120,14 @@ profile-image CLS/lazy fix.
   `http://localhost:8000` during the release run, so countdown ticks, warning/danger
   thresholds, expiry modal + `/portal` redirect and logout cookie clearing were not
   exercised (stated, not faked — hardening notes §G).
-- **DST edges** (2 TODOs, accepted impact recorded in 03 B13): fixed 15-minute slot
-  arithmetic duplicates/omits a column around DST boundaries in two-week views.
-- **B16 modals**: 16 hand-rolled overlay sites still lack `role="dialog"` / focus
-  trap / Escape. Suggested next prompt: a shared `ConfirmDialogComponent` (or
-  `@angular/cdk/dialog`) + call-site migration.
+- **DST edges**: the scheduling-master blocking grid now counts real elapsed
+  minutes (`slotCount`, follow-up 11); the remaining **gantt-chart** header
+  arithmetic still duplicates/omits a column around DST changeovers in two-week
+  views (cosmetic, accepted impact recorded in 03 B13; DST-aware rework needs
+  the dayjs timezone plugin + visual sign-off).
+- **Dialog keyboard semantics**: all 15 overlays carry the B16 contract now
+  (follow-up 11); still open from B15 — convert the 35 switch `(click)`
+  handlers to `(change)`/`valueChanges` so keyboard toggles fire side effects.
 - **Theme packaging**: promote `src/themes/` to an `@azura/theme` internal package
   (3-step contract already maps 1:1 — `src/themes/README.md`).
 - **portal ↔ frontend shared component library** for the duplicated utilities.
@@ -166,7 +171,8 @@ service-worker shell, and the a11y/responsive sweep.
 
 ---
 
-*Release notes: committed on `upgrade/frontend-angular`; version bumped 1.34 → 1.35.
+*Release notes: committed on `upgrade/frontend-angular`; version bumped 1.34 → 1.35,
+then → 1.36 with the post-release follow-up (`prompts/11-followup-dialog-a11y-and-blocking-notes.md`).
 Matrix rounds 2–3 (post-hardening) results are in
 `prompts/10-release-hardening-notes.md` §A (builds/tests/i18n) and §B (runtime flows,
 7/7).*

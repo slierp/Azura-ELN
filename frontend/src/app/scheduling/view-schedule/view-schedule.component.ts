@@ -7,13 +7,14 @@ import { Subscription } from 'rxjs';
 import { navfields, apiresponses, buttonfields } from '../scheduling.enums'
 import { tooltips, extrafields } from './view-schedule.enums'
 import { TooltipDirective } from '../../ui/tooltip.directive';
+import { AppDialogDirective } from '../../ui/dialog/dialog.directive';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 
 @Component({
     selector: 'app-view-schedule',
-    imports: [TooltipDirective, NgClass, RouterLink, FontAwesomeModule],
+    imports: [TooltipDirective, AppDialogDirective, NgClass, RouterLink, FontAwesomeModule],
     templateUrl: './view-schedule.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './view-schedule.component.css']

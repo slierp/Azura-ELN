@@ -251,7 +251,14 @@ export class GanttChartComponent implements OnDestroy { // destroy for cancellin
     
   }
 
-  // TODO: Has bug in case of wintertime; two columns on 30th Oct 2022 instead of one in two-week view
+  // KNOWN LIMITATION (accepted impact, prompts/03-audit-notes.md §B13): a DST
+  // transition inside the viewport duplicates/omits one header column around
+  // the changeover (e.g. two columns on 30 Oct 2022 in the two-week view).
+  // Cosmetic only — no data loss, no wrong timestamps stored. A DST-aware
+  // rework of the header-slot arithmetic and the CSS width maths spans all
+  // four view modes and needs the dayjs timezone plugin + owner sign-off; the
+  // schedule-master blocking grid (the same B13 item) was fixed with
+  // real-minute slot counts in the follow-up (see the release report §7).
   getDatesBetweenTwoDates(format: string): Header { 
     let now = dayjs(this.viewport.start);
     const dates: Header = new Header();

@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { EditScheduleComponent } from '../edit-schedule/edit-schedule.component'
 import { Item, RowElement } from '../models/gantt-chart.model';
 import { TooltipDirective } from '../../ui/tooltip.directive';
+import { AppDialogDirective } from '../../ui/dialog/dialog.directive';
 import { NgClass } from '@angular/common';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { DragDropModule } from '@angular/cdk/drag-drop';
@@ -10,7 +11,7 @@ import { navfields } from '../scheduling.enums'
 
 @Component({
     selector: 'app-edit-schedule-timeline',
-    imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule], // FormsModule needed for NgModel
+    imports: [TooltipDirective, AppDialogDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule], // FormsModule needed for NgModel
     templateUrl: './edit-schedule-timeline.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', '../edit-schedule/edit-schedule.component.css']

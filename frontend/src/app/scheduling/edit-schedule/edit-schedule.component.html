@@ -142,7 +142,7 @@
 </div>
 
 @if(!disabled && clear_show_toggle) {
-  <div class="modal is-active">
+  <div class="modal is-active" appDialog (appDialogEscape)="clear_show_toggle = false">
   <div class="modal-background" (click)="clear_show_toggle = false"></div>
   <div class="modal-card az-dialog">
   
@@ -275,7 +275,8 @@
   
 @if(disabled) {<hr class="m-0 p-0 noprint" />}
   
-<div class="p-2" [ngClass]="modal_active ? 'modal is-active' : ''">
+<div class="p-2" [ngClass]="modal_active ? 'modal is-active' : ''"
+     [appDialog]="modal_active" (appDialogEscape)="modal_mode_off()" [appDialogLabel]="navfields.fullscreen">
   <div [ngClass]="modal_active ? 'modal-background' : ''" (click)="modal_mode_off()"></div>
   <div [ngClass]="modal_active ? 'modal-content az-dialog' : ''">
 
@@ -467,7 +468,7 @@
 </div>
   
 @if(edit_enabled && editForm) {
-<div class="modal is-active">
+<div class="modal is-active" appDialog (appDialogEscape)="cancelEdit()">
   <div class="modal-background" (click)="cancelEdit()"></div>
 
   <div class="modal-card az-dialog">

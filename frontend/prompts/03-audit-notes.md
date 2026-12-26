@@ -207,7 +207,7 @@ Frontend: comment added at the cookie values in `app.environment.core.ts`
 stating explicitly that the values are UX-only, not a security boundary, and
 that the UI gating must not be weakened nor treated as protection.
 
-## B13. Daylight-saving TODOs — RECORDED (accepted-impact note)
+## B13. Daylight-saving TODOs — scheduling-master FIXED (follow-up); gantt-chart RECORDED
 
 Both TODOs compute slots as `duration * 24 * 4` fixed 15-minute intervals over
 DST-sensitive ranges:
@@ -224,6 +224,14 @@ boundaries; no data loss, no wrong timestamps stored. A DST-aware dayjs
 rework plus a unit test around a DST boundary is a behaviour change that
 belongs in a dedicated prompt (04 candidate); the TODO comments stay, now
 pointing at this note so they are not the only artefact.
+
+**Follow-up (prompts/11):** the scheduling-master TODO is **FIXED** — slot
+count now derived from real elapsed minutes (`slotCount()` helper), plus a
+stale-`intervalStart`-cursor defect found in the same loop was fixed
+(availability of every resource after the first was evaluated a full window
+late); specs cover both. The gantt-chart half stays **RECORDED** — header
+slot/CSS arithmetic across four view modes needs the dayjs timezone plugin
+and visual sign-off; the raw TODO is now a KNOWN LIMITATION comment here.
 
 ## B14. Small cleanups — FIXED
 

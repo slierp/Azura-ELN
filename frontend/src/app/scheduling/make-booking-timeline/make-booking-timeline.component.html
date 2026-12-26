@@ -132,7 +132,8 @@
   </div>
   </div>
   
-  <div class="p-2" [ngClass]="modal_active ? 'modal is-active' : ''">
+  <div class="p-2" [ngClass]="modal_active ? 'modal is-active' : ''"
+       [appDialog]="modal_active" (appDialogEscape)="modal_mode_off()" [appDialogLabel]="navfields.fullscreen">
     <div [ngClass]="modal_active ? 'modal-background' : ''" (click)="modal_mode_off()"></div>
     <div [ngClass]="modal_active ? 'modal-content az-dialog' : ''">
   
@@ -292,7 +293,7 @@
   </div>
   
 @if(position_selected && editForm) {
-<div [formGroup]="editForm" class="modal is-active">
+<div [formGroup]="editForm" class="modal is-active" appDialog (appDialogEscape)="endClickSelect()">
   <div class="modal-background" (click)="endClickSelect()"></div>
 
   <div class="modal-card az-dialog">

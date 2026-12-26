@@ -10,6 +10,7 @@ import { Subscription } from 'rxjs';
 import { navfields, apiresponses, buttonfields } from '../scheduling.enums'
 import { tooltips, extrafields } from './edit-schedule.enums'
 import { TooltipDirective } from '../../ui/tooltip.directive';
+import { AppDialogDirective } from '../../ui/dialog/dialog.directive';
 import { NgClass } from '@angular/common';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import dayjs from 'dayjs';
@@ -18,7 +19,7 @@ import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-edit-schedule',
-    imports: [TooltipDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule], // FormsModule needed for NgModel
+    imports: [TooltipDirective, AppDialogDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule], // FormsModule needed for NgModel
     templateUrl: './edit-schedule.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './edit-schedule.component.css']

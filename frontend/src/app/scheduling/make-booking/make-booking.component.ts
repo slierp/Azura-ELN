@@ -6,6 +6,7 @@ import { FormBuilder, Validators, ReactiveFormsModule, FormGroup } from '@angula
 import { Item } from '../models/gantt-chart.model';
 import { Subscription } from 'rxjs';
 import { TooltipDirective } from '../../ui/tooltip.directive';
+import { AppDialogDirective } from '../../ui/dialog/dialog.directive';
 import { NgClass } from '@angular/common';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NotificationService } from '../../core/notification.service';
@@ -20,7 +21,7 @@ import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-make-booking',
-    imports: [TooltipDirective, NgClass, ReactiveFormsModule, FontAwesomeModule],
+    imports: [TooltipDirective, AppDialogDirective, NgClass, ReactiveFormsModule, FontAwesomeModule],
     templateUrl: './make-booking.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './make-booking.component.css']
