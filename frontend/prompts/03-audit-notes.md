@@ -238,6 +238,19 @@ boundaries coincide with the real-minutes axis the items use. Leap years were
 never affected (pure calendar arithmetic, no fixed month lengths) and now have
 a regression spec over 29 Feb 2024.
 
+**Runtime verification (live backend, same follow-up):** headless Chrome walked
+the real production build served behind an nginx-style `/backend/api` proxy to
+the dev backend on `localhost:8000` (temporary admin + two resources created via
+the Django shell, removed again afterwards). With the browser in
+`Europe/Amsterdam`, the two-week view was reached by the mouse-drag zoom and the
+viewport stepped back to the window containing **Sun 25 Oct 2026 (25 real
+hours)**: the changeover day renders exactly once, its cell width ratio matches
+1500/1440 of its neighbours, every day cell is within 2 px of its real-minute
+proportion, and the header row's right edge coincides with the item axis
+(≤2 px) — 16/16 checks green, 0 console errors, also over the current
+(non-DST) window including the 1439-minute end-of-day clipping. Evidence:
+`screenshots/fe-live-gantt-today.png`, `screenshots/fe-live-gantt-dst.png`.
+
 ## B14. Small cleanups — FIXED
 
 - `boolArrayToInt` copies (resources + shared services) verified identical;

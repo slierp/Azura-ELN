@@ -154,3 +154,19 @@ browser timezone, `pending()` where no DST exists — it runs on this CET
 machine): changeover cell spans its real 1380/1500 minutes and every cell
 boundary maps back to its calendar day on the item axis; leap window as above.
 
+Live-backend runtime pass (after this commit): the real prod dist served with a
+temporary nginx-style `/backend/api → localhost:8000/api` proxy + a temporary
+admin/two-resources fixture (created and deleted via the Django shell).
+Headless Chrome (Europe/Amsterdam) logged in, opened
+`/en/schedules/schedule/.`, waited for `get-schedule-data`, zoomed to the
+two-week period (drag + wheel), and stepped prev to the window containing
+**Sun 25 Oct 2026**: 16/16 geometry checks (labels, month cells, real-minute
+proportional widths ≤2 px, DST width ratio 1500/1440, header/item axis
+coincidence ≤2 px) with 0 console errors; evidence in
+`screenshots/fe-live-gantt-today.png` / `screenshots/fe-live-gantt-dst.png`.
+Note for future runs: in dev mode the app calls `http://localhost:8000/api`
+directly (`isDevMode()` in `core/api-client.ts`) and the bare dev backend
+serves no CORS headers, so browser-side dev testing needs either the backend on
+same origin or header injection; the prod same-origin `/backend/api` path works
+without CORS.
+

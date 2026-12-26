@@ -124,7 +124,13 @@ profile-image CLS/lazy fix.
   counts real elapsed minutes (`slotCount`) and the gantt header rows are
   calendar slices flexed by their real-minute width, so headers, items and the
   blocking grid share one axis across 23/25-hour days (specs over a detected
-  DST changeover + a leap-day window).
+  DST changeover + a leap-day window). **Live-backend confirmation**: headless
+  Chrome (Europe/Amsterdam) against the prod build + real `localhost:8000`
+  backend renders the two-week window over Sun 25 Oct 2026 with that day shown
+  exactly once at the 1500/1440 width ratio, every cell within 2 px of its
+  real-minute proportion and header/item axes coincident — 16/16 geometry
+  checks, 0 console errors (`screenshots/fe-live-gantt-today.png`,
+  `screenshots/fe-live-gantt-dst.png`).
 - **Dialog keyboard semantics**: all 15 overlays carry the B16 contract now
   (follow-up 11); still open from B15 — convert the 35 switch `(click)`
   handlers to `(change)`/`valueChanges` so keyboard toggles fire side effects.
