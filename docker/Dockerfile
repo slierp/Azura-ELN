@@ -178,6 +178,15 @@ COPY docker/bin /opt/azura/bin
 COPY docker/conf/uwsgi.ini          /etc/azura/uwsgi.ini
 COPY docker/conf/supervisord.conf   /etc/azura/supervisord.conf
 
+# The python start-up shim (docker/lib/sitecustomize.py): it pins multiprocessing to `fork`,
+# which is what shared/backup.py's restore process and scheduling/services.py need, and which
+# Python 3.14 stopped doing on its own. `site` imports `sitecustomize` from PYTHONPATH at
+# interpreter start-up - including inside uwsgi's embedded interpreter (measured), so this
+# covers the boot-time manage.py runs, uwsgi master/workers/mule and an operator's shell.
+# Keep this directory free of anything that could shadow a stdlib or site-packages name.
+COPY docker/lib/sitecustomize.py    /opt/azura/lib/sitecustomize.py
+ENV PYTHONPATH=/opt/azura/lib
+
 # The nginx templates stay in /opt/azura/conf (read-only source); the rendered, live tree
 # is /run/nginx, which is what makes a read-only root filesystem workable.
 COPY docker/conf/nginx /opt/azura/conf/nginx
