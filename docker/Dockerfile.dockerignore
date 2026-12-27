@@ -35,7 +35,13 @@ backend/files
 backend/logs
 backend/staticfiles
 backend/*.sqlite3
-backend/settings_local.py
+# The developer's overrides live at backend/backend/settings_local.py (the nested
+# layout); the old `backend/settings_local.py` pattern missed the nested path, and
+# the file shipped in the image - overriding DATABASES, SECRET_KEY and the cookie
+# names with dev values the gate then rejected (measured 2026-12-27,
+# docker/VALIDATION.md §2.11). The glob covers any depth; settings_local.example.py
+# is the template and is not matched.
+**/settings_local.py
 
 # --- node host state
 **/node_modules
