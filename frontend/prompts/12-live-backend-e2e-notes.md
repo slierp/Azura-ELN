@@ -306,4 +306,158 @@ The first `e2e:prod` attempt crashed before reaching this summary with
 `TypeError: res.status is not a function` — `e2e/proxy.mjs` called Express-only
 response helpers on a raw `node:http` `ServerResponse` (§1 #16). After that fix
 the prod pass is green end-to-end; note a crashed prod run orphans the SSR
+server on `:4301` that has to be freed before re-running.
+
+## 7. Completion audit (2026-12-27)
+
+Second pass over the harness after the first execution log above: what was
+still uncovered, what turned out to be a real bug, and what is now pinned so it
+cannot drift. All numbers measured on the throwaway stack.
+
+### 7.1 Dialog coverage closed against the source denominator
+
+Prompt 11 §A says the contract must be asserted at **every** dialog site. The
+denominator was taken from the source, not from the suite's own list — the
+`appDialog` directive (bare attribute or `[appDialog]` binding; the
+`(appDialogEscape)` / `[appDialogLabel]` input lines do NOT instantiate it):
+
+```
+1  src/app/runsheets/view-runsheet/groups/groups.component.html
+3  src/app/scheduling/edit-schedule/edit-schedule.component.html
+3  src/app/scheduling/edit-schedule-timeline/edit-schedule-timeline.component.html
+2  src/app/scheduling/make-booking/make-booking.component.html
+2  src/app/scheduling/make-booking-timeline/make-booking-timeline.component.html
+2  src/app/scheduling/view-schedule/view-schedule.component.html
+1  src/app/scheduling/view-timeline/view-timeline.component.html
+1  src/app/shared/backups/backups.component.html
+TOTAL 15 (8 templates)
+```
+
+Before this pass the dialogs suite drove 4 of the 15 (make-booking fullscreen +
+position_selected, view-schedule resource_selected, groups delete confirm) —
+33 checks. It now drives **14 of 15 live** and guards the 15th:
+
+- added: view-schedule fullscreen, view-timeline fullscreen,
+  make-booking-timeline fullscreen + position_selected, edit-schedule
+  fullscreen + clear-confirm + item edit, edit-schedule-timeline fullscreen +
+  clear-confirm + item edit (10 sites, 7 contract checks each);
+- **guarded, not driven**: the backups restore confirmation. Both restore
+  triggers render `[disabled]` on the fixture (`disable_int_restore()` /
+  `disable_ext_restore()` — no archive exists), and the suite must not create
+  one: the backup/restore cycle rewrites the whole database and would
+  invalidate every other suite's DB proofs. The suite asserts the triggers are
+  present and disabled; the dialog's behaviour stays covered by
+  `src/app/ui/dialog/dialog.directive.spec.ts` (karma).
+- a **denominator check** reads those 8 templates and fails when a count
+  drifts, so a modal added tomorrow without a contract assertion turns the
+  suite red instead of quietly staying uncovered.
+
+Routes for the new sites come from the master's own vocabulary:
+`switchViewMode()` maps the URL's case segment onto `view_mode` through
+`['view','add','edit']` (`scheduling-master.component.ts:405-410`), so the
+timeline booking grid is `/schedules/timeline/add/.` — there is no `/booking/`
+path.
+
+Measured: the `dialogs` suite went from 33 to 105 checks; green in an isolated
+run and in a pair run (`write:resources` + `dialogs`: `PASS=123 FAIL=0`).
+
+### 7.2 Focus is a condition, not a snapshot (harness bug, fixed)
+
+`dialog.directive.ts:123-139` creates the trap and defers the initial focus
+(`Promise.resolve()` → CDK `focusInitialElementWhenReady()`, which in CDK 22
+resolves through `afterNextRender`, `_focus-trap-chunk.mjs:220-234, 330-334`).
+An instant `el.contains(document.activeElement)` right after the open therefore
+reads the pre-focus state. Measured on view-timeline fullscreen:
+
+| state at click time | `focusInside` sampled immediately |
+|---|---|
+| grid rows NOT awaited (probe) | false — looked like a contract violation |
+| grid rows awaited (probe) | true at t+1 ms (trap focused `div.time-sch-item.has-background-danger-dark`) |
+
+`assertDialogContract()` now polls for focus inside with a bounded budget
+(`focusTimeoutMs`, default 6 s, 50 ms polling), prints the measured delay in the
+check detail, notes it when > 500 ms, and dumps a **focus trail** (four
+`activeElement` descriptors over one second) when it fails.
+
+One failure appeared exactly once, in the first full run after this change
+(`view-timeline fullscreen: focus moved inside`, `PASS=332 FAIL=2`), and has not
+reproduced since: three isolated dialogs runs (105 checks each) and the second
+full run (334 checks, 0 failures) were green. It is instrumented (focus trail on
+failure) rather than papered over. The candidate product question, recorded and
+deliberately NOT asserted: the trap's first tabbable element inside a fullscreen
+grid overlay is a **data-driven `div.time-sch-item`** (`cdkDrag` makes it
+tabbable); when the grid re-renders, that node is replaced and focus falls back
+to `<body>` while the modal is still open. If the trail ever shows
+`IN:div.time-sch-item… -> body`, the fix belongs in the app (a
+`[cdkFocusInitial]` on a stable control inside the overlay), not in the suite.
+
+### 7.3 Database reads after a write race the same way (harness bug, fixed)
+
+`write:resources · equipment: rename double-verified in DB` failed once on an
+instant `dbCount`, while the duplicate-name check a few lines later found that
+very row in the database — the list re-renders from the component model before
+the PUT commits. `Runner.waitForDbCount(table, where, pred)` (framework.mjs) is
+the DB counterpart of a conditional wait; the equipment create/rename/delete
+double-verifications now use it. Green afterwards (0.3 s — the row was already
+committed, the old code simply read too early).
+
+### 7.4 CI would have failed on the cookie literal (fixed)
+
+`e2e/doctor.mjs` check 5 compares FOUR keys — `COOKIE`, `COOKIE_VALUE`,
+`COOKIE_VALUE_STAFF`, `COOKIE_VALUE_ADMIN` — between
+`app.environment.core.ts` and `backend/settings_local.py`. The workflow's
+generated `settings_local.py` defined only the three `COOKIE_VALUE*` ones, so
+every CI run would have died in the preflight. The step now READS all four
+literals out of `src/app/app.environment.core.ts` and writes them, so the job
+cannot drift from the frontend (verified: the generated file parses as Python
+and carries `COOKIE = "cookie-QcGC5MwIXHy9x4V"` plus the three values).
+
+### 7.5 Teardown sweeps strays instead of failing on them (fixed)
+
+A run that dies without teardown (kill -9, cancelled job) left its
+`azura_fe_e2e_*` behind and `e2e:down` could then only report the proof failure.
+`down()` now drops those strays before proving — each name still passes
+`assertDbName()` (prefix + forbidden list) — logs every drop, and
+`E2E_KEEP_STRAY_DBS=1` opts out when a second run is deliberately in flight.
+
+### 7.6 Status of this pass
+
+Full-suite block after all fixes above (`npm run e2e:live`, verbatim):
+
+```
+================ live-sweep summary ================
+PASS=334 FAIL=0  (334 checks, 475 s)
+  read-only          pass=115 fail=0
+  write:resources    pass=15 fail=0
+  write:runsheets    pass=14 fail=0
+  write:scheduling   pass=13 fail=0
+  gantt-geometry     pass=9 fail=0
+  dialogs            pass=105 fail=0
+  privileges         pass=11 fail=0
+  responsive         pass=33 fail=0
+  i18n               pass=7 fail=0
+  session            pass=9 fail=0
+  api-hygiene        pass=3 fail=0
+slowest checks:
+  59.1s  [session] countdown label decrements (minute granularity, <= ~90 s)
+  11.8s  [write:runsheets] runsheets: group + step survive a reload
+  6.4s  [read-only] route sheets-list renders app-list-runsheets
+  6.3s  [privileges] admin: the identical write attempt succeeds (row + DB)
+  6.3s  [read-only] route profile-gallery renders app-list-profiles
+info notes: 31 (see live-sweep-report.json)
+=====================================================
+```
+
+Against §6's first run (262 checks) the suite is +72 checks, all of them the new
+dialog sites and their guards. Also green in this pass: `npm run e2e:doctor`
+(all checks) and karma `297 SUCCESS` — no file under `src/` was touched.
+
+Not re-run here: the prod-parity pass (`e2e:prod`), green on 2026-12-26 (§6);
+it needs a full localized build and stays opt-in in CI.
+
+Open, deliberately not fixed (product decisions, no harness change): the
+`[cdkFocusInitial]` question of §7.2, the nav-gating gap (§2 #2), the static
+`html lang`/`dir` (§2 #3) and locale-prefixed deep routes in the prod build
+(§2 #4).
+
 server, so `:4301` must be freed before re-running.

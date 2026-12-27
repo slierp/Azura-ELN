@@ -51,10 +51,13 @@ export default {
       await waitForText(page, ['E2ETOOL']);
       return true;
     });
-    await runner.check('equipment: create double-verified in DB', () =>
-      runner.dbCount('resources_tool', "name='E2ETOOL'") === 1 &&
-      runner.dbCount('resources_tool') === toolBaseline + 1,
-    );
+    await runner.check('equipment: create double-verified in DB', async () => {
+      // waitForDbCount, not an instant dbCount: the list re-renders before the
+      // POST commits, so the instant read races (see framework.mjs).
+      const one = await runner.waitForDbCount('resources_tool', "name='E2ETOOL'", (n) => n === 1);
+      const total = await runner.waitForDbCount('resources_tool', 'true', (n) => n === toolBaseline + 1);
+      return one === 1 && total === toolBaseline + 1;
+    });
 
     // --- equipment: rename -------------------------------------------------------------
     await clickRowButton(page, 'E2ETOOL', 0); // pen -> customization mode
@@ -79,10 +82,14 @@ export default {
       await waitForText(page, ['E2ETOOLX']);
       return true;
     });
-    await runner.check('equipment: rename double-verified in DB', () =>
-      runner.dbCount('resources_tool', "name='E2ETOOLX'") === 1 &&
-      runner.dbCount('resources_tool', "name='E2ETOOL'") === 0,
-    );
+    await runner.check('equipment: rename double-verified in DB', async () => {
+      // The check that raced in a full live run: the renamed text is visible in
+      // the list before the PUT commits, so poll the database instead of
+      // reading it once (framework.mjs waitForDbCount).
+      const renamed = await runner.waitForDbCount('resources_tool', "name='E2ETOOLX'", (n) => n === 1);
+      const oldName = await runner.waitForDbCount('resources_tool', "name='E2ETOOL'", (n) => n === 0);
+      return renamed === 1 && oldName === 0;
+    });
 
     // --- equipment: duplicate rejected --------------------------------------------------
     await page.type(ADD_ROW_INPUT, 'E2ETOOLX');
@@ -108,10 +115,11 @@ export default {
       });
       return true;
     });
-    await runner.check('equipment: delete double-verified in DB', () =>
-      runner.dbCount('resources_tool', "name='E2ETOOLX'") === 0 &&
-      runner.dbCount('resources_tool') === toolBaseline,
-    );
+    await runner.check('equipment: delete double-verified in DB', async () => {
+      const gone = await runner.waitForDbCount('resources_tool', "name='E2ETOOLX'", (n) => n === 0);
+      const total = await runner.waitForDbCount('resources_tool', 'true', (n) => n === toolBaseline);
+      return gone === 0 && total === toolBaseline;
+    });
 
     // --- materials: create / edit unit / delete ------------------------------------------
     await runner.visit('/facilities/materials/.', { selector: 'app-samples' });

@@ -71,26 +71,46 @@ jobs:
 
       - name: Generate backend/settings_local.py for the runner
         # Placeholder secrets - this database is created, migrated, seeded and
-        # DROPPED inside the job; nothing here is a real credential. The three
-        # COOKIE_VALUE literals MUST equal src/app/app.environment.core.ts or
-        # e2e:doctor check 5 fails (privilege gating would be silently broken).
+        # DROPPED inside the job; nothing here is a real credential.
+        #
+        # The four COOKIE literals are READ FROM src/app/app.environment.core.ts
+        # instead of being copied here: e2e/doctor.mjs check 5 compares every
+        # COOKIE / COOKIE_VALUE / COOKIE_VALUE_STAFF / COOKIE_VALUE_ADMIN between
+        # that file and backend/settings_local.py, and a missing or drifted one
+        # both fails the preflight and silently breaks client-side privilege
+        # gating. Deriving them makes the job impossible to desynchronise.
         run: |
-          cat > ../backend/backend/settings_local.py <<'EOF'
-          SECRET_KEY = "ci-run-only-not-a-real-secret"
-          COOKIE_VALUE = "RgcZHHLmtHvgPX6"
-          COOKIE_VALUE_STAFF = "Bfi0yf55aVY7KDg"
-          COOKIE_VALUE_ADMIN = "zGGBLDiKyy0bKce"
-          BACKUP_ENCRYPTION_KEY = 0
-          DATABASES = {
-              "default": {
-                  "ENGINE": "django.db.backends.postgresql",
-                  "NAME": "localhostdb",
-                  "USER": "postgres",
-                  "PASSWORD": "postgres",
-                  "HOST": "127.0.0.1",
-                  "PORT": "",
-              }
+          node --input-type=module <<'EOF'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const ts = readFileSync('src/app/app.environment.core.ts', 'utf8');
+          const keys = ['COOKIE', 'COOKIE_VALUE', 'COOKIE_VALUE_STAFF', 'COOKIE_VALUE_ADMIN'];
+          const values = {};
+          for (const k of keys) {
+            // an object-literal entry `KEY: '...'`; the anchored pattern keeps
+            // COOKIE from matching COOKIE_VALUE & co.
+            const hits = ts.match(new RegExp(`^\\s*${k}\\s*:\\s*'([^']+)'`, 'gm')) ?? [];
+            const v = hits.pop()?.match(/'([^']+)'/)?.[1];
+            if (!v) throw new Error(`${k} not found in app.environment.core.ts`);
+            values[k] = v;
           }
+          const py = [
+            'SECRET_KEY = "ci-run-only-not-a-real-secret"',
+            ...keys.map((k) => `${k} = "${values[k]}"`),
+            'BACKUP_ENCRYPTION_KEY = 0',
+            'DATABASES = {',
+            '    "default": {',
+            '        "ENGINE": "django.db.backends.postgresql",',
+            '        "NAME": "localhostdb",',
+            '        "USER": "postgres",',
+            '        "PASSWORD": "postgres",',
+            '        "HOST": "127.0.0.1",',
+            '        "PORT": "",',
+            '    }',
+            '}',
+            '',
+          ].join('\n');
+          writeFileSync('../backend/backend/settings_local.py', py);
+          console.log(`settings_local.py written with the ${keys.length} cookie literals from app.environment.core.ts`);
           EOF
 
       - run: npm ci

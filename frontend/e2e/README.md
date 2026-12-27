@@ -66,7 +66,7 @@ npm run e2e:prod     # §F prod-parity: dist + SSR server + /backend/api proxy (
 | `write:runsheets` | empty-title blocked submit, sheet create (blur-commit form), group add, step add (category+recipe gated), reload persistence, group delete via confirm modal |
 | `write:scheduling` | booking create by real mouse click on the gantt + modal form, Escape-cancel writes nothing, edit + stop≤start rejection probe, delete via edit-dialog footer |
 | `gantt-geometry` | header-row geometry, minute-proportional widths, two-week window, Oct-2026 DST changeover (1500-min cell), seeded 25 h item, prev/next stability |
-| `dialogs` | B16 contract at the reachable overlay sites + two-deep stack (Escape closes topmost only) + expired `role=alertdialog` overlay |
+| `dialogs` | B16 contract at **every** `appDialog` site (source-inventoried: 15 instantiations in 8 templates — 14 driven live, the backups restore confirm guarded because the fixture has no archive), the two-deep stack (Escape closes topmost only), and the expired `role=alertdialog` overlay |
 | `privileges` | plain user: no profile-administration data, write attempt → 403 + DB unchanged, no 500s; admin: same write succeeds, then baseline restored |
 | `responsive` | 390×844 + 768×1024: drawer dialog contract (CDK trap), no horizontal scroll on dashboard/materials/sheet/scheduling; desktop chrome at 1600px |
 | `i18n` | `/nl/` + `/de/` translated shell, deep-route-preserving language switch, XLIFF targets, no `{{` leaks, `lang`/`dir` state |
@@ -86,7 +86,10 @@ Artifacts: `e2e/shots/report.xml` (JUnit), `e2e/shots/live-sweep-report.json`
 - The `:8000` dev backend and its database are never touched: this stack uses
   its own ports (`:8011`) and its own throwaway database.
 - Teardown proves via `pg_database` that no `azura_fe_e2e_*` database remains
-  and that `:8011`/`:4200` are released.
+  and that `:8011`/`:4200` are released. Before proving, it sweeps strays left
+  by a run that never tore down (every such name is prefix-guarded by
+  `assertDbName()`); set `E2E_KEEP_STRAY_DBS=1` to leave them alone when a
+  second run is deliberately in flight.
 - The fixture accounts are throwaway local-only logins; `fixtures.json`
   carries their password hashes on purpose so `loaddata` is enough.
 
@@ -116,6 +119,23 @@ Artifacts: `e2e/shots/report.xml` (JUnit), `e2e/shots/live-sweep-report.json`
   reproducible.
 - Lazy routes take seconds to compile on a cold `ng serve`; `visit()` retries
   once when its selector never appears.
+- **The scheduling masters mount all three grids** (view / make-booking /
+  edit-schedule) and switch them with `[hidden]`; the URL's case segment maps
+  onto `view_mode` via `['view','add','edit']` (`switchViewMode`). So grid
+  selectors are always scoped `<tag>:not([hidden])` (the `dom.mjs` helpers do
+  it) and the booking grid is `/schedules/timeline/add/.`, not a `/booking/`
+  path. Item overlays live in the row's OWN `.time-sch-section-wrapper` —
+  hidden overlay copies contribute 0×0 containers to the document.
+- **Focus is a condition, not a snapshot.** `dialog.directive.ts` defers the
+  CDK trap (`Promise.resolve()` + `focusInitialElementWhenReady()`, which runs
+  on `afterNextRender`), so `activeElement` right after the open can still be
+  the opener. `assertDialogContract()` polls for it (budget
+  `focusTimeoutMs`, default 6 s) and prints a focus trail when it fails — an
+  instant read produced a false "focus moved outside" on a correct
+  view-timeline fullscreen dialog.
+- **Database reads after a write are conditions too.** The list re-renders
+  before the POST/PUT commits; `Runner.waitForDbCount()` polls instead of the
+  instant `dbCount()` that raced once in a full run.
 - **CORS (corrected):** the dev flavour already answers a preflight for
   `http://localhost:4200` with `access-control-allow-credentials: true`
   (`dev.py` / `AZURA_CORS_ALLOWED_ORIGINS`; the doctor re-measures it when a
@@ -140,8 +160,9 @@ run `e2e:live` last when CI artifacts matter.
 `frontend-ci.yml` is untouched (typecheck, i18n, karma, build gates). The
 live suite is **manual-only**: `.github/workflows/live-e2e.yml`
 (`workflow_dispatch`) provisions its own postgres service container + a
-generated `settings_local.py` (placeholder secrets, TS-matching cookie
-literals for the doctor's cookie check) + Chrome for Testing, then runs
+generated `settings_local.py` (placeholder secrets; the four cookie literals
+are READ from `src/app/app.environment.core.ts` so the doctor's cookie check 5
+can never drift) + Chrome for Testing, then runs
 doctor → up → live → (optional prod parity) → down with `if: always()`
 teardown and artifact upload of `report.xml`, the JSON report and failure
 screenshots. It is deliberately not a required check — see prompt 12 §H.

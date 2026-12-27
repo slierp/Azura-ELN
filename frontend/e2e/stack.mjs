@@ -270,9 +270,31 @@ async function down() {
   //    exists - the proof query targets pg_database. Measured failure: the
   //    first version connected to the never-created 'azura_fe_e2e_proof'
   //    itself and the proof errored with "database ... does not exist".
+  //
+  //    Before proving, sweep the strays: a run that died without teardown
+  //    (kill -9, a cancelled CI job, a power loss) leaves its azura_fe_e2e_*
+  //    behind, and the proof alone would then fail with no way out but hand-
+  //    written psql. Every such name is by construction a throwaway - dropdb
+  //    re-runs assertDbName() (prefix + forbidden list) - so dropping them
+  //    stays inside the safety rails. E2E_KEEP_STRAY_DBS=1 leaves them alone,
+  //    e.g. when a second run is deliberately in flight on the same server.
   try {
-    const dbConfig = { ...resolveDbConfig('azura_fe_e2e_proof'), NAME: 'postgres' };
-    const left = listE2eDatabases(dbConfig);
+    const proofConfig = { ...resolveDbConfig('azura_fe_e2e_proof'), NAME: 'postgres' };
+    const strays = listE2eDatabases(proofConfig);
+    if (strays.length && process.env.E2E_KEEP_STRAY_DBS === '1') {
+      log(`keeping stray database(s) because E2E_KEEP_STRAY_DBS=1: ${strays.join(', ')}`);
+    } else {
+      for (const name of strays) {
+        try {
+          dropdb(proofConfig, name);
+          log(`dropped stray database ${name} (left by a run that never tore down)`);
+        } catch (e) {
+          failures++;
+          console.error(`[stack] FAIL: dropping stray ${name}: ${e.message}`);
+        }
+      }
+    }
+    const left = process.env.E2E_KEEP_STRAY_DBS === '1' ? [] : listE2eDatabases(proofConfig);
     if (left.length) {
       failures++;
       console.error(`[stack] FAIL: databases still present: ${left.join(', ')}`);

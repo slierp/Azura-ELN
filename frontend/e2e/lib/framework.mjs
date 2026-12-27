@@ -201,6 +201,28 @@ export class Runner {
     return Number(this.dbSql(`select count(*) from ${table} where ${where}`));
   }
 
+  /**
+   * The DB counterpart of a conditional wait: poll dbCount until `pred` holds
+   * or the budget runs out, and return the final count.
+   *
+   * Why this exists: a write lands in PostgreSQL a beat AFTER the list
+   * re-renders (the component updates its model from the form/response before
+   * the round trip completes), so an instant dbCount right after a DOM
+   * assertion races. Measured in a full live run: "equipment: rename
+   * double-verified in DB" failed on an instant read, while the duplicate-name
+   * check a few lines later found that very row in the database.
+   */
+  async waitForDbCount(table, where = 'true', pred = (n) => n > 0, { timeoutMs = 10_000, intervalMs = 250 } = {}) {
+    const t0 = Date.now();
+    let n = this.dbCount(table, where);
+    while (!pred(n) && Date.now() - t0 < timeoutMs) {
+      // eslint-disable-next-line no-await-in-loop
+      await sleep(intervalMs);
+      n = this.dbCount(table, where);
+    }
+    return n;
+  }
+
   // --- navigation helpers (conditional waits; a bare sleep only lives inside these) ----
 
   /** Login ON THE BACKEND ORIGIN (known-good quirk: an app-page load without a

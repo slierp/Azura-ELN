@@ -14,11 +14,78 @@
  *  4. view-schedule resource_selected   - @if appDialog via td#row_td click
  *  5. view-sheet groups delete confirm  - @if appDialog; Escape must cancel
  *     (group count unchanged in the DB afterwards)
- *  6. expired overlay                   - role=alertdialog + aria-label; it is
+ *  6. the ten grid dialog sites the first pass missed - the fullscreen/clear/
+ *     item/position_selected dialogs of view-schedule, view-timeline,
+ *     make-booking-timeline, edit-schedule and edit-schedule-timeline, each
+ *     driven inside the VISIBLE component after its rows have rendered
+ *  7. expired overlay                   - role=alertdialog + aria-label; it is
  *     a plain div, NOT an appDialog, so no Escape/focus-trap expectations.
+ *  8. backups restore confirm           - the 15th instantiation: not reachable
+ *     on the fixture, guarded + delegated to the directive unit spec
+ *  9. the directive inventory itself, so a new dialog cannot silently escape
+ *     this suite (source check).
+ *
+ * Coverage rule (11 §A): EVERY site instantiating the appDialog directive owes
+ * the same contract, asserted by lib/dialog.mjs in all of them - the directive
+ * is shared, so a site that skips it is a contract regression, not a coverage
+ * choice.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ADMIN } from '../lib/framework.mjs';
+import { FE_ROOT } from '../lib/config.mjs';
 import { assertDialogContract, anyDialogOpen, DIALOG_SEL } from '../lib/dialog.mjs';
+import {
+  buttonStates,
+  clickItemContent,
+  mouseClickButton,
+  mouseClickEmptySlot,
+  waitForGridRows,
+} from '../lib/dom.mjs';
+
+/**
+ * Directive instantiations to expect per template (bare `appDialog` attribute
+ * or `[appDialog]` binding - NOT the `(appDialogEscape)` / `[appDialogLabel]`
+ * input lines). Measured from source: 15 usages across 8 templates.
+ */
+const DIALOG_INVENTORY = {
+  'src/app/runsheets/view-runsheet/groups/groups.component.html': 1,
+  'src/app/scheduling/edit-schedule-timeline/edit-schedule-timeline.component.html': 3,
+  'src/app/scheduling/edit-schedule/edit-schedule.component.html': 3,
+  'src/app/scheduling/make-booking-timeline/make-booking-timeline.component.html': 2,
+  'src/app/scheduling/make-booking/make-booking.component.html': 2,
+  'src/app/scheduling/view-schedule/view-schedule.component.html': 2,
+  'src/app/scheduling/view-timeline/view-timeline.component.html': 1,
+  'src/app/shared/backups/backups.component.html': 1,
+};
+
+/**
+ * The grid dialog sites beyond the five below, from the source inventory:
+ * [name, route, visible tag, opener].
+ *
+ * Routes follow the master's own vocabulary - switchViewMode() maps the URL's
+ * case segment onto view_mode via ['view','add','edit'] (scheduling-master
+ * component), and both masters share it, so the timeline booking grid lives at
+ * /schedules/timeline/add/. and its edit grid at /schedules/timeline/edit/.
+ *
+ * The openers live in dom.mjs so that every one of them is scoped to the
+ * VISIBLE component and driven like a user (real mouse events, so the
+ * directive's focus restoration onto the opener is actually exercised).
+ * make-booking(-timeline) has no clear dialog and view-* none either: the
+ * clear-confirm only exists in the two edit grids (@if(!disabled)).
+ */
+const GRID_SITES = [
+  ['view-schedule fullscreen', '/schedules/schedule/.', 'app-view-schedule', 'fullscreen'],
+  ['view-timeline fullscreen', '/schedules/timeline/.', 'app-view-timeline', 'fullscreen'],
+  ['make-booking-timeline fullscreen', '/schedules/timeline/add/.', 'app-make-booking-timeline', 'fullscreen'],
+  ['make-booking-timeline position_selected', '/schedules/timeline/add/.', 'app-make-booking-timeline', 'slot'],
+  ['edit-schedule fullscreen', '/schedules/schedule/edit/.', 'app-edit-schedule', 'fullscreen'],
+  ['edit-schedule clear', '/schedules/schedule/edit/.', 'app-edit-schedule', 'clear'],
+  ['edit-schedule item', '/schedules/schedule/edit/.', 'app-edit-schedule', 'item'],
+  ['edit-schedule-timeline fullscreen', '/schedules/timeline/edit/.', 'app-edit-schedule-timeline', 'fullscreen'],
+  ['edit-schedule-timeline clear', '/schedules/timeline/edit/.', 'app-edit-schedule-timeline', 'clear'],
+  ['edit-schedule-timeline item', '/schedules/timeline/edit/.', 'app-edit-schedule-timeline', 'item'],
+];
 
 /** Mouse-click the TOOLA gantt row's container; `scope` restricts to a subtree. */
 async function clickToolaRow(page, scope = '') {
@@ -189,7 +256,40 @@ export default {
       runner.dbCount('runsheets_group') === groupsBefore,
     );
 
-    // --- 6. expired overlay: alertdialog contract (plain div, not an appDialog) -----------
+    // --- 6. the remaining grid dialog sites (see GRID_SITES above) ------------------
+    //
+    // Each site is visited, its rows awaited, and the dialog driven inside the
+    // VISIBLE component. Two live-run findings shaped this:
+    //  - the masters keep all three grids mounted and hide the inactive ones with
+    //    [hidden], so an unscoped selector drives a hidden copy;
+    //  - focus is a condition, not a snapshot: the directive defers the CDK
+    //    trap's initial focus, so a probe that clicked view-timeline's expand
+    //    button immediately after navigation reported a correct dialog as
+    //    "focus moved outside" (same site, rows awaited: focused in <1 ms).
+    //    lib/dialog.mjs therefore polls for it with a bounded budget.
+    for (const [name, route, tag, kind] of GRID_SITES) {
+      await runner.visit(route, { selector: `${tag}:not([hidden])` });
+      try {
+        await waitForGridRows(page, tag);
+        await assertDialogContract(runner, name, async () => {
+          // RETURN the opener handle for the toolbar sites: a real mouse click
+          // is what puts focus on the button before the trap activates, and
+          // that button is what the contract must find focused again after
+          // Escape (dropping the return silently degrades the target to `body`
+          // - the first run of this block failed exactly that way).
+          if (kind === 'fullscreen') return mouseClickButton(page, tag, { index: 0 });
+          if (kind === 'clear') return mouseClickButton(page, tag, { icon: 'calendar-xmark' });
+          if (kind === 'slot') return mouseClickEmptySlot(page, tag); // non-focusable div: #main is the target
+          return clickItemContent(page, tag); // programmatic click on .time-sch-item-content
+        });
+      } catch (err) {
+        // A site that cannot even be driven must show up as a failed check, not
+        // as a missing line in the report.
+        await runner.check(`${name}: dialog opens`, false, String(err?.message ?? err).slice(0, 200));
+      }
+    }
+
+    // --- 7. expired overlay: alertdialog contract (plain div, not an appDialog) -----------
     await runner.check('expired overlay: role=alertdialog + accessible name + live countdown', async () => {
       // force expiry BOTH ways: readExpirationDate() prefers the localStorage
       // cache, so the cookie alone would not trigger the overlay (the cookie is
@@ -219,6 +319,43 @@ export default {
     await runner.check('expired overlay: no appDialog role=dialog leaked onto the page', () =>
       page.evaluate((sel) => !document.querySelector(`${sel}:not([role="alertdialog"])`), DIALOG_SEL),
     );
+
+    // --- 8. backups restore confirmation: guarded, not driven -------------------------
+    //
+    // The 15th instantiation (src/app/shared/backups/backups.component.html).
+    // Both restore triggers render [disabled] on this fixture because no backup
+    // archive exists (disable_int_restore() / disable_ext_restore()), and the
+    // suite must not manufacture one: a backup/restore cycle rewrites the whole
+    // database and would invalidate every other suite's DB proofs. So the page
+    // is asserted reachable and correctly disabled here, while the dialog's own
+    // behaviour stays covered by the directive's unit spec
+    // (src/app/ui/dialog/dialog.directive.spec.ts, karma).
+    await runner.visit('/profile-backups/.', { selector: 'app-shared-backups' });
+    await runner.check('backups restore confirm: triggers render disabled (not drivable on the fixture)', async () => {
+      const restore = (await buttonStates(page, 'app-shared-backups')).filter((b) => b.icon === 'arrow-rotate-left');
+      runner.note('dialogs.backupsRestoreButtons', JSON.stringify(restore));
+      return restore.length >= 1 && restore.every((b) => b.disabled);
+    });
+
+    // --- 9. the denominator: no dialog may leave this suite unnoticed ------------------
+    //
+    // The suite's claim is "every dialog site", so the number of sites is
+    // pinned to the source instead of to the suite's own list: a new modal
+    // built with the directive makes this check fail until it is added above.
+    await runner.check('appDialog inventory: 15 directive instantiations in 8 templates', () => {
+      const use = /\[appDialog\]|\sappDialog(?![A-Za-z])/g; // bare attribute or [appDialog] binding
+      let total = 0;
+      const drift = [];
+      for (const [file, want] of Object.entries(DIALOG_INVENTORY)) {
+        const got = (readFileSync(join(FE_ROOT, file), 'utf8').match(use) ?? []).length;
+        total += got;
+        if (got !== want) drift.push(`${file}=${got} want ${want}`);
+      }
+      return {
+        ok: total === 15 && drift.length === 0,
+        detail: drift.length ? `drift: ${drift.join(' ')}` : `total=15 across ${Object.keys(DIALOG_INVENTORY).length} templates`,
+      };
+    });
 
     runner.note('dialogs.anyOpenAtEnd', await anyDialogOpen(page));
   },
