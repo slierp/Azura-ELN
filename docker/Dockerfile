@@ -116,8 +116,16 @@ RUN python -m venv /opt/azura/venv \
 # one file is readable. See docker/README.md, "What is and is not compiled".
 # ------------------------------------------------------------------------------------
 COPY docker/cython/setup_scheduling.py docker/cython/setup_scheduling.py
+# The §7 option B guard (docker/tests/test_cython_guard.py): pins the Cython skip set to
+# EXACTLY scheduling/views.py and fails the build when a second module grows a starred
+# exception tuple, or when views.py itself becomes compilable without the recorded
+# decision (README, this comment) being updated. It runs after build_ext - while the
+# .so files exist next to their sources - and before prune, which deletes the sources
+# the guard needs to enumerate. Standalone by design: the image has no pytest.
+COPY docker/tests/test_cython_guard.py docker/tests/test_cython_guard.py
 RUN cd /opt/azura/backend \
     && /opt/azura/venv/bin/python /opt/azura/docker/cython/setup_scheduling.py build_ext --inplace \
+    && /opt/azura/venv/bin/python /opt/azura/docker/tests/test_cython_guard.py /opt/azura/backend \
     && /opt/azura/venv/bin/python /opt/azura/docker/cython/setup_scheduling.py prune \
     && rm -rf build \
     && ls -1 scheduling/*.so | wc -l
