@@ -52,7 +52,16 @@ skip() {
 
 case $MODE in
     off)
-        log "AZURA_FIREWALL=off: no ruleset applied. Loopback-only binds and the published-port list still apply."
+        # "off" is a statement about WHOSE firewall this is, and the docs (README's
+        # firewall table, conf/azura.env.example) promise it is refused without an
+        # explicit opt-in - a typo in AZURA_FIREWALL must not be a way to run without
+        # the ruleset. AZURA_ALLOW_NO_FIREWALL=yes is that opt-in: it says the host's
+        # rules or the network's own policy own this job.
+        if [[ ${AZURA_ALLOW_NO_FIREWALL:-} != yes ]]; then
+            warn "AZURA_FIREWALL=off but AZURA_ALLOW_NO_FIREWALL is not 'yes'. Refusing: set AZURA_ALLOW_NO_FIREWALL=yes when the host firewall owns filtering, or pick auto/on/required."
+            exit 2
+        fi
+        log "AZURA_FIREWALL=off (AZURA_ALLOW_NO_FIREWALL=yes): no ruleset applied. Loopback-only binds and the published-port list still apply."
         exit 0
         ;;
     auto|on|required) ;;

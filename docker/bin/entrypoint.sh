@@ -313,14 +313,18 @@ prepare_filesystem() {
 
 apply_firewall() {
     # firewall.sh owns the policy and the capability handling; this only decides how loud
-    # a failure has to be (AZURA_FIREWALL=required turns it into a refusal to start).
+    # a failure has to be. `auto` and `required` are both a refusal to start when the
+    # ruleset cannot be installed (README's firewall table and conf/azura.env.example both
+    # promise this, and prompt-2-validation.md §4 asks for it explicitly: the default must
+    # not quietly degrade to no firewall). `on` is the operator who asked for the
+    # ruleset but accepted a warn-and-continue if the kernel says no.
     local status=0
     "$PREFIX/bin/firewall.sh" "$AZURA_FIREWALL" || status=$?
     case $status in
         0) ;;
         3)
-            if [[ $AZURA_FIREWALL == required ]]; then
-                die "AZURA_FIREWALL=required but the ruleset could not be installed. The container normally needs CAP_NET_ADMIN (see docker-compose.yml)."
+            if [[ $AZURA_FIREWALL == auto || $AZURA_FIREWALL == required ]]; then
+                die "AZURA_FIREWALL=$AZURA_FIREWALL but the ruleset could not be installed. The container normally needs CAP_NET_ADMIN (see docker-compose.yml); set AZURA_FIREWALL=on to warn-and-continue, or off (with AZURA_ALLOW_NO_FIREWALL=yes) when the host owns the filtering."
             fi
             warn "continuing WITHOUT the in-container firewall (see the lines above). The loopback-only binds and the published-port list in docker-compose.yml still apply."
             ;;
