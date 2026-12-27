@@ -266,6 +266,26 @@ def test_every_nginx_temp_path_is_under_run_in_both_modes() -> None:
                 f"{directive} missing or not under /run/nginx in TLS mode {tls}")
 
 
+def test_health_endpoint_sends_cache_control_once() -> None:
+    # Every other proxied route lets Django own Cache-Control (azura-proxy.conf says so),
+    # but the health location declares its own `no-store` - and backend/health.py sends
+    # `no-store` too. Measured on the live container 2026-12-27: `GET /backend/healthz`
+    # answered with two identical Cache-Control headers, which is exactly the "no header
+    # applied twice" rule prompt-2-validation.md §3 asks for. The location hides the
+    # upstream copy, so nginx owns the header on this route and nobody gets two.
+    out, _, err = render("off")
+    assert not err, err
+    site = (out / "snippets" / "azura-site.conf").read_text()
+    healthz = site.split("location = /backend/healthz {", 1)[1].split("}", 1)[0]
+    assert 'add_header Cache-Control "no-store";' in healthz, healthz
+    assert "proxy_hide_header Cache-Control;" in healthz, (
+        "the health location adds Cache-Control, so it must hide the upstream copy")
+    # ...and only this location: on every other proxied route Django keeps its header.
+    gated = site.split("location ^~ /backend/ {", 1)[1].split("\n}", 1)[0]
+    assert "proxy_hide_header Cache-Control" not in gated, (
+        "the gated /backend/ must not hide Django's cache headers")
+
+
 def main() -> int:
     tests = [value for name, value in sorted(globals().items())
              if name.startswith("test_") and callable(value)]

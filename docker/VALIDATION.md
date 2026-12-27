@@ -222,6 +222,28 @@ Both are pinned in `docker/tests/test_auth_gate.py` (22 tests standalone: the qu
 per abort type, the traceback preserved for an unexpected error, the signal handler
 installed by `serve`, and exit status 0 under a real SIGTERM).
 
+### 2.13 `Cache-Control` twice on the health endpoint (found re-probing the committed state, fixed)
+
+After the fixes were committed, the running container was probed again header by header —
+and `GET /backend/healthz` answered with **two** `Cache-Control: no-store` lines. Cause: the
+location declares its own `add_header Cache-Control "no-store"`, and `backend/health.py`
+sends `no-store` on its own response; `azura-proxy.conf` deliberately does not hide
+`Cache-Control`, because on every other proxied route Django is the header's owner. Every
+other proxied route was checked and is clean — the health endpoint was the only place where
+two layers both claimed it.
+
+**Fix:** the health location hides the upstream copy (`proxy_hide_header Cache-Control;`),
+which makes nginx the owner on this one route and guarantees one header whatever
+`health.py` later decides to send. `test_health_endpoint_sends_cache_control_once` pins both
+halves: the hide present here, and absent from the gated `/backend/` location, so the
+exception cannot spread to routes where Django must keep its cache headers.
+
+Measured after the rebuild: `/backend/healthz` → `200`, one `Cache-Control: no-store`, one
+each of `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, plus the
+snippet's CSP/HSTS-when-TLS set. Worth recording as a method note: the §3.1 rows were written
+from statuses, not from header counts, which is how a duplicated header survived the first
+pass. The count check belongs in the matrix, not just the status.
+
 ## 3. The request matrix (prompt §3) — measured on the live stack
 
 Not run: no nginx binary and no daemon on this host. What the static review changed about
@@ -254,7 +276,7 @@ the headers that matter:
 | `GET /files/<real upload>` with no cookie | refused, never 200 |
 | The nine public API endpoints | reach Django: a DRF 400/401/200, **not** the gate's body |
 | `GET /backend/api/resources` with no cookie | 401 `{"detail": ["Login credentials expired or not accepted!"]}` |
-| `GET /backend/healthz` | 200 public, `no-store` |
+| `GET /backend/healthz` | 200 public, one `no-store` (§2.13) |
 | `GET /backend/api/ical-feed/<token>` | 200 on its own token, no session |
 | `GET /.git/config`, `GET /some/dotfile` | 403 |
 | A prerendered deep link / a client-route deep link | 200 from its `index.html` / fallback to `/<locale>/index.html` |
@@ -278,7 +300,7 @@ above are what the stack actually answered:
 | `GET /static/rest_framework/css/bootstrap.min.css` | 200, `Cache-Control: public, max-age=2592000, immutable` |
 | The nine public API endpoints | reach Django: DRF statuses, never the gate's body |
 | `GET /backend/api/resources` no cookie | 401 `{"detail": ["Login credentials expired or not accepted!"]}` |
-| `GET /backend/healthz` | 200 public, `no-store` |
+| `GET /backend/healthz` | 200 public, one `no-store` (§2.13) |
 | `GET /.git/config`, dotfiles | 403 |
 | `GET /files/<upload>` no cookie | refused, never 200 |
 | nginx 404 / Django error bodies | no version, no path, no debug page (`server_tokens off`, `DEBUG=False`) |
