@@ -108,19 +108,33 @@ validate_env() {
 # on  -> certificates exist (or were demanded), serve https and redirect port 80
 # off -> no certificates, serve the site on plain HTTP
 tls_mode() {
+    # The rendered azura-tls.conf needs THREE files, not two: ssl_trusted_certificate
+    # (OCSP stapling verification, azura-tls.conf:30) loads chain.pem when nginx
+    # starts. Certbot's live directory always carries it (cert.pem, chain.pem,
+    # fullchain.pem, privkey.pem), but a hand-copied certificate often does not - and
+    # such a certificate used to pass this check and then crash-loop nginx (measured
+    # 2026-12-27: SSL_CTX_load_verify_locations(.../chain.pem) failed, docker/
+    # VALIDATION.md §2.10). The check now demands exactly what the config demands, and
+    # says which file is missing instead of letting nginx find out.
+    local missing=()
+    [[ -f $AZURA_CERT_DIR/fullchain.pem ]] || missing+=(fullchain.pem)
+    [[ -f $AZURA_CERT_DIR/privkey.pem ]] || missing+=(privkey.pem)
+    [[ -f $AZURA_CERT_DIR/chain.pem ]] || missing+=(chain.pem)
+
     case $AZURA_TLS in
         on)
-            [[ -f $AZURA_CERT_DIR/fullchain.pem ]] ||
-                die "AZURA_TLS=on but $AZURA_CERT_DIR/fullchain.pem does not exist. Obtain it first (docker/README.md, 'Certificates')."
+            if ((${#missing[@]})); then
+                die "AZURA_TLS=on but $AZURA_CERT_DIR is missing ${missing[*]}. The live directory needs fullchain.pem, privkey.pem and chain.pem (azura-tls.conf's ssl_trusted_certificate loads chain.pem at nginx startup); copy certbot's whole directory, or switch to AZURA_TLS=auto to fall back to plain HTTP."
+            fi
             echo on
             ;;
         off) echo off ;;
         auto)
-            if [[ -f $AZURA_CERT_DIR/fullchain.pem && -f $AZURA_CERT_DIR/privkey.pem ]]; then
-                echo on
-            else
-                warn "no certificate in $AZURA_CERT_DIR - serving plain HTTP. Point certbot at $WEBROOT (docker/README.md), then restart."
+            if ((${#missing[@]})); then
+                warn "no complete certificate in $AZURA_CERT_DIR (missing ${missing[*]}) - serving plain HTTP. Point certbot at $WEBROOT (docker/README.md), then restart."
                 echo off
+            else
+                echo on
             fi
             ;;
     esac
@@ -368,11 +382,18 @@ run_migrations() {
         log "AZURA_AUTO_MIGRATE=off: apply pending migrations yourself (docker compose run --rm azura manage migrate)."
         return 0
     fi
-    # backend/docs/deployment.md §11 steps 3 and 4, in that order and both idempotent. The cache
+    # Both commands are idempotent (backend/docs/deployment.md §11 steps 3-4; the cache
     # table is NOT a migration - `migrate` never creates it - and without it the shared
-    # login-attempt budget silently degrades (backend/docs/deployment.md §5.2).
-    manage migrate --noinput
+    # login-attempt budget silently degrades, §5.2). The ORDER departs from the docs on
+    # purpose, because on a FRESH database the docs' order deadlocks: `migrate` runs system
+    # checks (requires_system_checks = "__all__") and azura.E001 (backend/checks.py) fails
+    # while the DatabaseCache table is missing - and createcachetable is the only thing
+    # that creates it. Measured 2026-12-27: the first live boot died in exactly this
+    # restart loop (docker/VALIDATION.md §2.5). createcachetable itself declares
+    # requires_system_checks = [] in Django and is standalone DDL; on an existing database
+    # it reports "already exists" and exits 0, so it is safe on every boot.
     manage createcachetable
+    manage migrate --noinput
 }
 
 # --------------------------------------------------------------------------------------
