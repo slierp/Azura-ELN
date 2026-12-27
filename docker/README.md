@@ -35,6 +35,7 @@ loopback bind is not the only thing enforcing that.
 | `Dockerfile` | three stages: node build of both Angular apps, Python venv + Cython + collectstatic, runtime with nginx/supervisor/nftables |
 | `Dockerfile.dockerignore` | context exclusions, read automatically because the build is `-f docker/Dockerfile` (keeps host `node_modules`, `dist`, venvs, `.env` out) |
 | `docker-compose.yml` | ports, volumes, capabilities, the read-only root filesystem; optional PostgreSQL behind the `local-db` profile |
+| `VALIDATION.md` | the dated validation record: what was measured, what was fixed because of it, and what is still unverified and why (2026-12-27) |
 | `conf/azura.env.example` | every setting the container reads, with why; copy to `.env` |
 | `conf/uwsgi.ini` | four workers, one mule, `uid = uwsgi`, `127.0.0.1:8000` (from `old/apps_uwsgi/uwsgi.ini`) |
 | `conf/supervisord.conf` | starts gate, then uwsgi, then nginx; all logs to stdout |
@@ -43,14 +44,16 @@ loopback bind is not the only thing enforcing that.
 | `conf/nginx/azura-tls.conf` | the port-443 server; rendered only when a certificate exists |
 | `conf/nginx/snippets/azura-site.conf` | the actual routing and gating policy |
 | `conf/nginx/snippets/azura-headers.conf` | CSP, HSTS, the rest of the response headers |
-| `conf/nginx/snippets/azura-proxy.conf` | the shared proxy header/timeout set |
+| `conf/nginx/snippets/azura-proxy.conf` | the shared proxy header/timeout set; also hides the two headers Django would double |
 | `bin/entrypoint.sh` | validate env, render nginx config into `/run`, firewall, migrate, exec supervisord |
 | `bin/auth_gate.py` | the `auth_request` service; stdlib + PyJWT only |
 | `bin/firewall.sh` | nftables default-deny input policy |
 | `bin/healthcheck.py` | the three loopback probes `HEALTHCHECK` runs |
 | `cython/setup_scheduling.py` | the scheduler-only Cython build; see "What is compiled" |
 | `tests/test_auth_gate.py` | gate tests: signature, expiry, claims, cookie matching, fail-closed |
-| `tests/test_nginx_renderer.py` | tests for the entrypoint's config renderer: both TLS modes, the `/nginx-live` rule, placeholder handling |
+| `tests/test_nginx_renderer.py` | tests for the entrypoint's config renderer: both TLS modes, the `/nginx-live` rule, placeholder handling, the phase-order and header fixes |
+| `tests/test_cython_guard.py` | the §7 option B guard: the Cython skip set is exactly `{scheduling/views.py}`, enforced in the build |
+| `tests/test_firewall_modes.py` | firewall mode semantics: `off` needs the opt-in, `auto` refuses without the capability, the entrypoint mapping |
 | `old/` | the Apache vhosts, the original uwsgi.ini and the original Cython scripts, for reference |
 
 ## First run
@@ -168,6 +171,28 @@ Checked by the gate, i.e. refused before Django is reached:
 * everything under `/backend/` that is not in that list;
 * the application itself under `/<locale>/`, its hashed assets, and `/files/` (uploads).
 
+Two things about the shape of the policy, both fixed 2026-12-27 after review (details and
+tests in `VALIDATION.md` §2):
+
+* `/` itself is **not** gated, and cannot be: its `return 302 /<locale>/` runs in nginx's
+  rewrite phase, before the access phase where `auth_request` would fire, so a gate above
+  it is dead code. The anonymous visitor reaches `/portal/` one hop later, from the
+  `/<locale>/` location's `error_page`. Same landing page, no unreachable directives.
+* The nine public endpoints and `/backend/healthz` carry the same security headers as the
+  gated `/backend/` location, and nginx is the **single source** of `X-Frame-Options` and
+  HSTS: `azura-proxy.conf` hides the copies Django's `SecurityMiddleware` /
+  `XFrameOptionsMiddleware` would otherwise send alongside them. Consequence: the wire
+  values are the nginx snippet's (SAMEORIGIN, 180 d over TLS), not Django's
+  `AZURA_X_FRAME_OPTIONS` / `AZURA_SECURE_HSTS_SECONDS` - change headers in
+  `conf/nginx/snippets/azura-headers.conf`, not in the environment.
+
+**Which gate configuration this deployment runs:** the shipped default verifies the signed
+session cookie only - `AZURA_ACCESS_COOKIE_VALUES` is empty (see
+`conf/azura.env.example` §2). Reason: the access cookie travels in the clear, so the
+signed JWT is the stronger signal, and Django still enforces the privilege levels itself.
+Filling the values reproduces the old Apache parity exactly; the live run is where both
+configurations get exercised (`VALIDATION.md` §6).
+
 The gate reads the session cookie as a JWT and verifies the signature (HS256 keyed with
 `AZURA_SECRET_KEY`), `exp`, and that the claims Django depends on are present (`id`, `tag`,
 `stf`, `spr`, `res`, `acc`). Anything with `alg` other than HS256 is refused by
@@ -235,6 +260,18 @@ sites are error paths, which is exactly what a test suite tends not to cover.) A
 `build_ext` picks the file up with no change here, and the `[skip]` line disappears from the
 build log; that line is the check to watch.
 
+**Decision recorded 2026-12-27 (`prompts/prompt-2-validation.md` §7): option B.** The skip
+stays - option A edits `backend/scheduling/`, which is the owner's code - and the exception
+is made auditable: `tests/test_cython_guard.py` pins the skip set to **exactly**
+`{scheduling/views.py}` and runs inside the image build (Dockerfile: between
+`build_ext --inplace` and `prune`, while the sources the guard needs still exist). A second
+module growing a starred exception tuple now fails the build loudly instead of quietly
+compiling less than was asked for; so does `views.py` becoming compilable without
+`ALLOWED_SKIPS`, this section and the Dockerfile comment being updated with the date - a
+changed skip set is a decision, and decisions get recorded. The guard also drift-checks
+itself against `setup_scheduling.cython_blockers()` whenever numpy and Cython are
+importable, so the scan cannot silently diverge from the build script.
+
 Two consequences of compiling at all, worth knowing before you debug:
 
 * A traceback through a compiled module names the `.so`, with Cython's own line markers.
@@ -271,6 +308,12 @@ same numbers by default and can publish different ones
 (`AZURA_PUBLISH_HTTP`/`AZURA_PUBLISH_HTTPS`); the firewall always speaks about the container
 side, because that is the traffic it sees.
 
+The mode semantics above are not just promised: `tests/test_firewall_modes.py` runs them
+for real (measured 2026-12-27 - `off` refuses without `AZURA_ALLOW_NO_FIREWALL=yes`, and
+`auto` exits 3 when `nft list ruleset` fails, which is exactly what a container without
+`CAP_NET_ADMIN` does). The ruleset contents, the loopback-destination negative case and
+the rate-limit trigger number need a real netns: `VALIDATION.md` §4, §9.3.
+
 ## Health, logs and day to day
 
 `HEALTHCHECK` runs `bin/healthcheck.py`, which asks all three processes on loopback: nginx
@@ -295,8 +338,12 @@ docker compose run --rm azura check             # validate a config change befor
   `backend/docs/backup-rotation.md` explains the key that makes an archive readable.
 * A deploy is `docker compose build && docker compose up -d`; migrations run at boot. To
   gate a schema change, set `AZURA_AUTO_MIGRATE=off`, run
-  `docker compose run --rm azura manage migrate` from the release job, then recreate.
+  `docker compose run --rm azura manage migrate` from the release job, then recreate. The
+  full release-with-migration sequence and the rollback path are in
+  `VALIDATION.md` §8.3, which links `backend/docs/migration-runbook.md` instead of
+  repeating it.
 * `supervisorctl restart nginx` **stops** the proxy and starts a new one; for a reload use
+  `supervisorctl -c /etc/azura/supervisord.conf signal HUP nginx`.
 
 ## Troubleshooting
 
@@ -331,38 +378,39 @@ it to both.
 
 ## What has been checked, and what has not
 
-Checked on the development host (no Docker daemon, so nothing was built or run here):
+**`VALIDATION.md` is the record.** Dated 2026-12-27, it replaces this section's old
+"checked / not checked" list: what was measured on the validation host (commands and
+observed outputs), the four static-review findings that were fixed because of it (each
+with the test that pins it), and the exact list of what remains unverified and why.
+
+The short version: this host has no Docker daemon and no nginx binary (§0 of the
+validation record), so nothing has been built, booted or served from here. What *has*
+been done since the image was written:
 
 ```bash
-python3 docker/tests/test_auth_gate.py        # 17 tests: signature, exp, claims, alg=none,
+python3 docker/tests/test_auth_gate.py        # 17/17: signature, exp, claims, alg=none,
                                               # cookie matching, fail-closed, loopback bind
-python3 docker/tests/test_nginx_renderer.py   #  8 tests: both TLS modes rendered, the
-                                              # /nginx-live location exactly once per server,
-                                              # unknown/empty placeholders abort
+python3 docker/tests/test_nginx_renderer.py   # 11/11: both TLS modes, /nginx-live once per
+                                              # server, placeholders, + the phase-order,
+                                              # header-duplication and public-endpoint fixes
+python3 docker/tests/test_cython_guard.py     #  3/3: the skip set is exactly
+                                              # {scheduling/views.py}; drift-checked against
+                                              # setup_scheduling.cython_blockers() in the venv
+python3 docker/tests/test_firewall_modes.py   #  5/5: off needs AZURA_ALLOW_NO_FIREWALL=yes,
+                                              # auto refuses without CAP_NET_ADMIN (real, on
+                                              # this host), entrypoint mapping pinned
+backend/.venv/bin/python -m pytest docker/tests -q   # 36 passed
 bash -n docker/bin/entrypoint.sh docker/bin/firewall.sh
-python3 -c "import yaml,sys; yaml.safe_load(open('docker/docker-compose.yml'))"
 docker/cython/setup_scheduling.py list        # 12 compiled, 1 skipped, in the backend venv
 ```
 
-Not checked, and worth doing on a machine with Docker before this goes anywhere real:
-
-1. `docker compose build` - the node build, the pip resolve on 3.14, the Cython pass, and
-   collectstatic have only been reasoned about, not executed.
-2. `docker compose run --rm azura check`, which runs `nginx -t` against the rendered config.
-   There is no nginx binary on this host, so the templates have been checked for structure
-   and for the duplicate-location trap, not validated by nginx itself.
-3. The firewall: needs `CAP_NET_ADMIN` in a real network namespace.
-4. Certificate issuance and renewal against Let's Encrypt (staging first: add
-   `--test-cert`).
-5. An authenticated browser session end to end - the portal login, the cookie the frontend
-   sets, and an API call through the gate. The path through nginx is where a mistake would
-   hide.
+`prompt-2-validation.md` (now under `prompts/`) has been executed as far as this machine
+allows: its §7 decision is recorded as **option B** (the skip stays, the guard runs in the
+build — see "What is and is not compiled" and `VALIDATION.md` §7), and its §8 operations
+are written up in `VALIDATION.md` §8. What is left for the first machine with a daemon is
+`VALIDATION.md` §9: build, boot, the request matrix, the firewall ruleset, certificates,
+the authenticated session, and the two open owner decisions (§7 option A, and the
+`die-on-term` trade-off in §8.4).
 
 If one of those fails, the fix belongs in this directory and the comment that explains why
-belongs next to it.
-
-The follow-up work - including the two decisions that need the owner (the `views.py` refactor
-in "What is and is not compiled", and how backups are scheduled around a container) - is
-written up as `prompt-2-validation.md` in this directory.
-
-  `supervisorctl -c /etc/azura/supervisord.conf signal HUP nginx`.
+belongs next to it, and `VALIDATION.md` gets the measured output.
