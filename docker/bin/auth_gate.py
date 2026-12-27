@@ -54,6 +54,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import sys
 import traceback
 from dataclasses import dataclass, replace
@@ -266,6 +267,45 @@ class GateHandler(BaseHTTPRequestHandler):
         sys.stderr.write("%s\n" % (fmt % args))
 
 
+class GateServer(ThreadingHTTPServer):
+    """The listener. One deviation from `ThreadingHTTPServer`, and it is about the log.
+
+    A client that disappears mid-request is normal traffic, not an incident: nginx closes
+    idle keep-alive connections, a browser tab is closed, a proxy gives up. The stdlib
+    catches that in `_handle_request_noblock` and calls `handle_error`, whose default is a
+    full traceback - which for this service meant a `ConnectionResetError` stack in
+    `docker logs` for every aborted keep-alive, next to the one-line `auth event=...`
+    records the operator is meant to read (measured on the live container, 2026-12-27:
+    tracebacks with no `gate_check` line beside them).
+
+    Expected aborts are therefore one greppable line. Anything genuinely unexpected keeps
+    the traceback: silencing a real bug here would hide the reason a request was refused.
+    """
+
+    daemon_threads = True
+
+    #: What the socket raises when the *client* hangs up. Not errors of this service.
+    ABORTS = (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, TimeoutError)
+
+    def handle_error(self, request, client_address) -> None:  # noqa: A003 - stdlib naming
+        exc = sys.exc_info()[1]
+        if isinstance(exc, self.ABORTS):
+            # No client identity beyond the loopback peer: this is the nginx subrequest
+            # path, and the original request is already in the gate_check line if there
+            # was one. Never the token, never the cookie.
+            sys.stderr.write(
+                "auth event=connection_aborted kind=%s peer=%s\n"
+                % (type(exc).__name__, client_address[0] if client_address else "?")
+            )
+            return
+        traceback.print_exc()
+
+
+def _terminate(signum, frame):  # noqa: ARG001 - signature fixed by signal.signal
+    """Turn supervisord's SIGTERM into an orderly exit (see serve() for why)."""
+    raise SystemExit(0)
+
+
 def serve(config: GateConfig) -> None:
     if not config.secret_key:
         raise SystemExit(
@@ -283,8 +323,16 @@ def serve(config: GateConfig) -> None:
         )
 
     handler = type("BoundGateHandler", (GateHandler,), {"config": config})
-    httpd = ThreadingHTTPServer((config.host, config.port), handler)
+    httpd = GateServer((config.host, config.port), handler)
     httpd.daemon_threads = True
+
+    # supervisord stops this process with SIGTERM. Without a handler the process dies by
+    # signal and supervisord logs `WARN stopped: gate (terminated by SIGTERM)` at every
+    # deploy - a warning that looks like a crash in `docker logs`, for a shutdown that was
+    # asked for. Exiting through SystemExit also runs the `finally` below, so the listening
+    # socket is closed rather than left to the kernel.
+    signal.signal(signal.SIGTERM, _terminate)
+
     print(
         f"azura-auth-gate listening on http://{config.host}:{config.port} "
         f"(access cookie check {'on' if config.checks_access_cookie else 'off'})",

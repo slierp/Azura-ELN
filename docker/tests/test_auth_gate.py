@@ -14,12 +14,17 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
+import signal
+import socket
+import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
+BIN = Path(__file__).resolve().parent.parent / "bin"
+sys.path.insert(0, str(BIN))
 
 import jwt  # noqa: E402  - PyJWT
 
@@ -247,6 +252,99 @@ def test_from_env_reads_the_documented_variables():
     assert cfg.port == 8123
     assert cfg.checks_access_cookie is True
     assert cfg.required_claims == auth_gate.DEFAULT_CLAIMS
+
+
+# --------------------------------------------------------------------------------------
+# The log the operator reads: an aborted client is traffic, a bug is not
+# --------------------------------------------------------------------------------------
+
+
+def _handle_error_output(exc: Exception) -> str:
+    """What `GateServer.handle_error` writes for `exc`, with the exception "in flight"
+    the way socketserver calls it (it reads `sys.exc_info()`)."""
+    import contextlib
+    import io
+
+    server = auth_gate.GateServer.__new__(auth_gate.GateServer)  # no socket, no thread
+    buffer = io.StringIO()
+    try:
+        raise exc
+    except type(exc):
+        with contextlib.redirect_stderr(buffer):
+            server.handle_error(None, ("127.0.0.1", 5599))
+    return buffer.getvalue()
+
+
+def test_an_aborted_client_logs_one_line_and_no_traceback():
+    """nginx closes idle keep-alive connections; a browser tab goes away.
+
+    Measured on the live container before this existed: every such abort printed a full
+    ConnectionResetError traceback into `docker logs`, where an operator scans for
+    `auth event=` lines. One line, greppable, in the same shape as the others.
+    """
+    out = _handle_error_output(ConnectionResetError(104, "Connection reset by peer"))
+    assert "Traceback" not in out, out
+    assert "auth event=connection_aborted kind=ConnectionResetError" in out, out
+    assert len(out.strip().splitlines()) == 1, out
+    # Nothing about the request itself: no cookie, no token, no path.
+    for leak in ("Cookie", "eyJ", "Bearer"):
+        assert leak not in out
+
+
+def test_the_other_client_side_aborts_are_equally_quiet():
+    """The same treatment for every way a client can disappear (the list the gate
+    recognises; a `socket.timeout` on Python 3.14 IS an `OSError`, and `TimeoutError`
+    is its alias, so both are covered by the entry)."""
+    for kind in (ConnectionAbortedError, BrokenPipeError, TimeoutError):
+        out = _handle_error_output(kind(32, "Broken pipe"))
+        assert "Traceback" not in out, (kind, out)
+        assert f"auth event=connection_aborted kind={kind.__name__}" in out, (kind, out)
+
+
+def test_an_unexpected_error_still_prints_its_traceback():
+    """Silencing the aborts must not silence a bug in the gate - a request that was
+    refused for the wrong reason is exactly what the traceback is for."""
+    out = _handle_error_output(ValueError("a bug in the gate"))
+    assert "Traceback (most recent call last)" in out, out
+    assert "ValueError: a bug in the gate" in out, out
+
+
+def test_serve_uses_the_quiet_server_and_handles_supervisords_sigterm():
+    """Two lines of intent, pinned because both are invisible in a passing request:
+
+    * `serve()` must build a `GateServer`, or the abort noise comes back.
+    * SIGTERM must leave through `SystemExit`, because supervisord otherwise logs
+      `WARN stopped: gate (terminated by SIGTERM)` on every deploy - a warning that
+      reads like a crash.
+    """
+    source = Path(auth_gate.__file__).read_text(encoding="utf-8")
+    assert "httpd = GateServer(" in source
+    assert "signal.signal(signal.SIGTERM" in source
+
+
+def test_sigterm_stops_the_gate_with_exit_status_zero():
+    port = _free_port()
+    env = {**os.environ, "AZURA_SECRET_KEY": SECRET}
+    proc = subprocess.Popen(
+        [sys.executable, str(BIN / "auth_gate.py"), "--port", str(port)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True,
+    )
+    try:
+        line = proc.stdout.readline()  # the "listening" line, before anything is sent
+        assert "azura-auth-gate listening" in line, line
+        os.kill(proc.pid, signal.SIGTERM)
+        assert proc.wait(timeout=15) == 0
+    finally:
+        if proc.poll() is None:  # pragma: no cover - only if the test fails
+            proc.kill()
+            proc.wait(timeout=5)
+    assert "Traceback" not in (proc.stderr.read() or "")
+
+
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 def main() -> int:
