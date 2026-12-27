@@ -84,7 +84,11 @@ docker compose run --rm azura manage createsuperuser
 ```
 
 `run` (not `exec`) - it starts a one-off container with the same environment and never
-touches the running services.
+touches the running services. Two things to know before you use it twice: `User.name` is
+required and unique in the model while `createsuperuser` never asks for it, so the account gets
+an empty `name` - a second `createsuperuser` then fails on the unique constraint, and backup
+restore refuses that row (`VALIDATION.md` §8.5). Give the account a real display name in the UI
+afterwards, or register it through the application instead.
 
 ## Settings
 
@@ -311,8 +315,17 @@ side, because that is the traffic it sees.
 The mode semantics above are not just promised: `tests/test_firewall_modes.py` runs them
 for real (measured 2026-12-27 - `off` refuses without `AZURA_ALLOW_NO_FIREWALL=yes`, and
 `auto` exits 3 when `nft list ruleset` fails, which is exactly what a container without
-`CAP_NET_ADMIN` does). The ruleset contents, the loopback-destination negative case and
-the rate-limit trigger number need a real netns: `VALIDATION.md` §4, §9.3.
+`CAP_NET_ADMIN` does).
+
+One limit on what the ruleset protects, measured the hard way (`VALIDATION.md` §4.3): for a
+published port, Docker's `docker-proxy` completes the TCP handshake **in the host's network
+namespace** and forwards only what it admitted, so the container's chain never sees the flood
+the host sends. From inside the Docker network - which is what a compromised neighbour
+container can do - the limit enforces at its face value (measured: 150/s dropped nothing,
+223/s dropped 98 of 900, 364/s dropped 896 of 1800). The published socket is therefore the
+host's responsibility: its own `nftables`, `--network host`, or publishing without the
+userland proxy. Flooding the container from the host and concluding the limit is broken is the
+mistake this note exists to prevent.
 
 ## Health, logs and day to day
 
@@ -345,6 +358,12 @@ docker compose run --rm azura check             # validate a config change befor
 * `supervisorctl restart nginx` **stops** the proxy and starts a new one; for a reload use
   `supervisorctl -c /etc/azura/supervisord.conf signal HUP nginx`.
 
+`tools/` holds the three probes the validation record is built on, kept so a drill can be
+re-run instead of re-invented: `flood_network.py` (the rate limit, from inside the Docker
+network - see "The firewall"), `gate_bench.py` (gate throughput and bytes-per-decision, run
+inside the container) and `backup_drill.py` (backup → restore through the API, including the
+upload leg). They are never copied into the image.
+
 ## Troubleshooting
 
 | Symptom | Where it comes from | What to do |
@@ -360,6 +379,10 @@ docker compose run --rm azura check             # validate a config change befor
 | Container "unhealthy" but the site answers | One of the three probes | `docker compose exec azura /opt/azura/venv/bin/python /opt/azura/bin/healthcheck.py` prints which one |
 | `/files/...` returns 403 for a fresh upload | ownership on the media volume | `docker compose exec azura ls -ld /opt/azura/backend/files` should say `uwsgi www-data` with `2750` |
 | `migrate` refused, "database unreachable after Ns" | `AZURA_DB_HOST`/`AZURA_DB_PORT` wrong, or the database is not up | Raise `AZURA_DB_WAIT`, or start the optional `--profile local-db` |
+| Restore answers 500 `Backup restore was not successful!` | a `multiprocessing` child cannot start: Python 3.14's `forkserver` re-execs `sys.executable`, which inside uwsgi is the uwsgi binary (`invalid option -- 'B'` in the log). `docker/lib/sitecustomize.py` pins `fork` | Check the boot log for `azura-boot: multiprocessing start method forkserver -> fork`. If it is missing, `/opt/azura/lib` is not on `PYTHONPATH` and the shim is not running (`VALIDATION.md` §8.6) |
+| A restore says `finished` but data is missing | `BackupService` **skips** rows whose serializer rejects them, by design, and only logs `event=restore_row_rejected` | `docker compose logs azura \| grep restore_row_rejected` after every restore. Known trigger: an account created with `manage createsuperuser` has an empty `name`, which the backup serializer refuses (`VALIDATION.md` §8.5) |
+| Container restart-loops and the published port answers nothing, while `docker compose logs` repeats one `[entrypoint] FATAL` line | a precondition the entrypoint refuses to serve without - an incomplete certificate with `AZURA_TLS=on`, or the firewall modes above | Read the FATAL line: it names the file or variable. This is deliberate, and the state is "down", not "degraded" |
+
 
 ## The base image, and why it is not plain Debian
 
@@ -380,17 +403,24 @@ it to both.
 
 **`VALIDATION.md` is the record.** Dated 2026-12-27, it replaces this section's old
 "checked / not checked" list: what was measured on the validation host (commands and
-observed outputs), the four static-review findings that were fixed because of it (each
-with the test that pins it), and the exact list of what remains unverified and why.
+observed outputs), the static-review findings that were fixed because of it (each with the
+test that pins it), and the exact list of what remains unverified and why.
 
-The short version: this host has no Docker daemon and no nginx binary (§0 of the
-validation record), so nothing has been built, booted or served from here. What *has*
-been done since the image was written:
+The short version: the image has been built, booted, load-tested and drained on this host —
+including the request matrix (§3.1), the firewall from inside the Docker network (§4.3), all
+four TLS modes (§5.1), the access-cookie gate mode (§6.1), the backup/restore drill through
+the API and through `pg_dump` (§8.1), 228 000 gate decisions for log growth (§8.2) and the
+signal matrix (§8.7). Two bugs found by running it and fixed here: the Python 3.14
+multiprocessing default that broke every restore (§8.6), and the gate's log/exit behaviour
+under client aborts and SIGTERM (§2.12). One bug found and reported rather than fixed,
+because it belongs to `backend/`: a `createsuperuser` account has an empty `name`, which the
+backup serializer refuses (§8.5).
 
 ```bash
-python3 docker/tests/test_auth_gate.py        # 17/17: signature, exp, claims, alg=none,
-                                              # cookie matching, fail-closed, loopback bind
-python3 docker/tests/test_nginx_renderer.py   # 11/11: both TLS modes, /nginx-live once per
+python3 docker/tests/test_auth_gate.py        # 22/22: signature, exp, claims, alg=none,
+                                              # cookie matching, fail-closed, loopback bind,
+                                              # quiet client-abort log, SIGTERM exit 0
+python3 docker/tests/test_nginx_renderer.py   # 13/13: both TLS modes, /nginx-live once per
                                               # server, placeholders, + the phase-order,
                                               # header-duplication and public-endpoint fixes
 python3 docker/tests/test_cython_guard.py     #  3/3: the skip set is exactly
@@ -399,18 +429,25 @@ python3 docker/tests/test_cython_guard.py     #  3/3: the skip set is exactly
 python3 docker/tests/test_firewall_modes.py   #  5/5: off needs AZURA_ALLOW_NO_FIREWALL=yes,
                                               # auto refuses without CAP_NET_ADMIN (real, on
                                               # this host), entrypoint mapping pinned
-backend/.venv/bin/python -m pytest docker/tests -q   # 36 passed
+python3 docker/tests/test_boot_order.py       #  2/2: createcachetable before migrate - the
+                                              # order a fresh database deadlocks without
+python3 docker/tests/test_tls_mode.py         #  5/5: on/auto/off against the certificate file
+                                              # set azura-tls.conf actually loads
+python3 docker/tests/test_multiprocessing_start_method.py  #  8/8: the 3.14 default, the shim's
+                                              # contract, the PYTHONPATH mechanism and the
+                                              # Dockerfile that installs it
+backend/.venv/bin/python -m pytest docker/tests -q   # 58 passed
 bash -n docker/bin/entrypoint.sh docker/bin/firewall.sh
 docker/cython/setup_scheduling.py list        # 12 compiled, 1 skipped, in the backend venv
 ```
 
 `prompt-2-validation.md` (now under `prompts/`) has been executed as far as this machine
 allows: its §7 decision is recorded as **option B** (the skip stays, the guard runs in the
-build — see "What is and is not compiled" and `VALIDATION.md` §7), and its §8 operations
-are written up in `VALIDATION.md` §8. What is left for the first machine with a daemon is
-`VALIDATION.md` §9: build, boot, the request matrix, the firewall ruleset, certificates,
-the authenticated session, and the two open owner decisions (§7 option A, and the
-`die-on-term` trade-off in §8.4).
+build — see "What is and is not compiled" and `VALIDATION.md` §7), its §8 drills were run and
+are written up in `VALIDATION.md` §8. What is left is `VALIDATION.md` §9: OCSP stapling on a
+CA-issued certificate, the OTP login leg, a release that carries a migration, a day of real
+traffic, and the three owner decisions (§7 option A, the `die-on-term` trade-off in §8.4, and
+the `User.name` blank-ability in §8.5).
 
 If one of those fails, the fix belongs in this directory and the comment that explains why
 belongs next to it, and `VALIDATION.md` gets the measured output.
