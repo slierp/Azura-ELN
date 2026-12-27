@@ -11,7 +11,7 @@ Python 3.14 changed the default `multiprocessing` start method on Linux from `fo
 `forkserver`. Forkserver bootstraps by re-executing `sys.executable`, and inside uwsgi
 `sys.executable` is the **uwsgi binary**, not python. Every attempt to start a child
 therefore died parsing options it does not understand. Measured 2026-12-27 on the live
-container (docker/VALIDATION.md §8.5):
+container (docker/VALIDATION.md §8.6):
 
     PUT /backend/api/restore-profiles-backup -> 500
         {"detail": "Backup restore was not successful!"}
