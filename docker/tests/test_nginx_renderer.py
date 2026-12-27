@@ -165,6 +165,63 @@ def test_paths_and_names_land_in_the_output() -> None:
     assert "/etc/letsencrypt/live/azura.example.org/fullchain.pem" in tls
 
 
+PUBLIC_API_ENDPOINTS = (
+    "login", "login-otp", "auto-login", "register", "activate",
+    "verify", "reset-request", "reset-password", "ical-feed",
+)
+
+
+def test_root_redirect_is_not_gated_in_the_rewrite_phase() -> None:
+    # `return` runs in nginx's rewrite phase, BEFORE the access phase where auth_request
+    # is evaluated, so an auth_request above a `return` is dead code - the redirect would
+    # fire for every request and the 401/403 error_page would never fire. The gate stands
+    # one hop away, in the /<locale>/ location (see the comment in azura-site.conf). This
+    # test pins the fix so nobody "hardens" the root location back into an unreachable
+    # gate without noticing it does nothing.
+    out, _, err = render("off")
+    assert not err, err
+    site = (out / "snippets" / "azura-site.conf").read_text()
+    block = site.split("location = / {", 1)[1].split("}", 1)[0]
+    assert "auth_request" not in block, block
+    assert "return 302 /" in block, block
+
+
+def test_public_endpoints_carry_the_same_snippets_as_the_gated_backend() -> None:
+    # A login POST and an authenticated API call must come back with the same headers -
+    # azura-proxy.conf's own comment asks for that, and prompt-2-validation.md §3 checks
+    # it. Every public endpoint therefore includes both snippets; none of them may grow
+    # an auth_request (they are what makes a login page possible at all).
+    out, _, err = render("off")
+    assert not err, err
+    site = (out / "snippets" / "azura-site.conf").read_text()
+    for name in PUBLIC_API_ENDPOINTS:
+        line = next((l for l in site.splitlines()
+                     if l.startswith(f"location ^~ /backend/api/{name} ")), None)
+        assert line is not None, f"no location for /backend/api/{name}"
+        assert "azura-headers.conf" in line, name
+        assert "azura-proxy.conf" in line, name
+        assert "auth_request" not in line, f"{name} must stay public"
+    healthz = site.split("location = /backend/healthz {", 1)[1].split("}", 1)[0]
+    assert "azura-headers.conf" in healthz, healthz
+    assert "azura-proxy.conf" in healthz, healthz
+    gated = site.split("location ^~ /backend/ {", 1)[1].split("\n}", 1)[0]
+    assert "auth_request /_gate/check;" in gated, "the gated /backend/ lost its gate"
+
+
+def test_proxy_hides_the_headers_django_already_sends() -> None:
+    # Django's SecurityMiddleware (HSTS, settings/prod.py:68) and XFrameOptionsMiddleware
+    # (X_FRAME_OPTIONS=DENY, settings/prod.py:88) emit those two headers on every
+    # response. If nginx adds them on top, every proxied response carries two of each
+    # with disagreeing values - prompt-2-validation.md §3 "no header applied twice".
+    # Vary must NOT be hidden: Django's `Vary: Cookie` is a cache key the frontend uses.
+    out, _, err = render("off")
+    assert not err, err
+    proxy = (out / "snippets" / "azura-proxy.conf").read_text()
+    assert "proxy_hide_header X-Frame-Options;" in proxy
+    assert "proxy_hide_header Strict-Transport-Security;" in proxy
+    assert "proxy_hide_header Vary" not in proxy
+
+
 def main() -> int:
     tests = [value for name, value in sorted(globals().items())
              if name.startswith("test_") and callable(value)]
