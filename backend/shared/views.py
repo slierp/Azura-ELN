@@ -450,14 +450,27 @@ class LoginView(APIView, LoginMixin):
 
         try:
             user = User.objects.filter(email=email).first()
-            staff = user.is_staff
-            superuser = user.is_superuser
         except:  # noqa: E722  # S7 refused narrowing - docs/api/shared.md 8.2
+            # docker/VALIDATION.md §2.9 (owner-approved 2026-12-27): the bare except
+            # used to swallow *everything* - a transient database error and a missing
+            # account answered the same 403 with no trace of the cause, and two live
+            # logins did exactly that with the user present. The traceback now goes to
+            # the log (event name follows the §3.3 convention); the wire answer is
+            # unchanged, and the email is not logged - same rule as note_login_failure.
+            logger.exception("auth event=login_lookup_failed ip=%s", request_ip(request))
             raise AuthenticationFailed("User account not found!") from None
 
-        if user is None:  # §3.7: `.first()` answers None; attribute access below used to 500
+        # §3.7, restored to reachable: the attribute access used to sit inside the try
+        # above, so a None from `.first()` raised AttributeError first, the bare except
+        # caught it, and this check - and its note_login_failure - never ran. The wire
+        # answer is unchanged (403, same detail); the failure is now counted and logged
+        # like every other rejection, and a real database error keeps its own traceback.
+        if user is None:
             note_login_failure(request, None, "user_not_found")
             raise AuthenticationFailed("User account not found!")
+
+        staff = user.is_staff
+        superuser = user.is_superuser
 
         auto_login = False
         if type(auto_login_request) is bool and auto_login_request:
