@@ -558,7 +558,7 @@ i.e. the `azura-files` volume. So the container recipe is:
   (manual, maintenance window, nothing in the repo rotates automatically). The env example
   says the same; the container adds nothing.
 * **Restore drill — run end to end 2026-12-27** (`tools/backup_drill.py` for the API legs,
-  `/tmp/drilldb.sh` for the database leg):
+  `tools/pg_restore_drill.sh` for the database leg):
 
   | Leg | Measured |
   | --- | --- |

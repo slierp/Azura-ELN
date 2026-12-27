@@ -358,11 +358,13 @@ docker compose run --rm azura check             # validate a config change befor
 * `supervisorctl restart nginx` **stops** the proxy and starts a new one; for a reload use
   `supervisorctl -c /etc/azura/supervisord.conf signal HUP nginx`.
 
-`tools/` holds the three probes the validation record is built on, kept so a drill can be
+`tools/` holds the four probes the validation record is built on, kept so a drill can be
 re-run instead of re-invented: `flood_network.py` (the rate limit, from inside the Docker
 network - see "The firewall"), `gate_bench.py` (gate throughput and bytes-per-decision, run
-inside the container) and `backup_drill.py` (backup → restore through the API, including the
-upload leg). They are never copied into the image.
+inside the container), `backup_drill.py` (backup → restore through the API, including the
+upload leg) and `pg_restore_drill.sh` (`pg_dump` → scratch database → row-count comparison,
+the leg that proves the archive an operator keeps is reloadable). They are never copied into
+the image.
 
 ## Troubleshooting
 
