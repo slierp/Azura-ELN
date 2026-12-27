@@ -1,0 +1,41 @@
+Please help me create a docker container to run the frontend, portal and backend apps in this repository.
+
+The backend server should run Django using the uwsgi functionality. You can find an example uwsgi.ini in the old/apps_uwsgi folder, which includes four workers and one mule. UWSGI should run under a separate user account.
+
+I used to do cythonization of the whole backend, for which you can find example files too in the old/ folder. In the present implementation, please only cythonize the scheduler.
+
+The portal and frontend server used to be run by Apache in the past and you can find example configuration files in the old/apache folder. You may use Apache again or do it some other way, whatever you think is easier or better.
+
+I used to use proxies for both the frontend app and the backend app. Only if the JWT cookie is present and correct, the proxies would pass on the request to the frontend or backend. Some exceptions to these rules, such as for login, are included in the apache configuration files.
+
+The container should have a firewall as well, to protect against any unintended vulnerabilities. You may add other security features which you deem necessary.
+
+Please use the response protocol stated below in this session.
+
+## Response protocol (agent operating rules — mandatory)
+
+This environment has a nested shell (a `.venv` Python venv is active before the project
+`.nenv` Node venv is layered on top). Because of that nesting the VS Code terminal
+integration cannot reliably detect command completion, so long or backgrounded commands
+print *"Command completion could not be observed; the terminal has been left open"* and
+can look like a stalled or finished turn when nothing was actually wrong with the command.
+To keep the session moving, follow these rules on EVERY turn:
+
+1. **Never end a turn with prose alone.** Every assistant turn must contain at least one
+   tool call. Prose explaining the plan is fine, but it must be in the *same* message as
+   the tool call it sets up. A turn may be text-only ONLY when the whole task is finished
+   and you are delivering the final summary.
+2. **Analysis → action in one message.** If you write an analysis or a decision, emit the
+   corresponding tool call in that same response. Do not stop after the analysis.
+3. **Foreground + poll, don't orphan.** Prefer running a long command in the foreground
+   redirecting to a log (`cmd > /tmp/x.log 2>&1; echo EXIT=$?`) and reading the log, rather
+   than backgrounding and leaving the terminal "open". If you must background, poll the log
+   file to completion in a follow-up tool call — never assume success.
+4. **One source of activation per command.** Start every shell command with
+   `cd /home/ronald/git/Azura-ELN/frontend && source .nenv/bin/activate && ...` so each is
+   self-contained; do not rely on state from a previous command's shell.
+5. **Verify before claiming.** State a step as done only after a tool call has shown the
+   result (build exit code, log tail, `npm ls`, HTTP status, etc.).
+
+
+

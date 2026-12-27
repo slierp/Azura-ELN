@@ -1,0 +1,67 @@
+# Build-context exclusions for docker/Dockerfile.
+#
+# BuildKit reads this file when the build is invoked as
+# `docker build -f docker/Dockerfile .` (the rule is `<dockerfile-path>.dockerignore`),
+# which is exactly how docker-compose.yml does it. It lives next to the Dockerfile rather
+# than at the repository root so the ignore rules travel with the deployment they belong
+# to.
+#
+# The two that matter most:
+#
+#   node_modules  the host trees are hundreds of megabytes, may contain platform-specific
+#                 binaries built for this machine, and the image runs `npm ci` anyway.
+#   dist          the host's Angular output. Copying it in would make a stale bundle look
+#                 like a successful build; the builder regenerates both apps.
+
+# --- version control and editor state
+.git
+.gitignore
+.vscode
+.idea
+*.swp
+.DS_Store
+
+# --- python host state (the image builds its own venv)
+**/.venv
+**/.nenv
+**/venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+backend/files
+backend/logs
+backend/staticfiles
+backend/*.sqlite3
+backend/settings_local.py
+
+# --- node host state
+**/node_modules
+**/dist
+**/npm-debug.log*
+**/.angular
+
+# --- test and e2e scratch
+**/test-results
+**/playwright-report
+**/coverage
+backend/test_*
+e2e/**/scratch
+
+# --- things that must never be in an image
+**/*.env
+**/.env
+**/*.pem
+**/*.key
+**/id_rsa*
+**/secrets.yml
+docker/old
+
+# --- documentation and prompts (large, and nothing in the build reads them)
+docs
+**/docs
+prompts
+**/*.md
+!docker/README.md

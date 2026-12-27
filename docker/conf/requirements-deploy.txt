@@ -1,0 +1,16 @@
+# Deployment-only Python packages, installed on top of backend/requirements.txt.
+#
+# Nothing here is imported by the application; these are the things the container needs
+# that the code does not. Versions pinned to the ones measured on 2026-12-27.
+
+# The application server (backend/docs/deployment.md §5). pip-installed into the venv, which is
+# why docker/conf/uwsgi.ini has no `plugins =` line - the Python runtime is embedded in
+# the binary rather than loaded as the Debian uwsgi-plugin-python3 package.
+# 2.0.31 is the current release. It has no wheels at all (checked on PyPI, 2026-12-27), so
+# the builder needs a C compiler; that is docker/Dockerfile's build-essential, and the
+# runtime stage does not have it.
+uwsgi==2.0.31
+
+# supervisor is installed from apt instead (docker/Dockerfile), so it is not listed here:
+# the Debian package is what pulls in python3-setuptools cleanly, and pip installs of
+# supervisor into a venv ship no init script anyway.

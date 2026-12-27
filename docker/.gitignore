@@ -1,0 +1,12 @@
+# The host deployment files this directory replaces (Apache vhosts, the original uwsgi.ini,
+# the old Cython scripts). Kept on disk for reference, not committed.
+old/
+
+# Operator settings, including secrets. conf/azura.env.example is the template.
+.env
+*.env
+
+# Local build/test residue
+**/__pycache__/
+*.pyc
+cython/build/

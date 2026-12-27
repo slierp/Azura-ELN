@@ -1,0 +1,162 @@
+# ---------------------------------------------------------------------------------------
+# Azura ELN - production compose file.
+#
+# One application container (nginx + uwsgi + the JWT gate, see docker/Dockerfile) and, if
+# you ask for it, a PostgreSQL container for a trial install. The real database is
+# normally the one the host already runs; then just leave the profile alone.
+#
+#   cp conf/azura.env.example azura.env   # fill it in
+#   docker compose build
+#   docker compose up -d
+#   docker compose logs -f azura
+#
+# The settings themselves live in azura.env (AZURA_* names, the same ones
+# backend/settings/*.py reads). This file only wires containers, ports, volumes, and the
+# privileges - which is where the hardening lives:
+#
+#   read_only       the root filesystem is not writable. Everything the services write is
+#                   a volume (files, logs, certificates) or tmpfs (/run, /tmp). The
+#                   entrypoint therefore renders nginx's config into /run/nginx and starts
+#                   it with `nginx -c /run/nginx/nginx.conf -p /etc/nginx`.
+#   cap_drop: ALL   no mount, no raw sockets, no module loading, no chroot, no ptrace.
+#   cap_add         the exact list, each entry justified below.
+#   no-new-privileges  a setuid binary inside the image cannot be used to gain rights.
+#   published ports    only nginx. uwsgi (127.0.0.1:8000) and the gate (127.0.0.1:8124)
+#                      bind loopback inside the container and are unreachable from here.
+# ---------------------------------------------------------------------------------------
+
+name: azura
+
+services:
+  azura:
+    build:
+      # The repository root, because frontend/ portal/ and backend/ are siblings of
+      # docker/. docker/Dockerfile.dockerignore keeps the host's node_modules, dist and
+      # venvs out of the context.
+      context: ..
+      dockerfile: docker/Dockerfile
+      # Both Python stages must use the same interpreter (the venv is copied between them);
+      # one argument covers both. See docker/README.md, "The base image".
+      args:
+        PYTHON_BASE: ${AZURA_PYTHON_BASE:-3.14-slim-trixie}
+        NODE_RELEASE: ${AZURA_NODE_BASE:-22-bookworm-slim}
+    image: azura-eln:local
+    restart: unless-stopped
+
+    ports:
+      # The container side is what nginx listens on: ${AZURA_HTTP_PORT} (default 80, from
+      # conf/nginx/azura.conf) and 443 (fixed in conf/nginx/azura-tls.conf). The host side
+      # defaults to the same numbers; override AZURA_PUBLISH_HTTP / AZURA_PUBLISH_HTTPS when
+      # the host already uses one of them. bin/firewall.sh opens the CONTAINER side, so keep
+      # AZURA_LISTEN_PORTS in step with AZURA_HTTP_PORT.
+      #
+      # With no certificate yet, plain HTTP is the whole site; with one, port 80 serves ACME
+      # challenges and redirects. Keep it published either way - the renewal in the README
+      # needs it.
+      - "${AZURA_PUBLISH_HTTP:-80}:${AZURA_HTTP_PORT:-80}"
+      - "${AZURA_PUBLISH_HTTPS:-443}:443"
+
+    # Compose reads .env (this directory) for both the ${...} interpolation above and the
+    # container's own environment. `env_file` is not consulted for interpolation, so the
+    # file has to be named .env for the ports and the db service to see it:
+    #
+    #     cp conf/azura.env.example .env
+    env_file:
+      - .env
+
+    volumes:
+      # MEDIA_ROOT and Django's log directory. Both named volumes so an image rebuild
+      # cannot lose them; both chowned to the `uwsgi` user by the entrypoint at boot.
+      - azura-files:/opt/azura/backend/files
+      - azura-logs:/opt/azura/backend/logs
+      # Certificates and the HTTP-01 webroot, shared with certbot (host or sidecar).
+      - letsencrypt:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+
+    # ----------------------------------------------------------------------------------
+    # Hardening
+    # ----------------------------------------------------------------------------------
+    read_only: true
+    tmpfs:
+      # /run: nginx's pid file and its body/proxy temp areas (/run/nginx/*, configured in
+      # conf/nginx/nginx.conf), supervisord's socket. /tmp: uwsgi's post-buffering spill
+      # and Django's upload spool.
+      - /run
+      - /tmp
+
+    cap_drop: [ALL]
+    cap_add:
+      - NET_BIND_SERVICE   # nginx's master binds :80 and :443 before dropping to www-data
+      - NET_ADMIN          # docker/bin/firewall.sh installs the nftables ruleset
+      - SETUID             # uwsgi's uid=/gid= drop, and the nginx master's worker drop
+      - SETGID
+      - CHOWN              # the entrypoint gives the mounted volumes to `uwsgi`
+      - FOWNER             # same, when a volume arrives owned by someone else
+      - KILL               # supervisord signalling uwsgi/nginx; `docker stop` relies on it
+      - DAC_OVERRIDE       # reading the root-owned, mode-0750 volume contents at boot
+
+    security_opt:
+      - no-new-privileges:true
+
+    # uwsgi.conf has worker-reload-mercy=300 and a mule that may be mid-job; supervisord
+    # gets 60s to stop its children in order before Docker sends SIGKILL.
+    stop_grace_period: 75s
+
+    ulimits:
+      # 4 workers each holding a database connection plus nginx: the default soft nofile
+      # of 1024 is the first thing a busy instrument console hits.
+      nofile:
+        soft: 8192
+        hard: 65536
+
+    # On the declared network so the optional db service is reachable by name
+    # (AZURA_DB_HOST=db); published ports work the same on any user-defined network.
+    networks:
+      - azura-net
+
+    logging:
+      # Everything (supervisord, uwsgi, nginx, the gate) writes to stdout/stderr, so this
+      # is the log store. Unbounded json-file on a long-lived container is a disk-full
+      # incident with a schedule.
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "10"
+
+  # ------------------------------------------------------------------------------------
+  # Optional: a throw-away PostgreSQL for a trial or a CI smoke test.
+  #   docker compose --profile local-db up -d
+  # Not for real data: no backup job, no tuning, no TLS.
+  # ------------------------------------------------------------------------------------
+  db:
+    image: postgres:17-alpine
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${AZURA_DB_NAME:-azura}
+      POSTGRES_USER: ${AZURA_DB_USER:-azura}
+      # A trial database on a network nothing else joins. For real data, drop this service
+      # and point AZURA_DB_HOST at the PostgreSQL the host already runs.
+      POSTGRES_PASSWORD: ${AZURA_DB_PASSWORD:-azura}
+    volumes:
+      - azura-db:/var/lib/postgresql/data
+    # Not published: only the azura service needs it, over the compose network.
+    networks:
+      - azura-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AZURA_DB_USER:-azura} -d ${AZURA_DB_NAME:-azura}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  azura-files:
+  azura-logs:
+  letsencrypt:
+  certbot-webroot:
+  azura-db:
+
+networks:
+  azura-net:
+    # Declared so the optional db service joins the same network; the azura service stays
+    # on the default one, where its published ports live.
+    name: azura-net
