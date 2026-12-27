@@ -209,17 +209,61 @@ def test_public_endpoints_carry_the_same_snippets_as_the_gated_backend() -> None
 
 
 def test_proxy_hides_the_headers_django_already_sends() -> None:
-    # Django's SecurityMiddleware (HSTS, settings/prod.py:68) and XFrameOptionsMiddleware
-    # (X_FRAME_OPTIONS=DENY, settings/prod.py:88) emit those two headers on every
+    # Django's SecurityMiddleware (HSTS, settings/prod.py:68), XFrameOptionsMiddleware
+    # (X_FRAME_OPTIONS=DENY, settings/prod.py:88) and SecurityMiddleware's XCTO /
+    # Referrer-Policy / COOP / CORP copies emit those headers on every proxied
     # response. If nginx adds them on top, every proxied response carries two of each
-    # with disagreeing values - prompt-2-validation.md §3 "no header applied twice".
+    # with disagreeing values (XFO/HSTS) or free to drift (the rest) - prompt-2-
+    # validation.md §3 "no header applied twice". Measured 2026-12-27: the first live
+    # run showed XCTO/Referrer-Policy/COOP/CORP still doubled until they joined the
+    # hide list (docker/VALIDATION.md §2.7).
     # Vary must NOT be hidden: Django's `Vary: Cookie` is a cache key the frontend uses.
     out, _, err = render("off")
     assert not err, err
     proxy = (out / "snippets" / "azura-proxy.conf").read_text()
-    assert "proxy_hide_header X-Frame-Options;" in proxy
-    assert "proxy_hide_header Strict-Transport-Security;" in proxy
+    for header in ("X-Frame-Options", "Strict-Transport-Security",
+                   "X-Content-Type-Options", "Referrer-Policy",
+                   "Cross-Origin-Opener-Policy", "Cross-Origin-Resource-Policy"):
+        assert f"proxy_hide_header {header};" in proxy, f"{header} not hidden"
     assert "proxy_hide_header Vary" not in proxy
+
+
+def test_gate_refusals_redirect_with_a_real_location_header() -> None:
+    # `error_page 401 403 =302 /portal/;` looks right and is not: =code changes the
+    # response code but the URI target is an INTERNAL redirect, so the client receives
+    # a 302 with no Location and the target's body (measured 2026-12-27, nginx
+    # 1.26.3 - anonymous GET /en/ answered exactly that, VALIDATION.md §2.8). The
+    # named location's `return 302` produces a proper redirect; both gated shell
+    # locations must use it, and @portal_login must exist to serve them.
+    out, _, err = render("off")
+    assert not err, err
+    site = (out / "snippets" / "azura-site.conf").read_text()
+    # Directive lines only - the explanatory comments above the locations quote the
+    # broken form on purpose, and this pin is about what nginx will execute.
+    code = "\n".join(line for line in site.splitlines()
+                     if not line.strip().startswith("#"))
+    assert "location @portal_login {" in code
+    assert "=302 /portal/" not in code, (
+        "=302 with a URI target yields a 302 without Location - use @portal_login")
+    assert code.count("error_page 401 403 = @portal_login;") == 2, (
+        "both the hashed-asset and the locale location must refuse via @portal_login")
+
+
+def test_every_nginx_temp_path_is_under_run_in_both_modes() -> None:
+    # nginx creates ALL five temp directories at startup, falling back to the
+    # compiled-in default for any the config does not set - /var/lib/nginx/* on
+    # Debian, which a read-only root cannot mkdir. Measured 2026-12-27: nginx
+    # died with mkdir() "/var/lib/nginx/fastcgi" failed (30: Read-only file
+    # system) until fastcgi/uwsgi/scgi were added to nginx.conf
+    # (docker/VALIDATION.md §2.6).
+    for tls in ("off", "on"):
+        out, _, err = render(tls)
+        assert not err, err
+        conf = (out / "nginx.conf").read_text(encoding="utf-8")
+        for directive in ("client_body_temp_path", "proxy_temp_path",
+                          "fastcgi_temp_path", "uwsgi_temp_path", "scgi_temp_path"):
+            assert re.search(rf"{directive}\s+/run/nginx/", conf), (
+                f"{directive} missing or not under /run/nginx in TLS mode {tls}")
 
 
 def main() -> int:
