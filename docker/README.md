@@ -422,7 +422,7 @@ backup serializer refuses (§8.5).
 python3 docker/tests/test_auth_gate.py        # 22/22: signature, exp, claims, alg=none,
                                               # cookie matching, fail-closed, loopback bind,
                                               # quiet client-abort log, SIGTERM exit 0
-python3 docker/tests/test_nginx_renderer.py   # 13/13: both TLS modes, /nginx-live once per
+python3 docker/tests/test_nginx_renderer.py   # 14/14: both TLS modes, /nginx-live once per
                                               # server, placeholders, + the phase-order,
                                               # header-duplication and public-endpoint fixes
 python3 docker/tests/test_cython_guard.py     #  3/3: the skip set is exactly
@@ -438,7 +438,7 @@ python3 docker/tests/test_tls_mode.py         #  5/5: on/auto/off against the ce
 python3 docker/tests/test_multiprocessing_start_method.py  #  8/8: the 3.14 default, the shim's
                                               # contract, the PYTHONPATH mechanism and the
                                               # Dockerfile that installs it
-backend/.venv/bin/python -m pytest docker/tests -q   # 58 passed
+backend/.venv/bin/python -m pytest docker/tests -q   # 59 passed
 bash -n docker/bin/entrypoint.sh docker/bin/firewall.sh
 docker/cython/setup_scheduling.py list        # 12 compiled, 1 skipped, in the backend venv
 ```

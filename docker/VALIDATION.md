@@ -40,11 +40,11 @@ owner-approved `backend/` fix.
 | --- | --- | --- |
 | Gate tests | `python3 docker/tests/test_auth_gate.py` | `22/22 passed` (was 17; +5 pin §2.12: quiet client-abort log, SIGTERM exits 0, and the shapes that let a test send a malformed status line) |
 | Gate tests, venv | `backend/.venv/bin/python docker/tests/test_auth_gate.py` | `22/22 passed` |
-| Renderer tests | `python3 docker/tests/test_nginx_renderer.py` | `13/13 passed` (was 8; +5 pin today's fixes, §2) |
+| Renderer tests | `python3 docker/tests/test_nginx_renderer.py` | `14/14 passed` (was 8; +6 pin today's fixes, §2) |
 | Cython guard | `python3 docker/tests/test_cython_guard.py` | `3/3 passed`; the drift check self-skips (system python3 has no numpy) |
 | Cython guard, venv | `backend/.venv/bin/python docker/tests/test_cython_guard.py` | `3/3 passed`; the drift check **ran**: guard and `setup_scheduling.cython_blockers()` agree on all 13 modules |
 | Firewall modes | `python3 docker/tests/test_firewall_modes.py` | `5/5 passed`, including the real capability path: uid 1000, `nft list ruleset` exits 1, `firewall.sh auto` exits 3 |
-| Whole suite | `backend/.venv/bin/python -m pytest docker/tests -q` | `58 passed in 1.69s` (was 36 pre-daemon; +2 boot-order, +2 renderer, +5 firewall live-capability, +5 tls-mode, +8 multiprocessing start method §8.6, and the §2.5–§2.12 fixes) |
+| Whole suite | `backend/.venv/bin/python -m pytest docker/tests -q` | `59 passed in 1.68s` (was 36 pre-daemon; +2 boot-order, +2 renderer, +5 firewall live-capability, +5 tls-mode, +8 multiprocessing start method §8.6, and the §2.5–§2.13 fixes) |
 | Shell syntax | `bash -n docker/bin/entrypoint.sh docker/bin/firewall.sh` | OK |
 | Compose parses | `python3 -c "import yaml; yaml.safe_load(open('docker/docker-compose.yml'))"` | OK |
 | Cython pass | `backend/.venv/bin/python docker/cython/setup_scheduling.py list` | exactly one `[skip]` block, 12 modules (verbatim below) |
