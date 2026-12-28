@@ -39,6 +39,15 @@ The first thing to do once it answers is create a login:
 docker compose run --rm azura manage createsuperuser
 ```
 
+That account cannot sign in yet. `createsuperuser` never sets `email_verified` - the model default is false (`backend/shared/models.py:16`) - and `login` refuses an unverified account with `403 Email address not verified!` (`backend/shared/views.py:483-485`, pinned by `tests/test_shared_auth.py:376`). So the step after `createsuperuser` is to activate the account with `backend/scripts/activate_user.py`, which prints the row it matched, asks for confirmation and then sets `email_verified` and `is_active` to true in one transaction. The entrypoint only accepts `serve`, `manage` and `check`, so run it by replacing the entrypoint of a one-off container; `.env` is still loaded, which means the `AZURA_DB_*` prompts arrive pre-filled and only the address is really asked for:
+
+```bash
+docker compose run --rm --entrypoint /opt/azura/venv/bin/python azura \
+    /opt/azura/backend/scripts/activate_user.py --email you@example.org
+```
+
+The script imports no Django and reads no settings file; it asks for host, port, database, user and password (un echoed) and takes `AZURA_DB_*` as the defaults. Add `--yes` to skip the confirmation. See [docker/README.md](docker/README.md), "Activating the account you just created", for the same step and what it does to outstanding activation tokens.
+
 ### Settings
 
 Everything lives in `docker/.env` and is documented in `docker/conf/azura.env.example`. The container refuses to start without `AZURA_SECRET_KEY`, `AZURA_ALLOWED_HOSTS`, `AZURA_BACKUP_ENCRYPTION_KEY` and the `AZURA_DB_*` database settings. Note that `AZURA_SERVER_NAMES` (nginx) and `AZURA_ALLOWED_HOSTS` (Django) have to list the same names, and that `AZURA_BACKUP_ENCRYPTION_KEY` is not free to change once backups exist.
@@ -112,6 +121,14 @@ Copy the compiled backend files to a directory accessible to the non-sudo accoun
 `python manage.py makemigrations`
 
 `python manage.py migrate`
+
+Then create the first administrator, and activate it. `createsuperuser` never sets `email_verified` - the model default is false (`shared/models.py:16`) - and `login` refuses an unverified account with `403 Email address not verified!` (`shared/views.py:483-485`), so the second command is not optional:
+
+`python manage.py createsuperuser`
+
+`python scripts/activate_user.py --email you@example.org`
+
+`scripts/activate_user.py` (run from the `backend/` directory, inside the virtualenv) is standalone - no Django, no settings import - and asks for the database host, port, name, user and password, i.e. the same values as in the Django settings, with `AZURA_DB_*` offered as the defaults. It prints the row it matched and asks before it writes; `--yes` skips that prompt for use in a provisioning script.
 
 Create a UWGI daemon using the uwsgi.ini example to run the main Django application and a mule process for scheduling.mule. The mule daemon performs daily schedule updates.
 

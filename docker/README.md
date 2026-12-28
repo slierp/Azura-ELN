@@ -90,6 +90,34 @@ an empty `name` - a second `createsuperuser` then fails on the unique constraint
 restore refuses that row (`VALIDATION.md` §8.5). Give the account a real display name in the UI
 afterwards, or register it through the application instead.
 
+### Activating the account you just created
+
+That superuser cannot sign in yet. `createsuperuser` never sets `email_verified` - the model
+default is false (`backend/shared/models.py:16`) - and `login` refuses an unverified account
+with `403 Email address not verified!` (`backend/shared/views.py:483-485`, pinned by
+`tests/test_shared_auth.py:376`). `backend/scripts/activate_user.py` is the activation step,
+and it is the one operator script you run by replacing the entrypoint, because
+`bin/entrypoint.sh` dispatches only `serve`, `manage` and `check`:
+
+```bash
+docker compose run --rm --entrypoint /opt/azura/venv/bin/python azura \
+    /opt/azura/backend/scripts/activate_user.py --email you@example.org
+```
+
+`run` still loads `.env`, so the host / port / database / user / password prompts arrive
+pre-filled with the same `AZURA_DB_*` values the application uses; press enter to accept one.
+The script imports no Django, prints the row it matched, asks for confirmation, then sets
+`email_verified` and `is_active` to true in one transaction and re-reads the row to show the
+result (`--yes` skips the confirmation, exit codes 0 / 1 / 2 are documented in the module
+docstring).
+
+Two things to know about it. `TokenGenerator` hashes `is_active` and `EmailTokenGenerator`
+hashes `email_verified`, so flipping the flags invalidates any activation or verification link
+outstanding for that account - wanted, since a verified and active account has no business
+holding a pending token. And login matches the address **exactly** (`filter(email=email)`, no
+`iexact`), while the script also resolves a case-variant address; activate it with the address
+printed in the script's output, and tell the user to type that spelling.
+
 ## Settings
 
 Everything lives in `.env` and is documented in `conf/azura.env.example`. The four the
@@ -376,6 +404,7 @@ the image.
 | Every gated path 500, `/portal/` fine | `auth_request` failed closed: the gate is down or refused its config | `supervisorctl status gate`, then `docker compose logs azura \| grep -i gate` - a missing `AZURA_SECRET_KEY` is the usual reason and the gate says so |
 | Loop works, https does not; browser bounces to an https URL | Django's `SECURE_SSL_REDIRECT` on a plaintext hop | Either give the container a certificate, or set `AZURA_SECURE_SSL_REDIRECT=off` and keep `AZURA_SECURE_PROXY_SSL_HEADER` |
 | Login answers 200, then the portal bounces straight back | `SESSION_COOKIE_SECURE`/`CSRF_COOKIE_SECURE` are unconditional in `settings/prod.py:61-62`: a browser on plain http drops the session cookie | Serve the site over https (own certificate, or TLS terminated on the host with `AZURA_SECURE_PROXY_SSL_HEADER`). There is no env knob for this and there should not be |
+| Login answers `403 Email address not verified!` for the account `createsuperuser` just made | `createsuperuser` leaves `email_verified` false (model default, `backend/shared/models.py:16`) and `shared/views.py:483` checks it | Activate it: `docker compose run --rm --entrypoint /opt/azura/venv/bin/python azura /opt/azura/backend/scripts/activate_user.py --email <address>` (see "Activating the account you just created") |
 | `docker compose build` fails compiling uwsgi | uwsgi publishes no wheels | The `backend` stage needs `build-essential`; it is there - if you trimmed it, that is the failure |
 | Build aborts with a Rust error on `cryptography` | wrong interpreter, so pip reached for the sdist | `PYTHON_BASE` must be a 3.14 base (see "The base image") |
 | Container "unhealthy" but the site answers | One of the three probes | `docker compose exec azura /opt/azura/venv/bin/python /opt/azura/bin/healthcheck.py` prints which one |
