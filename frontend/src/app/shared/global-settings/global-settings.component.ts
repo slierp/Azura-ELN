@@ -31,6 +31,34 @@ export function urlValidator(): ValidatorFn {
   }
 }
 
+/** Matches a trailing zone designator: `Z`/`z` or a `+hh:mm`/`-hhmm` offset. */
+const ZONE_DESIGNATOR = /(?:[zZ]$)|(?:[+-]\d{2}:?\d{2}$)/;
+
+/**
+ * Parse the `time` value of the `get-globals` response into a `Date`, or `null`
+ * when there is nothing usable to show.
+ *
+ * The backend puts a tz-aware `datetime.now(UTC)` straight into the response,
+ * so DRF's JSON encoder renders it as `2027-01-02T04:47:21.068586Z` — the
+ * designator is already there. Blindly appending another `'Z'` (the old code)
+ * produced `'…ZZ'`, i.e. an Invalid Date that `toLocaleString()` rendered as
+ * the literal "Invalid Date" on the 'Current date and time' field.
+ *
+ * Naive variants are still accepted (other endpoints, e.g. the schedule, send
+ * `strftime('%Y-%m-%d %H:%M:%S')` strings without any designator) and are read
+ * as UTC, which is what the backend stores.
+ */
+export function parseGlobalsTime(value: string | null | undefined): Date | null {
+  if (!value) { return null; }
+
+  const candidates = ZONE_DESIGNATOR.test(value) ? [value] : [`${value}Z`, value];
+  for (const candidate of candidates) {
+    const date = new Date(candidate);
+    if (!Number.isNaN(date.getTime())) { return date; }
+  }
+  return null;
+}
+
 @Component({
     selector: 'app-global-settings',
     imports: [
@@ -199,14 +227,17 @@ export class GlobalSettingsComponent implements OnInit, OnDestroy {
 
     const areaIndex = this.form?.controls['globe_area'].value;
     const zoneIndex = this.form?.controls['timezone'].value;
-    this.locale = this.locales[this.form?.controls['locale'].value];
+    this.locale = this.locales[this.form?.controls['locale'].value] || 'en-GB';
 
     this.timezone = `${this.globe_areas[areaIndex]}/${this.area_timezones[zoneIndex]}`;
 
-    // Time used here is sent by serve; not browser time
-    const globalsTime = new Date(this.globals?.time + 'Z');
-    this.date = globalsTime.toLocaleString(this.locale, { timeZone: this.timezone, day: '2-digit', month: '2-digit', year: '2-digit' });
-    this.time = globalsTime.toLocaleString(this.locale, { timeZone: this.timezone, hour: '2-digit', minute: '2-digit' });
+    // Time used here is sent by server; not browser time. A missing `time`
+    // (`get-globals` answers 200 with an empty body when the singleton row is
+    // absent) and an unselected area/zone must leave the field empty instead of
+    // rendering the engine's "Invalid Date" string.
+    const globalsTime = parseGlobalsTime(this.globals?.time);
+    this.date = globalsTime ? this.formatInZone(globalsTime, { day: '2-digit', month: '2-digit', year: '2-digit' }) : '';
+    this.time = globalsTime ? this.formatInZone(globalsTime, { hour: '2-digit', minute: '2-digit' }) : '';
 
     this.changed_locale = 'selected-transition';
     setTimeout(() => { this.changed_locale = ''; }, 1000);
@@ -215,10 +246,24 @@ export class GlobalSettingsComponent implements OnInit, OnDestroy {
     // for testing all timezones
     for (let i = 0; i < this.timezones.length; i++) {
       let timezone = this.timezones[i];
-      let date = new Date(this.globals?.time + 'Z').toLocaleString(this.locale, { timeZone: timezone, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+      let date = parseGlobalsTime(this.globals?.time)?.toLocaleString(this.locale, { timeZone: timezone, day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
       console.log(timezone + ' ' + date)
     }
     */    
+  }
+
+  /**
+   * `toLocaleString()` in the selected locale/timezone, swallowing the
+   * `RangeError` an unusable zone throws (an unselected globe area yields
+   * `'undefined/undefined'`) and returning `''` so the field stays empty
+   * rather than showing an engine error string.
+   */
+  private formatInZone(date: Date, options: Intl.DateTimeFormatOptions): string {
+    try {
+      return date.toLocaleString(this.locale, { ...options, timeZone: this.timezone });
+    } catch (_) {
+      return '';
+    }
   }
 
   suggestTimezone() {

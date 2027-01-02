@@ -3,7 +3,7 @@ import { DOCUMENT } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { HttpTestingController } from '@angular/common/http/testing';
 
-import { GlobalSettingsComponent, urlValidator } from './global-settings.component';
+import { GlobalSettingsComponent, urlValidator, parseGlobalsTime } from './global-settings.component';
 import { computeBackendUrl } from '../../core/api-client';
 import { environment } from '../../app.environment';
 import { Globals } from '../models/globals.model';
@@ -102,6 +102,44 @@ describe('GlobalSettingsComponent (smoke — prompt 09)', () => {
     expect(fixture.nativeElement.querySelector('app-skeleton-table')).toBeNull();
     expect(component.date).toBe('');
   });
+
+  it('renders the real DRF payload (time already carries a Z) as a real date, not "Invalid Date"', () => {
+    // `GetGlobalsView` puts a tz-aware `datetime.now(UTC)` straight into the
+    // response, so DRF's JSON encoder sends `…Z` — appending another 'Z' used
+    // to make 'Current date and time' read "Invalid Date Invalid Date".
+    httpMock.expectOne(`${base}/get-globals`)
+      .flush({ ...GLOBALS, time: '2026-12-25T10:00:00.123456Z' });
+    fixture.detectChanges();
+
+    expect(component.globals!.time).toBe('2026-12-25T10:00:00.123456Z');
+    expect(component.date).not.toBe('');
+    expect(component.time).not.toBe('');
+    expect(`${component.time} ${component.date}`).not.toMatch(/invalid/i);
+
+    // 'Europe/<first zone of the area>' is what calc() derives from globe_area 6.
+    const expected = new Date(Date.UTC(2026, 11, 25, 10, 0, 0));
+    expect(component.time).toBe(expected.toLocaleString('en-GB', {
+      timeZone: component.timezone, hour: '2-digit', minute: '2-digit',
+    }));
+
+    const currentField: HTMLElement =
+      fixture.nativeElement.querySelector('section.p-2 button.button.is-dark');
+    expect(currentField.textContent!.trim()).not.toBe('');
+    expect(currentField.textContent).not.toMatch(/invalid/i);
+  });
+
+  it('leaves the date and time empty when get-globals answers 200 with an empty body', () => {
+    // Frozen backend contract: with the singleton row missing the route
+    // answers 200 + empty body, so there is no `time` to show.
+    httpMock.expectOne(`${base}/get-globals`).flush('');
+    fixture.detectChanges();
+
+    expect(component.api_response).toBeTrue();
+    expect(component.globals).toBeNull();
+    expect(component.date).toBe('');
+    expect(component.time).toBe('');
+    expect(fixture.nativeElement.textContent).not.toMatch(/invalid date/i);
+  });
 });
 
 describe('urlValidator (global-settings)', () => {
@@ -111,5 +149,32 @@ describe('urlValidator (global-settings)', () => {
     expect(validate(new FormControl(null))).toBeNull();
     expect(validate(new FormControl('http://fs.example/'))).toBeNull();
     expect(validate(new FormControl('not a url'))).toEqual({ invalidUrl: true });
+  });
+});
+
+describe('parseGlobalsTime (global-settings)', () => {
+  it('parses the Z-suffixed UTC string DRF renders for get-globals', () => {
+    // Regression: the old `new Date(time + 'Z')` turned `…Z` into `…ZZ`
+    // → Invalid Date → "Invalid date Invalid date" on the settings screen.
+    expect(parseGlobalsTime('2026-12-25T10:00:00.123456Z')?.toISOString())
+      .toBe('2026-12-25T10:00:00.123Z');
+  });
+
+  it('parses explicit offsets and naive strings as-is / as UTC', () => {
+    expect(parseGlobalsTime('2026-12-25T10:00:00+02:00')?.toISOString())
+      .toBe('2026-12-25T08:00:00.000Z');
+    expect(parseGlobalsTime('2026-12-25T10:00:00.000000')?.toISOString())
+      .toBe('2026-12-25T10:00:00.000Z');
+    // `strftime('%Y-%m-%d %H:%M:%S')` payloads (the schedule endpoint) stay UTC.
+    expect(parseGlobalsTime('2026-12-25 10:00:00')?.toISOString())
+      .toBe('2026-12-25T10:00:00.000Z');
+  });
+
+  it('returns null instead of an Invalid Date for missing or unparseable values', () => {
+    expect(parseGlobalsTime(undefined)).toBeNull();
+    expect(parseGlobalsTime(null)).toBeNull();
+    expect(parseGlobalsTime('')).toBeNull();
+    expect(parseGlobalsTime('undefinedZ')).toBeNull();
+    expect(parseGlobalsTime('not a date')).toBeNull();
   });
 });
