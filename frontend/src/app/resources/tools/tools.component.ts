@@ -17,12 +17,13 @@ import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-tab
 import { NotificationService } from '../../core/notification.service';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { describeApiError } from '../../shared/api-error';
+import { TimeFieldComponent } from '../../ui/time-field/time-field.component';
 
 @Component({
     selector: 'app-tools',
     imports: [
         TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule,
-        PageShellComponent, EmptyStateComponent, SkeletonTableComponent
+        PageShellComponent, EmptyStateComponent, SkeletonTableComponent, TimeFieldComponent
     ],
     providers: [RefreshGuardService],
     templateUrl: './tools.component.html',

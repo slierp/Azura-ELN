@@ -513,13 +513,13 @@
             <tr>
             <td><span><fa-icon icon="clock"class="is-size-6"></fa-icon></span><span>&nbsp;{{navfields.start}}</span></td>
             <td class="is-narrow is-vcentered m-0 p-0">
-                <input formControlName="start" class="input" type="datetime-local" (change)="formatDateTimeInput()" required>
+                <app-datetime-field formControlName="start" [ariaLabel]="navfields.start" (change)="formatDateTimeInput()" required></app-datetime-field>
             </td>
             </tr>
             <tr>
             <td><span><fa-icon icon="clock"class="is-size-6"></fa-icon></span><span>&nbsp;{{navfields.stop}}</span></td>
             <td class="is-narrow is-vcentered m-0 p-0">
-                <input formControlName="stop" class="input" type="datetime-local" (change)="formatDateTimeInput()" required>
+                <app-datetime-field formControlName="stop" [ariaLabel]="navfields.stop" (change)="formatDateTimeInput()" required></app-datetime-field>
             </td>
             </tr>
         </tbody>

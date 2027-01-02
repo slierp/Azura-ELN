@@ -236,7 +236,7 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <input formControlName="time_fixed" class="input" type="time" min="00:00" max="23:59" required>                                
+                      <app-time-field formControlName="time_fixed" [ariaLabel]="tooltips.time_fixed" min="00:00" max="23:59" required></app-time-field>                                
                     </div>                  
                 </div>
               </div>
@@ -252,7 +252,7 @@
                 <div class="field-body">
                 <div class="field">
                     <div class="control">
-                      <input formControlName="time_per_batch" class="input" type="time" min="00:00" max="23:59" required>                         
+                      <app-time-field formControlName="time_per_batch" [ariaLabel]="tooltips.time_per_batch" min="00:00" max="23:59" required></app-time-field>                         
                     </div>                  
                 </div>
               </div>

@@ -104,6 +104,30 @@ async function clickToolaContainer(page, tag) {
 }
 
 /**
+ * Fill one `<app-datetime-field>` (the locale-aware date/time entry widget).
+ *
+ * These dialogs used to hold a native `<input type="datetime-local">` whose
+ * value could be set and committed with a `change` event. The replacement keeps
+ * `formcontrolname` on the HOST element and commits when its inner input blurs
+ * (same moment the native control fired `change`), so a fill has to set the
+ * inner text, fire `input` (the draft) and then `blur` (the commit). ISO
+ * (`2026-01-02T08:00`) is accepted in every session locale - only the display
+ * is locale-formatted, never the parsing.
+ */
+async function setDatetimeField(page, scope, name, value) {
+  await page.evaluate(
+    ([s, n, v]) => {
+      const el = document.querySelector(`${s} app-datetime-field[formcontrolname="${n}"] input`);
+      if (!el) throw new Error(`no ${n} datetime field under ${s}`);
+      el.value = v;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('blur'));
+    },
+    [scope, name, value],
+  );
+}
+
+/**
  * Fill the position_selected dialog's form controls.
  *
  * code/previous_id are `updateOn: 'blur'` controls (make-booking.component.ts
@@ -111,9 +135,8 @@ async function clickToolaContainer(page, tag) {
  * events and plain typing leave the control at 0 until blur, so the save
  * button's `[disabled]="code?.value === 0 || previous_id?.value === 0"` stayed
  * true forever. They get the real user path: click -> select() -> type -> Tab.
- * start/stop are default updateOn and commit on the input event (probe11
- * verified the synthetic fill), so the deterministic DOM fill stays there -
- * datetime-local takes full ISO strings.
+ * start/stop are `<app-datetime-field>`s (see setDatetimeField): the ISO string
+ * is typed into the inner input and committed with a blur.
  */
 async function fillBookingModal(page, { previousId, code, start, stop }) {
   for (const [name, value] of [
@@ -127,20 +150,8 @@ async function fillBookingModal(page, { previousId, code, start, stop }) {
     await page.type(sel, value);
     await page.keyboard.press('Tab'); // blur -> updateOn:'blur' commits
   }
-  await page.evaluate(
-    ([s, e]) => {
-      const set = (name, value) => {
-        const el = document.querySelector(`app-make-booking .modal.is-active input[formcontrolname="${name}"]`);
-        if (!el) throw new Error(`no input ${name} in the dialog`);
-        el.value = value;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-      };
-      set('start', s);
-      set('stop', e);
-    },
-    [start, stop],
-  );
+  await setDatetimeField(page, 'app-make-booking .modal.is-active', 'start', start);
+  await setDatetimeField(page, 'app-make-booking .modal.is-active', 'stop', stop);
 }
 
 /** DB proof helper: count booking rows on TOOLA matching a WHERE fragment. */
@@ -290,13 +301,7 @@ export default {
     });
 
     await runner.check('booking: stop<=start is rejected with a danger toast, dialog stays open', async () => {
-      await page.evaluate((d) => {
-        const el = document.querySelector('app-edit-schedule .modal-card input[formcontrolname="stop"]');
-        if (!el) throw new Error('edit dialog is not open - no stop input');
-        el.value = `${d}T08:00`; // before the 09:00 start
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-      }, today);
+      await setDatetimeField(page, 'app-edit-schedule .modal-card', 'stop', `${today}T08:00`); // before the 09:00 start
       await page.click('app-edit-schedule .modal-card-foot button'); // save
       await page.waitForSelector('app-notice-host .az-notice-danger', { timeout: 8000 });
       return page.evaluate(() => !!document.querySelector('app-edit-schedule .modal-card'));
@@ -317,27 +322,24 @@ export default {
       // danger toast and never issues /edit-schedule-item (run #4: api.log had
       // the create POST but no edit). Let the pending patch settle first.
       await sleep(400);
-      await page.evaluate((d) => {
-        const el = document.querySelector('app-edit-schedule .modal-card input[formcontrolname="stop"]');
-        if (!el) throw new Error('edit dialog is not open - no stop input');
-        el.value = `${d}T12:00`;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-      }, today);
+      await setDatetimeField(page, 'app-edit-schedule .modal-card', 'stop', `${today}T12:00`);
       // Let THIS change's clamp-patch settle too (a no-op for the valid
       // 09:00-12:00 range; it re-formats stop to ...T12:00:00), then confirm
-      // the committed value survived before saving.
+      // the committed value survived before saving. The field shows the value
+      // in the session format (`12:00` or `12:00 PM`), so match on the clock.
       await sleep(400);
       const stopVal = await page.evaluate(
-        () => document.querySelector('app-edit-schedule .modal-card input[formcontrolname="stop"]')?.value ?? null,
+        () =>
+          document.querySelector('app-edit-schedule .modal-card app-datetime-field[formcontrolname="stop"] input')
+            ?.value ?? null,
       );
-      if (!stopVal || !stopVal.includes('T12:00')) {
+      if (!stopVal || !stopVal.includes('12:00')) {
         throw new Error(`stop did not commit to 12:00 before save (got "${stopVal}")`);
       }
       await page.click('app-edit-schedule .modal-card-foot button'); // save = footer buttons[0]
       try {
         await page.waitForFunction(
-          () => !document.querySelector('app-edit-schedule input[formcontrolname="stop"]'),
+          () => !document.querySelector('app-edit-schedule app-datetime-field[formcontrolname="stop"]'),
           { timeout: 15_000 },
         );
       } catch (err) {
@@ -347,8 +349,8 @@ export default {
         const diag = await page.evaluate(() => ({
           saving: !!document.querySelector('app-edit-schedule .modal-card-foot button[aria-busy="true"]'),
           danger: !!document.querySelector('app-notice-host .az-notice-danger'),
-          start: document.querySelector('app-edit-schedule .modal-card input[formcontrolname="start"]')?.value ?? null,
-          stop: document.querySelector('app-edit-schedule .modal-card input[formcontrolname="stop"]')?.value ?? null,
+          start: document.querySelector('app-edit-schedule .modal-card app-datetime-field[formcontrolname="start"] input')?.value ?? null,
+          stop: document.querySelector('app-edit-schedule .modal-card app-datetime-field[formcontrolname="stop"] input')?.value ?? null,
         }));
         throw new Error(
           `save did not close the edit dialog (saving=${diag.saving}, dangerToast=${diag.danger}, start=${diag.start}, stop=${diag.stop})`,
@@ -399,7 +401,7 @@ export default {
         const cards = [...document.querySelectorAll('app-edit-schedule .modal-card')];
         const card = cards.find((c) => {
           const r = c.getBoundingClientRect();
-          return r.width > 0 && r.height > 0 && !!c.querySelector('input[formcontrolname="stop"]');
+          return r.width > 0 && r.height > 0 && !!c.querySelector('app-datetime-field[formcontrolname="stop"]');
         });
         if (!card) throw new Error('no visible edit dialog before delete');
         const btns = [...card.querySelectorAll('.modal-card-foot button')];
@@ -409,7 +411,7 @@ export default {
         del.click();
       });
       await page.waitForFunction(
-        () => !document.querySelector('app-edit-schedule input[formcontrolname="stop"]'),
+        () => !document.querySelector('app-edit-schedule app-datetime-field[formcontrolname="stop"]'),
         { timeout: 15_000 },
       );
       await page.waitForFunction(

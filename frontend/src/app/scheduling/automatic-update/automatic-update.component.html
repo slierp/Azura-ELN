@@ -72,7 +72,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="update_date" class="input datetime-max-width" type="datetime-local" (change)="limitDateInput1hour()">
+                <app-datetime-field formControlName="update_date" [ariaLabel]="extrafields.select" (change)="limitDateInput1hour()"></app-datetime-field>
               </div>            
            </div>
         </div>
@@ -164,7 +164,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="update_time" class="input time-max-width" type="time" (change)="limitTimeInput1hour()" min="00:00" max="23:59" required>
+                <app-time-field formControlName="update_time" [ariaLabel]="extrafields.daily" (change)="limitTimeInput1hour()" min="00:00" max="23:59" required></app-time-field>
               </div>            
            </div>
         </div>

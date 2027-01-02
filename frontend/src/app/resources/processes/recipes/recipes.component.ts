@@ -15,10 +15,11 @@ import { SkeletonTableComponent } from '../../../layout/skeleton-table/skeleton-
 import { NotificationService } from '../../../core/notification.service';
 import { RefreshGuardService } from '../../../core/refresh-guard.service';
 import { describeApiError } from '../../../shared/api-error';
+import { TimeFieldComponent } from '../../../ui/time-field/time-field.component';
 
 @Component({
     selector: 'app-recipes',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, SkeletonTableComponent],
+    imports: [FontAwesomeModule, TooltipDirective, RouterLink, NgClass, ReactiveFormsModule, SkeletonTableComponent, TimeFieldComponent],
     providers: [RefreshGuardService],
     templateUrl: './recipes.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

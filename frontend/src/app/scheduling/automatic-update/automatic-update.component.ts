@@ -13,10 +13,12 @@ import { RouterLink } from '@angular/router';
 import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
+import { DatetimeFieldComponent } from '../../ui/datetime-field/datetime-field.component';
+import { TimeFieldComponent } from '../../ui/time-field/time-field.component';
 
 @Component({
     selector: 'app-automatic-update',
-    imports: [FontAwesomeModule, TooltipDirective, ReactiveFormsModule, RouterLink, PageShellComponent],
+    imports: [FontAwesomeModule, TooltipDirective, ReactiveFormsModule, RouterLink, PageShellComponent, DatetimeFieldComponent, TimeFieldComponent],
     templateUrl: './automatic-update.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './automatic-update.component.css'

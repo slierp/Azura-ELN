@@ -18,10 +18,11 @@ dayjs.extend(minMax);
 import { navfields, apiresponses, buttonfields } from '../scheduling.enums'
 import { extrafields } from './make-bookings.enums'
 import { describeApiError } from '../../shared/api-error';
+import { DatetimeFieldComponent } from '../../ui/datetime-field/datetime-field.component';
 
 @Component({
     selector: 'app-make-booking',
-    imports: [TooltipDirective, AppDialogDirective, NgClass, ReactiveFormsModule, FontAwesomeModule],
+    imports: [TooltipDirective, AppDialogDirective, NgClass, ReactiveFormsModule, FontAwesomeModule, DatetimeFieldComponent],
     templateUrl: './make-booking.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './make-booking.component.css']

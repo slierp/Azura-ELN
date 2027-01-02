@@ -16,10 +16,12 @@ import { PageShellComponent } from '../../layout/page-shell/page-shell.component
 import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
+import { DatetimeFieldComponent } from '../../ui/datetime-field/datetime-field.component';
+import { TimeFieldComponent } from '../../ui/time-field/time-field.component';
 
 @Component({
     selector: 'app-create-schedule',
-    imports: [DragDropModule, FontAwesomeModule, TooltipDirective, RouterLink, NgClass, ReactiveFormsModule, PageShellComponent, SkeletonTableComponent],
+    imports: [DragDropModule, FontAwesomeModule, TooltipDirective, RouterLink, NgClass, ReactiveFormsModule, PageShellComponent, SkeletonTableComponent, DatetimeFieldComponent, TimeFieldComponent],
     templateUrl: './create-schedule.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './create-schedule.component.css'

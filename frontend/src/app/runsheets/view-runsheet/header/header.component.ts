@@ -13,10 +13,11 @@ import { LinkyModule } from 'ngx-linky';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { NotificationService } from '../../../core/notification.service';
 import { describeApiError } from '../../../shared/api-error';
+import { DatetimeFieldComponent } from '../../../ui/datetime-field/datetime-field.component';
 
 @Component({
     selector: 'app-header',
-    imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule],
+    imports: [TooltipDirective, ReactiveFormsModule, NgClass, LinkyModule, FontAwesomeModule, DatetimeFieldComponent],
     templateUrl: './header.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './header.component.css'

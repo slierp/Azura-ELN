@@ -227,7 +227,7 @@
           <div class="field-body">
             <div class="field">
               <div class="control">
-                <input formControlName="start_time" class="input" type="time" (change)="limitTimeInput()" min="00:00" max="23:59" required>
+                <app-time-field formControlName="start_time" [ariaLabel]="extrafields.start" (change)="limitTimeInput()" min="00:00" max="23:59" required></app-time-field>
               </div>
             </div>
           </div>
@@ -240,7 +240,7 @@
           <div class="field-body">
             <div class="field">
               <div class="control">
-                <input formControlName="end_time" class="input" type="time" (change)="limitTimeInput()" min="00:00" max="23:59" required>
+                <app-time-field formControlName="end_time" [ariaLabel]="extrafields.stop" (change)="limitTimeInput()" min="00:00" max="23:59" required></app-time-field>
               </div>
             </div>
           </div>

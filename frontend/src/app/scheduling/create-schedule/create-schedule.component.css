@@ -38,16 +38,6 @@ td {
     border-color: var(--az-border);
 }
 
-input.time-max-width {
-    min-width: 6em;
-    max-width: 10em;
-}
-
-input.datetime-max-width {
-    max-width: 16em;
-    max-width: 20em;
-}
-
 .table {
     --bulma-table-row-hover-background-color: color-mix(in srgb, var(--az-primary) 16%, var(--az-surface));
 }

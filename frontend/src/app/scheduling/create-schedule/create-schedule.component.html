@@ -280,7 +280,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="schedule_start" class="input datetime-max-width" type="datetime-local" (change)="limitDateInput1hour()">
+                <app-datetime-field formControlName="schedule_start" [ariaLabel]="extrafields.sched_select" (change)="limitDateInput1hour()"></app-datetime-field>
               </div>            
            </div>
         </div>  
@@ -339,7 +339,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="start_time" class="input time-max-width" type="time" (change)="limitTimeInput()" width="48" min="00:00" max="23:59" required>
+                <app-time-field formControlName="start_time" [ariaLabel]="extrafields.start" (change)="limitTimeInput()" min="00:00" max="23:59" required></app-time-field>
               </div>            
            </div>
         </div>  
@@ -350,7 +350,7 @@
             </div>
            <div class="field-body">
             <div class="control">
-                <input formControlName="end_time" class="input time-max-width" type="time" (change)="limitTimeInput()" min="00:00" max="23:59" required>
+                <app-time-field formControlName="end_time" [ariaLabel]="extrafields.stop" (change)="limitTimeInput()" min="00:00" max="23:59" required></app-time-field>
               </div>            
            </div>
         </div>              

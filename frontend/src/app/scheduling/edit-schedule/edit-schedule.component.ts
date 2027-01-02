@@ -16,10 +16,11 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import dayjs from 'dayjs';
 import { NotificationService } from '../../core/notification.service';
 import { describeApiError } from '../../shared/api-error';
+import { DatetimeFieldComponent } from '../../ui/datetime-field/datetime-field.component';
 
 @Component({
     selector: 'app-edit-schedule',
-    imports: [TooltipDirective, AppDialogDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule], // FormsModule needed for NgModel
+    imports: [TooltipDirective, AppDialogDirective, NgClass, DragDropModule, ReactiveFormsModule, FormsModule, FontAwesomeModule, DatetimeFieldComponent], // FormsModule needed for NgModel
     templateUrl: './edit-schedule.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', './edit-schedule.component.css']

@@ -8,6 +8,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ReactiveFormsModule } from '@angular/forms';
 
 import { navfields } from '../scheduling.enums'
+import { DatetimeFieldComponent } from '../../ui/datetime-field/datetime-field.component';
 
 import dayjs from 'dayjs';
 import minMax from 'dayjs/plugin/minMax';
@@ -15,7 +16,7 @@ dayjs.extend(minMax);
 
 @Component({
     selector: 'app-make-booking-timeline',
-    imports: [TooltipDirective, AppDialogDirective, NgClass, ReactiveFormsModule, FontAwesomeModule],
+    imports: [TooltipDirective, AppDialogDirective, NgClass, ReactiveFormsModule, FontAwesomeModule, DatetimeFieldComponent],
     templateUrl: './make-booking-timeline.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['../gantt-chart/gantt-chart.component.css', '../make-booking/make-booking.component.css']
