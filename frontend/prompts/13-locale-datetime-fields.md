@@ -150,3 +150,36 @@ non-bubbling scroll dispatched from a nested element.
 - The calendar closes on scroll rather than tracking the field, which would mean
   repositioning on every frame.
 
+## 8. Follow-up bug: `NG01203` on Operators → Edit settings
+
+Reported after the swap: opening the settings panel of an Operator failed with
+`NG01203: No value accessor for form control name: 'start_time'` and the two time
+fields never appeared.
+
+`OperatorsComponent` does not own a template: it points at
+`templateUrl: '../tools/tools.component.html'` and overrides the enums. A
+standalone component resolves a template's tags against **its own** `imports`,
+not the ones of the class it extends, so the `TimeFieldComponent` that was added
+to `ToolsComponent` was missing here. `app-time-field` became an unknown element,
+`FormControlName` found no accessor, and the field threw.
+
+Why nothing caught it earlier:
+
+- `formControlName="start_time"` is a plain attribute and `(change)` is a DOM
+  event, so the template still **compiled** — the failure is runtime-only.
+- The panel is behind `@if(customization)`, and the Operators spec was a
+  "should create" stub that never entered customization mode.
+
+Fix: `TimeFieldComponent` added to the Operators `imports` with a comment naming
+the shared-template coupling. Audited the same trap app-wide: of the nine
+templates touched, exactly one is borrowed (`operators.component.ts`); the other
+two subclass pairs (`make-booking-timeline`, `edit-schedule-timeline`) declare
+their own templates and import what they use.
+
+`operators.component.spec.ts` is now a real smoke spec (HTTP-backed inventory
+load) that clicks the row's Edit settings button, asserts the two
+`app-time-field`s render `08:30` / `16:30`, and that typing `9:05 am` commits
+`09:05` to the form. Removing the import makes it fail with the reported
+`NG01203` verbatim — the guard bites. Full unit suite: **348 SUCCESS**.
+
+

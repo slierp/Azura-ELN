@@ -10,14 +10,18 @@ import { ReactiveFormsModule} from '@angular/forms';
 import { PageShellComponent } from '../../layout/page-shell/page-shell.component';
 import { EmptyStateComponent } from '../../layout/empty-state/empty-state.component';
 import { SkeletonTableComponent } from '../../layout/skeleton-table/skeleton-table.component';
+import { TimeFieldComponent } from '../../ui/time-field/time-field.component';
 import { RefreshGuardService } from '../../core/refresh-guard.service';
 import { apiresponses } from '../../app.enums';
 import { describeApiError } from '../../shared/api-error';
 
 @Component({
     selector: 'app-operators',
-    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, PageShellComponent, EmptyStateComponent, SkeletonTableComponent],
+    imports: [TooltipDirective, FontAwesomeModule, RouterLink, NgClass, ReactiveFormsModule, PageShellComponent, EmptyStateComponent, SkeletonTableComponent, TimeFieldComponent],
     providers: [RefreshGuardService],
+    // The template is shared with ToolsComponent, and a standalone component
+    // resolves a template's tags against its OWN imports - so everything the
+    // tools sheet uses must be listed here as well (NG01203 otherwise).
     templateUrl: '../tools/tools.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: '../tools/tools.component.css'
