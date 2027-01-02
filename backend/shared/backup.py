@@ -65,6 +65,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import mp_start
 from .views import authentication_failed, check_authentication, check_authentication_superuser
 
 logger = logging.getLogger("azura")
@@ -919,6 +920,16 @@ class BackupRestoreProcess(mp.Process):
         self.name = "BackupRestoreProcess"
         self.descriptor = descriptor
         self.internal = internal
+
+    def start(self) -> None:
+        # Python 3.14 default `forkserver` pickles this object and re-imports the module in
+        # a cold child, where `from .views import ...` above needs an app registry that is
+        # not loaded yet - so `run()`'s `django.setup()` is never reached and the restore
+        # died with "Backup restore was not successful!". Pinning `fork` keeps the child on
+        # the parent's loaded registry; `docker/lib/sitecustomize.py` does the same at
+        # interpreter start-up inside the container. See shared/mp_start.py.
+        mp_start.ensure_fork_start_method()
+        mp.Process.start(self)
 
     def shutdown(self) -> None:
         self.exit.set()

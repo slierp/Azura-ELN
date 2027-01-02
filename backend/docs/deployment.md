@@ -259,6 +259,33 @@ cannot diverge, so `DatabaseCache` becomes overhead rather than a requirement); 
 the same one-budget-per-deployment logic applies with more force. Either way, revisit this
 section before redeploying.
 
+### 5.3 The `multiprocessing` start method is pinned to `fork`
+
+Every child this project starts — the scheduler worker (`WorkerProcess`), the schedule
+updater (`UpdateProcess`) and the backup restore worker (`BackupRestoreProcess`) — is a
+`multiprocessing.Process` subclass written for `fork`: the child inherits the parent's loaded
+Django app registry and opens its own database connections.
+
+Python 3.14 made `forkserver` the default on Linux, and forkserver (like `spawn`) **pickles**
+the process object and re-imports its module in a cold child. `scheduling/utils.py` imports
+models at module level, so the import raises `AppRegistryNotReady` while the child is still
+being unpickled — before `run()` can call `django.setup()`. `create-schedule` answers 200 with
+nothing scheduled (the view only calls `start()`). Measured 02/Jan/2027; runbook
+`docs/oncall.md` §4.7.
+
+`shared/mp_start.py::ensure_fork_start_method()` therefore pins the interpreter back to `fork`:
+once per process in `SharedConfig.ready()`, and again immediately before each `start()`. The
+container additionally pins it at interpreter start-up (`docker/lib/sitecustomize.py` on
+`PYTHONPATH`), which the ini cannot do — uwsgi's `import =` option never executes a module in
+that build.
+
+`fork` is not a preference here, it is the only method that can work under uwsgi: both
+`spawn` and `forkserver` bootstrap by re-executing `sys.executable`, which in an uwsgi process
+is the **uwsgi binary** (`/opt/azura/venv/bin/uwsgi: invalid option -- 'B'`). Do not "modernise"
+the start method without replacing all three process classes with a Django-free child entry
+point. `python -W error` runs will show Python's multi-threaded-`fork()` DeprecationWarning;
+that warning predates 3.14 and the project accepts it.
+
 ---
 
 ## 6. Static and media

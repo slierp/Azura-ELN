@@ -9,6 +9,11 @@ ext_modules = [
     # now a re-export and still compiled for the same reason.
     Extension("shared.data", ["shared/data.py"]),
     Extension("shared.models", ["shared/models.py"]),
+    # Python 3.14 pin (docs/deployment.md §5.3): `shared/mp_start.py` is imported by
+    # `shared/apps.py`, `shared/backup.py` and `scheduling/utils.py` - all compiled here -
+    # so it gets its own Extension like every other module in this list. It is standard
+    # library only, which is what keeps it importable at app-loading time.
+    Extension("shared.mp_start", ["shared/mp_start.py"]),
     Extension("shared.serializers", ["shared/serializers.py"]),
     Extension("shared.services", ["shared/services.py"]),
     Extension("shared.tests", ["shared/tests.py"]),

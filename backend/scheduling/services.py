@@ -2,7 +2,11 @@
 # `django.setup()` that used to sit here are gone - they ran at import time and break
 # under WSGI/ASGI/management commands. `django.db` must stay imported because
 # run_update() calls django.db.connections.close_all(); the app-registry bootstrap moved
-# into run(), where it is a no-op under fork (Linux default, and what uwsgi uses).
+# into run(), where it is a no-op under `fork`. `UpdateProcess` inherits
+# `WorkerProcess.start()` (utils.py), which pins `fork` - Python 3.14's `forkserver`
+# default cannot even re-import this module in a child, because the model imports above
+# need a registry that a cold child does not have yet (shared/mp_start.py,
+# docs/oncall.md §4.7).
 import django.db
 from django.apps import apps
 from django.db import transaction
@@ -113,7 +117,7 @@ class UpdateProcess(WorkerProcess):
 
     def run(self) -> None:  # special function called after start()
 
-        if not apps.ready:  # spawn/forkserver re-import this module cold; no-op under fork
+        if not apps.ready:  # no-op under `fork` (inherited start() keeps us on it)
             django.setup()
 
         # Prompt 17 §3: hold the scheduler lock for the whole update - not just

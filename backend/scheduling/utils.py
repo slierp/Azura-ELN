@@ -2,9 +2,11 @@
 # call `django.setup()` at module import time, which breaks under any WSGI/ASGI/management
 # command and risks app-registry recursion. `django.db` still has to be imported here
 # because run_scheduling() below calls django.db.connections.close_all(); populating the
-# app registry moved into run() instead. That guard is a no-op under fork (the default
-# start method on Linux, and what uwsgi uses) and necessary under spawn/forkserver, where
-# the child re-imports this module cold. The comment about multiprocessing in
+# app registry moved into run() instead. That guard is a no-op under `fork` - which
+# `WorkerProcess.start()` now pins, because Python 3.14 made `forkserver` the default and
+# a forkserver child cannot re-import this module at all (its model imports raise
+# AppRegistryNotReady while the process object is being unpickled; see
+# `shared/mp_start.py` and docs/oncall.md §4.7). The comment about multiprocessing in
 # INSTALLED_APPS that used to sit here is stale: B3 removed that entry and scheduling
 # only ever needed the stdlib `multiprocessing` module, imported below.
 import django.db
@@ -23,6 +25,15 @@ logger = logging.getLogger("azura.scheduling")
 # import cProfile
 
 import multiprocessing as mp
+
+# Python 3.14 (measured 02/Jan/2027): the default start method on Linux is now
+# `forkserver`, which pickles this module's `WorkerProcess` and re-imports the module in a
+# cold child - so the model imports below raise `AppRegistryNotReady` before `run()` can
+# bootstrap Django, and `create-schedule` answers 200 with no schedule written. `start()`
+# therefore pins the interpreter back to `fork`, the method these children are written
+# for; see `shared/mp_start.py` (standard library only, so this import adds no
+# app-registry dependency) and docs/oncall.md §4.7.
+from shared import mp_start
 from resources.models import Tool, ToolQualification, ProcessCategory
 
 # from resources.serializers import ToolSerializer, ToolQualificationSerializer, ProcessCategorySerializer
@@ -362,9 +373,20 @@ class WorkerProcess(mp.Process, WorkerProcessMixIn):
 
         self.exit.set()
 
+    def start(self) -> None:  # mp.Process.start, pinned to `fork`
+        # The last point before the OS duplicates this process, and therefore the last
+        # point at which the choice can still be made: `fork` hands the child the parent's
+        # loaded app registry, which every method below assumes. On the 3.14 default
+        # (`forkserver`) the process object is pickled instead and this module is
+        # re-imported in a cold child, so the model imports at the top of this file raise
+        # `AppRegistryNotReady` and the run never happens - see `shared/mp_start.py` and
+        # docs/oncall.md §4.7. `UpdateProcess` inherits this method.
+        mp_start.ensure_fork_start_method()
+        mp.Process.start(self)
+
     def run(self) -> None:  # special function called after start()
 
-        if not apps.ready:  # spawn/forkserver re-import this module cold; no-op under fork
+        if not apps.ready:  # no-op under `fork` (start() above keeps us on it)
             django.setup()
 
         if self.debug:  # send error messages to console

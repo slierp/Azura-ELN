@@ -285,6 +285,62 @@ Two further feed traps, both frozen contract (`docs/api/scheduling.md` §4):
 
 ---
 
+### 4.7 `create-schedule` returns 200 and nothing is scheduled
+
+Symptom: the request answers `200` with an empty body, no `ToolItem`/`WaitItem` rows appear,
+and the uwsgi/console log carries a child-process traceback ending in
+
+```
+  File ".../multiprocessing/spawn.py", line 132, in _main
+    self = reduction.pickle.load(from_parent)
+  File ".../scheduling/utils.py", line 26, in <module>
+    from resources.models import Tool, ToolQualification, ProcessCategory
+django.core.exceptions.AppRegistryNotReady: Apps aren't loaded yet.
+```
+
+(The `line 26` is where that import sat when this was measured; the pin added comment lines above
+it, so the line number has since moved.)
+
+**Cause: the `multiprocessing` start method, not the scheduler.** Python 3.14 changed the
+Linux default from `fork` to `forkserver`. Forkserver *pickles* the process object and
+re-imports its module in a cold child, so `scheduling/utils.py` is imported before anything
+can call `django.setup()` — the child dies while being unpickled, i.e. before
+`WorkerProcess.run()` exists. The view cannot see it: it only calls `start()`, so the route
+keeps answering 200.
+
+**Fix in code:** `shared/mp_start.py` pins the interpreter back to `fork` — once per process
+in `SharedConfig.ready()`, and again in the `start()` of every process class this project owns
+(`WorkerProcess`/`UpdateProcess` in `scheduling`, `BackupRestoreProcess` in `shared/backup.py`).
+The container pins it earlier still, at interpreter start-up (`docker/lib/sitecustomize.py`,
+`ENV PYTHONPATH=/opt/azura/lib`).
+
+```sh
+# The pin logs one line per process. Its absence means the code was not restarted.
+grep 'multiprocessing start method' /home/uwsgi/backend/logs/azura.log | tail -n 8
+```
+
+Checks, in order:
+
+1. **Is the running code the pinned code?** The pin is in the app, but uwsgi only picks it up
+   on restart (§11). `git log -1 -- shared/mp_start.py`, then restart.
+2. **Did someone override it?** Nothing in `backend/` may call `set_start_method` except
+   `shared/mp_start.py`; the pin uses `force=True`, so it wins even after another import read
+   the default.
+3. **Is a *third-party* child involved?** It gets whatever the process selected — `fork`,
+   after the pin. That is intended: `spawn`/`forkserver` cannot work under uwsgi at all,
+   because `sys.executable` there is the uwsgi binary
+   (`/opt/azura/venv/bin/uwsgi: invalid option -- 'B'`).
+4. **`BackupRestoreProcess` failing the same way?** Same cause, same pin
+   (`docs/backup-duplication.md` §2).
+
+The regression guard is `tests/test_multiprocessing_start_method.py`; its counter-test starts
+the same child with the pin removed and asserts that it *does* die with `AppRegistryNotReady`,
+so the suite cannot quietly stop covering the bug on an interpreter that defaults to `fork`.
+The file ends with the positive half — a real `start()`ed child against a real database whose
+scheduled rows are read back — because the symptom was only ever visible in those rows.
+
+---
+
 ## 5. Data and files
 
 ### 5.1 `AZURA_BACKUP_ENCRYPTION_KEY` — never regenerate it
